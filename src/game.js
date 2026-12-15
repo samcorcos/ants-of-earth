@@ -1,3 +1,6 @@
+import {pledgeOrder} from './pledge.js'
+import {seasonOrder} from './seasons-long.js'
+import {coveredNotice,drawDistress,panelDistress,distressHTML,respond} from './distress.js'
 import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
@@ -200,7 +203,7 @@ function tick(){
     report('THE LINEAGE SURVIVES',(lastNest?.name||'Your nest')+' fell. Continue from '+site(realm).name+'.','campaign','Review','map',30000)
     return
   }
-  if(realm.log.at(-1)!==last){
+  if(realm.log.at(-1)!==last&&!coveredNotice(realm.log.at(-1))){
     const e=realm.log.at(-1)
     report('ATLAS · B',e.text,'site:'+e.id,'View','map',16000)
   }
@@ -229,7 +232,6 @@ function tick(){
   }
   const attack=realm.nodes.find(n=>n.owner==='us'&&n.sim.incursion)
   if(attack&&attack!==incursion){
-    report('RAID · '+attack.name.toUpperCase(),'Red is at the '+(attack.sim.shaft?'east shaft':'main entrance')+'.','intercept:'+attack.id,'Lead defense','workers',20000/speed)
     sound('alarm')
   }
   if(!victory&&realm.won)report('LINEAGE VICTORY',realm.finale.title,'missions','Your ending','journal',60000)
@@ -594,6 +596,11 @@ function openPanel(name){
         '<h2>Nursery</h2>'+s.brood.map(b=>row(cap(b.stage),b.stage==='larva'?'Needs protein':Math.round(b.progress*100)+'%')).join('')+
         '<p>Workers emerge from pupae. A pupa no longer eats. The larva beside her needs protein before she can pupate.</p>'+btn('home','Return to nest','home')
       break
+    case 'distress':
+      title='Colony alerts'
+      body=distressHTML(realm,notice)
+      notice=''
+      break
     case 'welcome':
       title='Invite sisters'
       body=welcomeHTML(realm,notice)
@@ -622,11 +629,13 @@ function openPanel(name){
   }
   $('panel').classList.toggle('campaign',name==='campaign')
   $('panel').classList.toggle('wide',name==='orders')
+  if(!s.over&&name!=='distress')body=panelDistress(realm)+body
+  drawDistress(realm,name,!!(editing||s.over))
   $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>FAIR OAKS · '+clock(s.time)+'</small><h1>'+title+'</h1>'+body
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected)
   if(name==='orders')bindAtlas(s)
-  if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id))
+  if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id),followAt)
   $('panel').querySelector('button')?.focus({preventScroll:true})
 }
 function closePanel(){
@@ -634,6 +643,17 @@ function closePanel(){
   if(modal){
     modal='';$('shade').hidden=true
     previousFocus?.focus({preventScroll:true})
+  }
+}
+function followAt(place,id){
+  if(!visit(realm,place))return
+  closePanel()
+  inhabit()
+  if(id!=null&&s.ants.some(a=>!a.rival&&a.id===id)){
+    act('follow',{id})
+    cam={x:player().x,y:player().y}
+    toast('Following Worker '+player().number+' · T for control')
+    save()
   }
 }
 function action(key){
@@ -644,6 +664,15 @@ function action(key){
     if(type==='resetpath')editing.points=[]
     if(['apply','release','discard'].includes(type))finishRoute(type)
     if(editing)updateRoute()
+    return
+  }
+  if(type==='distress'){notice='';openPanel('distress');return}
+  if(type==='inspectSite'){selected=arg;notice='';openPanel('campaign');return}
+  if(type==='post'||type==='dam'||type==='shelter'){
+    const result=respond(realm,type,arg)
+    save()
+    if(modal){notice=result;openPanel('distress')}
+    else toast(result)
     return
   }
   if(type==='settleHere'){
@@ -692,6 +721,9 @@ function action(key){
     $('panel').scrollTop=top
     return
   }
+  if(type==='packer'){followAt(arg,Number(key.split(':')[2]));return}
+  if(type==='pledge'){notice=pledgeOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
+  if(type==='climate'){notice=seasonOrder(realm,arg,key.split(':')[2]);save();openPanel('campaign');return}
   if(type==='lineage'){const top=$('panel').scrollTop;toast(lineageOrder(s,arg));save();openPanel('lineages');$('panel').scrollTop=top;return}
   if(type==='intercept'){
     birthUntil=0
@@ -810,6 +842,7 @@ function frame(now){
   }
   if(now-autosave>10000){save();autosave=now}
   const hideInset=!!(modal||editing||lens||s.over||performance.now()<birthUntil)
+  drawDistress(realm,modal,!!(editing||s.over))
   drawHandoff(s,hideInset)
   drawWelcome(realm,hideInset)
   if($('frontier')){requestAnimationFrame(frame);return}

@@ -1,3 +1,6 @@
+import {severPledges,pledgeStep} from './pledge.js'
+import {seasonStep} from './seasons-long.js'
+import {hatchFrame} from './descent.js'
 import {mobilize,partyNames,returnParty} from './foray.js'
 import {departureBlock,depart,arriveSpecial} from './budding.js'
 import {recordTrace} from './tracememory.js'
@@ -85,6 +88,7 @@ export function launch(w,id,index){
   const c=cost(n)
   const seed=(Math.imul(w.seed+1,733)+w.tick+79*n.index)>>>0
   const lineage=inherit(s.lineage,id,option.id,seed)
+  delete s.lineage.investment
   const special=index===3?depart(s,a.name):null
   const seconds=duration(n)+(special?.delay||0)
   s.sugar-=c.sugar;s.protein-=c.protein
@@ -135,6 +139,7 @@ export function order(w,kind,id){
     return log(w,partyNames(team.party)+' contesting '+n.name+' · strength '+team.power,id)
   }
   if(kind==='split'&&a!==n&&n.owner==='us'){
+    severPledges(w,n.id)
     n.owner='kin';n.aid=null
     return log(w,n.name+' now follows its own lineage. Its workers keep foraging.',id)
   }
@@ -157,6 +162,7 @@ function arrive(w,t){
     if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.'+arriveSpecial(a,t,null),a.id)
     const s=createGame(t.seed)
     s.habitat=n.id;s.lineage=t.lineage
+    hatchFrame(s,s.ants[0])
     s.sugar=5;s.protein=1;s.ants[0].auto=true
     const report=arriveSpecial(a,t,s)
     initHistory(s);prepareHabitat(s,n.id)
@@ -166,6 +172,10 @@ function arrive(w,t){
   }
   if(t.kind==='supply'){
     if(!supplyArrived(w,t))return log(w,'Convoy lost its route to '+n.name,t.from)
+    if(t.cargo==='protein'){
+      n.sim.protein+=3
+      return log(w,n.name+' received three protein',n.id)
+    }
     n.sim.sugar+=6
     return log(w,n.name+' received six sugar',n.id)
   }
@@ -266,6 +276,7 @@ export function mission(w){
   ]
 }
 function second(w){
+  seasonStep(w,log)
   for(const n of w.nodes){
     if(n.owner==='red'&&w.tick%900===0){
       n.stores=Math.min(20,n.stores+1)
@@ -273,6 +284,7 @@ function second(w){
     }
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
+    if(s.pledge)pledgeStep(w,n,send,log)
     if(n.aid&&s.sugar>=16&&target?.owner==='us'&&target.sim.sugar<7&&!w.trips.some(t=>t.kind==='supply'&&t.to===n.aid)){
       const route=supplyRoute(w,n.id,n.aid)
       if(route){
@@ -342,6 +354,7 @@ function advanceTick(w,dt){
   w.trips=w.trips.filter(t=>t.progress<1)
   for(const n of w.nodes){
     if(n.sim?.over&&['us','kin'].includes(n.owner)){
+      severPledges(w,n.id)
       n.owner='wild';n.defense=0
       let entry=w.ledger.find(l=>l.id===n.id&&l.seed===n.sim.seed&&!l.ended)
       if(!entry){

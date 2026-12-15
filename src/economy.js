@@ -1,5 +1,6 @@
+import {frameCost} from './descent.js'
 import {cost} from './lineage.js'
-const effectiveWorkers=(s,n)=>s.lineage?.generation?n*(1+cost(s.lineage.genes.climate,s.habitat)/100):n
+const effectiveWorkers=(s,n)=>n*(s.climate?.extra||0)/100+frameCost(s.ants)+(s.lineage?.generation?n*(1+cost(s.lineage.genes.climate,s.habitat)/100):n)
 // One unit feeds one worker for this many game seconds.
 export const workerSeconds = 75
 export const sugarPerLoad = 2

@@ -502,11 +502,8 @@ function income(w) {
     if (!(n.siegeUntil>w.tick)) n.guard=Math.min(12,n.guard+(guard?2:1)+Number(p.bonus[n.region]>w.tick))
     if(n.guard===12) n.mustered=true
   }
-  for (const d of w.deals) if (d.accepted) {
-    credit(w.players[d.from-1],1)
-    credit(w.players[d.to-1],1)
-  }
-  // Retry only after the entire shared harvest, including treaty income.
+  // Pacts grant access. Only a delivered trade earns crossing income.
+  // Retry relief after the entire harvest.
   for(const n of w.nodes) if(n.detour?.taught) deliverRelief(w,n)
   orchardCycle(w,log)
 }

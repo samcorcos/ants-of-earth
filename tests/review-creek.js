@@ -1,4 +1,5 @@
 // node tests/review-creek.js [--save /tmp/creek.json] [--flood]
+// node tests/review-creek.js --incident /tmp/incident.json
 // Compare how many workers to move after Willow Creek is settled. Every
 // variant starts at the same moment from earned seed 42 and uses orders.
 import assert from 'node:assert/strict'
@@ -11,7 +12,7 @@ import {recordHistory} from '../src/history.js'
 import {ecologyOrder} from '../src/ecology.js'
 import {readiness} from '../src/migration.js'
 
-const {values} = parseArgs({options:{save:{type:'string'},flood:{type:'boolean'}}})
+const {values} = parseArgs({options:{save:{type:'string'},flood:{type:'boolean'},incident:{type:'string'}}})
 
 function run(w,seconds){
   for(let i=0;i<seconds*30;i++){
@@ -66,10 +67,31 @@ settle(start,'house','creek',1)
 const arrived = start.tick
 console.log('Settled creek', (arrived-origin)/30,'seconds after jumping to expansion')
 
-if(values.save){
-  const s = site(start).sim
-  const nodes = start.nodes.map(n => n.sim===s ? {...n,sim:undefined} : n)
-  writeFileSync(values.save,JSON.stringify({s,realm:{...start,nodes},muted:true,scents:true}))
+function save(w,file){
+  const s = site(w).sim
+  const nodes = w.nodes.map(n => n.sim===s ? {...n,sim:undefined} : n)
+  writeFileSync(file,JSON.stringify({s,realm:{...w,nodes},muted:true,scents:true}))
+}
+if(values.save)save(start,values.save)
+
+// A single sister arriving during a flood used to erase the only shortcut
+// to defend her old home. Reproduce through ordinary settlement and travel.
+function incident(){
+  const w=structuredClone(start)
+  const creek=enter(w,'creek')
+  command(creek,{type:'home'})
+  until(w,()=>creek.ants.find(a=>a.id===creek.player).inside,30)
+  dig(w,'creek')
+  enter(w,'house')
+  run(w,35)
+  until(w,()=>!readiness(site(w),site(w,'creek'),1),10)
+  order(w,'move1','creek')
+  enter(w,'creek')
+  order(w,'reserve','creek')
+  assert.ok(ecologyOrder(creek,'levee'))
+  run(w,5)
+  assert.equal(creek.incoming,1)
+  return w
 }
 
 // maxGap measures seconds with no commands. A human could use that time
@@ -178,7 +200,9 @@ function cross(base,plan){
   return {plan,firstFlood,donorMin,protectedAt,hunger,launchAt,logLoads:creek.ecology.harvest}
 }
 
-if(values.flood){
+if(values.incident){
+  save(incident(),values.incident)
+}else if(values.flood){
   const base=fourMigrants()
   console.log('First flood and minimum donor sugar, seconds, bonus deliveries')
   console.table(['levee','early convoy','late convoy','porter','log route'].map(plan=>cross(base,plan)))

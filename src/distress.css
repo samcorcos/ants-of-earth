@@ -1,0 +1,23 @@
+#distress{position:fixed;top:94px;right:22px;width:260px;max-height:calc(100dvh - 310px);overflow:auto;padding:4px 10px 7px;font-size:13px}
+#distress section,.d-queue section{border-top:1px solid var(--line);padding:7px 2px;line-height:1.35}
+#distress section div,.d-queue section div,.d-heading,.d-panel{display:flex;gap:6px;align-items:center;justify-content:space-between}
+#distress section span,.d-queue section span{display:block;color:#dedfd0}
+#distress time,.d-queue time{font-weight:bold;color:var(--gold)}
+#distress .d-raid b,.d-queue .d-raid b{color:#ffb492}
+#distress .d-flood b,.d-queue .d-flood b{color:#a4dfed}
+#distress .d-settled,.d-queue .d-settled{color:var(--leaf)}
+#distress button{padding:6px 8px;margin-top:4px;font-size:12px;background:#ffffff0d}
+#distress .d-heading button{background:none;padding:4px 0;color:var(--gold);font-weight:bold;font-size:13px}
+#distress [data-act^="intercept:"],#panel .d-panel [data-act^="intercept:"],#panel .d-queue [data-act^="intercept:"]{background:var(--gold);color:var(--ink);font-weight:600}
+#distress button:hover:not(:disabled){box-shadow:0 0 0 1px var(--gold)}
+#distress button:disabled{opacity:.6;cursor:default}
+.d-panel{justify-content:flex-start;margin:0 0 10px}
+#panel .d-panel button{padding:6px 10px;font-size:13px}
+body:has(#distress:not([hidden])) #trip{display:none}
+@media(max-width:920px),(max-height:660px){
+  #distress{right:10px;top:79px;width:228px;font-size:12px;max-height:calc(100dvh - 285px)}
+}
+@media(max-width:620px),(max-height:490px){
+  #distress{top:76px;width:192px;max-height:166px;padding:2px 6px}
+  #distress button{padding:5px}
+}

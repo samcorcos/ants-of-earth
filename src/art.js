@@ -1,3 +1,4 @@
+import { frameScale } from './descent.js'
 // Macro wildlife, in world units. Bake chitin and food once, animate limbs live.
 const tau = 2 * Math.PI;
 const sprites = new Map();
@@ -140,6 +141,7 @@ export function sampleMotion(s) {
 export function drawAnt(c, a, time = 0) {
   c.save();
   c.translate(a.x, a.y);
+  if (a.career?.frame) c.scale(frameScale(a), frameScale(a));
   const seed = seedAngle(a);
   const pose = poses.get(a.id);
   const sample = pose?.time === time ? pose : null;

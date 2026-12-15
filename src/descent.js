@@ -1,0 +1,124 @@
+// Four independent, biallelic loci. Each integer is one haploid chromosome
+// set. Founders and sisters carry two sets, drones pass on their single set.
+const ancestral={queen:[5,10],sires:[3,12,6,9]}
+const copyCount=Array.from({length:16},(_,i)=>i.toString(2).replaceAll('0','').length)
+const choices={
+  light:['Light sires','Favor lower upkeep'],
+  strong:['Heavy sires','Favor solo lifts'],
+  many:['Three sires','Keep more variation']
+}
+function draw(seed){
+  let x=seed|0
+  return n=>{
+    x=(x+0x9e3779b9)|0
+    let y=Math.imul(x^(x>>>16),0x21f0aaad)
+    y=Math.imul(y^(y>>>15),0x735a2d97)
+    return Math.floor(((y^(y>>>15))>>>0)/4294967296*n)
+  }
+}
+function segregate([a,b],rng){
+  const mask=rng(16)
+  return (a&mask)|(b&~mask)
+}
+function daughter(family,rng){
+  return [segregate(family.queen,rng),family.sires[rng(family.sires.length)]]
+}
+function varying({queen,sires}){
+  return copyCount[[...queen,...sires].reduce((mask,h)=>mask|(h^queen[0]),0)]
+}
+
+export function foundFamily(parent,child,seed){
+  const origin=parent.family??ancestral
+  const rng=draw(seed^0xb187ec07)
+  const queen=daughter(origin,rng)
+  const choice=parent.investment
+  const local=parent.speciated||parent.corridor===false
+  // Same flight, same queen and candidate pool regardless of investment.
+  // In isolation, males draw only from variants still present in the branch.
+  const pool=Array.from({length:12},()=>local?segregate(daughter(origin,rng),rng):rng(16))
+  const sires=pool.slice(0,1)
+  if(choice==='many'){
+    pool.shift()
+    while(sires.length<3){
+      const score=h=>varying({queen,sires:[...sires,h]})*2+Number(!sires.includes(h))
+      const winner=pool.reduce((a,b)=>score(b)>score(a)?b:a)
+      sires.push(...pool.splice(pool.indexOf(winner),1))
+    }
+  }else if(choice==='light'||choice==='strong'){
+    const sign=choice==='light'?-1:1
+    sires[0]=pool.reduce((a,b)=>sign*(copyCount[b]-copyCount[a])>0?b:a)
+  }
+  child.family={queen,sires,choice:choice||'single',local,before:varying(origin)}
+  const record=child.history.at(-1)
+  if(record)record.family=child.family
+}
+
+export function hatchFrame(s,a){
+  const family=s.lineage?.family
+  if(!family||a.rival||a.career.frame)return
+  const genes=daughter(family,draw(s.seed^Math.imul(a.number,0x495f7a3)))
+  const dose=copyCount[genes[0]]+copyCount[genes[1]]
+  a.career.frame={genes,size:dose>=6?1:dose<=2?-1:0}
+}
+export function strong(a){return a.career?.frame?.size===1}
+export function carryPace(a){return a.career?.frame?.size===-1 ? .78 : 1}
+export function frameCost(workers=[]){
+  let diff=0
+  for(const a of workers)if(!a.rival&&!a.visiting)diff+=a.career?.frame?.size||0
+  return diff*.22
+}
+
+export function matingOrder(s,action){
+  const key=action.slice(5),l=s.lineage
+  if(!l||s.over||!Object.hasOwn(choices,key))return 'Choose a mating flight'
+  if(!l.investment){
+    if(s.ants.filter(a=>!a.rival).length<6)return 'Raise six workers before investing'
+    if(s.protein<2)return 'Stock two protein for the flight'
+    s.protein-=2
+  }
+  l.investment=key
+  return choices[key][0]+' · next flight funded'
+}
+
+const code=h=>h.toString(2).padStart(4,'0')
+function flightNote(f){
+  return (choices[f.choice]?.[0]||'One sire')+' · '+(f.local?'local':'open')+' · variable loci '+f.before+' → '+varying(f)+'/4'
+}
+export function familyHTML(s){
+  const l=s.lineage,f=l?.family
+  if(!l)return ''
+  const workers=s.ants?.filter(a=>!a.rival)??[]
+  const paid=l.investment
+  if(!f&&!paid&&workers.length<6)return ''
+  const list=size=>workers.filter(a=>a.career?.frame?.size===size).map(a=>'#'+a.number).join(', ')||'none'
+  const samples=workers.filter(a=>a.career?.frame).map(a=>'#'+a.number+' · '+a.career.frame.genes.map(code).join(' / ')).join('<br>')
+  const buttons=Object.entries(choices).map(([id,[title,detail]])=>
+    '<button data-act="lineage:mate-'+id+'" aria-pressed="'+(id===paid)+'" '+(!paid&&(workers.length<6||s.protein<2)?'disabled':'')+'><b>'+title+'</b><span>'+detail+'</span></button>')
+  const history=l.history.filter(h=>h.family).map(h=>'<li>Generation '+h.generation+' · '+flightNote(h.family)+
+    '<span>Queen '+h.family.queen.map(code).join(' / ')+' · sires '+h.family.sires.map(code).join(' + ')+'</span></li>').join('')
+  return '<h2>Next mating flight</h2>'+
+    (f?'<p>'+flightNote(f)+'<br>Small sisters '+list(-1)+'<br>Large sisters '+list(1)+'</p>':'')+
+    '<p>Small sisters need 22% less sugar and walk 22% slower with a load. Large sisters need 22% more sugar and lift beetles alone. Other workers keep ordinary rates.</p>'+
+    '<p>'+(paid?'Paid · '+choices[paid][0]+'. Change freely until launch.':
+      'One random sire is free. Spend 2 protein now to widen the search for the next flight. Launch costs still apply. Traits depend on both parents.')+'</p>'+
+    '<div class="lineage-policies">'+buttons.join('')+'</div>'+
+    '<details><summary>Family record · how size passes down</summary>'+
+    '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation limits sires to local variants. Once both copies match across the whole family at a locus, only incoming genes can restore variation there.</p>'+
+    '<p>Count the ones in a worker’s two sets. At most two gives a small sister and at least six gives a large one. Mates influence the odds. The four loci, mating options and work rates are game rules. Real size also depends on larval development. Evidence for paternal effects comes from some leafcutters and varies by species.</p>'+
+    (samples?'<p>'+samples+'</p>':'')+
+    (history?'<ol>'+history+'</ol>':'')+'</details>'
+}
+
+export function frameScale(a){return 1+.17*(a.career?.frame?.size||0)}
+export function frameLabel(a){
+  const size=a.career?.frame?.size
+  return size===1?' · Large':size===-1?' · Small':''
+}
+export function frameHTML(a){
+  const f=a.career?.frame
+  if(!f)return ''
+  const note=f.size===1?'Large · can lift beetles alone. Needs 22% more sugar.':
+    f.size===-1?'Small · needs 22% less sugar. Walks 22% slower with a load.':
+    'Medium · ordinary sugar use. Needs help with beetles.'
+  return '<div class="worker-history">'+note+'<br>Maternal '+code(f.genes[0])+' · paternal '+code(f.genes[1])+'</div>'
+}

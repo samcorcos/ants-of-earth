@@ -1,3 +1,5 @@
+import {packDeposit} from './pledge.js'
+import {hatchFrame,strong,frameCost,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense} from './recruit.js'
 import {stepWeb} from './webs.js'
@@ -26,6 +28,7 @@ export function worker(s,rival=false){
   const c=rival?s.rival:s
   c.issued=(c.issued??(s.ants.filter(v=>v.rival===rival).length+c.stats.lost))+1
   a.number=c.issued
+  hatchFrame(s,a)
   s.ants.push(a)
   return a
 }
@@ -221,7 +224,7 @@ export function command(s,c){
       if(c.id!==-1&&(!f?.seen||!f.amount)) return notify(s,'Find an active food source first')
       s.focus=c.id
       for(const b of s.ants) if(!b.rival&&b.auto&&hauler(b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
-      if(f?.heavy&&s.ants.filter(v=>!v.rival&&v.auto&&hauler(v)).length<2){
+      if(f?.heavy&&!s.ants.some(v=>!v.rival&&v.auto&&hauler(v)&&strong(v))&&s.ants.filter(v=>!v.rival&&v.auto&&hauler(v)).length<2){
         return notify(s,'Beetles take two · pair a worker or lead the harvest')
       }
       return notify(s,f?'Free workers will collect '+f.name:'Workers will balance stores')
@@ -323,7 +326,8 @@ function work(s,a,c,dt){
     credit(a,'delivered')
     c.stats.delivered++
     if(!a.rival){
-      notify(s,'Stored '+units+' '+a.load,'delivery')
+      const packed=packDeposit(s,a,units)
+      notify(s,packed?'Packed '+packed+' '+a.load+' for export':'Stored '+units+' '+a.load,'delivery')
       const f=s.foods[a.source]
       if(f){
         f.taught=true
@@ -445,19 +449,22 @@ function auto(s,a,c){
     if((a.rival?f.redAlarm:f.alarm)>s.time&&!focus) continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1
-    if(f.heavy&&!partner&&(available<2||crew>=amount)) continue
+    if(f.heavy&&!partner&&((available<2&&!strong(a))||crew>=amount)) continue
     if(f.heavy&&!partner&&c.sugar<=1&&!carriers.sugar) continue
+    const p=c.pledge
+    const exporting=p?.state==='packing'&&p.source===f.id&&c.sugar>=4&&
+      p.packed+(crew+team.filter(v=>v.load&&v.source===f.id).length)*(f.kind==='sugar'?sugarPerLoad:1)<p.needed
     if(!focus){
       if(!partner&&crew>=amount) continue
-      if(!partner&&(f.kind==='sugar'?sugarNeed:proteinNeed)<=0) continue
+      if(!partner&&!exporting&&(f.kind==='sugar'?sugarNeed:proteinNeed)<=0) continue
     }
-    const need=f.kind==='sugar'?sugarNeed+(c.sugar<3?8:0):proteinNeed*2
+    const need=exporting?7:f.kind==='sugar'?sugarNeed+(c.sugar<3?8:0):proteinNeed*2
     const heatCost=exposed(f.x,f.y)?s.heat*6:0
     const value=-heatCost+(focus?200:0)+need-dist(f,base)/180+(clue?.score??(!a.rival&&f.taught?5:0))
       +(partner?22:0)-crew*2
     if(value>score){score=value;best=f}
   }
-  if(best) return harvest(s,a,best,signals?.get(best.id)?.why)
+  if(best) return harvest(s,a,best,c.pledge?.state==='packing'&&c.pledge.source===best.id?'Packing exports from '+best.name:signals?.get(best.id)?.why)
   if(sugarNeed<=0&&proteinNeed<=0){
     if(!a.inside) return nest(s,a)
     a.reason=c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
@@ -512,7 +519,7 @@ function arrive(s,a){
   if(a.task==='forage'||a.task==='waiting'){
     const f=s.foods[a.source]
     if(f?.amount){
-      if(f.heavy){
+      if(f.heavy&&(!strong(a)||s.ants.some(b=>b!==a&&b.rival===a.rival&&b.task==='waiting'&&b.source===f.id))){
         const b=s.ants.find(b=>b!==a&&b.rival===a.rival&&!b.inside&&!b.load&&dist(b,f)<75&&
           ((onFoodRoute(b)&&b.source===f.id)||b.task==='guard'||b.task==='assist'))
         if(!b){
@@ -555,7 +562,7 @@ function travel(s,a,dt){
   if(driving&&!a.drive) return reset(a)
   const p=driving?{x:a.x+a.drive.x*100,y:a.y+a.drive.y*100}:a.path[0]
   if(!p) return arrive(s,a)
-  const speed=(driving?100:a.task==='flee'?145:a.task==='escort'?110:a.load?53:a.auto?70:94)*(a.traffic?.pace??1)
+  const speed=(driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)
   const d=dist(a,p)
   const surfaceSpeed=exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
@@ -577,7 +584,7 @@ function travel(s,a,dt){
 function grow(s,c,dt){
   const rival=c!==s
   const workers=s.ants.filter(a=>a.rival===rival&&!a.visiting)
-  c.energy+=dt*workers.length
+  c.energy+=dt*(workers.length+frameCost(workers))
   if(c.energy>=workerSeconds&&c.sugar){
     c.sugar--
     c.energy-=workerSeconds
@@ -731,8 +738,10 @@ export function step(s,dt=1/30){
   }
   if(s.tick%30===0){
     ageWorkers(s,lose,notify)
-    windfall(s)
-    preyFall(s)
+    if(!s.climate?.closed){
+      windfall(s)
+      preyFall(s)
+    }
     for(const f of s.foods) if(f.fades<s.time){
       f.taught=false
       f.line=null

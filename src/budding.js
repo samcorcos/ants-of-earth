@@ -80,7 +80,7 @@ export function arriveSpecial(a,t,s){
     Object.assign(slots[i],{
       auto:true,role:migrant.role,health:migrant.health,
       origin:migrant.origin||b.origin,originNumber:migrant.originNumber??migrant.number,
-      career:{...slots[i].career,...migrant.career,born:s.time-age},reason:'Budded from '+b.origin
+      career:{...slots[i].career,...migrant.career,born:s.time-age,frame:migrant.career?.frame},reason:'Budded from '+b.origin
     })
   })
   return '. Dig a chamber to make room for more brood.'

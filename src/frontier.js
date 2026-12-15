@@ -157,7 +157,7 @@ function plans(s,from,to){
         const forecast=arrivalSeason(s,to,distance(from,to))
         const bonus=ocean(from,to)?' Each end raises 1 more guard per site each harvest for 90s. Arrival season · '+esc(forecast)+'.':''
         const treaty=s.deals.find(d=>d.accepted&&(d.from===to.owner||d.to===to.owner))
-        const expires=treaty && treaty.expires<s.tick+distance(from,to)
+        const expires=treaty && treaty.expires<=s.tick+distance(from,to)
         orders='<p>Send 3 guards for '+gain+' if both ends remain friendly and unchanged on arrival.'+bonus+'</p>'+
           (expires?'<p class="f-caution">Your pact expires before arrival. Renew access in time or lose the shipment.</p>':'')+order('trade','Trade',3)
       }
@@ -192,7 +192,7 @@ function diplomacy(s){
     const titles=charters(s).filter(c=>p.earned?.includes(c.species)).map(c=>esc(c.title))
     return `<div class="f-split"><b>${esc(p.name)}${titles.length?'<small>'+titles.join(' · ')+'</small>':''}</b>${label}</div>`
   }).join('')
-  return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, share a harvest bonus and suspend attacks.</p>'+
+  return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, trade across borders and suspend attacks.</p>'+
     (rows||'<p>Open this server in a separate browser profile and qualify another colony to negotiate.</p>'))
 }
 

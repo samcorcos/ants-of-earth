@@ -11,7 +11,7 @@ This is a local multiplayer experiment. Keep it on loopback. It trusts the opera
 1. Secure a private nursery in six turns. Red takes up to two sugar on turns three and six unless two guards are ready. Try raising the guards before the first raid, gathering enough sugar and feeding three brood. Failure resets this challenge. The server keeps the sanctuary independent of solo saves.
 2. Choose any wild landing. The sanctuary grants 20 starting stock and one more every 15 seconds. Founding costs eight. Inspect a neighbor's defenses and production before sending workers. A high-yield patch one link from a rival can be expensive to hold.
 3. Keep at least one guard at departure. Claims and supplies cost five guards and five stock. Raids cost three of each. A repelled raid strips two guards, a repelled claim strips five. Either pauses local recruitment for 75 seconds. Supply an ally during the gap or send another wave before the defenders recover.
-4. Try settling at Mill pond in Fair Oaks and Bluff in Folsom Lake with a second player. Negotiate access and trade across the border. Each trip costs three guards and three stock. A crossing between Californian regions adds 60 seconds to local travel. The exchange credits four stock at each end if the owners and permission hold at delivery. Own both endpoints to collect both credits. Offers last 90 seconds, accepted pacts five minutes. A pact suspends attacks and grants both participants an extra stock each harvest.
+4. Try settling at Mill pond in Fair Oaks and Bluff in Folsom Lake with a second player. Negotiate access and trade across the border. Each trip costs three guards and three stock. A crossing between Californian regions adds 60 seconds to local travel. The exchange credits four stock at each end if the owners and permission hold at delivery. Own both endpoints to collect both credits. Offers last 90 seconds, accepted pacts five minutes. A pact suspends attacks and allows supplies and trade. Stock is paid when a trade completes.
 5. At an international port, try a long-distance exchange. Travel adds 180 seconds. Each end gains eight stock plus 90 seconds of faster local recruitment. Send the trade early in a pact so it arrives while the agreement is active. Outside California, the north and south have opposite five-minute blooming seasons. Bloom adds one stock per harvest for each site in the region.
 6. Leave Guard active while away for faster reinforcement, or harvest for extra stock. Your last stronghold can call two emergency teams per founding. The site must be at least two minutes old and have reached 12 guards. If an attack is repelled with fewer than five guards left, Guard spends 12 stock to restore 12 guards and lift the siege. A successful capture cannot be reversed this way. Teams also serve AI defenders. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
 
@@ -152,3 +152,23 @@ Run `node tests/frontier-balance.js` for matched 30-minute simulations across te
 | Full rival AI | 4/70 | 61/70 | 51/70 | 22/70 |
 
 The passive Guard lost every Fallen peach and Honeydew stand opening within ten minutes. The automatic outpost kept territory in twelve of those fourteen openings. Its main benefit was somewhere else to live after the first site fell. The rival AI drew incoming threats much sooner. Two test-only conservative policies scored 29/70 and 31/70 at thirty minutes when ranking choices without and with predicted Bloom income. Those results give little reason to add separate seasonal controls.
+
+## Two-hour frontier tournament
+
+Run `node tests/frontier-season.js` or add `1` for a smoke test. It writes one JSON line per completed world under the system temporary directory and prints the path. The full run took 57 seconds on one pinned CPU here. It samples every 15 seconds. These are server simulations with scripted orders. They exclude human decision time, HTTP, disk persistence and rendering.
+
+Each of 50 seeds gets four pairs of landing sites and five strategies. Both entrants in each world follow the same strategy against 32 ordinary AI colonies. The table counts entrants who continuously held some territory. The last column includes only first recoveries with five more minutes observed.
+
+| Strategy | Held 30 min | Held 2 h | Original site held 2 h | Recovery held 5 min |
+| --- | ---: | ---: | ---: | ---: |
+| Guard | 122/400 | 52/400 | 52/400 | 247/346 |
+| Guard plus Root | 158/400 | 73/400 | 73/400 | 299/326 |
+| Root plus automatic outpost | 255/400 | 123/400 | 96/400 | 245/274 |
+| Same with renewed pact and available orchard exchange | 247/400 | 108/400 | 80/400 | 259/286 |
+| Attempt one profitable conquest per minute | 290/400 | 196/400 | 79/400 | 114/202 |
+
+The aggressive strategy led for continuous territory in every landing pair, but lost more original homes than automatic outposts. Only 2/500 entrants retained their original nest for two hours at Fallen peach and Honeydew, compared with 272/500 at Mill pond and Bluff. Of 1,448 first defeats, six expeditions already in flight restored territory, 1,440 colonies refounded at the scripted 60-second retry and two ran out of observation time. In 880 retries there was no vacant landing in the original region.
+
+All entrants had two affordable claim destinations by the first 15-second check. Among observed first attacks the median warning appeared 150 seconds into aggressive openings and 540 seconds into Guard openings. Stock reached capacity before defeat in 1,800/2,000 openings. Median time among those that filled was 210 to 255 seconds by strategy. Stock stayed full for 88–93% of occupied samples, limiting the value of trade income.
+
+Five additional worlds had 32 scripted players each alongside 32 AI, with departures from all 16 regions simultaneously and peaks of 65–73 routes in flight. In 25 worlds, a serialized 15-minute absence matched stepwise advances while moving the camera across all regions. Repeating the same 1,005 worlds after ending passive pact income preserved the survival counts. A landless colony with twelve pacts now has 25 stock after 75 seconds, the same as a lone colony. It previously had 80.

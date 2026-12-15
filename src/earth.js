@@ -4,7 +4,7 @@ const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d20
 const tau=Math.PI*2
 const local={home:[116,251],garden:[278,135],house:[320,318],creek:[509,194]}
 const regional={creek:[264,181],coast:[246,250],forest:[313,179],desert:[423,308]}
-const edges=[['home','garden'],['home','house'],['garden','house'],['garden','creek'],['house','creek'],['creek','coast'],['creek','forest'],['creek','desert']]
+import {links as edges,supplyRoute} from './supply.js'
 const cache=new WeakMap()
 const art=[]
 
@@ -164,24 +164,231 @@ function backdrop(level){
   return b
 }
 
+// At yard scale, a single shipment can disappear off either edge of the
+// atlas. This schematic expands Fair Oaks alongside the statewide branches.
+// Card positions trade geographic precision for space to read each leg.
+const stations={
+  home:[78,190],garden:[185,88],house:[185,292],creek:[292,190],
+  forest:[478,88],coast:[478,292],desert:[568,190]
+}
+const choice=new WeakMap(),freight=new WeakMap()
+const coral='#ff9e84', danger='#ff795e', sky='#9bdcef'
+const cargoColor=kind=>kind==='protein'?coral:gold
+const arrival=t=>Math.max(0,Math.ceil((1-t.progress)*t.duration))
+const pathOf=t=>t.route??[t.from,t.to]
+const owned=n=>n?.owner==='us'&&n.sim&&!n.sim.over
+const travelNames={found:'Founding flight',red:'Red queen',theft:'Red raid',raid:'Raiding party',move:'Migrants',return:'Party returning'}
+
+function report(n,w){
+  const t=w.trips.filter(t=>t.to===n.id).sort((a,b)=>arrival(a)-arrival(b))
+  const raid=t.find(t=>t.kind==='theft'||t.kind==='red')
+  const reason=(tag,detail,priority=0)=>({tag,detail,priority})
+  if(raid)return reason(travelNames[raid.kind]+' · '+arrival(raid)+'s',
+    raid.kind==='theft'?'Defend the entrance or intercept Red before the pantry is raided.':'Red is sending a queen here.',8)
+  if(t.length&&!owned(n))return reason(travelNames[t[0].kind]||'In transit',n.detail,1)
+  if(!owned(n))return reason(({red:'Red · '+n.defense+' defense',kin:'Independent kin',wild:'Open ground'})[n.owner]||'Abandoned',
+    n.owner==='red'?'Raid from a neighboring nest to reopen this ground.':n.detail)
+  const s=n.sim, p=s.pledge, e=s.ecology
+  if(!s.sugar)return reason('Out of sugar','Find fruit or send sugar. Worker losses begin in '+Math.max(0,Math.ceil(120-(s.hungry||0)))+'s without food.',9)
+  if(p?.state==='dry')return reason('Source empty','Choose another food source for the promised convoy.',6)
+  if(p?.state==='blocked')return reason('Route cut','Restore control of a relay or choose another recipient.',6)
+  if(s.sugar<=2)return reason('Low sugar · '+s.sugar,'Top up reserves or check the foraging route.',5)
+  if(s.larvae&&!s.protein)return reason('Needs protein','Larvae are waiting. Gather prey or send protein.',5)
+  if(n.id==='creek'&&e?.phase==='Water rising'&&!e.secured)return reason('Rising water','Move stores to the high bank before the flood.',6)
+  if(n.id==='coast'&&e?.phase==='High tide'&&!e.secured)return reason('High tide','Recall foragers to keep beach loads safe.',4)
+  if(p){
+    const tag={full:'Recipient full',reserve:'Holding reserve',busy:'Route busy',transit:'On the move',packing:'Packing '+p.packed+'/'+p.needed}
+    return reason(tag[p.state]||'Packing',p.state==='reserve'?'Gather more locally before sending food.':'A standing promise draws on this nest’s foraging trail.',p.state==='busy'?3:1)
+  }
+  const inbound=t.find(t=>t.kind==='supply')
+  if(inbound)return reason((inbound.cargo==='protein'?'Protein':'Sugar')+' · '+arrival(inbound)+'s',n.detail,1)
+  const loads=w.trips.filter(t=>t.kind==='supply'&&pathOf(t).slice(1,-1).includes(n.id)).length
+  if(loads)return reason('Relay · '+loads+(loads===1?' load':' loads'),'Keep this nest to preserve the supply route.',3)
+  const stock=s.sugar+' sugar · '+s.protein+' protein'
+  return reason(e?.phase||'Well supplied',stock)
+}
+
+function atlasGround(){
+  if(art[3])return art[3]
+  const b=document.createElement('canvas')
+  b.width=1300;b.height=920
+  const c=b.getContext('2d')
+  c.scale(2,2)
+  c.drawImage(backdrop(0),0,0,346,396)
+  c.save()
+  c.beginPath();c.rect(334,0,316,396);c.clip()
+  c.drawImage(backdrop(1),178,-4,643,400)
+  c.restore()
+  c.fillStyle='#081c1aa3';c.fillRect(0,0,650,460)
+  c.fillStyle='#0c1d18';c.fillRect(0,398,650,62)
+  c.setLineDash([3,7])
+  line(c,'M334 45V338',1,'#ffe6bc83')
+  c.setLineDash([])
+  c.fillStyle='#071712ce';c.fillRect(0,0,650,43)
+  text(c,60,22,'Fair Oaks',cream,17,'normal','Georgia')
+  text(c,593,22,'California',cream,17,'normal','Georgia')
+  for(const [x,color,title] of [[160,gold,'Sugar'],[244,coral,'Protein'],[334,sky,'Travel']]){
+    dot(c,x,22,5,color)
+    text(c,x+31,23,title,cream,13)
+  }
+  c.setLineDash([3,4]);line(c,'M414 22H438',2.5,cream);c.setLineDash([])
+  text(c,473,23,'Planned',cream,13)
+  art[3]=b
+  return b
+}
+
+// Paint only the exposed part of a lane, so both an outbound load at 0%
+// and an almost-arrived load at 99% stay clear of the station labels.
+function lane(c,from,to,color,width,dash,progress,offset=0){
+  const a=stations[from],b=stations[to]
+  if(!a||!b||a===b)return
+  const x=b[0]-a[0],y=b[1]-a[1],length=Math.hypot(x,y)
+  // Offset the two directions independently and intersect the resulting
+  // line with the padded station rectangle at each end.
+  const dx=x/length,dy=y/length
+  const trim=k=>Math.min((68+Math.sign(dx)*dy*k)/Math.abs(dx),(29-Math.sign(dy)*dx*k)/Math.abs(dy))
+  const left=trim(offset),right=length-trim(-offset)
+  let pin
+  c.save()
+  c.translate(...a);c.rotate(Math.atan2(y,x));c.translate(0,offset)
+  const path='M'+left+' 0H'+right
+  line(c,path,width+3,'#0b1b1ae3')
+  c.setLineDash(dash);line(c,path,width,color);c.setLineDash([])
+  if(progress!=null){
+    const inset=10
+    const p=left+inset+(right-left-2*inset)*progress
+    pin={x:a[0]+p*dx-dy*offset,y:a[1]+p*dy+dx*offset}
+    c.translate(p,0)
+    dot(c,0,0,9,ink,color,1.5)
+    c.fillStyle=color;c.fill(new Path2D('M-4 -5L6 0L-4 5L-2 0Z'))
+  }
+  c.restore()
+  return pin
+}
+
+function drawNetwork(c,ui,action){
+  const {world:w,selected,onSelect}=ui
+  const node=id=>w.nodes.find(n=>n.id===id)
+  const name=id=>node(id)?.name||id
+  const reports=new Map(w.nodes.map(n=>[n.id,report(n,w)]))
+  const current=node(selected)??node(w.active)
+  const info=reports.get(current.id)
+  const plans=[]
+  const active=w.trips.map(t=>({...t,trip:t,path:pathOf(t),
+    broken:t.kind==='supply'&&pathOf(t).slice(1).some(id=>!owned(node(id)))}))
+  for(const [a,b] of edges){
+    const on=owned(node(a))&&owned(node(b))
+    lane(c,a,b,on?'#b4cbb4a3':'#a4a9977a',on?2.5:1.4,on?[]:[2,6])
+  }
+  for(const n of w.nodes)if(owned(n)){
+    const p=n.sim.pledge
+    for(const to of new Set([p?.to,n.aid])){
+      if(!to||active.some(t=>t.kind==='supply'&&t.from===n.id&&t.to===to))continue
+      const kind=to===p?.to?p.kind:'sugar'
+      const path=supplyRoute(w,n.id,to)
+      plans.push({from:n.id,to,kind,path})
+      if(path)for(let i=1;i<path.length;i++){
+        lane(c,path[i-1],path[i],cargoColor(kind),2.5,[4,5],.5)
+      }
+    }
+  }
+  const concerned=t=>t.path?.includes(current.id)||t.from===current.id||t.to===current.id
+  for(const t of active){
+    const path=t.path
+    const hostile=t.kind==='theft'||t.kind==='red'
+    const color=t.broken||hostile?danger:t.kind==='supply'?cargoColor(t.cargo):sky
+    const step=Math.max(0,Math.min(t.progress??0,1))*(path.length-1)
+    const leg=Math.min(path.length-2,Math.floor(step))
+    for(let i=0;i<path.length-1;i++){
+      const a=path[i],b=path[i+1]
+      const counter=active.some(v=>v.path.some((id,k)=>id===b&&v.path[k+1]===a))
+      const pin=lane(c,a,b,color,concerned(t)?4:3,t.broken?[3,4]:[],leg===i?step-leg:null,counter?11:0)
+      if(pin){
+        const title=(t.kind==='supply'?t.cargo||'sugar':travelNames[t.kind])+' · '+t.path.map(name).join(' → ')+' · '+arrival(t)+'s'
+        action(pin.x,pin.y,22,22,()=>{freight.set(w,t.trip);onSelect(t.to)},title)
+      }
+    }
+  }
+  const brief=[]
+  for(const n of w.nodes){
+    const xy=stations[n.id]
+    if(!xy)continue
+    const [x,y]=xy
+    const r=reports.get(n.id)
+    const chosen=n===current
+    const here=n.id===w.active
+    const color=n.owner==='us'?mint:n.owner==='red'?red:n.owner==='kin'?sky:cream
+    const urgent=r.priority>=5
+    const title=n.name+' · '+r.tag
+    brief.push(title)
+    if(chosen){
+      c.beginPath();c.roundRect(x-70,y-31,140,62,14)
+      c.fillStyle='#efba5355';c.fill()
+      c.lineWidth=1.4;c.strokeStyle=gold;c.stroke()
+    }
+    c.beginPath();c.roundRect(x-66,y-27,132,54,11)
+    c.fillStyle=urgent?'#3b211c':chosen?'#2d321c':'#0c201ef9';c.fill()
+    c.lineWidth=chosen?2:1;c.strokeStyle=chosen?gold:urgent?danger:color+'b3';c.stroke()
+    if(here)dot(c,x-56,y-23,5,gold,ink,1.4)
+    text(c,x,y-9,n.name,color,14)
+    text(c,x,y+11,r.tag,urgent?'#ffac8c':r.priority?gold:cream,13,'normal')
+    action(x,y,135,56,()=>{freight.delete(w);onSelect(n.id)},title+' · '+r.detail)
+  }
+  let note=info.detail,primary=current.name
+  const moving=active.filter(concerned).sort((a,b)=>Number(b.to===current.id)-Number(a.to===current.id)||arrival(a)-arrival(b))
+  const trip=moving.find(t=>t.trip===freight.get(w)&&t.to===current.id)??moving[0]
+  const plan=plans.find(p=>p.from===current.id)??plans.find(concerned)
+  if(owned(current)){
+    const s=current.sim
+    primary+=' · '+s.sugar+' sugar · '+s.protein+' protein'
+  }
+  if(trip){
+    const load=trip.kind==='supply'?trip.cargo||'sugar':travelNames[trip.kind]
+    note=load[0].toUpperCase()+load.slice(1)+' · '+arrival(trip)+'s · '+trip.path.map(name).join(' → ')
+    if(trip.broken)note='Relay lost · '+note
+    if(moving.length>1)primary+=' · '+moving.length+' trips'
+  }else if(plan){
+    const p=node(plan.from).sim.pledge
+    const pledge=p?.to===plan.to
+    const stage=pledge?({dry:'Source empty',reserve:'Local reserve',packing:p.packed+'/'+p.needed+' packed',busy:'Route busy',full:'Recipient full',blocked:'Route cut'})[p.state]:'Auto relief'
+    note=(stage||'Planned')+' · '+plan.kind+' · '+name(plan.from)+' → '+name(plan.to)
+    if(!plan.path&&stage!=='Route cut'&&stage!=='Route busy')note+=' · unavailable'
+  }
+  if(info.priority>=5){
+    primary+=' · '+info.tag
+    if(!trip||info.priority>=8)note=info.detail
+    if(info.priority===9){
+      const relief=moving.find(t=>t.to===current.id&&t.kind==='supply'&&t.cargo!=='protein'&&!t.broken)
+      if(relief)note='Worker loss in '+Math.max(0,Math.ceil(120-(current.sim.hungry||0)))+'s without food · Sugar due in '+arrival(relief)+'s from '+name(relief.from)
+    }
+  }
+  for(const [y,label,color,style] of [[355,primary,info.priority>=5?red:gold,'bold'],[379,note,cream,'normal']]){
+    c.font=style+' 15px Arial'
+    c.textAlign='center';c.textBaseline='middle';c.fillStyle=color
+    c.fillText(label?.replaceAll(' · ','  ·  ')||'',325,y,625)
+  }
+  ui.canvas.setAttribute('aria-label','Supply schematic. '+brief.join('. ')+'. '+note+'. Arrows select sites. Enter confirms. S switches map views.')
+}
+
 function draw(ui){
   const {canvas,level,world,selected,onSelect}=ui
   const c=canvas.getContext('2d')
   if(canvas.width!==1300||canvas.height!==920){canvas.width=1300;canvas.height=920}
   c.setTransform(1,0,0,1,0,0)
-  c.drawImage(backdrop(level),0,0)
+  c.drawImage(ui.supply?atlasGround():backdrop(level),0,0)
   c.scale(2,2)
   const targets=ui.targets=[]
   function action(x,y,w,h,click,hint){
     targets.push({x,y,w,h,click,hint})
   }
-  const zoom=step=>()=>{ui.level=step;draw(ui)}
+  const zoom=step=>()=>{ui.level=step;ui.supply=false;choice.set(world,false);draw(ui)}
   const names=['Fair Oaks','California','Earth']
   const sites=level===0?local:regional
   const node=id=>world.nodes.find(n=>n.id===id)
   const tint=n=>n?.owner==='us'?mint:n?.owner==='red'?red:cream
   const region=id=>level===1&&local[id]?'creek':id
-  if(level!==2){
+  if(ui.supply)drawNetwork(c,ui,action)
+  else if(level!==2){
     for(const [from,to] of edges){
       if(!sites[from]||!sites[to])continue
       const [x,y]=sites[from], [u,v]=sites[to]
@@ -249,22 +456,32 @@ function draw(ui){
     action(310,236,356,356,zoom(1),'Zoom to California')
   }
 
-  plate(c,15,14,level===0?192:165,28,ink+'d8')
-  text(c,level===0?111:97,29,['Fair Oaks · field sketch','Regional routes','The Americas'][level],cream,16,'normal','Georgia')
+  if(!ui.supply)plate(c,15,14,level===0?192:165,28,ink+'d8')
+  if(!ui.supply)text(c,level===0?111:97,29,['Fair Oaks · field sketch','Regional routes','The Americas'][level],cream,16,'normal','Georgia')
   plate(c,146,406,358,42,ink+'ea','#fff4bf4a')
   names.forEach((name,i)=>{
     const x=210+115*i
-    if(level===i)plate(c,x-56,411,112,32,gold)
-    text(c,x,428,name,i===level?ink:cream,15)
+    if(!ui.supply&&level===i)plate(c,x-56,411,112,32,gold)
+    text(c,x,428,name,!ui.supply&&i===level?ink:cream,15)
     action(x,427,114,42,zoom(i),name)
   })
-  canvas.setAttribute('aria-label',names[level]+' atlas. Use plus or minus to zoom, arrows to select sites, Enter to confirm.')
+  plate(c,513,406,119,42,ui.supply?gold:ink+'ea',gold)
+  text(c,573,428,'Supply · S',ui.supply?ink:gold,15)
+  action(573,427,119,42,()=>toggleSupply(ui),'View all seven sites and supply routes')
+  if(!ui.supply)canvas.setAttribute('aria-label',names[level]+' atlas. Use plus or minus to zoom, arrows to select sites, Enter to confirm. S shows supply routes.')
+}
+
+function toggleSupply(ui){
+  ui.supply=!ui.supply
+  choice.set(ui.world,ui.supply)
+  draw(ui)
 }
 
 export function drawEarth(canvas,world,selectedId,onSelect){
   let ui=cache.get(canvas)
   if(!ui){
-    ui={canvas,level:local[selectedId]?0:1}
+    const suggest=world.nodes.filter(owned).length>=3||world.nodes.some(n=>owned(n)&&n.sim.pledge)
+    ui={canvas,level:local[selectedId]?0:1,supply:choice.get(world)??suggest}
     cache.set(canvas,ui)
     canvas.classList.add('earth-atlas')
     canvas.tabIndex=0
@@ -280,18 +497,21 @@ export function drawEarth(canvas,world,selectedId,onSelect){
     }
     canvas.onclick=e=>target(e)?.click()
     const change=delta=>{
+      ui.supply=false
+      choice.set(ui.world,false)
       ui.level=Math.min(2,Math.max(0,ui.level+delta))
       draw(ui)
     }
     canvas.onwheel=e=>{
       if(e.ctrlKey||!e.deltaY)return
       const dir=Math.sign(e.deltaY)
-      if((ui.level===0&&dir<0)||(ui.level===2&&dir>0))return
+      if(!ui.supply&&((ui.level===0&&dir<0)||(ui.level===2&&dir>0)))return
       e.preventDefault()
       if(e.timeStamp-(ui.lastZoom??-500)>340){change(dir);ui.lastZoom=e.timeStamp}
     }
     canvas.onkeydown=e=>{
-      if(e.key==='+'||e.key==='=')change(-1)
+      if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)toggleSupply(ui)
+      else if(e.key==='+'||e.key==='=')change(-1)
       else if(e.key==='-')change(1)
       else if(e.key==='Enter')ui.onSelect(ui.selected)
       else if(['ArrowLeft','ArrowRight'].includes(e.key)){

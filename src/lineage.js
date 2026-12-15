@@ -1,3 +1,4 @@
+import {foundFamily,matingOrder,familyHTML} from './descent.js'
 // Ecological play models. Costs and gains are tuned game abstractions.
 // No trait draws randomness on a simulation tick. Mating outcomes persist.
 export const species = [
@@ -119,6 +120,7 @@ export function inherit(parentLineage,habitat,choice,seed=42) {
     generation:child.generation,habitat:destination,choice:mate.id,climate:child.genes.climate,
     marker:child.genes.marker,divergence:child.divergence,recognition:child.recognition
   }]
+  foundFamily(parent,child,seed)
   return child
 }
 
@@ -175,6 +177,7 @@ function advance(s) {
 
 export function lineageOrder(s,action) {
   const l=s.lineage
+  if(action?.startsWith('mate-'))return matingOrder(s,action)
   if(l&&action==='era')return advance(s)
   if(l&&(action==='canopy'||action==='dune')){
     l.breeding=action
@@ -328,7 +331,7 @@ export function lineageHTML(s) {
     '<p>'+harvestReport(s,l)+'</p><div class="lineage-policies">'+buttons+'</div>'+
     '<h2>Inherited climate preference</h2>'+climateBar(l.genes.climate)+
     '<p>Here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
-    eraHTML({...s,lineage:l})+
+    familyHTML(s)+eraHTML({...s,lineage:l})+
     '<details><summary>Ancestry · '+flights+' founding flight'+(flights===1?'':'s')+'</summary>'+
     '<p>Each flight skips a reproductive generation. Choose a mate’s population before departure. Offspring inherit an average climate preference with some variation. The marker can drift by chance without affecting survival.</p>'+
     '<ol><li>Oak Hollow · founding queen<span>Marker '+l.origin.toFixed(2)+'</span></li>'+generations.join('')+'</ol>'+

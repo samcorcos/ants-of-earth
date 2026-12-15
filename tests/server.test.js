@@ -98,7 +98,7 @@ test('two clients race to found, make a pact and reinforce a neighbor without do
   await a.order({type:'accept',to:pb.id},409)
   await b.order({type:'accept',to:pa.id})
   elapse(15)
-  assert.equal((await a.state()).me.stock,18)
+  assert.equal((await a.state()).me.stock,17)
   await winner.order({type:'raid',from:6,to:7},409)
   await winner.order({type:'claim',from:7,to:8},409)
   const cmd={type:'supply',from:6,to:7}
@@ -213,6 +213,7 @@ test('cross-region trade needs permission and both endpoints at delivery',async 
   await restart()
   elapse(82)
   const beforeA=await a.state(), beforeB=await b.state()
+  assert.equal(beforeA.me.stock,9+5*3) // five ordinary harvests before the crossing
   elapse(1)
   const afterA=await a.state(), afterB=await b.state()
   assert.equal(afterA.me.stock,beforeA.me.stock+4)
@@ -785,4 +786,24 @@ test('the standing order respects reserves, existing expeditions and inbound thr
     if(reason==='stores') assert.equal(a.stock,16)
     if(reason==='outgoing') assert.equal(w.nodes[5].guard,10)
   }
+})
+
+
+test('twelve active pacts cannot manufacture stock for landless colonies',()=>{
+  const w=createRegion()
+  const group=Array.from({length:14},()=>{
+    const p=register(w)
+    for(const action of opening) apply(w,p,{type:'yard',action})
+    return p
+  })
+  const [control,hub,...partners]=group
+  for(const partner of partners) {
+    apply(w,hub,{type:'offer',to:partner.id})
+    apply(w,partner,{type:'accept',to:hub.id})
+  }
+  advance(w,75)
+  assert.equal(w.deals.length,12)
+  assert.equal(control.stock,25)
+  assert.equal(hub.stock,control.stock)
+  assert.ok(partners.every(p=>p.stock===control.stock))
 })

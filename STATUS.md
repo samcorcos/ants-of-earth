@@ -10,6 +10,8 @@
 
 - **15:12–15:20 UTC.** Invited settlers won a race at a cost to the donor. Worker turnover revived nursing demand in a ten-hour accelerated trial. Fixed the empty-pantry creek victory. Added shared orchard races and exchanges. A clean build passed 235 tests, both extracted launchers and Chromium orchard and campaign sessions. About 21 active minutes so far. Next address a disappearing raid warning, passive alliance income and the lack of decisions after all seven sites settle.
 
+- **15:20–15:28 UTC.** Roughly 29 active minutes. Built inherited worker sizes, routed exports with a link to the worker, a Supply map, recurring weather and persistent defense alerts. Removed income from idle pacts. Staged build passed 255 checks plus three alert checks and both extracted launchers. Normal-speed Chromium drought run still underway. [Tradeoffs](PLAYTESTS.md#following-an-export-to-its-worker) are automated evidence. Next test the causes of line failures, intelligence of rival scouts and simultaneous decisions in the first half hour.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

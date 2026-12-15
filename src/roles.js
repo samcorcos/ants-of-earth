@@ -1,3 +1,4 @@
+import { frameHTML, frameLabel } from './descent.js'
 import { explain } from './reasons.js'
 
 const duties = [
@@ -90,6 +91,7 @@ export function inspectorHTML(s, a, button, row) {
       <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
     </div>
     ${story ? '<div class="worker-history">'+story+'</div>' : ''}
+    ${frameHTML(a)}
     <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
       ${button('take:'+a.id,'Take control','ant','primary')}
@@ -111,7 +113,7 @@ export function colonyHTML(s, button, row) {
   const list = colony.map(a=>{
     const name = 'Worker '+String(a.number ?? a.id+1).padStart(2,'0')
     const role = a.auto ? duty(a) : 'Manual'
-    const label = '<b>'+name+'</b> · '+role+
+    const label = '<b>'+name+'</b> · '+role+frameLabel(a)+
       '<span class="detail">'+activity(a)+(a.load?' · '+a.load:'')+'</span>'+
       '<span class="career-high">'+history(a).short+'</span>'
     return row(label, button('watch:'+a.id,'Follow')+button('inspect:'+a.id,'Inspect','inspect'))
