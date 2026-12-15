@@ -22,6 +22,8 @@
 
 - **16:13–16:29 UTC.** About 90 minutes of active work. [Worker relays, first contact, refuge, an actual family split and recovery](PLAYTESTS.md#the-new-family-on-the-other-side) and a fourth mapped start at Lake Natoma. The clean package passed 406 tests and browser checks covering both launchers, offline play, live and disconnected defense, first contact, cache transfer, all four starts, migration and adoption. Eight scripted campaign paths passed after fixing a stale kitchen action. Next simplify the Atlas, distinguish a season from local nest age, test real diplomatic commitments and improve the surviving rivals.
 
+- **16:29–16:37 UTC.** About 98 active minutes. [More legible opening, worker continuity, species decisions and treaty costs](PLAYTESTS.md#from-a-familiar-ant-to-an-alliance). 428 tests passed. Updated the ZIP checker for the new corridor module and verified both launchers, web restore, two Atlas sizes, worker lock, wood patrol, corridor, adoption and harvester controls. Real-time four-season client underway. Next check how an established solo colony can sponsor the first frontier charter without sending its private history.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

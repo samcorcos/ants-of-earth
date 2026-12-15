@@ -15,7 +15,7 @@ function logKind(e){
 }
 
 export function coveredNotice(e){
-  return e&&(!!logKind(e)||/^(Migration to |Red at |Red raiding |Rivals from .* raiding )/.test(e.text))
+  return e&&(!!logKind(e)||e.text.includes(' turned away a carrier from ')||/^(Migration to |Red at |Red raiding |Rivals from .* raiding )/.test(e.text))
 }
 
 function raid(n,t){
@@ -139,7 +139,7 @@ function item(a,detail){
     <div><b>${esc(a.title)}</b>${a.seconds!=null?'<time>'+a.seconds+'s</time>':''}</div>
     ${a.status?'<span>'+esc(a.status)+'</span>':''}
     ${detail?'<p>'+esc(a.detail)+'</p>':''}
-    ${detail||a.kind==='raid'||a.kind==='flood'?'<div>'+a.actions+'</div>':''}
+    ${detail||a.kind==='raid'||a.kind==='scent'||a.kind==='flood'&&a.priority<3?'<div>'+a.actions+'</div>':''}
   </section>`
 }
 export function distressHTML(w,notice){

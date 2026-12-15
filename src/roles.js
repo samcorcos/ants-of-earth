@@ -125,6 +125,7 @@ export function colonyHTML(s, button, row) {
       <span>${colony.filter(canFeed).length} can nurse</span>
     </div>
     ${tip(s)}
+    ${s.lineage?.species==='guard'?button('lineages','Wood ant patrol · '+(s.wood?s.wood.relief?'Answering calls':'Holding trail':'Roaming'),'workers'):''}
     ${list}
   </section>`
 }

@@ -27,6 +27,7 @@ export function turnedAway(w,t){
   }
   r.missed++
   r.last=w.time
+  r.cargo=t.cargo||'sugar'
   r.target=t.to
   if(t.cargo==='protein')r.protein++
   else r.sugar+=2
@@ -42,7 +43,6 @@ export function introduction(w,r){
   if(familiar(a,b)||scentGap(a,b)<=tolerance)return 'The crossing is already open'
   if(b.sim.welcome||b.sim.refuge)return 'Release the current reservation first'
   b.sim.welcome={from:a.id,seed:r.left,host:r.right}
-  r.read=true
   return 'One place held for a sister at '+b.name
 }
 
@@ -64,11 +64,11 @@ export function introductions(w,send,log){
 }
 export function scentWarning(w){
   for(const r of w.encounters||[]){
-    if(r.read||w.time-r.last>100)continue
+    if(w.time-r.last>100)continue
     const a=find(w,r.from),b=find(w,r.to)
-    if(!status(a,b,r)||familiar(a,b)||scentGap(a,b)<=tolerance)continue
+    if(!status(a,b,r)||familiar(a,b)||scentGap(a,b)<=tolerance||b.sim.welcome?.seed===r.left||a.sim.introducing?.[b.id]===r.right)continue
     return {kind:'scent',id:b.id,priority:2,title:'A sister turned away · '+b.name,
-      status:a.name+' → '+b.name+' · scent gap '+scentGap(a,b),
+      status:r.cargo==='protein'?'1 protein refused · 2 delivered':'2 sugar refused · 4 delivered',
       detail:'One carrier was refused entry. Compare their queens and decide whether to introduce a worker.',
       actions:button('encounter:'+w.encounters.indexOf(r),'Compare branches')}
   }
@@ -92,21 +92,23 @@ export function crossingHTML(w,r){
   const occupied=b.sim.refuge||b.sim.welcome&&!waiting
   const busy=w.trips.some(t=>t.kind==='move'&&t.from===a.id&&t.to===b.id)
   const adapt=(l,habitat)=>pct(l.generation?cost(l.genes.climate,habitat):0)
-  const current='<h2>'+a.name+' → '+b.name+'</h2><p>First refusal at '+clock(r.first)+
-    ' · scent gap '+r.gap+'. Lost '+r.sugar+' sugar and '+r.protein+' protein in '+r.missed+
-    ' shipments. '+find(w,r.target).name+' was the last destination.</p>'+
-    '<p>At '+b.name+', the resident queen’s family has '+adapt(right,b.id)+
-    ' upkeep. The family from '+a.name+' would have '+adapt(left,b.id)+'.</p>'+
-    '<p>Today’s scents · '+left.recognition+' and '+right.recognition+'. A gap above '+tolerance+
-    ' can interrupt a convoy. Nest odor helps workers recognize nestmates. It cannot tell us if the queens belong to different species.</p>'
-  if(open)return current+'<p>'+ (familiar(a,b)?'A sister has introduced the two nests.':'The scents have converged.')+' Future carriers can pass this crossing.</p>'
-  return current+(busy?'<p>A sister is already traveling.</p>':
-    '<p>One worker can settle at '+b.name+' and introduce her colony. She costs '+a.name+
-    ' one sugar and leaves permanently. Her 40s trip starts when a worker and a nursery space are both available.</p>'+
-    (reason?'<p>'+reason+'. '+(freeSpaces(b.sim)<1?'Hold a place and dig a chamber for faster admission.':'')+'</p>':'')+
-    (occupied?'<p>Another branch already has reserved space here.</p>':button('welcomeWorker:'+w.encounters.indexOf(r),waiting?'Release the reserved place':'Hold one place for an introduction')))+
-    button('visit:'+b.id,'Visit '+b.name)+
-    '<p>Or keep the branches apart. Let one govern itself and its supply routes will close. It will keep choosing local queens.</p>'+
+  const current='<h2>'+a.name+' → '+b.name+'</h2>'+
+    '<p>Lost '+r.sugar+' sugar and '+r.protein+' protein in '+r.missed+
+    (r.missed===1?' shipment.':' shipments.')+' Last destination · '+find(w,r.target).name+'.</p>'
+  const history='<details><summary>Compare families · '+left.recognition+' and '+right.recognition+'</summary>'+
+    '<p>At '+b.name+', residents have '+adapt(right,b.id)+' upkeep. The family from '+a.name+
+    ' would have '+adapt(left,b.id)+'.</p><p>First refusal at '+clock(r.first)+
+    ' · scent gap '+r.gap+'. A gap above '+tolerance+
+    ' can interrupt a convoy. Nest odor helps workers recognize nestmates. It cannot tell us whether the queens belong to different species.</p></details>'
+  if(open)return current+'<p>'+(familiar(a,b)?'A sister introduced the two nests.':'The scents have converged.')+' Future carriers can pass this crossing.</p>'+history
+  const delay=freeSpaces(b.sim)<1?'The nursery is full. Dig a chamber or wait for a vacancy.':reason
+  const choice=busy?'<p>A sister is already traveling.</p>':
+    '<p>'+(waiting?'A place is reserved. ':'')+'One sister can move permanently from '+a.name+
+    ' to introduce her scent. Cost · 1 sugar and 40 seconds of travel.</p>'+
+    (delay?'<p>'+delay+'</p>':'')+
+    (occupied?'<p>Another branch already has reserved space here.</p>':button('welcomeWorker:'+w.encounters.indexOf(r),waiting?'Release the reserved place':'Hold one place for an introduction'))
+  return current+choice+button('visit:'+b.id,'Visit '+b.name)+history+
+    '<details><summary>Let a branch govern itself</summary><p>Its supply routes close. It keeps choosing local queens.</p>'+
     (a.id!==w.active?button('branch:'+a.id,'Release '+a.name+'…'):'')+
-    (b.id!==w.active?button('branch:'+b.id,'Release '+b.name+'…'):'')
+    (b.id!==w.active?button('branch:'+b.id,'Release '+b.name+'…'):'')+'</details>'
 }

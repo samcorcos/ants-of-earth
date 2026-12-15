@@ -1,3 +1,4 @@
+import { capacity } from './corridor.js'
 // One public Fair Oaks patch. Movement uses absolute server times so visiting,
 // leaving and restoring a save mid-trip cannot change an arrival or harvest.
 const gates=[{x:80,y:205},{x:820,y:205}]
@@ -153,7 +154,7 @@ function delegate(w,a) {
   if(defend(w,n,a)||a.away) return
   const source=sourceOf(a.route)
   const spare=a.duty && p.policy==='harvest' && a.paths?.[1]
-  if(p.stock>=80) a.report='Pantry full. Waiting at the nest.'
+  if(p.stock>=capacity(p)) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
   else if(w.field.ready[source]>w.tick) {
@@ -190,7 +191,7 @@ function arrive(w,f,a,log) {
     }
     if(a.load) {
       const food=crops[a.load-1]
-      const amount=Math.min(food.value,80-p.stock)
+      const amount=Math.min(food.value,capacity(p)-p.stock)
       p.stock+=amount
       a.trips++
       a.earned+=amount
@@ -244,7 +245,7 @@ export function fieldHarvest(w) {
     if(p.ai && !a?.away) {
       // Compete only once the adjacent human has started working this patch.
       const rival=f.workers[1-i]
-      if(!rival || w.players[rival.owner-1].ai || n.guard<=5 || n.siegeUntil>w.tick || p.stock===80) continue
+      if(!rival || w.players[rival.owner-1].ai || n.guard<=5 || n.siegeUntil>w.tick || p.stock===capacity(p)) continue
       if(a?.route.length) {a.auto=true;a.duty=true}
       else if(f.ready[0]<=w.tick && w.tick%120<40) {
         fieldOrder(w,n,{action:'move',...crops[0]},ok=>{if(!ok)throw Error('Invalid AI forage order')})

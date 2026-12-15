@@ -254,3 +254,11 @@ In the [migration and recognition trials](research/refuge.md) a three-worker eva
 A player returning from the frontier in two automated profiles got their solo colony back at the same instant. A standing guard order rescued an outbound worker through a cold server restart and let her resume her fig trail. See tests/frontier-alert.py. This is local testing, and an actual human has yet to describe how useful the alert feels.
 
 The complete campaign runner had been trying to mask kitchen scent after a sweep had already cleared the food. It now waits for the next opportunity, matching the disabled button in the game. All eight endings passed from the same species-specific campaign scripts on seed 42. Another opening regression silently canceled excavation for workers carrying protein outdoors. All 32 replayed openings reached two chambers after the fix, up from 27. One of four repeated full heat trials still fell below the food floor.
+
+## From a familiar ant to an alliance
+
+The [Atlas review](research/review-midgame.md) found an immediate four-sugar defense competing with the first meal and different clocks on one screen. The revised opening and established start passed in 1280×800 and 390×844 Chromium layouts. Zooming from a specific worker out to Earth and back now preserves the same sister. The first frame matched the last in the map test.
+
+On [harvester seed 73](research/harvester.md), pacing departures reduced deliveries yet doubled the lowest remaining sugar. On 42, pacing lowered the minimum until the player focused a particular patch. In [Rose Garden](research/wood.md), keeping a patrol loyal to the peach gave 11 escorted loads but lost three aphids. Answering calls for help gave eight escorts and kept the aphids. [Red's new reserve](research/red-reserve.md) helped a real rival survive one of the storms that had consistently erased its nest.
+
+Four independent scripted frontier profiles tried the same aid corridor. Forwarding saved Honeydew stand and lost Rose gate. Keeping the guards preserved Rose gate but lost the other site, refunded five stock, broke the pact and left a public record. Local browser replay used a database fork, a restart and an injected clock. The experiment establishes consequences in one region. It cannot establish social behavior or public service capacity.

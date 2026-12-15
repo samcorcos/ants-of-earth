@@ -376,7 +376,9 @@ function drawNetwork(c,ui,action){
   const plan=plans.find(p=>p.from===current.id)??plans.find(concerned)
   if(owned(current)){
     const s=current.sim
-    primary+=' · '+s.sugar+' sugar · '+s.protein+' protein'
+    const stock=s.sugar+' sugar · '+s.protein+' protein'
+    primary+=' · '+stock
+    if(note===stock)note=info.tag
   }
   if(trip){
     const load=trip.kind==='supply'?trip.cargo||'sugar':travelNames[trip.kind]
@@ -411,6 +413,13 @@ function drawNetwork(c,ui,action){
 const frame={x:325,y:198,h:396}
 const magnify=[.162, .33, .72, 1.54, 3]
 const workerName=a=>'Worker '+(a.number??a.id+1)
+// A return visit should find the same individual, even when the colony has
+// sent a different carrier out. Worker IDs can repeat after recolonization.
+const tracked=new WeakMap()
+function remembered(site){
+  const a=tracked.get(site?.sim)
+  return a&&site.sim.ants.includes(a)&&!a.rival?a:null
+}
 const validWorkers=s=>s.ants.filter(a=>!a.rival)
 function groundLayer(s){
   const b=document.createElement('canvas')
@@ -430,6 +439,8 @@ function focusWorker(ui,a){
   const g=ui.ground
   const spot=workerSpot(g.site.sim,a)
   g.focus=a.id
+  g.freePan=false
+  tracked.set(g.site.sim,a)
   if(g.preview)return draw(ui)
   g.x=spot.x;g.y=spot.y
   g.step=Math.max(2,g.step)
@@ -443,20 +454,22 @@ function follow(ui){
 function siteTarget(ui){
   return ui.world.nodes.find(n=>n.id===ui.selected)
 }
-function openGround(ui){
+function openGround(ui,closeUp=false){
+  const from=viewAnchor(ui)
   if(ui.ground){
     ui.ground=null
-    fly(ui,false,anchor(ui))
+    fly(ui,from)
     return
   }
   const n=siteTarget(ui)
   if(!owned(n))return
   const s=n.sim,workers=validWorkers(s)
-  const a=workers.find(a=>a.load&&!a.inside&&a.source===s.pledge?.source)??
+  const a=remembered(n)??workers.find(a=>a.load&&!a.inside&&a.source===s.pledge?.source)??
     workers.find(a=>a.load&&!a.inside)??workers.find(a=>a.id===s.player)??workers[0]
-  const point=anchor(ui)
-  ui.ground={site:n,layer:groundLayer(s),focus:a?.id,x:1600,y:1100,step:0}
-  fly(ui,true,point)
+  if(a)tracked.set(s,a)
+  const point=workerSpot(s,a)
+  ui.ground={site:n,layer:groundLayer(s),focus:a?.id,x:point.x,y:point.y,step:closeUp?2:0}
+  fly(ui,from)
 }
 function groundZoom(ui,dir,at){
   const g=ui.ground
@@ -464,7 +477,10 @@ function groundZoom(ui,dir,at){
   const step=Math.max(0,Math.min(magnify.length-1,g.step-dir))
   if(step===g.step)return
   const center=at||frame
-  if(!at&&dir<0&&!g.step&&!g.preview){
+  // A wide view clamps the camera near board edges. Recompute the exact
+  // center at every step until the player deliberately pans away.
+  if(at)g.freePan=true
+  if(!g.freePan&&!g.preview){
     const s=g.site.sim
     const f=workerSpot(s,s.ants.find(a=>a.id===g.focus))
     g.x=f.x;g.y=f.y
@@ -653,16 +669,39 @@ function groundView(ui,c,action,pose){
   ui.canvas.setAttribute('aria-label',g.site.name+' ground. '+status+'. Select a worker or use left and right. Enter follows. Drag to pan. Plus and minus zoom. G returns to the atlas. '+hint)
 }
 
-function anchor(ui){
-  if(ui.supply)return stations[ui.selected]||[325,210]
-  if(ui.level===2)return [237,125]
-  if(ui.level===1)return regional[ui.selected]||regional.creek
-  return ui.selected==='home'?homeAnchor(ui.world):local[ui.selected]||[325,210]
+// Carry a single sightline through each transition. Never scale the
+// button labels with the landscape. Ground coordinates are registered only
+// at sites with source geography. Other yards converge on their site pin.
+function viewAnchor(ui){
+  const n=siteTarget(ui)
+  const g=ui.ground,a=remembered(n)
+  const spot=n?.sim&&workerSpot(n.sim,a)
+  const map=n?.sim?.mode==='natoma'?lakeFrame:n?.id==='creek'?fairOaks:null
+  if(g){
+    const {tx,ty,k}=g.pose
+    return {level:-1,x:tx+spot.x*k,y:ty+spot.y*k,image:g.layer,left:tx,top:ty,w:3200*k,h:2200*k,k}
+  }
+  const {level,selected,supply}=ui
+  let point
+  if(supply)point=stations[selected]||[325,210]
+  else if(level===2)point=globePoint(selected)
+  else if(level===1)point=regional[selected]||regional.creek
+  else if(map&&spot)point=[map.x+spot.x*map.scale,map.y+spot.y*map.scale]
+  else point=selected==='home'?homeAnchor(ui.world):local[selected]||[325,210]
+  return {level:supply?3:level,x:point[0],y:point[1],image:supply?atlasGround():backdrop(level),
+    left:0,top:0,w:650,h:460,k:!supply&&level===0?map?.scale:null}
 }
 
-// Scale the outgoing and incoming views about the selected patch. The
-// simulation never advances here. All controls still work during the move.
-function fly(ui,inward,at,duration=410){
+// Invert the state crop, then apply the same orthographic projection
+// as the offline globe. Regional pins are approximate site locations.
+function globePoint(id){
+  const [x,y]=regional[id]||regional.creek
+  const lat=(38.64-(y-181)/36.8)*Math.PI/180
+  const lon=(-121.27+(x-264)/29+90)*Math.PI/180
+  return [310+178*Math.cos(lat)*Math.sin(lon),236-178*Math.sin(lat)]
+}
+
+function fly(ui,from){
   cancelAnimationFrame(ui.flight)
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return draw(ui)
   const snap=()=>{
@@ -673,40 +712,37 @@ function fly(ui,inward,at,duration=410){
   }
   const first=snap()
   draw(ui)
+  const to=viewAnchor(ui)
+  if(from.level===to.level)return
   const last=snap(),c=ui.canvas.getContext('2d')
   const start=performance.now()
-  // Willow Creek shares the river's state-plane coordinates. Match a
-  // ground point to its geographic counterpart through the whole descent.
-  const mapping=ui.ground?.site.sim.mode==='natoma'?lakeFrame:ui.ground?.site.id==='creek'?fairOaks:null
-  const match=inward&&mapping&&ui.level===0&&!ui.supply
-  const [x,y]=at
-  const frameAt=now=>{
+  const factor=from.k&&to.k?to.k/from.k:from.level>to.level?4:.25
+  const duration=420+Math.min(200,Math.abs(Math.log(factor))*40)
+  function frameAt(now){
     if(!ui.canvas.isConnected)return
     const ratio=Math.max(0,Math.min(1,(now-start)/duration))
     const t=ratio*ratio*(3-2*ratio)
-    const amount=duration<300?1.8:3.3
+    const x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t
     c.save()
     c.setTransform(2,0,0,2,0,0)
     c.fillStyle=ink;c.fillRect(0,0,650,460)
-    function layer(canvas,scale,opacity){
+    function terrain(view,scale,opacity){
       c.globalAlpha=opacity
-      c.drawImage(canvas,x*(1-scale),y*(1-scale),650*scale,460*scale)
+      c.drawImage(view.image,x+scale*(view.left-view.x),y+scale*(view.top-view.y),view.w*scale,view.h*scale)
     }
-    if(match){
-      const {tx,ty,k}=ui.ground.pose
-      const scale=k/mapping.scale
-      const dx=tx-scale*mapping.x,dy=ty-scale*mapping.y
-      const r=scale**t, f=scale===1?t:(r-1)/(scale-1)
-      c.drawImage(first,f*dx,f*dy,650*r,460*r)
-      c.globalAlpha=t
-      c.drawImage(last,f*dx-r*dx/scale,f*dy-r*dy/scale,650*r/scale,460*r/scale)
-    }else if(inward){
-      layer(first,amount**t,1)
-      layer(last,amount**(t-1),t)
+    if(factor>=1){
+      terrain(from,factor**t,1)
+      terrain(to,factor**(t-1),t)
     }else{
-      layer(last,amount**(1-t),1)
-      layer(first,amount**-t,1-t)
+      terrain(to,factor**(t-1),1)
+      terrain(from,factor**t,1-t)
     }
+    c.globalAlpha=1
+    dot(c,x,y,14,null,ink,4)
+    dot(c,x,y,14,null,gold,2)
+    dot(c,x,y,3,gold,ink,1)
+    c.globalAlpha=Math.max(0,1-3*Math.min(t,1-t))
+    c.drawImage(t<.5?first:last,0,0,650,460)
     c.restore()
     if(ratio<1)ui.flight=requestAnimationFrame(frameAt)
   }
@@ -794,9 +830,10 @@ function draw(ui,pose){
       action(547,47,175,36,zoom(1),'View regional sites')
     }
   }else{
-    dot(c,237,125,17,'#ffd56438',gold,1.2)
-    dot(c,237,125,6,gold,ink,2)
-    line(c,'M231 120L202 91H169',1.5,gold)
+    const [gx,gy]=globePoint(selected)
+    dot(c,gx,gy,17,'#ffd56438',gold,1.2)
+    dot(c,gx,gy,6,gold,ink,2)
+    line(c,'M'+(gx-6)+' '+(gy-5)+'L202 91H169',1.5,gold)
     plate(c,34,74,150,34,ink,gold)
     text(c,109,92,'California',gold,16)
     action(109,91,160,44,zoom(1),'Zoom to California')
@@ -806,7 +843,15 @@ function draw(ui,pose){
   if(!ui.supply&&!ui.ground)plate(c,15,14,level===0?192:165,28,ink+'d8')
   if(!ui.supply&&!ui.ground)text(c,level===0?111:97,29,['River · inferred cover','Regional routes','The Americas'][level],cream,16,'normal','Georgia')
   const ground=!!ui.ground, showing=ui.supply&&!ground
-  const allowed=owned(siteTarget(ui))
+  const destination=siteTarget(ui),allowed=owned(destination)
+  const a=allowed&&remembered(destination)
+  const returning=a&&!ground&&!ui.supply
+  if(returning){
+    const label=destination.name+' · '+workerName(a)
+    plate(c,213,11,234,36,ink+'f0',gold)
+    text(c,330,30,label+'  ›',gold,15)
+    action(330,29,234,36,()=>openGround(ui,true),'Locate '+label)
+  }
   plate(c,15,406,121,42,ground?gold:ink+'ea',allowed?gold:ink)
   text(c,75,428,ground?'Back · G':'Ground · G',ground?ink:allowed?gold:'#a6a790',15)
   if(allowed)action(75,427,121,42,()=>openGround(ui),ground?'Back to atlas':'Inspect '+siteTarget(ui).name+' and follow a worker')
@@ -820,17 +865,16 @@ function draw(ui,pose){
   plate(c,513,406,119,42,showing?gold:ink+'ea',gold)
   text(c,573,428,'Supply · S',showing?ink:gold,15)
   action(573,427,119,42,()=>toggleSupply(ui),'View all seven sites and supply routes')
-  if(!ui.supply&&!ui.ground)canvas.setAttribute('aria-label',names[level]+' atlas. Use plus or minus to zoom, arrows to select sites, Enter to confirm. G inspects ground. S shows supply routes.')
+  if(!ui.supply&&!ui.ground)canvas.setAttribute('aria-label',names[level]+' atlas. '+(returning?'Tracking '+destination.name+' · '+workerName(a)+'. ':'')+'Use plus or minus to zoom, arrows to select sites, Enter to confirm. G inspects ground. S shows supply routes.')
 }
 
 function switchScale(ui,level){
-  const inward=!ui.ground&&level<ui.level
-  const point=anchor(ui)
+  const from=viewAnchor(ui)
   ui.ground=null
   ui.supply=false
   ui.level=level
   choice.set(ui.world,false)
-  fly(ui,inward,inward?point:anchor(ui))
+  fly(ui,from)
 }
 
 function toggleSupply(ui){
@@ -874,6 +918,7 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
         const dx=x-ui.drag.start.x,dy=y-ui.drag.start.y
         if(Math.hypot(dx,dy)<3&&!ui.moved)return
         ui.moved=true
+        ui.ground.freePan=true
         ui.ground.x=ui.drag.x-dx/magnify[ui.ground.step]
         ui.ground.y=ui.drag.y-dy/magnify[ui.ground.step]
         draw(ui)

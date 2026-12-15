@@ -77,9 +77,10 @@ export function trafficHTML(s){
     'Choose Trail to separate busy routes or change Worker duties.'
   const route=source?.seen?' · Patch '+(source.id+1):''
   const delay=q.delay<.1?'under 0.1':'about '+q.delay.toFixed(1)
-  return '<div class="list"><span><strong>'+state+' · peak at '+q.cause+route+'</strong>'+
+  const detail='<div class="list"><span><strong>'+state+' · peak at '+q.cause+route+'</strong>'+
     '<span class="detail">'+peak+' · '+delay+' worker-seconds lost. Amber marks show who yields. '+response+'</span></span>'+
     (a?'<button data-act="watch:'+a.id+'">Follow '+String(a.number).padStart(2,'0')+'</button>':'')+'</div>'
+  return q.active?detail:'<details><summary>Traffic cleared'+route+'</summary>'+detail+'</details>'
 }
 
 export function drawTraffic(ctx,s,zoom){

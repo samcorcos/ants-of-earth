@@ -1,5 +1,6 @@
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
+import {corridorCard} from './frontier-corridor.js'
 import {sharedField,sharedKey} from './shared-field.js'
 import {orchardView} from './orchard.js'
 import {fieldKey,fieldView} from './frontier-field.js'
@@ -126,12 +127,12 @@ function scoutButton(n){
 function record(s,id){
   const events=s.evidence?.find(r=>r.id===id)?.events
   if(!events?.length)return ''
-  const verb={aid:'reinforced',trade:'traded with',raid:'raided',capture:'took a nest from',
+  const verb={diversion:'diverted aid meant for',aid:'reinforced',trade:'traded with',raid:'raided',capture:'took a nest from',
     'repelled raid':'tried to raid','repelled claim':'tried to take a nest from'}
   return events.map(e=>{
     const age=s.tick-e.tick
     const when=age<60?age+'s':Math.floor(age/60)+'m'
-    return '<div class="'+(e.recent?'f-caution':'f-brief')+'">'+when+' ago · '+verb[e.kind]+' '+esc(e.other)+
+    return '<div class="'+(e.recent||e.kind==='diversion'?'f-caution':'f-brief')+'">'+when+' ago · '+verb[e.kind]+' '+esc(e.other)+
       ' at '+esc(e.site)+' · '+esc(s.regions[e.region].name)+(e.recent?' · within 5m of pact expiry':'')+'</div>'
   }).join('')
 }
@@ -230,7 +231,8 @@ function pantry(s){
   const change=(f.net>0?'+':'')+f.net
   const forecast='Next harvest · '+change+' stock → '+f.nextStock
   const warning=f.shortage?' Reserves low. Large nests send spare guards to forage.':''
-  const cost='Income '+f.gross+' · feeding guards costs '+f.paid+' stock.'
+  const cost='Income '+f.gross+' · feeding guards costs '+f.paid+' stock.'+
+    (s.me.pledge?' '+s.me.pledge+' stock reserved for relief.':'')
   return '<p class="'+(f.shortage?'f-caution':'f-brief')+'"><strong>'+forecast+'</strong><br>'+cost+warning+'</p>'
 }
 
@@ -255,7 +257,7 @@ function diplomacy(s){
     const titles=charters(s).filter(c=>p.earned?.includes(c.species)).map(c=>esc(c.title))
     return `<div class="f-split"><b>${esc(p.name)}${titles.length?'<small>'+titles.join(' · ')+'</small>':''}</b>${label}</div>${record(s,p.id)}`
   }).join('')
-  return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, trade across borders, share movements and suspend attacks. Recent encounters show the last two attacks and two deliveries.</p>'+
+  return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, trade across borders, share movements and suspend attacks. Link two treaty neighbors to relay five guards. Recent encounters show the last two hostile acts and two deliveries.</p>'+
     (rows||'<p>Open this server in a separate browser profile and qualify another colony to negotiate.</p>'))
 }
 
@@ -446,6 +448,7 @@ function shared(s,from,to,region,global) {
   const departure=from && regionOf(from)!==region ?
     button('return','Return to '+esc(from.name)+' · '+guardsLabel(from)) : ''
 
+  const relief=corridorCard(s,from,to,{card,button,node,owner,esc,distance,ally,regionName})
   const own = holdings(s)
   const guards=s.me.policy==='guard'
   const party=s.routes.map(r=>`<li><b>${owner(s,r.owner)} · ${esc(r.type)}</b> to ${regionName(s,node(s,r.to))} · ${esc(node(s,r.to)?.name)} · ${Math.max(0,r.arrival-s.tick)}s</li>`).join('')
@@ -461,7 +464,8 @@ function shared(s,from,to,region,global) {
       ${card('COLONY HISTORY · LATEST FIRST','<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
     </div>
   </div><div>
-    ${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
+    ${s.me.corridor?relief:''}${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
+    ${s.me.corridor?'':relief}
     ${card('STANDING ORDERS',`
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards)}</div>
       <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
@@ -687,6 +691,7 @@ export function openFrontier(onClose) {
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
         else if(['scout','teach','recall','orchard','forage'].includes(request?.type))notice.textContent=''
+        else if(request?.type==='corridor')notice.textContent=s.me.chronicle[0]||''
         else if(request?.type==='outpost')notice.textContent=s.me.outpost?'Automatic outpost trips enabled.':'Automatic outpost trips stopped.'
         else if(request?.type==='charter')notice.textContent='Charter selected · '+activeCharter(s)?.title
         else if(request)notice.textContent='Order received · '+request.type
@@ -786,6 +791,13 @@ export function openFrontier(onClose) {
     if(['scout','teach','recall'].includes(type)){
       order.to=fieldId
       if(type==='scout')order.step=Number(arg)
+    }
+    if(type==='corridor'){
+      order.action=arg
+      if(arg==='offer'){
+        const [from,via,to]=extra.split('-').map(Number)
+        Object.assign(order,{from,via,to,donor:node(s,from).owner,recipient:node(s,to).owner})
+      }else order.id=Number(extra)
     }
     if(type==='yard')order.action=arg
     if(type==='policy')order.policy=arg

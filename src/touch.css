@@ -126,3 +126,15 @@
 @media(max-height:520px) and (min-width:621px){
   #pauseLabel{top:auto;bottom:74px;padding:6px 10px}
 }
+
+/* Keep the field objective reachable without hiding the nursery. */
+#goal.underground{top:84px;left:14px;padding:9px 12px;width:auto;max-width:238px}
+#goal.underground b{font-size:17px;margin:3px 0}
+#goal.underground small{font-size:10px}
+@media(max-width:900px),(max-height:600px){
+  #goal.underground{left:6px;top:68px;max-width:43vw;padding:6px 9px}
+  #goal.underground b{font:600 12px/1.15 system-ui}
+  #goal.underground span{font-size:11px}
+  #goal.underground small{display:none}
+}
+@media(max-height:430px){#goal.underground{top:55px}}

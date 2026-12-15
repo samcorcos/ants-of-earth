@@ -1,3 +1,4 @@
+import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
 import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
@@ -204,7 +205,7 @@ function lastLanding(w) {
 }
 const allied=(w,a,b)=>w.deals.some(d=>d.accepted && pair(d,a,b))
 const pair=(d,a,b)=>(d.from===a&&d.to===b)||(d.to===a&&d.from===b)
-const credit=(p,amount)=>{p.stock=Math.min(80,p.stock+amount)}
+const credit=(p,amount)=>{p.stock=Math.min(capacity(p),p.stock+amount)}
 
 // Keep one accessible landing even if all existing sites are contested.
 function nursery(w) {
@@ -218,6 +219,7 @@ function nursery(w) {
     const crowded=[...count].sort((a,b)=>b[1]-a[1])[0][0]
     const spare=w.nodes.filter(n=>n.owner===crowded).sort((a,b)=>a.yield-b.yield || a.guard-b.guard)[0]
     log(w,w.players[crowded-1].name+' withdrew from '+spare.name+' as a new colony settled.',[crowded],spare.region)
+    closeCorridors(w,log,spare)
     breakWatch(w,spare)
     loseField(w,spare)
     loseOrchard(w,spare)
@@ -373,6 +375,7 @@ function sweep(w,p,n) {
 export function apply(w,p,c) {
   if (c.type==='yard') return train(p,c.action)
   requireRule(p.qualified,'Secure the sanctuary first.')
+  if(c.type==='corridor') return corridorOrder(w,p,c,requireRule,log)
   if (c.type==='outpost') {
     requireRule(typeof c.enabled==='boolean','Choose whether to maintain a satellite.')
     p.outpost=c.enabled
@@ -459,8 +462,7 @@ export function apply(w,p,c) {
   requireRule(p.stock>=cost,'This trip costs '+cost+' stores.')
   origin.guard-=cost
   p.stock-=cost
-  const overseas=crossing && Math.max(origin.region,target.region)>=4
-  const arrival=w.tick+(overseas?180:crossing?60:0)+4+Math.ceil(distance(origin,target)/4)
+  const arrival=w.tick+journey(origin,target)
   w.routes.push({from:c.from,to:c.to,owner:p.id,type:c.type,arrival,partner:target.owner})
   if(w.field && (c.type==='claim'||c.type==='raid')) fieldWarning(w,target)
 }
@@ -481,6 +483,7 @@ function besiege(w,n) {
 }
 
 function arrive(w,r) {
+  if(r.type==='relay') return arriveCorridor(w,r,{log,witness,fieldLimit,endPact})
   if(r.type==='orchard') return deliverCrop(w,r,log)
   const p=w.players[r.owner-1], n=w.nodes[r.to-1]
   const friendly=n.owner===p.id||allied(w,p.id,n.owner)
@@ -536,7 +539,7 @@ function arrive(w,r) {
     }
     witness(w,p,n,'raid',r)
     const victim=w.players[n.owner-1]
-    const amount=Math.min(5,victim.stock,80-p.stock)
+    const amount=Math.min(5,victim.stock,capacity(p)-p.stock)
     victim.stock-=amount
     credit(p,amount)
     return dispatch('Carried off '+amount+' stores from '+victim.name+'.')
@@ -549,6 +552,7 @@ function arrive(w,r) {
     return dispatch('The defenders held. '+n.guard+(n.guard===1?' guard remains.':' guards remain.'))
   }
   if(n.detour?.taught) dispatch('The defenders lost their detour.')
+  closeCorridors(w,log,n)
   breakWatch(w,n)
   loseField(w,n)
   loseOrchard(w,n)
@@ -572,7 +576,7 @@ function siteIncome(n,p,bloom) {
 }
 function settlement(p,gross,demand) {
   const paid=Math.min(demand,gross+Math.max(0,p.stock-12))
-  const nextStock=Math.min(80,p.stock+gross-paid)
+  const nextStock=Math.min(capacity(p),p.stock+gross-paid)
   return {gross,demand,paid,net:nextStock-p.stock,nextStock,shortage:demand>0 && p.stock+gross-demand<12}
 }
 function income(w) {
@@ -714,6 +718,10 @@ export function advance(w,seconds,aiCount) {
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
     w.tick=Math.min(end,cycle,w.field?nextField(w):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    if(w.corridors?.length) {
+      for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
+      closeCorridors(w,log)
+    }
     if(w.watches?.length) w.watches=w.watches.filter(a=>a.until>w.tick)
     for(const d of w.deals) if(d.accepted && d.expires<=w.tick) endPact(w,d)
     w.deals=w.deals.filter(d=>d.expires>w.tick)
@@ -756,6 +764,8 @@ export function snapshot(w,p,scope) {
   for(const a of w.watches??[]) if(a.owner!==p.id && w.nodes[a.to-1].owner===p.id) exposed.add(a.to)
   const visible=new Set()
   const people=new Set([p.id,...deals.flatMap(d=>[d.from,d.to])])
+  const corridor=membership(w,p.id)
+  if(corridor) for(const id of [corridor.from,corridor.via,corridor.to]) visible.add(id)
   let wild=0
   const residents=w.regions.map(()=>new Set())
   const regions=w.regions.map(({log,honors,...r})=>({...r,season:season(r,tick),
@@ -784,15 +794,19 @@ export function snapshot(w,p,scope) {
     const from=w.nodes[route.from-1], to=w.nodes[route.to-1]
     if(route.owner===p.id) regions[from.region].departures++
     if(!route.outpost && to.owner===p.id && ['raid','claim'].includes(route.type)) regions[to.region].incoming++
-    if(route.owner!==p.id && to.owner!==p.id && !allies.has(route.owner) &&
+    if(!(corridor && corridor.id===route.chain) && route.owner!==p.id && to.owner!==p.id && !allies.has(route.owner) &&
        !allies.has(to.owner) && route.from!==watch?.to && route.to!==watch?.to) return false
-    if (!scoped || from.region===region || to.region===region || route.owner===p.id || to.owner===p.id || route.from===watch?.to || route.to===watch?.to) {
+    if (!scoped || (corridor && corridor.id===route.chain) || from.region===region || to.region===region || route.owner===p.id || to.owner===p.id || route.from===watch?.to || route.to===watch?.to) {
       visible.add(from.id)
       visible.add(to.id)
       people.add(route.owner)
       return true
     }
     return false
+  }).map(r=>{
+    if(!r.chain || corridor?.id===r.chain) return r
+    const {chain,...publicTrip}=r
+    return publicTrip
   })
   const nextHarvest=(Math.floor(tick/15)+1)*15
   let gross=Number(p.qualified),demand=0
@@ -837,6 +851,7 @@ export function snapshot(w,p,scope) {
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
   const {records,former,evidence:history,...me}=p
   if(watch) me.watch=watch
+  if(corridor) me.corridor=corridor
   me.food=settlement(p,gross,demand)
   me.outpost??=false
   me.outpostReport??=''

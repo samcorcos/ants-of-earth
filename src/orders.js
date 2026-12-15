@@ -5,6 +5,12 @@ import {satelliteHTML} from './satellite.js'
 
 export function ordersHTML(s,button){
   const sites=s.foods.filter(f=>f.seen&&f.amount)
+  // Keep the selected route and the last known sugar source within reach.
+  // Preserve the numbering on the map and the saved patch list.
+  const fruit=sites.filter(f=>f.kind==='sugar')
+  const last=fruit.length===1?fruit[0]:null
+  const priority=f=>f.id===s.focus?0:f===last?1:2
+  sites.sort((a,b)=>priority(a)-priority(b))
   const workers=s.ants.filter(a=>!a.rival)
   const fuel=pantryTime(s,workers.length)
   function site(f){
@@ -13,16 +19,16 @@ export function ordersHTML(s,button){
     const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
     return '<div class="site list" data-site="'+f.id+'">'+number+
       '<span><b>'+f.name+(f.heavy?' · Pair':'')+'</b> · '+f.amount+
-      '<span class="detail">'+plan.seconds+'s trip'+alert+'</span></span>'+
+      '<span class="detail">'+plan.seconds+'s trip'+alert+(f===last?' · Only known sugar':'')+'</span></span>'+
       button('go:'+f.id,'Go')+button('plan:'+f.id,f.planned?'Edit trail':'Trail')+
       button('focus:'+f.id,s.focus===f.id?'Selected':'Focus',null,s.focus===f.id?'active':'')+'</div>'
   }
   const available=sites.length?sites.map(site).join(''):'<p>Discover a patch of food to organize a trail. Follow a gold or coral scent outside the nest.</p>'
   return '<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
-    '<p>Gold marks fruit. Coral marks prey. Select a number to find its orders.</p>'+
+    '<span class="detail">Select a number · Gold for fruit · Coral for prey</span>'+
     '<div class="row">'+button('workers','Worker duties','workers')+button('retreat','Retreat','retreat')+'</div></div>'+
     '<div><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
-    '<p>Focus sends free carriers to a patch. Use Trail to plan a safer path or Go to harvest it yourself.</p>'+
+    '<span class="detail">Go yourself, draw a Trail or Focus free carriers here.</span>'+
     '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
     satelliteHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
 }

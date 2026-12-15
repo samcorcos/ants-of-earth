@@ -113,3 +113,30 @@ Both pledged networks kept all seven sites. In the first half hour of seed 17, M
 Ordinary aid prevented starvation deaths in both seeds. On seed 73, it spent more time with fewer than seven sugar than the pledged network did (1,917 vs 1,123 nest-seconds), yet Willow Creek ran completely dry for only 12 seconds instead of 190. Mojave received 11 emergency loads instead of nine pledged ones. The timing and distribution of deliveries matter even when the networks end with identical total worker counts.
 
 Combining both rules limited the time under seven sugar to 98 nest-seconds on seed 17. On seed 73, the same combination still cost four lives in Mojave. Both relief mechanisms drew from the same stressed donor. A useful decision before a drought would be whether to reserve emergency supplies at a second nest.
+
+## Paired ten-hour results
+
+| Seed and policy | Held | Workers | Issued | Age deaths | Starved | Thin s | Empty s | Aid | Red | Peak KiB | End KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 local | 4 | 30 | 255 | 245 | 31 | 3,172 | 2,355 | 0 | 8 | 450 | 323 |
+| 17 aid | 7 | 50 | 341 | 342 | 0 | 4,933 | 0 | 116 | 18 | 510 | 433 |
+| 17 pledge | 7 | 48 | 341 | 340 | 0 | 1,078 | 248 | 145 | 18 | 477 | 409 |
+| 17 both | 7 | 49 | 344 | 345 | 0 | 389 | 0 | 147 | 18 | 489 | 427 |
+| 73 local | 4 | 26 | 208 | 214 | 20 | 1,568 | 1,399 | 0 | 5 | 415 | 296 |
+| 73 aid | 7 | 47 | 338 | 342 | 0 | 6,100 | 581 | 129 | 18 | 468 | 393 |
+| 73 pledge | 7 | 46 | 341 | 343 | 4 | 2,055 | 752 | 154 | 18 | 500 | 409 |
+| 73 both | 7 | 51 | 345 | 340 | 4 | 1,567 | 576 | 164 | 18 | 467 | 434 |
+
+The two local networks converged on the same four surviving sites. Seed 17 lost Mojave at 782s, Sierra at 15,444s and Monterey at 19,471s. Seed 73 lost the same sites by 7,169s. Their low-supply time stops accumulating when a site falls, so a smaller total can reflect a worse outcome.
+
+Ordinary aid kept every nest alive with the fewest shipments and no starvation deaths on either seed. Combining both policies minimized exposure below seven sugar on both seeds. It used 66 more shipments across the pair and still lost four workers to hunger. For a player concerned primarily with keeping all sites, the cheap emergency rule was enough here. Future balance experiments could make early preparatory shipping more valuable when there is a credible risk of a late convoy being blocked.
+
+No assisted run suffered another starvation death after hour two. The repeated danger was almost completely predictable for Red. The player saw 108 severe local weather events across the six assisted runs. Each had a recorded local Red collapse in the affected basin. Neighbors had already settled 102 of those old entrances by the cutoff. That motivated the [Red reserve experiment](red-reserve.md).
+
+**Storage.** Half-hour observations from hour two through ten show stale inbound carrier records in the frozen build. Seed 17's pledged network accumulated 5 → 43 stale keys and 1,754 → 3,044 serialized bytes for local ecology. Seed 73 showed 7 → 37 keys and 1,841 → 2,804 bytes. The number of missing IDs in active group members, escorts, the selected worker, raid pairs, trace logs, ecological staff and recruitment memory stayed at zero in the same samples. Ant paths and trail data fluctuated enough to obscure this steady growth in the total save size.
+
+## Follow-up with delegated queens
+
+A separate check at `2f5378c` loaded the frozen seed 73 pledged save at second 4,499. I visited every site, called `queenOrder(w,'local')` and returned to Oak Hollow without advancing the clock. Then I ran ten hours with the same endurance runner. All seven sites survived with 49 workers. The network had issued 343 new worker identities and had 340 old-age deaths. The local queens changed 7, 5, 4, 5, 5, 4 and 4 times in Atlas order. The 34 transitions left every site with different inherited markers from its original ones. Final search tendencies were Retrace in the yard and house, Fan out in the garden and coast, and Roam at the three remaining sites.
+
+The save peaked at 518 KiB and ended at 457 KiB. The final snapshot had no stale inbound entries and none of the other checked references were missing. This version includes both succession and cleanup of dead carriers. Its balance also differs in other respects from the frozen study. Use `tests/queen-comparison.js` with one build and one starting save for a direct comparison of queen choices.

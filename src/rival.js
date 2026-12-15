@@ -1,6 +1,7 @@
 // Reports live on individual workers. A sister must reach the gate to share
 // what she saw. No worker reads remote food amounts or a player's orders.
 import {dist} from './terrain.js'
+import {redReserveNote} from './red-reserve.js'
 
 const home=(s,a)=>a.inside||dist(a,s.rival)<80
 export function initRival(s){
@@ -159,7 +160,7 @@ export function rivalNote(s){
     return 'Red spotted a lone sister at '+s.redScout.name+'. '+
       (team&&here&&watching?'Call help (C) before the scout leaves.':'Watch for a pair on the return trip.')
   }
-  if(!seen||s.time-seen.time>45)return ''
+  if(!seen||s.time-seen.time>45)return redReserveNote(s)
   return seen.kind==='pair'?'Red is racing in pairs. Escort a carrier or switch patches.':
     'Red retreated. A second loss can turn them away for two minutes.'
 }

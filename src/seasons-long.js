@@ -157,7 +157,7 @@ export function seasonHTML(w){
   if(!n)return ''
   const f=seasonForecast(w,n)
   if(f.startsIn>lead)return '<p>Next '+event+' · '+n.name+' in '+clock(f.startsIn)+'. Preparations open ten minutes before it arrives.</p>'+
-    (early(w)?'<button data-act="climate:start">Start the weather cycle early · 10 min warning</button>':'')
+    (early(w)?'<details><summary>Change the season timing</summary><button data-act="climate:start">Start the weather cycle early · 10 min warning</button></details>':'')
   const headline=event==='rain'?'Heavy rain':'Drought'
   const timing=t<0?'starts in '+clock(-t):t<peak?'peak in '+clock(f.peakIn):t<recede?'peak ends in '+clock(f.peakLeft):'easing · '+clock(f.endsIn)+' left'
   const others=w.nodes.filter(m=>home(m)&&seasonForecast(w,m).level===1).map(m=>m.name)

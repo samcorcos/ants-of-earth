@@ -27,7 +27,7 @@ import {documentary} from './documentary.js'
 import {groupHTML,groupOrder,drawGroup} from './groups.js'
 import {gate,drawShaft} from './entrances.js'
 import {drawBiome} from './biomes.js'
-import {campaign,site,advance,visit,order,launch} from './campaign.js'
+import {campaign,site,advance,visit,order,launch,blocked,adjacent} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
 import {drawEarth,descendNatoma} from './earth.js'
 import {ecologyOrder,ecologyView,drawHabitat} from './ecology.js'
@@ -88,8 +88,9 @@ function trapKeys(e){
   stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
   e.preventDefault()
 }
-let tripUntil=0,birthUntil=0
+let tripUntil=0,birthUntil=0,reportKind
 function report(headline,body,action,label,glyph='journal',duration=14000){
+  reportKind=headline
   birthUntil=performance.now()+duration
   html('birth',icon(glyph)+'<span><small>'+headline+'</small>'+body+'</span>'+button(action,label,null,'primary'))
 }
@@ -217,7 +218,7 @@ function tick(){
   }
   if(realm.log.at(-1)!==last&&!coveredNotice(realm.log.at(-1))){
     const e=realm.log.at(-1)
-    report('ATLAS · B',e.text,'site:'+e.id,'View','map',16000)
+    report(matchMedia('(pointer:coarse)').matches?'ATLAS':'ATLAS · B',e.text,'site:'+e.id,'View','map',16000)
   }
   const entry=returnSummary(s)
   if(entry&&sisters().length>=2){
@@ -239,11 +240,16 @@ function tick(){
     }
   }
   if(s.sighting?.time===s.time)sighting()
-  if(won){
+  if(won)s.heatCelebration=true
+  if(s.heatCelebration&&!s.over&&!s.incursion&&!realm.trips.some(t=>t.kind==='theft'&&t.to===realm.active)){
+    delete s.heatCelebration
     sound('birth')
     report('SUMMER SURVIVORS','Your colony held through the heat','journal','See your story','journal',30000)
   }
   const attack=realm.nodes.find(n=>n.owner==='us'&&n.sim.incursion)
+  if(s.incursion&&reportKind==='SUMMER SURVIVORS'&&birthUntil){
+    birthUntil=0
+  }
   if(attack&&attack!==incursion){
     sound('alarm')
   }
@@ -454,12 +460,16 @@ const html=(id,val)=>{
 const button=(action,label,glyph,cls='',key='')=>`<button class="${cls}" data-act="${action}">${glyph?icon(glyph):''}${label}${key?'<kbd>'+key+'</kbd>':''}</button>`
 const statusName=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
 function objective(a){
-  if(s.incursion)return ['Raid · '+clock(Math.max(0,s.incursion.ends-s.time)),'Hold the glowing entrance with a field party (P) or post guards from the Atlas.']
+  if(s.incursion){
+    const raid=realm.trips.find(t=>t.kind==='theft'&&t.to===realm.active)
+    const left=raid?(1-raid.progress)*raid.duration:s.incursion.ends-s.time
+    return ['Raid · '+clock(Math.max(0,Math.ceil(left-1e-6))),'Hold the glowing entrance with a field party (P) or post guards from the Atlas.']
+  }
   if(s.hungry>0)return ['The workers are hungry','Find fruit now. Workers will start dying in '+clock(120-s.hungry)+'.']
   if(s.web)return webHint(s)
   const f=realm.finale
-  if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Esc → Missions for the next challenge and your progress.']
-  if(realm.qualified&&!realm.won)return ['Your final chapter','Esc → Missions to choose a challenge for your lineage.']
+  if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Menu → Missions for the next challenge and your progress.']
+  if(realm.qualified&&!realm.won)return ['Your final chapter','Menu → Missions to choose a challenge for your lineage.']
   if(a.task==='waiting'&&sisters().some(b=>b!==a&&b.source===a.source&&(b.task==='forage'||b.outbound?.job==='forage')))return ['A sister is coming','Stay here to lift the beetle together, or choose a different job.']
   if(a.task==='waiting'&&sisters().length===1)return ['It takes two','You need a sister to move this beetle. Try the savory scent northwest of the nest.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
@@ -467,14 +477,22 @@ function objective(a){
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
   if(s.ecology && !s.ecology.success){
     const view=ecologyView(s)
-    if(view)return [view.title,'B · Habitat orders in Atlas. '+view.detail]
+    if(view)return [view.title,'Atlas → Habitat orders. '+view.detail]
   }
   if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
-  if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us'))return ['A queen is ready','Open Atlas (B) to choose a founding site before Red. Each flight costs sugar and protein.']
+  if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us')){
+    const flight=realm.trips.find(t=>t.kind==='found')
+    if(flight)return ['Queen in flight','Keep food coming while she travels to '+site(realm,flight.to).name+'.']
+    const target=realm.nodes.find(n=>n.owner==='wild'&&adjacent(realm.active,n.id))
+    if(!target)return ['Red holds the approaches','Open Atlas to compare neighboring defenses and choose a site to contest.']
+    const reason=blocked(realm,target)
+    if(reason)return ['Prepare a queen',reason+'. Choose a neighboring site in the Atlas.']
+    return ['A queen is ready','Open Atlas to send a queen to '+target.name+' or contest Red territory.']
+  }
   if(s.ecology && !s.rooms && s.sugar>0)return ['Make room for settlers','Dig a chamber. A neighboring nest can then send workers through the Atlas.']
   if(s.ecology?.success){
-    return ['Habitat secured','Open Atlas (B) to check supplies, guide selection or plan the next flight.']
+    return ['Habitat secured','Open Atlas to check supplies, guide selection or plan the next flight.']
   }
   if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
   if(a.load&&(!a.auto||!s.stats.delivered))return ['Carry it home','Follow your load to the pantry. Use Nest to return if you get sidetracked.']
@@ -482,7 +500,7 @@ function objective(a){
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
   if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
   if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
-  if(s.history.won&&s.sugar>1)return ['Beyond the oak','B · Visit a daughter nest, send settlers or guard the gates. Esc → Missions tracks your campaign.']
+  if(s.history.won&&s.sugar>1)return ['Beyond the oak','Use Atlas to visit a daughter nest, send settlers or guard the gates. Menu → Missions tracks your campaign.']
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
   if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
   if(s.mode==='lean'&&s.foods[0].amount===0&&!s.foods.some(f=>f.seen&&f.kind==='sugar'&&f.amount))return ['The peach is gone','Look south under the oak or east by the slab. Your colony needs more fruit.']
@@ -512,7 +530,10 @@ function hud(){
     for(const id of ['goal','radar','trip','birth'])$(id).hidden=true
     return
   }
-  $('goal').hidden=$('radar').hidden=inside
+  $('radar').hidden=inside
+  $('goal').hidden=inside&&!realm.unlocked
+  $('goal').classList.toggle('underground',inside)
+  $('goal').dataset.act=inside?'campaign':'journal'
   html('scene',icon(inside?'map':'eye')+'<span>'+(inside?'View yard':'View nest')+'</span>')
   $('status').title=a.reason+' · Click to inspect'
   $('mapTools').children[1].classList.toggle('active',follow)
@@ -525,7 +546,9 @@ function hud(){
   const pupa=s.brood.find(b=>b.stage==='pupa')
   const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
   const danger=exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
-  html('goal','<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
+  const firstFlight=realm.active==='home'&&realm.unlocked&&!s.history.won&&!realm.achieved.flight&&!realm.trips.some(t=>t.kind==='found')
+  const next=firstFlight&&!s.hungry&&!s.incursion?'Choose a daughter nest':title
+  html('goal',inside?'<small>ATLAS '+icon('map')+'</small><b>'+next+'</b><span>'+cycle()+'</span>':'<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
   const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
@@ -572,7 +595,7 @@ function openPanel(name,interruption=false){
   switch(name){
     case 'campaign':
       title='Colony atlas'
-      body=expeditionHTML(realm,selected,notice)
+      body=expeditionHTML(realm,selected,notice,objective(player()))
       notice='';atlasRead=realm.log.at(-1)
       break
     case 'place':
@@ -657,18 +680,21 @@ function openPanel(name,interruption=false){
       break
     default:
       title='Ants of Earth'
-      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign','Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
-        '<h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign',matchMedia('(pointer:coarse)').matches?'Atlas':'Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
+        '<footer>'+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'+
+        '<details><summary>Controls and field guide</summary><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
-        '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p>'+
-        '<footer>'+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'
+        '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
   }
   $('panel').classList.toggle('campaign',name==='campaign')
   $('panel').classList.toggle('wide',name==='orders')
   if(!s.over&&name!=='distress')body=panelDistress(realm)+body
   drawDistress(realm,name,!!(editing||s.over))
-  $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>FAIR OAKS · '+clock(s.time)+'</small><h1>'+title+'</h1>'+body
+  const stamp=['campaign','missions','lineages','distress','encounter','branch','steward'].includes(name)
+    ?'CAMPAIGN TIME · '+clock(realm.time)
+    :site(realm).name.toUpperCase()+' · NEST AGE '+clock(s.time)
+  $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>'+stamp+'</small><h1>'+title+'</h1>'+body
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
   if(name==='orders')bindAtlas(s)
@@ -829,7 +855,7 @@ function action(key){
     if(!meeting)return
     meetingIndex=id
     notice=type==='welcomeWorker'?introduction(realm,meeting):''
-    meeting.read=true
+    if(notice.startsWith('One place held'))notice=''
     save();openPanel('encounter');return
   }
   if(type==='backBranch'){selected=arg;openPanel('steward');return}

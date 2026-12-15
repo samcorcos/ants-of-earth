@@ -1,0 +1,30 @@
+# Can Red live through the dry spell?
+
+Every severe local weather event in the first two ten-hour pledged runs was followed by a local Red collapse. All 36 affected societies vanished during their 18-minute weather event. In 34 cases neighbors had already sent settlers back before the run ended. A returning society began without the former scouts' knowledge. The two runs used the frozen version documented in [the empire study](empire.md).
+
+## The field decision
+
+When two Red sisters are visibly carrying sugar during local weather stress, try taking the last fruit or protecting the patch before the next Red trip. An uninterrupted run of short trips can keep Red gathering after its usual pantry target. At the next severe peak, the extra sugar can preserve the scouts who know your trails. Keeping them away costs your colony a worker's time.
+
+The Red side learns only from sugar carried home by resident workers. Every two consecutive arrivals at most 20 seconds apart during stressful weather raise the local demand target by four, to at most 44. A longer gap reduces the target by two, down to 12. Those numbers govern when to send another worker. The pantry still gains exactly two sugar per delivered load. Rain, drought and raids can still consume everything, and searching for a vanished patch uses time that might have gone to protein. A new founding party brings its own supplies and starts with no local reports.
+
+The field hint uses only two visible surface carriers and the currently felt weather. No enemy reserve level or hidden route appears in the hint. The Red decision uses neither the weather forecast nor the destination of any player shipment.
+
+**Biological inspiration.** Successful returning foragers can stimulate departures in red harvester ants. See Prabhakar, Dektar and Gordon, [The Regulation of Ant Colony Foraging Activity without Spatial Information](https://doi.org/10.1371/journal.pcbi.1002670) (2012). The Red faction is fictional. The sugar target, timing, persistent response and weather cue are game rules. They are not measured biology.
+
+## Controlled trials
+
+Run `node --test tests/red-reserve.test.js`. These fixtures isolate specific mechanics.
+
+- The player starts beside two peaches. Going home lets Red return both loads. Taking one first leaves Red with a single return. The player gains one delivery and Red's target stays at 12 instead of growing to 16. Possession of a fruit still in transit has no effect.
+- Two identical garden colonies start with seven Red workers, eight sugar and two patches of 14 loads. During three minutes of mild weather, Red returns 26 loads to the nest. During three calm minutes, it returns 10. Despite extra upkeep in mild weather, Red enters the next phase with 42 sugar versus 12. The fixture advances the weather dial to the same nine-minute severe closure in both cases and then allows two minutes with no fresh fruit. Four Red workers survive in the prepared case and none in the calm case. All stock changes come from deliveries and actual metabolism.
+
+## Campaign checks
+
+For the larger comparison, prepare saves as described in [the empire study](empire.md). Retain the same starting file for both branches and store their samples in separate directories. Run the report against checkpoints from either branch.
+
+```sh
+node tests/red-reserve-report.js --hours 2 --events /tmp/empire-results/*-pledge.json.endurance.json
+```
+
+The report counts only completed severe events while the site remains occupied by the player. It checks for a recorded Red loss in the same basin during that event and looks ahead for the next return there. An event with no loss could also indicate that Red was absent. Check the resident count before inferring survival. Resident counts and stocks are five-minute sample values immediately preceding the peak. Hours are elapsed game time after standing orders.

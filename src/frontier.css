@@ -154,3 +154,7 @@
   #frontierAlarm{top:auto;bottom:calc(90px + env(safe-area-inset-bottom))}
   #frontierAlarm button{font-size:12px}
 }
+.f-relay{padding:9px 0;border-top:1px solid var(--line);line-height:1.5}
+.f-relay button{margin-top:6px}
+#frontier [data-front^="corridor:decline:"]{margin-left:4px}
+#frontier [data-front^="corridor:divert:"]{background:#ffae82}

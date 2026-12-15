@@ -6,7 +6,7 @@ import os
 
 root = Path(__file__).resolve().parents[1]
 files = [root / 'START-HERE.txt', root / 'dist' / 'Ants-of-Earth.html', root / 'play.py']
-files += [root / 'server' / name for name in ('index.js', 'region.js', 'orchard.js', 'field.js')]
+files += [root / 'server' / name for name in ('index.js', 'region.js', 'orchard.js', 'field.js', 'corridor.js')]
 def member(path):
     return 'Ants of Earth/' + ('server/' if path.parent.name == 'server' else '') + path.name
 

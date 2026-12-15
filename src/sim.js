@@ -1,9 +1,12 @@
+import {homecoming,holdAtGate,restSavings} from './harvester.js'
 import {marshPace} from './natoma.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {advanceOpening,releaseShift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
+import {redGoal,redReceipt} from './red-reserve.js'
 import {packDeposit} from './pledge.js'
+import {woodEscort} from './wood.js'
 import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {hatchFrame,strong,frameCost,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
@@ -174,6 +177,7 @@ function scout(s,a){
 }
 
 function escort(s,a){
+  if(s.wood&&woodEscort(s,a,surface,harvest))return
   const team=s.ants.filter(b=>!b.rival&&b!==a)
   let best=-Infinity, ward
   for(const b of team){
@@ -339,7 +343,9 @@ function work(s,a,c,dt){
     c[a.load]+=units
     credit(a,'delivered')
     c.stats.delivered++
+    if(a.rival)redReceipt(s,a)
     if(!a.rival){
+      if(s.pulse)homecoming(s,a)
       recordSearch(s,a)
       const packed=packDeposit(s,a,units)
       notify(s,packed?'Packed '+packed+' '+a.load+' for export':'Stored '+units+' '+a.load,'delivery')
@@ -448,7 +454,7 @@ function auto(s,a,c){
   const base=a.rival?c:s.home
   // A reserve target is a floor for autonomous demand. Higher targets commit
   // more workers to foraging and deplete the nearest sweet sources earlier.
-  const goal=c.reserve||12
+  const goal=a.rival?redGoal(s):c.reserve||12
   const sugarNeed=goal-c.sugar-2*carriers.sugar
   if(!a.rival&&c.buildTo>c.rooms&&team.length>=2&&c.sugar>=5&&
     team.length+c.brood.length>=c.capacity-1&&a.role==='general'&&
@@ -482,6 +488,7 @@ function auto(s,a,c){
       +(partner?22:0)-crew*2
     if(value>score){score=value;best=f}
   }
+  if(s.pulse&&holdAtGate(s,a,best,carriers.sugar+carriers.protein))return
   if(a.rival&&best){
     const helper=rivalPartner(s,a,best,signals.get(best.id))
     if(helper)harvest(s,helper,best,'Racing a lone forager in a pair')
@@ -781,6 +788,7 @@ export function step(s,dt=1/30){
       if(a.wait<=0) reset(a)
     }else travel(s,a,dt)
   }
+  if(s.pulse)restSavings(s,dt)
   grow(s,s,dt)
   grow(s,s.rival,dt)
   if(s.tick%6===0){

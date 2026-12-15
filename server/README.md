@@ -21,7 +21,7 @@ A question mark means the guard count is unknown. Your workers count guards one 
 
 Choose an independent neighbor or a wild junction and **Send a scout**. Spend one guard and one stock. On arrival, your scout watches passing groups and counts guards one link farther for 75 seconds. Only one scout can be away at a time. Losing the departure site breaks contact. An occupant sees the watch and can clear all rival scouts at that junction for one guard and one stock. AI with at least eight guards and two stock can do this when it next acts.
 
-Check **Shared trails** before accepting an offer. Each colony has room for two recent attacks and two useful deliveries. These records name the site, time and other colony. Supplies count when they fill a vacancy and trade counts when the crossing completes. A failed attack against the intended occupant still leaves a record. The ledger highlights attacks that land within five minutes after a pact expires. It records results without awarding bonuses. No record can prove that a partner is trustworthy.
+Check **Shared trails** before accepting an offer. Each colony has room for two recent hostile acts and two useful deliveries. These records name the site, time and other colony. Supplies count when they fill a vacancy and trade counts when the crossing completes. A failed attack against the intended occupant still leaves a record. The ledger highlights attacks that land within five minutes after a pact expires. It records results without awarding bonuses. No record can prove that a partner is trustworthy.
 
 ### Try to save Mill pond
 
@@ -35,6 +35,27 @@ Settle at Rose gate, Mill pond and Bluff with three profiles. Mill pond chooses 
 | Negotiate and send relief | The farmer holds it with two guards |
 
 Run `node --test tests/server-scouts.test.js tests/server.test.js` to check all four outcomes, pact expiry, restarts and visibility. After building, `python tests/frontier-scouts.py` plays three of the paths through separate Chromium profiles using an injected clock. The test omits the pact without delivery.
+
+## Keep or forward a relief column
+
+Three human colonies can pass five guards along two linked trails. One colony acts as the relay. Establish a pact with each neighbor under **Shared trails**. Select the relay as your departure site, then choose the neighbor in need. In **Three-colony relief**, request guards from the other neighbor. The donor and recipient keep their own relationship. They need no direct pact and receive no extra access to each other’s garrisons or stores.
+
+1. The **relay** proposes the route without spending guards or stock. Both pacts must cover the full journey. An offer lasts at most 90 seconds and closes early to leave enough travel time.
+2. The **recipient** reserves five stock inside its pantry. That stock cannot be spent or replaced while reserved. Anyone can cancel before departure, returning the full pledge. Each colony may participate in one corridor at a time. A relay waits 30 seconds after cancellation or expiry to propose again.
+3. The **donor** sends five guards and spends five stock, leaving at least one guard behind. The same five travel both legs. A stop captured before arrival strands them and releases the pledge. Capturing a site behind a moving column cannot call it back.
+4. The **relay** forwards automatically, even offline. Before the first arrival the relay can choose **Keep guards**. If the column reaches it, this choice breaks its pact with the recipient, refunds the pledge and adds a public diversion to the relay's recent history.
+5. At delivery the defenders take only the guards who fit. Surplus guards disperse. Each guard who joins earns one stock from the pledge. The first three reimburse the donor and the next two pay the relay. Any unused stock returns to the recipient, including payments that cannot fit in a pantry.
+
+### One second to spare at both nests
+
+Four browser profiles played both outcomes from the same SQLite checkpoint. West hedge sent the column at second 90. It reached Rose gate at second 101, just ahead of two claims from Mill pond. The same rival launched a second pair from East bank. A forwarded column reached Honeydew stand at second 113, one second before those claims.
+
+| Choice at Rose gate | Who holds Rose gate | Who holds Honeydew stand | Consequence |
+| --- | --- | --- | --- |
+| Forward | Rival with 3 guards | Recipient with 2 guards | Donor recovers 3 stock. Relay earns 2. Pact holds. |
+| Keep | Relay with 2 guards | Rival with 3 guards | Recipient recovers all 5 stock. Pact ends. Diversion recorded. |
+
+Run `python tests/frontier-corridor.py` after building. The test uses four isolated Chromium profiles, normal controls and an injected clock. `node --test tests/server-corridor.test.js tests/server.test.js` also verifies duplicate commands, partial delivery, full pantries, capture, interrupted proposals and a 94-second interregional corridor. Two overseas legs cannot fit in the current five-minute pacts.
 
 ## Feeding large garrisons
 

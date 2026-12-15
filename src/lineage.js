@@ -1,6 +1,8 @@
+import {harvesterOrder,harvesterHTML} from './harvester.js'
 import {muddy} from './natoma.js'
 import {cropSeconds,deepBed,fungusHTML,fungusOrder} from './fungus.js'
 import {foundFamily,matingOrder,familyHTML} from './descent.js'
+import {woodHTML,woodOrder} from './wood.js'
 // Ecological play models. Costs and gains are tuned game abstractions.
 // No trait draws randomness on a simulation tick. Mating outcomes persist.
 export const species = [
@@ -180,6 +182,8 @@ function advance(s) {
 
 export function lineageOrder(s,action) {
   const l=s.lineage
+  if(action?.startsWith('wood-'))return woodOrder(s,action)
+  if(action==='grain-pace')return harvesterOrder(s)
   if(action?.startsWith('bed-'))return fungusOrder(s,action)
   if(action?.startsWith('mate-'))return matingOrder(s,action)
   if(l&&action==='era')return advance(s)
@@ -335,7 +339,8 @@ export function lineageHTML(s) {
   return '<section class="lineage-pane">'+
     '<div class="lineage-name">'+illustration(l)+'<div><small>Generation '+l.generation+'</small><h2>'+kind.name+'</h2><i>'+model.animal+'</i></div></div>'+
     '<p>'+harvestReport(s,l)+'</p><div class="lineage-policies">'+buttons+'</div>'+
-    fungusHTML(s)+
+    harvesterHTML(s)+fungusHTML(s)+
+    woodHTML(s)+
     '<h2>Inherited climate preference</h2>'+climateBar(l.genes.climate)+
     '<p>Here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
     familyHTML(s)+eraHTML({...s,lineage:l})+

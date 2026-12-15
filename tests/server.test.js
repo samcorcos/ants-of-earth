@@ -1010,3 +1010,80 @@ test('a delegated worker turns back for an attack, survives restart, then resume
   assert.ok(home.duty && home.auto && !home.away)
   assert.equal(recovered.nodes[4].guard,8)
 })
+
+test('four authenticated profiles can forward or divert the same relief after restoring a live convoy',async t=>{
+  const {client,elapse,restart,backup}=await setup(t)
+  const [a,b,c,d]=[client(),client(),client(),client()]
+  const [donor,relay,recipient,rival]=await Promise.all([a.qualify(),b.qualify(),c.qualify(),d.qualify()])
+  for(const [person,to] of [[a,2],[b,3],[c,7],[d,4]])await person.order({type:'found',to})
+  const propose={type:'corridor',action:'offer',from:2,via:3,to:7}
+  const step=(action,id=1)=>({type:'corridor',action,id})
+  await b.order(propose,409)
+  for(const [person,p] of [[a,donor],[c,recipient]]) {
+    await b.order({type:'offer',to:p.id})
+    await person.order({type:'accept',to:relay.id})
+  }
+  elapse(15)
+  await d.order({type:'claim',from:4,to:8})
+  elapse(75)
+  await b.order({type:'supply',from:3,to:2})
+  await b.order({...propose,recipient:rival.id},409)
+  const offered=await b.order(propose)
+  assert.equal(offered.me.corridor.travel,23)
+  await b.order(propose,409)
+  await a.order(step('send'),409)
+  await d.order(step('decline'),409)
+  await a.order(step('pledge'),409)
+  const before=(await c.state()).me.stock
+  const pledge={...step('pledge'),key:'reserve',stock:999}
+  await c.order(pledge)
+  assert.equal((await c.order(pledge)).me.stock,before-5)
+  await c.order(step('pledge'),409)
+  const send={...step('send'),key:'launch',arrival:91,guards:30}
+  await a.order(send)
+  const sent=await a.order(send)
+  assert.equal(sent.me.corridor.eta,113)
+  assert.equal(sent.routes.filter(r=>r.type==='relay').length,1)
+  assert.equal(sent.nodes[1].guard,7)
+  await c.order(step('decline'),409)
+  await d.order(step('divert'),409)
+  const external=await d.state()
+  assert.equal(external.me.corridor,undefined)
+  assert.ok(!external.routes.some(r=>r.type==='relay'))
+  assert.ok(!JSON.stringify(external).includes('pledge'))
+  elapse(1)
+  for(let i=0;i<2;i++)await d.order({type:'claim',from:4,to:3})
+  backup()
+  for(const divert of [false,true]){
+    if(divert) {
+      elapse(-23)
+      await restart(true)
+    }
+    elapse(6)
+    assert.equal((await a.order(send)).me.corridor.arrival,101)
+    if(divert) {
+      await b.order(step('divert'))
+      await b.order(step('divert'),409)
+    }
+    await restart()
+    elapse(6)
+    for(let i=0;i<2;i++)await d.order({type:'claim',from:8,to:7})
+    elapse(2)
+    await c.order({type:'claim',from:7,to:11})
+    elapse(9)
+    const region=await a.state()
+    assert.equal(region.tick,114)
+    assert.equal(region.nodes[2].owner,divert?relay.id:rival.id)
+    assert.equal(region.nodes[6].owner,divert?rival.id:recipient.id)
+    assert.equal(region.me.stock,divert?28:31)
+    const dest=await c.state()
+    assert.equal(dest.me.stock,divert?42:37)
+    assert.equal(dest.me.pledge,undefined)
+    assert.equal(dest.deals.length,divert?0:1)
+    assert.equal(region.me.corridor,undefined)
+    assert.equal(region.routes.some(r=>r.type==='relay'),false)
+    const evidence=region.evidence.find(e=>e.id===relay.id)
+    assert.equal(evidence.events[0].kind,divert?'diversion':'aid')
+    await b.order(step('divert'),409)
+  }
+})

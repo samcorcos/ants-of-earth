@@ -148,8 +148,15 @@ function card(s,panel){
 
 export function openingHTML(s){
   if(s.habitat!=='home')return ''
-  return [contactHTML(s,true),card(s,true)].filter(Boolean)
-    .map(body=>'<div class="short-shift">'+body+'</div>').join('')
+  const wrap=body=>body?'<div class="short-shift">'+body+'</div>':''
+  const contact=wrap(contactHTML(s,true))
+  const shift=wrap(card(s,true))
+  const o=s.opening
+  if(!shift||o?.active)return contact+shift
+  const report=o?.ended!=null
+  const fold=report?s.time-o.ended>45:team(s).length>5
+  return contact+(fold?'<details><summary>'+(report?'Last shift report':'Assign a two-minute shift')+
+    '</summary>'+shift+'</details>':shift)
 }
 
 export function drawOpening(s,hidden){
