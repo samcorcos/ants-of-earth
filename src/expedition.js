@@ -1,3 +1,4 @@
+import {kinWarning} from './kin-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {migrationTime,shoreAdvice} from './shoreline.js'
 import {pacificHTML} from './pacific.js'
@@ -29,7 +30,7 @@ const button=(key,text,style='',disabled=false)=>'<button data-act="'+key+'" cla
 const desc=text=>'<p class="detail">'+text+'</p>'
 const link=(id,text)=>button('site:'+id,text)
 const names={us:'Our nest',wild:'Open ground',red:'Red territory',kin:'Independent kin'}
-const tripNames={return:'Return',move:'Migration',found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
+const tripNames={kin:'Independent queen',return:'Return',move:'Migration',found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 function stock(s){
   return '<div class="counts"><b>'+workers(s)+(workers(s)===1?' worker':' workers')+'</b><span>'+s.sugar+' sugar</span><span>'+s.protein+' protein</span></div>'
@@ -107,7 +108,7 @@ function choices(w,n,next){
         pledgeHTML(w,a,n)+migration(a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+button('branch:'+n.id,'Grant independence…'))
   }
   if(n.owner==='kin')return stock(n.sim)+caretakerHTML(w,n)+
-    desc('This branch governs itself. Its history lives on.')+relayNotice(w,n)+
+    desc('This branch governs itself. With six workers, five brood meals and enough stores to keep 12 sugar and 2 protein, it can settle neighboring sites.')+relayNotice(w,n)+
     button('backBranch:'+n.id,'Back this branch instead…','primary')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)+queenHTML(w,n)
   if(n.owner==='red'){
     const {party,power,reason,cap}=muster(a)
@@ -122,7 +123,7 @@ function choices(w,n,next){
   }
   const locked=blocked(w,n)
   const c=cost(n)
-  const race=redRaceNote(w,n,duration(n))
+  const race=redRaceNote(w,n,duration(n))||kinWarning(w,n)?.status
   return '<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
     (race?'<p class="alarm">'+race+'</p>':'')+
     desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Wood ant queens need help. Regular flights simplify that dependence.':'She raises her first brood from reserves.')+' The founding period is compressed.')+

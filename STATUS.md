@@ -36,6 +36,8 @@
 
 - **17:19–17:24 UTC.** About 145 minutes since start. [A living outpost and a risky promise](PLAYTESTS.md#a-living-outpost-and-a-risky-promise) covers worker protection of mesquite and the second fig sponsorship decision. Clean build 15 passed 522 checks, both launchers, offline play, phone and desktop patrols and all three four-profile outcomes. The long season client passed its 45th game minute. A separate seed 73 ten-hour replay finished. Testing competition between parent and daughter founders and diagnosing a 21-hour brood crisis.
 
+- **17:24–17:32 UTC.** About 153 minutes active. [Kin competition and late nursery failure](PLAYTESTS.md#kin-competition-and-late-nursery-failure) covers six independent colonies and six matched player controls. Management explained the workforce gap better than ancestry. Verified immediate intervention in a 21-hour shortage. Frozen build 16 passed 526 Node checks, desktop launchers and offline mode. Two phone automation problems were corrected and both choices passed on each save. Testing opt-in care, the transition to a shared site and quick access to real campaign decisions.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

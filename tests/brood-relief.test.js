@@ -63,3 +63,21 @@ test('no duplicate rescue when a returning carrier can finish, and no stale stoc
   broodClock(w,rose)
   assert.equal(rose.sim.shortSince,undefined)
 })
+
+test('remote scouting changes the next search only at the hungry nest',()=>{
+  const {w,home,rose}=setup()
+  w.time=90
+  const original=structuredClone(rose.sim.ants)
+  assert.match(broodAlert(w,rose,true).actions,/sweepBrood:garden/)
+  assert.match(order(w,'sweepBrood','garden'),/fan out/)
+  assert.equal(w.active,'home')
+  assert.deepEqual(rose.sim.ants,original)
+  assert.equal(rose.sim.searchPolicy,'fan')
+  assert.equal(home.sim.searchPolicy,undefined)
+  assert.equal(home.sim.protein,6)
+  assert.doesNotMatch(broodAlert(w,rose,true).actions,/sweepBrood/)
+  delete rose.sim.searchPolicy
+  rose.sim.protein=1
+  assert.match(order(w,'sweepBrood','garden'),/Check the nursery/)
+  assert.equal(rose.sim.searchPolicy,undefined)
+})

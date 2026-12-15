@@ -652,7 +652,7 @@ function openPanel(name,interruption=false){
     }
     case 'branch':
       title='Release '+site(realm,selected).name+'?'
-      body='<p>This branch will manage itself. Its standing orders and convoys end. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
+      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
       break
     case 'notes':
       title='Field notes'
@@ -712,7 +712,7 @@ function openPanel(name,interruption=false){
   if(!s.over&&name!=='distress')body=panelDistress(realm)+body
   drawDistress(realm,name,!!(editing||s.over))
   const stamp=['campaign','missions','lineages','distress','encounter','branch','steward'].includes(name)
-    ?'CAMPAIGN TIME · '+clock(realm.time)
+    ?'CAMPAIGN TIME · '+(realm.time>=3600?Math.floor(realm.time/3600)+'h '+clock(realm.time%3600):clock(realm.time))
     :site(realm).name.toUpperCase()+' · NEST AGE '+clock(s.time)
   $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>'+stamp+'</small><h1>'+title+'</h1>'+body
   $('shade').hidden=false;$('panel').scrollTop=0
@@ -803,7 +803,7 @@ function action(key){
     save()
     return
   }
-  if(type==='feedBrood'){
+  if(type==='feedBrood'||type==='sweepBrood'){
     notice=order(realm,type,arg,key.split(':')[2])
     save();openPanel('distress');return
   }

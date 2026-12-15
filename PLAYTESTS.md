@@ -317,3 +317,20 @@ Checkpoint 15. On the [Wood ant mission](research/mission-review.md), a worker h
 Four local profiles followed the [fig agreement](server/README.md#replay-the-same-second-decision) twice from cold SQLite restores after the first run. At second 155 the worker’s colony could see traffic toward the existing sponsor but could not see its stores or intentions. Staying cost Fallen peach. Switching saved it with two guards left. Switching to a sponsor that kept the fruit cost it again. Each agreement covers up to two shipments. A public diversion record requires fruit actually arriving.
 
 On the second ten-hour trial, 73-pledge, climate-first replacement led to 761 empty nest-seconds, 11,812 lifetime deliveries across the current nests and 342 deaths including old age during observation. Size-aware replacement gave 478, 11,391 and 348. All seven nests stayed alive under both policies, as with 17-pledge. Less time hungry came with less throughput and slightly more losses on both seeds.
+
+### Kin competition and late nursery failure
+
+Checkpoint 16. See [A queen at Willow Creek](research/branch-race.md) for the six matched comparisons. An independent population can found another independent nest. Having a player take direct control without any further orders stalled both families at four workers. Independent care supported ten and another flight in all six cases. A shorter race to the creek is a real opportunity to claim territory, but this comparison alone cannot attribute the difference to evolved traits.
+
+In the [Rose Garden replay](research/empire.md), the first alarm from the +71,100s save appeared at campaign time 21h 02m 42s. The test was pinned to build 14. At the warning there were six workers, three searching and one larva. The following game hour gave these outcomes.
+
+| Response | Seconds with larvae and zero stored protein | Meals | Workers left |
+| --- | ---: | ---: | ---: |
+| Wait, or visit without issuing orders | 3,363 | 3 | 3 |
+| Dispatch three protein | 1,383 | 7 | 6 |
+| Fan out, whether staying or returning home | 33 | 7 | 7 |
+| Dispatch and fan out | 24 | 8 | 6 |
+
+The dispatch had a 25-second travel time. In the combined response the first actual meal came at 58s against 44s when waiting. A delivery does not instantly feed a larva. These experiments used the older ecosystem and measure one hour of relief. Revisit after the next drought.
+
+Chromium at 390×844 verified inspection, remote search persistence, stock deduction and real shipment arrival after reload. The first automation attempt timed out waiting for the restored game to paint. A second selector hit the transient View button under the open Atlas instead of the place tab. Extending the startup allowance and selecting the Atlas tab explicitly let the two saved races finish on the same build. A Pantry Lane flight founded player-controlled Willow Creek. Waiting left it to Rose Garden.

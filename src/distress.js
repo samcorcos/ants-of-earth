@@ -1,3 +1,4 @@
+import {kinWarning} from './kin-flight.js'
 import {broodAlert} from './brood-relief.js'
 import {scentWarning} from './estrangement.js'
 import {shortage} from './shortage.js'
@@ -93,6 +94,8 @@ export function distressQueue(w,full=false){
     }
   }
   for(const n of w.nodes){
+    const kin=n.owner==='wild'&&kinWarning(w,n)
+    if(kin)items.push(kin)
     const nursery=broodAlert(w,n,full)
     if(nursery)items.push(nursery)
     if(!n.sim?.pledge)continue

@@ -1,5 +1,6 @@
+import {kinFlightStep} from './kin-flight.js'
 import {recordFieldNotes} from './fieldnotes.js'
-import {broodClock,sendBrood} from './brood-relief.js'
+import {broodClock,sendBrood,sweepBrood} from './brood-relief.js'
 import {migrationTime} from './shoreline.js'
 import {advancePacific} from './pacific.js'
 import {initBorder,challenge,trailPermit} from './border.js'
@@ -79,6 +80,7 @@ export function blocked(w,n){
   const a=site(w),s=a.sim
   if(!adjacent(a.id,n.id))return 'Launch from a neighboring nest'
   if(n.owner!=='wild')return 'This site is occupied'
+  if(w.trips.some(t=>t.kind==='kin'&&t.to===n.id))return 'An independent queen already has a head start'
   if(w.trips.some(t=>t.kind==='found'&&t.to===n.id))return 'A founder is already on her way'
   if(workers(s)<6)return 'Raise six workers before a flight'
   if(a.ready>w.time)return 'Next queen in '+Math.ceil(a.ready-w.time)+'s'
@@ -104,6 +106,10 @@ export function launch(w,id,index,pass=false){
     const blocked=departureBlock(s)
     if(blocked)return blocked
   }
+  return foundingFlight(w,a,n,index,pass)
+}
+function foundingFlight(w,a,n,index,pass){
+  const s=a.sim,id=n.id
   const option=founders(s,id)[index===3?2:index]
   if(!option)return 'Choose a founder'
   const c=cost(n)
@@ -121,7 +127,9 @@ export function launch(w,id,index,pass=false){
   if(pass){s.border.done=true;s.border.took=w.time}
   s.sugar-=c.sugar;s.protein-=c.protein
   a.ready=w.time+145
-  send(w,a,n,'found',seconds,{lineage,seed,special})
+  const kin=a.owner==='kin'
+  send(w,a,n,kin?'kin':'found',seconds,{lineage,seed,special})
+  if(kin)return log(w,a.name+' sent an independent queen to '+n.name+' · '+seconds+'s',id)
   return log(w,(special?.label||'Queen in flight')+' to '+n.name+' · '+seconds+'s',id)
 }
 function independent(w,n){
@@ -138,6 +146,7 @@ function independent(w,n){
 export function order(w,kind,id,pick){
   const a=site(w),s=a.sim,n=site(w,id)
   if(!n)return 'Choose a site'
+  if(kind==='sweepBrood')return sweepBrood(w,n,log)
   if(kind==='feedBrood')return sendBrood(w,n,pick,send,log)
   if((kind==='move1'||kind==='move3'||kind==='chooseMigrant')&&n.owner==='us'&&adjacent(a.id,n.id)){
     const named=kind==='chooseMigrant'
@@ -204,6 +213,7 @@ export function order(w,kind,id,pick){
     if(w.trips.some(t=>t.from===a.id||t.to===a.id||t.route?.includes(a.id))||s.incursion||s.reclaim)
       return 'Wait for departing parties, convoys and threats here to resolve first'
     endCaretaking(n)
+    delete n.intent
     n.owner='us'
     visit(w,n.id)
     independent(w,a)
@@ -212,6 +222,7 @@ export function order(w,kind,id,pick){
   if(kind==='reunite'&&n.owner==='kin'){
     if(s.sugar<12)return 'Set aside twelve sugar for a joint pantry'
     endCaretaking(n)
+    delete n.intent
     s.sugar-=12;n.sim.sugar+=12;n.owner='us'
     return log(w,n.name+' rejoined the network · the branch keeps its adaptations',id)
   }
@@ -225,7 +236,7 @@ export function order(w,kind,id,pick){
 function arrive(w,t){
   const n=site(w,t.to),a=site(w,t.from)
   if(t.kind==='move')return log(w,settle(a,n,t),n.id)
-  if(t.kind==='found'){
+  if(t.kind==='found'||t.kind==='kin'){
     if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.'+arriveSpecial(a,t,null),a.id)
     n.groundSeed??=t.seed
     const s=createGame(t.seed,'oak',n.groundSeed)
@@ -236,6 +247,11 @@ function arrive(w,t){
     initHistory(s);prepareHabitat(s,n.id)
     Object.assign(n,{sim:s,parent:a.id,owner:'us',born:w.time,ready:w.time+150,defense:0})
     w.ledger.push({special:t.special?.label,id:n.id,name:n.name,parent:a.name,born:w.time,seed:t.seed,lineage:structuredClone(t.lineage)})
+    if(t.kind==='kin'){
+      n.owner='kin'
+      w.ledger.at(-1).independent=true
+      return log(w,a.name+' founded an independent nest at '+n.name,n.id)
+    }
     return log(w,(t.special?.kind==='bud'?'Two sisters at ':'First worker at ')+n.name+' · visit the daughter nest'+report,n.id)
   }
   if(t.kind==='supply'){
@@ -359,6 +375,7 @@ function second(w){
     recordFieldNotes(w,n)
     successionStep(w,n,log)
     caretakerStep(w,n,log)
+    if(n.owner==='kin'||n.intent)kinFlightStep(w,n,cost,foundingFlight,log)
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
     if(s.pledge)pledgeStep(w,n,send,log)

@@ -25,16 +25,18 @@ const warning=broodAlert(w,target,true)
 console.log(file,Math.round(w.time),warning)
 if(!warning)process.exit(0)
 save(w,prefix+'-before')
-for(const plan of ['wait','dispatch','fan','both']){
+for(const plan of ['wait','dispatch','fan','both','inspect','fan-home']){
   const b=structuredClone(w),n=site(b,id),s=n.sim,start=s.stats.fed
   if(['dispatch','both'].includes(plan)){
     const from=warning.actions.match(/feedBrood:\w+:(\w+)/)?.[1]
     if(!from)continue
     console.log(order(b,'feedBrood',id,from))
   }
-  if(['fan','both'].includes(plan)){
+  if(plan==='inspect')visit(b,id)
+  if(['fan','both','fan-home'].includes(plan)){
     visit(b,id)
     searchOrder(s,'fan')
+    if(plan==='fan-home')visit(b,w.active)
   }
   let elapsed=0,empty=0,first=null,low=workers(s)
   for(;elapsed<Number(limit)&&n.owner==='us';elapsed++){

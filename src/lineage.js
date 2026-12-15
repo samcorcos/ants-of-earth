@@ -101,7 +101,7 @@ function offspring(parent,bias) {
 export function founders(s,habitat='home') {
   return mates.map(({id,name,bias})=>{
     const prediction=offspring(s.lineage,bias)
-    return {id,name,detail:(s.lineage?.speciated?'Local mates only. ':'')+'Expected on '+place(habitat)+' ground · '+describe(cost(prediction,habitat))+
+    return {id,name,upkeep:cost(prediction,habitat),detail:(s.lineage?.speciated?'Local mates only. ':'')+'Expected on '+place(habitat)+' ground · '+describe(cost(prediction,habitat))+
       '. '+(bias===1?'Favors arid sites.':bias===-1?'Favors wet sites.':'Softens strong specializations.')}
   })
 }

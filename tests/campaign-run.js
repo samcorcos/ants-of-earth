@@ -1,5 +1,6 @@
 // node tests/campaign-run.js [trail|guard|seed|fungus] [--seed 42] [--at seconds] [--save file.json] [--qualified|--alternate] [--isolate] [--verbose]
 // --at stops at a whole second after expansion starts, before issuing the next orders.
+// --hold-creek leaves the junction for a kin race. Use with --at 1450.
 // --qualified stops after every habitat succeeds, ready for a player to pick the ending.
 // --isolate closes gene flow at Oak Hollow and maintains selection for five eras.
 // Start with the earned colony available in Restart. All changes after setup
@@ -19,7 +20,7 @@ import {cost, lineageOrder} from '../src/lineage.js'
 const {values, positionals} = parseArgs({
   allowPositionals:true, options:{
     save:{type:'string'}, at:{type:'string'}, verbose:{type:'boolean'}, qualified:{type:'boolean'},
-    alternate:{type:'boolean'}, isolate:{type:'boolean'},seed:{type:'string',default:'42'}
+    'hold-creek':{type:'boolean'},alternate:{type:'boolean'}, isolate:{type:'boolean'},seed:{type:'string',default:'42'}
   }
 })
 assert.ok(!values.qualified || !values.alternate,'Pick either --qualified or --alternate')
@@ -115,8 +116,10 @@ function play(){
   // daughter to settle the creek. Select mates for each distant climate.
   expand('home','house',0)
   expand('home','garden',1)
-  expand('house','creek',1)
-  expand('garden','creek',1)
+  if(!values['hold-creek']){
+    expand('house','creek',1)
+    expand('garden','creek',1)
+  }
   expand('creek','desert',0)
   expand('creek','forest',1)
   expand('creek','coast',2)
