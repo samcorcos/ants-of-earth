@@ -44,6 +44,8 @@
 
 - **17:41–17:51 UTC.** About 172 minutes active. [Old trails and new families](PLAYTESTS.md#old-trails-and-new-families) covers the live globe, two settlements on one patch, tracing a carrier and adopting her route, migrant lineage choices and the reduced notification load. Checkpoint 19b passed 554 Node checks and both packages plus integrated browser runs. The normal-speed trial has passed one game hour in the live browser. Ongoing tests include a succession crisis, a combined raid and heat decision and an independent offshoot with recurrent regional losses.
 
+- **17:51–18:02 UTC.** Three hours active. [Two sisters and three plums](PLAYTESTS.md#two-sisters-and-three-plums) compares aid, migration and the price of leaving a nest undefended. Five Turning points are playable. The phone rescue and desktop loss passed after stabilizing the live countdown. 566 tests, both launchers, solo offline delivery, two raid choices on mobile and field party recoveries passed. Next examine how an independent colony learns after a loss.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

@@ -1,3 +1,4 @@
+import {eggWindow} from './brood.js'
 import {forecast,pantryTime} from './economy.js'
 // A compact, serializable record of firsts. Never consume or alter simulation events.
 const clock = t => [Math.floor(t / 60), Math.floor(t % 60)]
@@ -127,8 +128,10 @@ export function lateObjective(s) {
     if (hot(s)) return ['Prepare for the next heat','Stock the pantry and find a backup fruit trail before the next hot spell.']
     return ['Summer challenge',challenge]
   }
-  if (s.capacity < 8 && n+s.brood.length >= s.capacity)
-    return ['Room for eight','Dig another chamber. Workers and brood share '+s.capacity+' spaces.']
+  if (s.capacity < 8) {
+    const room=eggWindow(s)
+    if(room.full)return [room.working?'Making room':'Room for eight',room.tip]
+  }
   if (n < 4 && !h?.firsts.pair && s.foods.some(f => f.seen && f.heavy && f.amount))
     return ['Two sets of jaws','Try calling a helper at a beetle, or keep a carrier on fruit and seek smaller prey.']
   if (n < 4 && !s.contact)

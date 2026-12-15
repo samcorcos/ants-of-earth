@@ -1,4 +1,5 @@
-// Three saved campaigns produced by ordinary simulation and player commands.
+import {heat,heatResult} from './turns/heat.js'
+// Saved campaigns produced by ordinary simulation and player commands.
 // No user-provided data is interpolated. Each visit inflates a fresh copy.
 import nursery from './turns/nursery.json.gz'
 import queen from './turns/queen.json.gz'
@@ -8,12 +9,13 @@ import rose from './turns/rose.json.gz'
 export const turns=[
   {id:'queen',bytes:queen,place:'Oak Hollow',title:'A queen on foot',label:'40 seconds · field party',panel:'groupPanel',
     story:'A hungry rival is moving her nest to the peach. Send sisters to turn the escort back, or leave them at work and let Red abandon the old gate.'},
+  heat,
   {id:'creek',bytes:creek,place:'Willow Creek',title:'The race for the creek',label:'95 seconds · expansion',panel:'distress',
-    story:'Your independent daughter has raised a queen. Launch from Pantry Lane first, or keep the food and let your daughter take the crossing.'},
+    story:'Pantry Lane has exactly enough food for one flight. Take the crossing and risk an empty pantry, or let Rose Garden raise an independent colony.'},
   {id:'nursery',bytes:nursery,place:'Oak Hollow',title:'One strong sister or two?',label:'5 minutes · leafcutters',panel:'stores',
     story:'Two larvae are hungry. Raise one large worker or share the food. After each meal, open Stores to feed again. Watch who emerges first.'},
-  {id:'rose',bytes:rose,place:'Rose Garden',title:'A nursery goes quiet',label:'3 minutes · seven nests',panel:'distress',
-    story:'The garden has sugar but no protein. Its oldest workers are dying. Send food, change where the scouts look, or lead the search yourself.'}
+  {id:'rose',bytes:rose,place:'Rose Garden',title:'The last two sisters',label:'6 minutes · rescue',panel:'distress',
+    story:'No young workers remain. Can you feed the brood and keep an adult alive until the next sister emerges? Check Alerts again after digging.'}
 ]
 export const supported=()=>typeof DecompressionStream==='function'
 export async function unpack(t){
@@ -27,6 +29,7 @@ export function turnsHTML(){
 export function turningResult(run,w){
   const by=id=>w.nodes.find(n=>n.id===id)
   const dt=w.time-run.start
+  if(run.id==='heat')return heatResult(run,w)
   if(run.id==='queen'){
     const r=by('home').sim.rival
     if(r.exodus)return
@@ -49,8 +52,9 @@ export function turningResult(run,w){
     return count+' new sister'+(count===1?'':'s')+' with a known nurse. Inspect a worker to see who fed her.'
   }
   const n=by('garden'),s=n.sim
-  if(n.owner!=='us'||s.over)return 'Rose Garden fell. A fresh queen can try again.'
-  if(dt<180)return
+  if(n.owner!=='us'||s.over)return 'Rose Garden fell before a sister emerged. Try digging and sending a younger worker while the brood grows.'
+  if(dt<360)return
   const meals=s.stats.fed-run.fed,waiting=s.larvae
-  return meals+' brood meal'+(meals===1?'':'s')+' in three minutes · '+waiting+' still waiting · '+s.protein+' protein left.'
+  const team=s.ants.filter(a=>!a.rival&&!a.visiting)
+  return team.length+' adult'+(team.length===1?'':'s')+' alive at six minutes · '+meals+' fed · '+waiting+' waiting.'+(team.length===1?' The last worker still needs relief.':'')
 }

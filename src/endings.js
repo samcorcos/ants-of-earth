@@ -302,8 +302,9 @@ function board(w,c){
   if(f.relay){
     const {wait,lost}=relayStatus(w)
     return relayNote(w)+'<p>'+(lost||wait||'The trail is ready.')+'</p>'+
-      '<p>Open Atlas and send sugar to both crews. A convoy holds every leg of its path until arrival. Send one load from Willow Creek to avoid a queue.</p>'+
-      '<p>Every crew needs six delivered sugar and seven in store. Work ends as soon as both can spend six and keep one.</p>'+
+      '<p>Earlier convoys still deliver sugar. Only a new departure across the open bank proves the detour works.</p>'+
+      (f.relay.endpoints.some(e=>e.sugar<6)?'<p>One convoy holds every leg until arrival. Send one load from Willow Creek to avoid a queue.</p>':'')+
+      '<p>To open the trail after the crossing, each crew needs six delivered sugar and seven in store. Each spends six and keeps at least one.</p>'+
       '<button data-act="campaign">Open Atlas</button>'+button('withdraw','Withdraw and regroup')
   }
   const {rows,count,sites}=progress(w,c)

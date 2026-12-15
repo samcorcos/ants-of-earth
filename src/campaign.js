@@ -1,3 +1,4 @@
+import {reliefOrigin} from './last-shift.js'
 import {sharedStep} from './harvest.js'
 import {kinFlightStep} from './kin-flight.js'
 import {recordFieldNotes} from './fieldnotes.js'
@@ -152,7 +153,10 @@ export function order(w,kind,id,pick){
   if(!n)return 'Choose a site'
   if(kind==='sweepBrood')return sweepBrood(w,n,log)
   if(kind==='feedBrood')return sendBrood(w,n,pick,send,log)
-  if((kind==='move1'||kind==='move3'||kind==='chooseMigrant')&&n.owner==='us'&&adjacent(a.id,n.id)){
+  if(['move1','move3','chooseMigrant','lastShift'].includes(kind)&&n.owner==='us'){
+    const a=kind==='lastShift'?reliefOrigin(w,n,pick):site(w)
+    if(!a||!adjacent(a.id,n.id))return 'No eligible worker on this route'
+    if(kind==='lastShift'){kind='chooseMigrant';pick=pick.id}
     const named=kind==='chooseMigrant'
     const count=named?1:Number(kind.at(-1)),reason=readiness(a,n,count)
     if(reason)return reason

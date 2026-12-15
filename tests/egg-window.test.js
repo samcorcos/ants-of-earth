@@ -1,0 +1,81 @@
+import {lateObjective} from '../src/history.js'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,command,step} from '../src/sim.js'
+import {eggWindow,nurseryHTML} from '../src/brood.js'
+import {nestTargets} from '../src/nest.js'
+
+const target=(s,type)=>nestTargets(s,390,844).find(t=>t.type===type)
+function until(s,done,seconds){
+  for(let i=0;i<seconds*30&&!done();i++)step(s)
+  assert.ok(done(),String(done)+' at '+s.time)
+}
+
+test('first full nursery counts down, waits and lays one egg as digging finishes',()=>{
+  const s=createGame()
+  s.sugar=12
+  until(s,()=>eggWindow(s).full,101)
+  assert.match(target(s,'visit').detail,/4\/4 · Egg due in 100s/)
+  until(s,()=>s.lay>=99.99,101)
+  if(s.lay<100)assert.match(eggWindow(s).tip,/due in 1s/)
+  until(s,()=>s.lay>=115,16)
+  assert.match(target(s,'visit').detail,/Egg delayed 15s/)
+  assert.deepEqual(lateObjective(s),['Room for eight',eggWindow(s).tip])
+  assert.match(nurseryHTML(s,()=>''),/Dig takes 30s plus travel/)
+  command(s,{type:'dig'})
+  assert.equal(eggWindow(s).dig,'On the way')
+  assert.deepEqual(lateObjective(s),['Making room',eggWindow(s).tip])
+  until(s,()=>s.ants[0].task==='dig',15)
+  assert.equal(target(s,'dig').detail,'30s left')
+  for(let i=0;i<899;i++)step(s)
+  assert.equal(target(s,'dig').detail,'1s left')
+  assert.ok(eggWindow(s).full)
+  const before=s.brood.length
+  step(s)
+  assert.equal(s.rooms,1)
+  assert.equal(s.lay,0)
+  assert.equal(s.brood.length,before+1)
+  assert.equal(eggWindow(s).working,false)
+  assert.equal(target(s,'visit').detail,'5/7 spaces')
+})
+
+test('a queued dig is distinct from a journey, digging and a canceled order',()=>{
+  const s=createGame()
+  const a=s.ants[0]
+  a.load='sugar'
+  command(s,{type:'dig'})
+  assert.equal(eggWindow(s).dig,'After delivery')
+  command(s,{type:'feed'})
+  assert.equal(eggWindow(s).working,false)
+  command(s,{type:'dig'})
+  until(s,()=>!a.load,25)
+  assert.equal(eggWindow(s).dig,'On the way')
+})
+
+test('the forecast and real queen agree on held places and visiting ants',()=>{
+  for(const held of [{welcome:true},{harvestSeat:true},{refuge:{places:1}},{incoming:1},{outgoing:1}]){
+    const s=Object.assign(createGame(),held,{lay:110})
+    assert.ok(eggWindow(s).full)
+    step(s)
+    assert.ok(s.lay>100)
+    for(const key of Object.keys(held))delete s[key]
+    s.ants[0].visiting=true
+    s.capacity=3
+    assert.equal(eggWindow(s).full,false)
+    step(s)
+    assert.equal(s.lay,0)
+    assert.equal(s.brood.length,3)
+  }
+})
+
+test('avoid dig prompts at full build or without sugar',()=>{
+  const s=createGame()
+  s.rooms=4
+  s.welcome=true
+  assert.match(eggWindow(s).tip,/All chambers full/)
+  s.rooms=0
+  s.sugar=0
+  assert.match(eggWindow(s).tip,/Bring sugar/)
+  s.sugar=1
+  assert.match(eggWindow(s).tip,/Bring more sugar/)
+})

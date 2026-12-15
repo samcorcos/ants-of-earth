@@ -27,6 +27,10 @@ export function approaches(w){
 }
 
 export function prepareRelay(w,ends){
+  // A paused player can dispatch and start repairs on exactly the same
+  // tick. Mark the trips already underway, not their floating point times.
+  // Saves made during older trials retain their original crossing credit.
+  for(const t of w.trips)if(t.kind==='supply')t.beforeClosure=true
   const endpoints=ends.map(id=>({id,seed:node(w,id).sim.seed,sugar:0}))
   return {...approaches(w),endpoints,creek:node(w,'creek').sim.seed}
 }
@@ -37,13 +41,18 @@ export function relayArrival(w,t,path){
     counts[id]++
   }
   const r=currentRelay(w)
-  // Existing convoys can finish their routes. An arrival can support the
-  // crew but only a load passing the open bank proves the detour works.
+  // All arrivals feed the crews. Only a new departure tests the detour.
   if(!r||t.cargo==='protein')return
   const end=r.endpoints.find(e=>e.id===t.to&&e.seed===node(w,t.to).sim.seed)
   if(!end)return
   end.sugar+=t.barrier?4:6
-  if(passes(path,r.via))r.crossed=true
+  if(!t.beforeClosure&&passes(path,r.via))r.crossed=true
+}
+
+function crossingETA(w,r){
+  const t=w.trips.find(t=>t.kind==='supply'&&!t.beforeClosure&&!t.interrupted&&t.cargo!=='protein'&&
+    r.endpoints.some(e=>e.id===t.to)&&passes(t.route??[t.from,t.to],r.via))
+  return t?Math.max(1,Math.ceil((1-t.progress)*t.duration-1e-6)):null
 }
 
 export function relayStatus(w){
@@ -56,7 +65,12 @@ export function relayStatus(w){
   }
   const missing=r.endpoints.find(e=>e.sugar<6)
   if(missing)return {wait:node(w,missing.id).name+' needs '+(6-missing.sugar)+' more sugar by convoy'}
-  if(!r.crossed)return {wait:'Send a load through '+node(w,r.via).name+' to either crew'}
+  if(!r.crossed){
+    const eta=crossingETA(w,r)
+    const action=eta===null?'Send a new sugar convoy from '+name(w,r.via)+' to '+r.endpoints.map(e=>name(w,e.id)).join(' or '):
+      'The new convoy needs to arrive before time runs out.'
+    return {wait:'Both crews supplied. '+action}
+  }
   const hungry=r.endpoints.find(e=>node(w,e.id).sim.sugar<7)
   return hungry?{wait:node(w,hungry.id).name+' needs seven sugar in store'}:{ready:true}
 }
@@ -68,7 +82,8 @@ export function relayNote(w){
   const r=currentRelay(w)
   if(!r)return ''
   const tally=r.endpoints.map(e=>name(w,e.id)+' '+e.sugar+'/6').join(' · ')
-  const crossing=name(w,r.via)+' crossing '+(r.crossed?'supplied':'needed')
+  const eta=!r.crossed?crossingETA(w,r):null
+  const crossing=name(w,r.via)+' crossing · '+(r.crossed?'complete':eta!==null?eta+'s to arrival':'new convoy needed')
   return '<div class="notice"><b>'+linkName(w,r.closed)+' closed to convoys</b>'+
     '<br>'+tally+' · '+crossing+' · '+(w.finale.duration-w.finale.elapsed)+'s left</div>'
 }
@@ -91,7 +106,7 @@ export function relayChoice(w){
   const {closed,via}=approaches(w)
   const total=w.crossings?.[closed[0]]
   const traffic=total?' ('+total+' crossings)':''
-  return '<p>Close '+linkName(w,closed)+traffic+' for repairs. Deliver six sugar to each crew in 120s. Route at least one convoy through '+
+  return '<p>Close '+linkName(w,closed)+traffic+' for repairs. Deliver six sugar to each crew in 120s. After closure, dispatch a new convoy through '+
     name(w,via)+' and Willow Creek. Each crew spends six and keeps at least one.</p>'+
     '<div class="ending-ledger">'+Array.from(new Set(options.flat()),id=>stores(w,id)).join('')+'</div>'+
     '<p>With 30s until a worker starves, a linked nest can send sugar in 25s. The usual trip takes 50s.</p>'+

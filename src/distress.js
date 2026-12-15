@@ -1,3 +1,4 @@
+import {lastShift} from './last-shift.js'
 import {pantryTime} from './economy.js'
 import {kinWarning} from './kin-flight.js'
 import {broodAlert} from './brood-relief.js'
@@ -116,6 +117,8 @@ export function distressQueue(w,full=false){
   for(const n of w.nodes){
     const kin=n.owner==='wild'&&kinWarning(w,n)
     if(kin)items.push(kin)
+    const age=lastShift(w,n,full)
+    if(age)items.push(age)
     const nursery=broodAlert(w,n,full)
     if(nursery)items.push(nursery)
     if(!n.sim?.pledge)continue
@@ -163,15 +166,15 @@ export function respond(w,action,id){
 function item(a,detail){
   return `<section class="d-${a.kind}">
     <div><b>${esc(a.title)}</b>${a.seconds!=null?'<time>'+a.seconds+'s</time>':''}</div>
-    ${a.status?'<span>'+esc(a.status)+'</span>':''}
+    ${a.status?'<span>'+esc(a.status).replace(/(\d+–\d+s) left$/, '<time>$1</time> left')+'</span>':''}
     ${detail?'<p>'+esc(a.detail)+'</p>':''}
     ${detail||a.kind==='raid'||a.kind==='scent'||a.kind==='flood'&&a.priority<3?'<div>'+a.actions+'</div>':''}
   </section>`
 }
-export function distressHTML(w,notice){
+export function distressHTML(w,notice,brief=false){
   const alerts=distressQueue(w,true)
   return '<div class="d-queue">'+(notice?'<p role="status">'+esc(notice)+'</p>':'')+
-    '<p>Time is paused. Post guards, build a dam or shelter a plum without leaving your nest. Leading a defense moves you to the threatened site and sets speed to 1×.</p>'+
+    (brief?'':'<p>Time is paused. Post guards, build a dam or shelter a plum without leaving your nest. Leading a defense moves you to the threatened site and sets speed to 1×.</p>')+
     (alerts.map(a=>item(a,true)).join('')||'<p>All quiet.</p>')+'</div>'
 }
 
@@ -180,7 +183,7 @@ function replace(root,html){
   if(!root||html===last)return
   // Preserve pointer presses and keyboard focus across the countdown,
   // including at 8× when a nominal second lasts only 125 ms.
-  const clock=/<time>(\d+s)<\/time>/g
+  const clock=/<time>(\d+(?:–\d+)?s)<\/time>/g
   if(last&&html&&last.replace(clock,'#')===html.replace(clock,'#')){
     const times=root.querySelectorAll('time')
     let i=0

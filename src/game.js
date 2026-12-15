@@ -1,3 +1,4 @@
+import {clashHint,clashTitle} from './clash.js'
 import {retrace} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
 import {harvestOrder} from './harvest.js'
@@ -43,7 +44,7 @@ import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expeditio
 import {parkLight,parkWay,parkWeather} from './park.js'
 import {drawEarth,descendNatoma} from './earth.js'
 import {ecologyOrder,ecologyView,drawHabitat} from './ecology.js'
-import {nurseryHTML} from './brood.js'
+import {nurseryHTML,eggWindow} from './brood.js'
 import {lineageOrder} from './lineage.js'
 import {openFrontier} from './frontier.js'
 import {mature} from './mature.js'
@@ -152,7 +153,7 @@ async function tryTurn(id){
     save()
     homeGame={data:snapshot(),speed,acc,inside,zoom,cam,follow,survey}
   }
-  trial={...turn,start:data.realm.time,fed:data.realm.nodes.find(n=>n.id==='garden').sim?.stats.fed}
+  trial={...turn,start:data.realm.time,fed:data.realm.active==='garden'?data.s.stats.fed:data.realm.nodes.find(n=>n.id==='garden').sim?.stats.fed}
   data.muted=muted
   start(42,true,'oak',false,data)
   acc=0
@@ -290,11 +291,17 @@ function tick(){
       if(event.kind==='delivery')tripUntil=0
       sound(event.kind)
       if(event.kind==='alarm')urgent=true
+      if(event.clash&&!s.incursion)continue
       if(s.sighting?.time===s.time&&event.text.startsWith('Rival scent'))continue // First contact has its own action.
       if(event.kind==='alarm'||(!urgent&&event.kind!=='birth'&&(sisters().length<=2||!['delivery','pickup'].includes(event.kind))))toast(event.text)
     }
   }
   if(s.sighting?.time===s.time)sighting()
+  if(s.clash?.time===s.time){
+    // A held direction cannot silently cancel a retreat or drive the next worker.
+    if(!survey)keys.clear()
+    if(!s.incursion)report('FIELD PARTY',clashTitle(s.clash),'groupPanel','Review','workers',16000,2)
+  }
   if(won)s.heatCelebration=true
   if(s.heatCelebration&&!s.over&&!s.incursion&&!realm.trips.some(t=>t.kind==='theft'&&t.to===realm.active)){
     delete s.heatCelebration
@@ -531,6 +538,8 @@ function objective(a){
     const left=raid?(1-raid.progress)*raid.duration:s.incursion.ends-s.time
     return ['Raid · '+clock(Math.max(0,Math.ceil(left-1e-6))),'Hold the glowing entrance with a field party (P) or post guards from the Atlas.']
   }
+  const clash=clashHint(s,a)
+  if(clash)return clash
   if(s.hungry>0)return ['The workers are hungry',(inboundSugar(s)||'Find fruit now. ')+'Workers will start dying in '+clock(120-s.hungry)+'.']
   if(s.web)return webHint(s)
   const f=realm.finale
@@ -590,7 +599,7 @@ function objective(a){
   if(!s.stats.fed)return ['A different appetite','Follow a savory scent for protein. Look northwest for a small meal one ant can carry.']
   const goal=lateObjective(s)
   if(goal)return goal
-  if(s.brood.length+sisters().length>=s.capacity&&s.rooms<4)return ['Make room','Excavate a chamber beneath the nest to raise three more ants.']
+  if(s.rooms<4){const room=eggWindow(s);if(room.full)return [room.working?'Making room':'Make room',room.tip]}
   if(sisters().length<2)return ['The first sister','A pupa is developing. Scout new food or start digging while you wait.']
   if(!s.contact)return ['Beyond the stones','Your sisters can keep a trail working. Explore the eastern slab or call help at a beetle.']
   if(s.rooms<4)return ['A foothold','Expand the nursery and defend access to food. Try a different trail if a rival interferes.']
@@ -755,7 +764,7 @@ function openPanel(name,interruption=false){
       break
     case 'distress':
       title='Colony alerts'
-      body=distressHTML(realm,notice)
+      body=distressHTML(realm,notice,!!trial)
       notice=''
       break
     case 'welcome':
@@ -789,14 +798,14 @@ function openPanel(name,interruption=false){
     if(['menu','end','restart'].includes(name)){
       title=trial.title
       body='<p>'+trial.story+'</p><p>'+(trial.result||'Try your plan, then press Play. Your own colony is safe. This story does not save.')+'</p>'+bar+(s.over?'':btn('close','Back to the field'))
-    }else if(name===trial.panel)body='<small>TURNING POINT · '+trial.title+'</small><p>'+trial.story+' Time is paused. Press Play after choosing.</p>'+body
+    }else if(name===trial.panel&&!notice&&!trial.result)body='<small>TURNING POINT · '+trial.title+'</small><p>'+trial.story+' Time is paused. Press Play after choosing.</p>'+body
     else if(name==='turns')body=bar+body
   }else if(name==='menu'&&supported())body=btn('turns','Turning points · try a decision','journal')+body
   $('panel').classList.toggle('campaign',name==='campaign')
   $('panel').classList.toggle('wide',name==='orders')
   if(!s.over&&name!=='distress')body=panelDistress(realm)+body
   drawDistress(realm,name,!!(editing||s.over))
-  const stamp=['campaign','missions','lineages','distress','encounter','branch','steward'].includes(name)
+  const stamp=name==='memory'?site(realm,selected).name.toUpperCase()+' · RECORDED JOURNEYS':['campaign','missions','lineages','distress','encounter','branch','steward'].includes(name)
     ?'CAMPAIGN TIME · '+(realm.time>=3600?Math.floor(realm.time/3600)+'h '+clock(realm.time%3600):clock(realm.time))
     :site(realm).name.toUpperCase()+' · NEST AGE '+clock(s.time)
   $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>'+stamp+'</small><h1>'+title+'</h1>'+body
@@ -894,6 +903,19 @@ function action(key){
     save()
     return
   }
+  if(type==='lastShift'){
+    const [,,from,worker]=key.split(':')
+    notice=order(realm,type,arg,{from,id:Number(worker)})
+    save();openPanel('distress');return
+  }
+  if(type==='digRoom'&&visit(realm,arg)){
+    closePanel()
+    if(site(realm).sim!==s)inhabit()
+    act('dig')
+    speed=1
+    save()
+    return
+  }
   if(type==='feedBrood'||type==='sweepBrood'){
     notice=order(realm,type,arg,key.split(':')[2])
     save();openPanel('distress');return
@@ -932,6 +954,7 @@ function action(key){
   }
   if(type==='group'){
     const result=groupOrder(s,arg)
+    if(reportKind==='FIELD PARTY')birthUntil=0
     save()
     if(arg.startsWith('size-'))openPanel('groupPanel')
     else closePanel()

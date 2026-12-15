@@ -162,3 +162,16 @@ The episode can be reconstructed using the frozen source and the original pledge
 | 76,200 | 80,699 | The last two workers have died. Three unseen prey patches hold one meal each. |
 
 The early shortage was real even when many sisters searched. By the late stage their usual duties occupied the survivors. The regional log announced the weather, raids and Red's return. It did not flag failed brood replacement. A useful warning would distinguish running out of known prey with time to scout from having no available worker to follow a new scent. These findings concern the frozen run. Newer builds can change its outcome.
+
+## Fifty hours on standing pledges
+
+| Seed | Held | Workers | Issued | Age deaths | Starved | Other losses | Idle | Scouting | Brood wait | Shipments | Red returns | Save KiB start → peak → end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 17 | 7 | 48 | 1,719 | 1,716 | 0 | 7 | 67.2% | 6.6% | 0 s | 702 | 89 | 400 → 491 → 424 |
+| 73 | 6 | 43 | 1,590 | 1,592 | 4 | 3 | 66.2% | 7.5% | 5,220 s | 749 | 76 | 418 → 521 → 451 |
+
+The shares of worker time use one-second observations in living sites. Brood wait counts seconds with at least one larva and no protein in the nest. Every recorded second of brood wait was in Rose Garden. Sierra Grove, two freight legs away through Willow Creek, ended with 209 protein in seed 73 and 116 in seed 17. Its vent policy can earn a protein every 150 seconds. These networks had enough protein in aggregate but no order to ship it.
+
+All five ten-hour intervals on seed 17 rounded to 67% idle. Each saw 193–195 Red attacks and 688–856 sugar stolen. In the last 40 hours no site dropped below four workers. New sisters keep replacing the founders, and neighboring competitors keep recolonizing, but the established network has few reasons to change strategy. Neither run advanced the queen generations in this frozen build.
+
+Stale inbound carrier IDs reached 189 on seed 17 and 167 on seed 73. Other checked reference types stayed clean over the 97 half-hour snapshots from hour two to hour fifty on each run. Accumulated samples and events in diagnostic files are excluded from the save sizes above.

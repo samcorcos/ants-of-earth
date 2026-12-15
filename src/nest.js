@@ -1,3 +1,4 @@
+import {eggWindow} from './brood.js'
 import {fungusPocket,bedLabel,drawFungus} from './fungus.js'
 // A cutaway in fixed simulation coordinates, with text and hit areas in CSS pixels.
 import {drawAnt} from './art.js'
@@ -227,7 +228,7 @@ export function nestTargets(s,w,h) {
     targets.push({type,x:tx*k+x,y:ty*k+y,cx:point.x*k+x,cy:point.y*k+y,r:r*k,title,detail})
   }
   const workers=s.ants.filter(a=>!a.rival)
-  const used=workers.length+s.brood.length
+  const egg=eggWindow(s)
   const digger=workers.find(a=>a.task==='dig')
   const sitter=workers.find(a=>a.task==='feed')
   const player=workers.find(a=>a.id===s.player)
@@ -238,7 +239,7 @@ export function nestTargets(s,w,h) {
   add('exit',entrance,396,12,'↑  Surface  ·  E',hint,40)
   add(player?.load?'drop':'home',pantry,546,221,player?.load?'Deliver '+player.load:'Pantry',
     Math.floor(s.sugar)+' sugar  ·  '+Math.floor(s.protein)+' protein',84)
-  add('visit',queen,224,113,'Visit queen',used+' / '+s.capacity+' spaces')
+  add('visit',queen,224,113,'Visit queen',egg.label)
   const count=(n,one,many)=>n+' '+(n===1?one:many)
   const nurseryDetail=growing?'Large larva · '+Math.ceil((1-growing.progress)*45)+'s to pupate':
     count(s.brood.filter(b=>b.stage==='egg').length,'egg','eggs')+'  ·  '+
@@ -249,7 +250,7 @@ export function nestTargets(s,w,h) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
     add('dig',pos,pos.x,pos.y+(occupied?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
-        compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar','+3 spaces  ·  30 sec',70)
+        compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar',egg.dig||'+3 spaces  ·  30 sec',70)
   }
   if(s.rooms){
     const builder=workers.find(a=>a.task==='shaft')
@@ -412,8 +413,7 @@ function contextTip(c,s,p,w,h) {
   switch(target.type){
     case 'inspect': tip='Inspect worker '+String(s.ants.find(a=>a.id===target.id)?.number??target.id+1).padStart(2,'0'); break
     case 'visit':
-      tip=s.brood.length+s.ants.filter(a=>!a.rival).length>=s.capacity?'No room for eggs. Dig a chamber.':
-        !s.sugar?'The queen needs sugar to lay.':'Workers and brood share this space.'
+      tip=eggWindow(s).tip
       break
     case 'feed':
       tip=!s.larvae?'Pupae develop without eating.':!s.protein?'Larvae need protein. Look for savory scents.':'Feed a larva to start pupation.'
@@ -421,7 +421,7 @@ function contextTip(c,s,p,w,h) {
       if(earliest>=0) tip+='   ·   Next worker '+Math.floor(earliest*100)+'%'
       break
     case 'lineages': tip='Manage the fungus garden in Lineage.'; break
-    case 'dig': tip='One worker digs for 30 seconds.'; break
+    case 'dig': tip=eggWindow(s).dig||'One worker digs for 30 seconds.'; break
     case 'shaft': tip='Shorten east trips. Repelling a raid will require two defense.'; break
     case 'east': tip='Emerge closer to the sunny slab. Marked trails use the main entrance.'; break
     case 'drop': case 'home': tip='Workers eat sugar. Larvae eat protein.'; break

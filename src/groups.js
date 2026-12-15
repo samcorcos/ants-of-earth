@@ -1,3 +1,4 @@
+import {retryPatch,clashHTML} from './clash.js'
 import {releaseShift} from './opening.js'
 import {command} from './sim.js'
 import {dist,point,route} from './terrain.js'
@@ -119,7 +120,7 @@ function coordinate(s,g){
     }else if(g.mode==='rally'){
       direct(s,a,around(g.anchor),'Holding your rally point')
     }else if(g.mode==='follow'){
-      direct(s,a,around(lead.inside?s.home:lead),'Covering '+label(lead),lead)
+      direct(s,a,around(lead.inside||g.retry&&!g.retry.sent?s.home:lead),'Covering '+label(lead),lead)
     }else if(g.mode==='intercept'){
       direct(s,a,victim,'Intercepting a visible rival')
     }else{
@@ -134,6 +135,35 @@ function coordinate(s,g){
   }
 }
 
+// A group can be borrowed for a specific return trip. Wait for a real
+// rendezvous before leaving, then release the escorts on delivery or interruption.
+function retryTeam(s){
+  return s.ants.filter(a=>free(s,a)&&a.health===1&&['general','carrier','guard'].includes(a.role)&&
+    s.satellite?.outer!==a.id&&s.satellite?.inner!==a.id&&s.opening?.active?.id!==a.id)
+    .sort((a,b)=>dist(a,s.home)-dist(b,s.home)).slice(0,count(s))
+}
+function retryStep(s,g){
+  const r=g.retry,a=worker(s,g.lead),team=active(s,g),f=s.foods[r.id]
+  if(!a||team.length!==r.size||r.canceled||a.auto||a.id!==s.player)
+    return end(s,false,'Retry canceled · escort released')
+  if(r.sent){
+    if(a.career?.delivered>r.delivered){
+      if(s.clash?.id===a.id)s.clash.returned=true
+      return end(s,false,'Load delivered · escort back on duty')
+    }
+    if(a.task==='flee')return end(s,true,'Driven off again · escort returning')
+    if(!a.load&&a.task!=='forage')return end(s,false,'Trip ended · escort released')
+    return
+  }
+  if(!f?.amount||(f.fell||0)!==r.fall)return end(s,false,'Patch empty · escort released')
+  if(s.time-r.start>45)return end(s,false,'Missed the meeting · escort released')
+  if(a.task==='flee'||dist(a,s.home)>70||a.health<1||team.some(b=>b.inside||dist(a,b)>90||b.health<1))return
+  // No combat shortcut. A busy trail can still separate the two workers.
+  command(s,{type:'food',id:f.id})
+  r.canceled=false
+  r.sent=true
+}
+
 export function groupOrder(s,action){
   if(s.over||typeof action!=='string')return 'Group unavailable'
   if(action==='dismiss')return end(s,false,'Released to colony work')
@@ -142,6 +172,8 @@ export function groupOrder(s,action){
     s.groupSize=Number(action.slice(5))
     return 'Next order · up to '+count(s)+' sisters'
   }
+  const retry=action==='retry'
+  if(retry)action='follow'
   if(!/^(follow|rally|gate|defend-\d+|intercept-\d+)$/.test(action))return 'Choose a group order'
   const [mode,raw]=action.split('-'),id=Number(raw)
   const lead=worker(s,s.player)
@@ -165,7 +197,16 @@ export function groupOrder(s,action){
     g.food=id
     g.anchor=point(f)
   }
-  const available=s.ants.filter(a=>free(s,a)).sort((a,b)=>dist(a,g.anchor)-dist(b,g.anchor))
+  const guards=retry?retryTeam(s):null
+  if(retry){
+    const f=retryPatch(s,lead)
+    if(!f||s.group||s.incursion)return 'The crossing has changed'
+    if(!guards.length)return 'Wait for a free escort'
+    g.anchor=point(s.home)
+    g.retry={start:s.time,id:f.id,fall:f.fell||0,delivered:lead.career?.delivered||0,size:guards.length}
+    lead.auto=false
+  }
+  const available=guards||s.ants.filter(a=>free(s,a)).sort((a,b)=>dist(a,g.anchor)-dist(b,g.anchor))
   if(!available.length)return 'Need a free sister · release a worker or let her finish hauling'
   if(s.group)end(s,false,'Changing group orders')
   for(const a of available.slice(0,count(s))){
@@ -201,6 +242,10 @@ export function stepGroup(s,dt=1/30){
     }
     return true
   })
+  if(g.retry){
+    retryStep(s,g)
+    if(!s.group)return
+  }
   if(!g.members.length)return end(s,false,'No remaining group members')
   if(active(s,g).some(a=>a.task==='flee'))return end(s,true,'Contact broken · covering the retreat')
   g.elapsed+=dt
@@ -213,6 +258,7 @@ export function stepGroup(s,dt=1/30){
 }
 
 function description(s,g){
+  if(g.retry)return g.retry.sent?'Escorting one trip to '+s.foods[g.retry.id].name:'Regrouping at home for '+s.foods[g.retry.id].name
   if(g.mode==='gate')return 'Holding the '+doorName(s,g.anchor)
   if(g.mode==='rally')return 'Holding the rally point'
   if(g.mode==='intercept')return 'Intercepting a rival'
@@ -237,7 +283,7 @@ export function groupHTML(s){
     '<p>'+(east(s,s.incursion.entry)?'Send four if you can. The east shaft lacks the main entrance’s protection. ':'')+
     'Sisters return to work when the raid ends.</p>'+
     '<button class="primary" data-act="group:gate" '+(!freeCount?'disabled':'')+'>Hold threatened entrance</button></section>':''
-  return '<div class="group-panel">'+alarm+team+'<p>'+freeCount+' available for orders. Each committed worker leaves her usual job. A new order replaces the last one.</p>'+
+  return '<div class="group-panel">'+alarm+team+clashHTML(s,lead,s.clash?retryTeam(s):[])+'<p>'+freeCount+' available for orders. Each committed worker leaves her usual job. A new order replaces the last one.</p>'+
     '<small>GROUP SIZE</small><div>'+[1,2,4].map(n=>button('size-'+n,n+'',false,count(s)===n)).join('')+'</div>'+
     '<div>'+button('follow','Escort '+label(lead),!freeCount)+button('rally','Hold here',!freeCount)+'</div>'+
     '<p>Hold here protects your current position. An escort follows you, then guards the entrance while you are below.</p>'+

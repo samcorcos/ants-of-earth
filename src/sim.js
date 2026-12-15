@@ -1,3 +1,4 @@
+import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
@@ -208,6 +209,7 @@ function escort(s,a){
 }
 
 export function command(s,c){
+  if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
   // Queue chamber orders throughout a return trip, including the surface.
@@ -752,7 +754,7 @@ function lose(s,a,c,cause){
   notify(s,'Worker lost · '+cause,'alarm')
 }
 
-function repel(s,a){
+function repel(s,a,tie=false){
   if(a.cooldown>s.time) return
   a.cooldown=s.time+6
   credit(a,'escapes')
@@ -760,7 +762,10 @@ function repel(s,a){
   const f=s.foods[a.source]
   if(f) f[a.rival?'redAlarm':'alarm']=s.time+60
   if(a.health<=0) return lose(s,a,a.rival?s.rival:s,'overwhelmed by rivals')
-  if(!a.rival) notify(s,a.load?'Ambush · load dropped, fleeing home':'Outnumbered · retreating to the nest','alarm')
+  if(!a.rival){
+    notify(s,(tie?'Tie · both sides scattered':'Outnumbered · retreating')+(a.load?' · '+a.load+' dropped':''),'alarm')
+    if(a.id===s.player)s.events.at(-1).clash=true
+  }
   if(a.rival)rivalRepelled(s,a)
   if(a.searchSample)a.searchSample=null
   if(a.afterDrop)a.afterDrop=null
@@ -778,7 +783,10 @@ function encounters(s){
     const defenders=p=>dist(a,p)<180?2:0
     const ours=group.filter(v=>!v.rival).length+defenders(s.home)
     const theirs=group.filter(v=>v.rival).length+defenders(s.rival)
-    if(theirs>=ours) repel(s,a)
+    if(theirs>=ours){
+      if(a.id===s.player)recordClash(s,a,b,ours,theirs,defenders(s.home),defenders(s.rival))
+      repel(s,a,theirs===ours)
+    }
     if(ours>=theirs) repel(s,b)
   }
 }

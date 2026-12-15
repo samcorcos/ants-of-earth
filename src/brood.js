@@ -47,6 +47,39 @@ export function fedBy(record){
   return 'Fed by '+(ids.length===1?'Worker ':'Workers ')+ids.join(' & ')
 }
 
+// Match grow() in sim.js. A reserved place can block laying, a visitor
+// cannot. The clock keeps running at capacity, but only one egg waits.
+export function eggWindow(s){
+  const crew=s.ants.filter(a=>!a.rival&&!a.visiting)
+  const held=(s.incoming||0)+(s.outgoing||0)+(s.refuge?.places||0)+(s.welcome||s.harvestSeat?1:0)
+  const used=crew.length+s.brood.length+held
+  const full=used>=s.capacity
+  const places=used+'/'+s.capacity
+  const active=crew.find(a=>a.task==='dig')
+  const walking=crew.some(a=>(a.task==='home'||a.task==='tunnel')&&a.job==='dig')
+  const queued=crew.some(a=>a.id===s.player&&a.afterDrop?.type==='dig')
+  const working=!!active||walking||queued
+  const seconds=active?Math.max(1,Math.ceil((1-active.progress)*30-1e-7)):30
+  const dig=active?seconds+'s left':walking?'On the way':queued?'After delivery':''
+  // A fresh 100s cycle can need one extra 30 Hz tick at the threshold.
+  // Never show a waiting egg while the simulation still has time left.
+  const ready=s.lay>=100
+  const due=Math.max(1,Math.ceil(100-s.lay-1e-7))
+  const wait=Math.floor(s.lay-100+1e-7)
+  const clock=ready?'Egg delayed '+wait+'s':'Egg due in '+due+'s'
+  const expandable=full&&s.rooms<4
+  const label=places+(full?' · '+(expandable?clock:'Nest full'):' spaces')
+  const plan=active?'Digging · '+dig+'.':walking?'On the way to dig.':queued?'Dig after delivery.':'Dig takes 30s plus travel.'
+  let tip
+  if(!s.sugar)tip='Bring sugar so the queen can lay.'
+  else if(expandable)tip=clock+' · no space. '+plan+(s.sugar===1?' Bring more sugar.':'')
+  else if(full)tip='All chambers full. The queen waits for a free place.'
+  else tip=(ready?'Egg ready':'Next egg in '+due+'s')+'. Workers and brood share this space.'
+  const detail=tip+(held?' Places reserved · '+held+'.':'')+
+    (expandable?' Allow about five minutes from egg to worker with prompt feeding.':'')
+  return {label,tip,dig,detail,full,working}
+}
+
 export function nurseryHTML(s,row){
   const marked=s.brood.find(b=>b.extra)
   const hungry=s.brood.find(b=>b.stage==='larva')
@@ -59,7 +92,7 @@ export function nurseryHTML(s,row){
     const label=b.stage==='larva'?(b.nurses?.length?'1 more meal':b.extra?'2 meals':'Needs protein'):remaining+'s'+next
     return row(title+(b.extra?' · extra meal':'')+(b.nurses?.length?'<br>'+fedBy(b):''),label)
   }).join('')
-  return '<h2>Nursery</h2>'+list+
+  return '<h2>Nursery</h2><p>'+eggWindow(s).detail+'</p>'+list+
     (hungry&&s.protein?'<button data-act="feed">Feed '+(marked===hungry&&marked.nurses?.length?'again':'a larva')+' · 1 protein</button>':'')+
     (option?'<p>In leafcutters, larval nutrition helps determine worker size. Here a second meal adds 45s of growth. A large sister lifts beetles alone but needs 22% more sugar.</p>'+
       (marked?'<p>'+(marked.nurses?.length?'One meal served. Keep it at one to pupate now.':'Auto or Feed will serve both meals as protein arrives.')+'</p><button data-act="nutrition:ordinary">Keep to one meal</button>':
