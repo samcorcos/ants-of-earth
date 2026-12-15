@@ -247,7 +247,7 @@ export function bloodlineHTML(w){
   return crossingLinks(w)+queenHTML(w,a)+lineageHTML(a.sim,targets)+ancestryHTML(w)+button('campaign','Atlas')
 }
 
-function reserveControls(a){
+export function reserveControls(a){
   const s=a.sim,base=normalReserve(workers(s))
   const target=s.reserve===32?12:32
   const effect=target>base?'More trips now, less fruit later':target<base?'Less buffer if a trail fails':'Will not grow with the colony'

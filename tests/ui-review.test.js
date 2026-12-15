@@ -127,3 +127,17 @@ test('before a focus, the colony command names the alarm risk and lost work',()=
   s.reserve=32
   assert.match(ordersHTML(s,()=>''),/Fixed target 32 sugar/)
 })
+import {reserveControls} from '../src/expedition.js'
+test('each reserve change describes its cost relative to the active order',()=>{
+  const sim=structuredClone(fixture)
+  const view=()=>reserveControls({id:'home',sim})
+  assert.match(view(),/Auto target 36 sugar.*Fix at 32 sugar · Less buffer/)
+  sim.reserve=32
+  assert.match(view(),/Fix at 12 sugar · Less buffer.*Resume Auto \(36\) · More trips/)
+  sim.reserve=12
+  assert.match(view(),/Fix at 32 sugar · More trips now, less fruit later/)
+  sim.ants=sim.ants.filter(a=>!a.rival).slice(0,6)
+  assert.match(view(),/Resume Auto \(22\) · More trips/)
+  sim.reserve=32
+  assert.match(view(),/Resume Auto \(22\) · Less buffer/)
+})
