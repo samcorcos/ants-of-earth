@@ -1,3 +1,4 @@
+import {stand,onWatch,watchOrder,watchPanel} from './mesquite.js'
 // Wood ants can retain routes to productive trees. A named guard and the
 // conditions for releasing her are game abstractions. Contact, harvesting,
 // movement and the Patrol / Shelter rewards are still ordinary worker rules.
@@ -7,8 +8,8 @@ const wood=s=>s.lineage?.species==='guard'
 const safe=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;')
 const label=f=>f.name+' '+(f.id+1)
 const rosette=(s,f)=>s.habitat==='garden'&&f===s.foods[3]
-const known=(s,f)=>f?.kind==='sugar'&&f.seen&&(rosette(s,f)||f.taught&&f.amount)
-const eligible=(s,a)=>a&&!a.rival&&a.role==='guard'&&a.auto&&!a.errand&&
+const known=(s,f)=>f?.kind==='sugar'&&!f.perennial&&f.seen&&(rosette(s,f)||f.taught&&f.amount)
+const eligible=(s,a)=>a&&!a.rival&&a.role==='guard'&&a.auto&&!a.errand&&!onWatch(s,a)&&
   !s.group?.members.some(m=>m.id===a.id)
 const name=a=>'Worker '+String(a.number).padStart(2,'0')
 function duty(s){
@@ -19,6 +20,7 @@ function duty(s){
 
 export function woodOrder(s,action){
   if(!wood(s)||s.over)return 'Choose an active wood ant colony'
+  if(action.startsWith('wood-watch-'))return watchOrder(s,action.slice(11))
   if(action==='wood-roam'){
     delete s.wood
     return 'Guards follow foragers across the yard'
@@ -65,8 +67,9 @@ function relief(s,team,home){
 
 // Called by the existing Guard decision, including on normal escort refresh.
 export function woodEscort(s,a,surface,harvest){
+  if(s.mesquite&&stand(s,a,surface))return true
   const p=s.wood
-  if(!wood(s)||!eligible(s,a)||duty(s)!==a)return false
+  if(!p||!wood(s)||!eligible(s,a)||duty(s)!==a)return false
   p.id=a.id
   const f=s.foods[p.source]
   if(!f||(f.fell||0)!==p.fell){
@@ -123,8 +126,8 @@ export function woodHTML(s){
   const old=s.lastWood
   const history=!p&&old&&s.time-old.at<360?'<p>Last patrol · '+label(s.foods[old.source])+' emptied. '+
     name({number:old.worker})+' returned to roaming.'+(old.calls?' Last call · '+safe(old.last)+'.':'')+'</p>':''
-  return '<h2>Tree patrol</h2><p>Wood ants revisit familiar trees for aphid honeydew. Post one Guard to escort a single fruit trail.</p>'+
-    (!guard?'<button data-act="workers">Assign a Guard on Auto in Workers</button>':
+  return watchPanel(s)+'<h2>Tree patrol</h2><p>Wood ants revisit familiar trees for aphid honeydew. Post one Guard to escort a single fruit trail.</p>'+
+    (!guard?'<button data-act="workers">'+(s.mesquite?.posts?'Assign another Guard for tree patrol':'Assign a Guard on Auto in Workers')+'</button>':
     '<p>'+name(guard)+' · '+(p?label(s.foods[p.source])+' · '+(p.relief?'Answering calls':'Holding trail')+'<br>'+safe(guard.reason):'Roving patrol')+'</p>')+history+
     (guard?'<div class="choices">'+button('roam','Roam',!p)+sites.map(f=>button(f.id,label(f),p?.source===f.id)).join('')+'</div>':'')+
     (p?'<div class="choices">'+button('relief',p.relief?'End relief':'Delegate relief',p.relief)+

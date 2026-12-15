@@ -240,7 +240,7 @@ export function sharedField(content,s,id,v,esc,send) {
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">${f.coast?"Berry":"Fig"}</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
-      ${f.coast?'<div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>':''}
+      <div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>
       <div class="ff-body"><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
       <button data-duty aria-pressed="false">Follow colony policy</button><div class="sf-orders ff-instructions"></div>
       <div class="ff-instructions">A taught trail runs while away and leaves five guards behind. Manual steering cancels the order.</div>
@@ -259,8 +259,9 @@ export function sharedField(content,s,id,v,esc,send) {
       const {x,y}=v.f.crops[b.dataset.food]
       send({action:'move',x,y})
     }
-    if(f.coast)content.querySelector('[data-pack]').onclick=()=>{
+    content.querySelector('[data-pack]').onclick=()=>{
       const a=v.f.workers[i]
+      if(!f.coast)return send(a?.figUntil?{action:'eatFig'}:{action:'reserveFig',enabled:!a?.reserveFig})
       send(a?.berryUntil?{action:'eat'}:{action:'pack',enabled:!a?.pack})
     }
     content.querySelector('[data-home]').onclick=()=>send({action:'home'})
@@ -290,6 +291,14 @@ export function sharedField(content,s,id,v,esc,send) {
     content.querySelector('.sf-pack').textContent=held?
       'Fresh for '+(held-s.tick)+'s. Return to the region and send an overseas fruit trade. Eating needs six free pantry slots.':
       'Bloom fruit feeds 6 stock here or brings 3 guards on a trade arriving within 240s of pickup. Dry fruit feeds 2 here.'
+  } else {
+    const held=worker?.figUntil
+    const pack=content.querySelector('[data-pack]')
+    pack.textContent=held?'Eat stored fig · +4 stock':worker?.reserveFig?'Cancel packing':'Reserve next fig'
+    pack.disabled=!!held && 80-s.me.stock-(s.me.pledge??0)<4
+    content.querySelector('.sf-pack').textContent=held?
+      'Fresh for '+(held-s.tick)+'s. Back in the region, send it to a sponsor for guards.':
+      'An ally next door can select your nest and offer relief for a packed fig. Stored figs spoil after 90s.'
   }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
     (worker?.report||(f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))

@@ -1,3 +1,4 @@
+import {compactPanel,identity,crest} from './frontier-compact.js'
 import {mentorHTML,nextLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
@@ -129,12 +130,12 @@ function scoutButton(n){
 function record(s,id){
   const events=s.evidence?.find(r=>r.id===id)?.events
   if(!events?.length)return ''
-  const verb={diversion:'diverted aid meant for',aid:'reinforced',trade:'traded with',raid:'raided',capture:'took a nest from',
+  const verb={hoard:'kept a fig and withheld aid from',switch:'changed sponsors and left',diversion:'diverted aid meant for',aid:'reinforced',trade:'traded with',raid:'raided',capture:'took a nest from',
     'repelled raid':'tried to raid','repelled claim':'tried to take a nest from'}
   return events.map(e=>{
     const age=s.tick-e.tick
     const when=age<60?age+'s':Math.floor(age/60)+'m'
-    return '<div class="'+(e.recent||e.kind==='diversion'?'f-caution':'f-brief')+'">'+when+' ago · '+verb[e.kind]+' '+esc(e.other)+
+    return '<div class="'+(e.recent||['diversion','hoard','switch'].includes(e.kind)?'f-caution':'f-brief')+'">'+when+' ago · '+verb[e.kind]+' '+esc(e.other)+
       ' at '+esc(e.site)+' · '+esc(s.regions[e.region].name)+(e.recent?' · within 5m of pact expiry':'')+'</div>'
   }).join('')
 }
@@ -307,7 +308,7 @@ function diplomacy(s){
       !deal.accepted&&deal.to===s.me.id?button('accept:'+p.id,'Accept',true):
       (deal.accepted?'Allied':'Pending')+' · '+Math.max(0,deal.expires-s.tick)+'s'
     const titles=charters(s).filter(c=>p.earned?.includes(c.species)).map(c=>esc(c.title))
-    return `<div class="f-split"><b>${esc(p.name)}${titles.length?'<small>'+titles.join(' · ')+'</small>':''}</b>${label}</div>${record(s,p.id)}`
+    return `<div class="f-split"><b>${crest(p)} ${esc(p.name)}${titles.length?'<small>'+titles.join(' · ')+'</small>':''}</b>${label}</div>${record(s,p.id)}`
   }).join('')
   return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, trade across borders, share movements and suspend attacks. Link two treaty neighbors to relay five guards. Recent encounters show the last two hostile acts and two deliveries.</p>'+
     (rows||'<p>Open this server in a separate browser profile and qualify another colony to negotiate.</p>'))
@@ -495,6 +496,7 @@ function lineageBook(s,current){
   return `<article class="f-book">
     <div class="f-split"><h2>Lineage charters</h2>${button('book','Return to '+esc(current.name))}</div>
     <p>Work toward one public title at a time. The active goal counts when a party arrives. Changing goals preserves progress. Titles give no combat bonus.</p>
+    ${identity(s,button)}
     <div class="f-goals">${cards}</div>
     <div class="f-pages">
       ${card('YOUR NEXT MOVE',counsel(s))}
@@ -535,6 +537,7 @@ function shared(s,from,to,region,global) {
   </div><div>
     ${!own.length&&s.me.milestones?.defeat?card('SAFE IN THE NURSERY','<p>'+esc(s.me.milestones.defeat.text)+' Your brood survived.</p>'+button('history','Review the loss')):''}
     ${s.me.corridor?relief:''}${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
+    ${compactPanel(s,from,to,{card,button,node,esc,record,distance})}
     ${s.me.corridor?'':relief}
     ${card('STANDING ORDERS',`
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards||!!s.me.duty)}</div>
@@ -767,7 +770,8 @@ export function openFrontier(onClose,mentor=null) {
         else if(request?.type==='found'&&request.rally)notice.textContent='Landed with 12 guards. One relief team remains.'
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
         else if(['scout','teach','recall','orchard','forage'].includes(request?.type))notice.textContent=''
-        else if(request?.type==='corridor')notice.textContent=s.me.chronicle[0]||''
+        else if(request?.type==='compact'&&request.action==='keep')notice.textContent='You will keep the fig if it reaches your nest.'
+        else if(request?.type==='corridor'||request?.type==='compact')notice.textContent=s.me.chronicle[0]||''
         else if(request?.type==='outpost')notice.textContent=s.me.outpost?'Automatic outpost trips enabled.':'Automatic outpost trips stopped.'
         else if(request?.type==='charter')notice.textContent='Charter selected · '+activeCharter(s)?.title
         else if(request)notice.textContent='Order received · '+request.type
@@ -895,6 +899,14 @@ export function openFrontier(onClose,mentor=null) {
     if(['scout','teach','recall'].includes(type)){
       order.to=fieldId
       if(type==='scout')order.step=Number(arg)
+    }
+    if(type==='crest')order.mark=arg
+    if(type==='compact'){
+      const [id,n,who]=extra.split('-').map(Number)
+      order.action=arg
+      if(arg==='offer')Object.assign(order,{from:id,to:n,picker:who})
+      else if(arg==='send')Object.assign(order,{id,replace:n})
+      else order.id=id
     }
     if(type==='corridor'){
       order.action=arg

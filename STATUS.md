@@ -34,6 +34,8 @@
 
 - **17:13–17:19 UTC.** 140 minutes since start. [First fork and field observations](PLAYTESTS.md#first-fork-and-field-observations) passed on the frozen build with 511 checks, both launchers, offline mode, three opening layouts and a 3D route replay. [Watch the Pacific trip](play/atlas-pacific.mp4). Testing whether a player can reverse a late brood collapse before the last workers die. Extended live season trial and paired opening tournament still running.
 
+- **17:19–17:24 UTC.** About 145 minutes since start. [A living outpost and a risky promise](PLAYTESTS.md#a-living-outpost-and-a-risky-promise) covers worker protection of mesquite and the second fig sponsorship decision. Clean build 15 passed 522 checks, both launchers, offline play, phone and desktop patrols and all three four-profile outcomes. The long season client passed its 45th game minute. A separate seed 73 ten-hour replay finished. Testing competition between parent and daughter founders and diagnosing a 21-hour brood crisis.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |
@@ -41,7 +43,7 @@
 | 5 min | Scripted collection, brood and first independent trip | Watch an uncoached player recognize and use the handoff. |
 | 30 min | Scripted heat survival and recovery | Find when players voluntarily leave a profitable line and what brings them back. |
 | 2 hours | Alternative campaign victories via scripted orders | Search for one dominant plan and long waits. Test viable rival responses. |
-| 10 hours | Two queen-selection policies on an earned seven-nest world reduced empty pantry time at the cost of fewer deliveries on seed 17 | Test unattended stability, persistent threats and how a player diagnoses a distant failure. |
+| 10 hours | Two queen-selection policies on an earned seven-nest world reduced empty pantry time at the cost of fewer deliveries on seeds 17 and 73 | Test unattended stability, persistent threats and how a player diagnoses a distant failure. |
 | 50 hours | Accelerated seed 17 held seven sites through 50h. Seed 73 lost Rose Garden with 13 sugar and six unfed larvae around 21h | Measure whether an offshoot can displace a parent in actual competition. |
 | 200 hours | Limited branch histories and route replays | Preserve unexpected causes across sessions and seek independent campaign accounts. |
 | 1,000+ hours | Synthetic seven-day regional simulation on a local server | Persistent social and ecological change, public capacity and voluntary return remain unverified. |

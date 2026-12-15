@@ -128,7 +128,19 @@ export function fieldOrder(w,n,c,check) {
   const f=host(w,n)??empty()
   const a=f.workers[i]??candidate(i,n.owner)
   if(coast&&!a.coast) Object.assign(a,{coast:true,site:n.id})
-  if(c.action==='pack') {
+  if(c.action==='reserveFig') {
+    check(!coast && !a.figUntil && typeof c.enabled==='boolean','Choose a fig trail with an empty cargo slot.')
+    a.reserveFig=c.enabled
+    a.report=a.reserveFig?'Saving the next fig for a sponsor.':'The next fig feeds this nest.'
+  } else if(c.action==='eatFig') {
+    check(!coast && a.figUntil>w.tick,'No fresh fig here.')
+    const p=w.players[n.owner-1]
+    check(capacity(p)-p.stock>=4,'Make room for four stock first.')
+    p.stock+=4
+    a.earned+=4
+    delete a.figUntil
+    a.report='Stored fig eaten · +4 stock.'
+  } else if(c.action==='pack') {
     check(coast&&!a.berryUntil&&typeof c.enabled==='boolean','Choose a port with an empty cargo slot.')
     a.pack=c.enabled
     a.report=a.pack?'Saving the next ripe salmonberry for a trade voyage.':'The next fruit feeds this colony.'
@@ -187,7 +199,7 @@ function delegate(w,a) {
   const source=sourceOf(a,a.route)
   const spare=a.duty && p.policy==='harvest' && a.paths?.[1]
   const f=host(w,n)
-  if(p.stock>=capacity(p)&&!(a.pack&&source===0&&wet(w.tick,true))) a.report='Pantry full. Waiting at the nest.'
+  if(p.stock>=capacity(p)&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
   else if(f.ready[source]>w.tick) {
@@ -233,14 +245,19 @@ function arrive(w,f,a,log) {
         a.pack=false
       }
       delete a.picked
-      const amount=packed||spoiled?0:Math.min(food.value,capacity(p)-p.stock)
+      const reserved=!a.coast && a.reserveFig && a.load===1
+      if(reserved) {
+        a.figUntil=w.tick+90
+        a.reserveFig=false
+      }
+      const amount=reserved||packed||spoiled?0:Math.min(food.value,capacity(p)-p.stock)
       p.stock+=amount
       a.trips++
       a.earned+=amount
       if(!a.auto) a.route=a.steps
       delete a.retry
       a.load=null
-      a.report=spoiled?'The salmonberry spoiled on the way home.':packed?'Ripe salmonberry packed. Ship it before it spoils.':food.name+' delivered · +'+amount+' stock.'
+      a.report=reserved?'Fresh fig packed for 90 seconds. Choose a sponsor or eat it.':spoiled?'The salmonberry spoiled on the way home.':packed?'Ripe salmonberry packed. Ship it before it spoils.':food.name+' delivered · +'+amount+' stock.'
       if(!a.auto || a.trips===2) log(w,p.name+' at '+n.name+' · '+a.report,[p.id],n.region)
     }
     a.steps=[]
@@ -268,7 +285,7 @@ function arrive(w,f,a,log) {
 export function nextField(w) {
   let next=Infinity
   for(const f of [w.field,w.shore]) if(f)
-    for(const a of f.workers) if(a) next=Math.min(next,a.leg?.end??Infinity,a.berryUntil??Infinity)
+    for(const a of f.workers) if(a) next=Math.min(next,a.leg?.end??Infinity,a.berryUntil??Infinity,a.figUntil??Infinity)
   return next
 }
 
@@ -282,6 +299,11 @@ function arrivals(w,f,log) {
   const first=(Math.floor(w.tick/40)+w.seed)%2
   for(const i of [first,1-first]) {
     const a=f.workers[i]
+    if(a?.figUntil<=w.tick) {
+      delete a.figUntil
+      a.report='The stored fig spoiled.'
+      log(w,w.nodes[i+4].name+' · '+a.report,[a.owner],0)
+    }
     if(a?.berryUntil<=w.tick) {
       delete a.berryUntil
       a.report='The stored salmonberry spoiled.'

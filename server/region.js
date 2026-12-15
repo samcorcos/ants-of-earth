@@ -1,3 +1,4 @@
+import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
 import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
@@ -453,6 +454,7 @@ function witness(w,p,n,kind,r) {
 }
 
 function endPact(w,d) {
+  closeCompact(w,d)
   for(const [id,other] of [[d.from,d.to],[d.to,d.from]]) {
     const p=w.players[id-1]
     remember(w,p,'pact',w.players[other-1].name+' · Pact '+(d.expires>w.tick?'broken':'expired')+'.')
@@ -461,6 +463,7 @@ function endPact(w,d) {
 }
 
 function breakWatch(w,n) {
+  if(w.compactId) compactLost(w,n,{log,remember})
   if(w.watches?.length) w.watches=w.watches.filter(a=>a.from!==n.id)
   for(const r of w.routes) if(r.type==='watch' && r.from===n.id) r.cut=true
 }
@@ -486,6 +489,12 @@ export function apply(w,p,c) {
   requireRule(p.qualified,'Secure the sanctuary first.')
   if(p.duty) requireRule(c.type!=='claim' && c.type!=='raid' &&
     !(c.type==='policy' && c.policy==='harvest'),'Stand down the nurse shift before expanding, raiding or harvesting.')
+  if(c.type==='crest') {
+    requireRule(!p.crest && ['sugar','protein','eye','scent'].includes(c.mark),'Choose one permanent colony mark.')
+    p.crest=c.mark
+    return
+  }
+  if(c.type==='compact') return compactOrder(w,p,c,requireRule,{log,remember,endPact,witness})
   if(c.type==='corridor') return corridorOrder(w,p,c,requireRule,log)
   if (c.type==='outpost') {
     requireRule(typeof c.enabled==='boolean','Choose whether to maintain a satellite.')
@@ -613,6 +622,7 @@ function besiege(w,n) {
 }
 
 function arrive(w,r) {
+  if(r.type==='fig') return receiveFig(w,r,{log,remember,endPact,witness,credit,apply})
   if(r.type==='relay') return arriveCorridor(w,r,{log,witness,fieldLimit,endPact})
   if(r.type==='orchard') return deliverCrop(w,r,log)
   const p=w.players[r.owner-1], n=w.nodes[r.to-1]
@@ -1003,7 +1013,14 @@ export function snapshot(w,p,scope) {
   for(const a of w.watches??[]) if(a.owner!==p.id && w.nodes[a.to-1].owner===p.id) exposed.add(a.to)
   const visible=new Set()
   const people=new Set([p.id,...deals.flatMap(d=>[d.from,d.to])])
+  // Keep former contacts in the bounded public roster for five minutes,
+  // even if a takeover removed their last site. No sight or traffic rights.
+  for(const old of p.former??[]) if(old.until>w.tick) people.add(old.id)
   const corridor=membership(w,p.id)
+  for(const d of deals) if(d.compact) {
+    visible.add(d.compact.port)
+    visible.add(d.compact.field)
+  }
   if(corridor) for(const id of [corridor.from,corridor.via,corridor.to]) visible.add(id)
   let wild=0
   const residents=w.regions.map(()=>new Set())
@@ -1045,6 +1062,10 @@ export function snapshot(w,p,scope) {
     }
     return false
   }).map(r=>{
+    if(r.compact) {
+      const {compact,...trip}=r
+      return trip
+    }
     if(!r.chain || corridor?.id===r.chain) return r
     const {chain,...publicTrip}=r
     return publicTrip
@@ -1079,10 +1100,10 @@ export function snapshot(w,p,scope) {
   })
   for(const n of nodes) people.add(n.owner)
   const players=w.players.filter(v=>v.qualified&&(!scoped||people.has(v.id)))
-    .map(({id,name,ai,records})=>{
+    .map(({id,name,ai,records,crest})=>{
       if(ai) return prefersRaids(w,w.players[id-1],holdings.get(id))?{id,name,ai,raider:true}:{id,name,ai}
       const earned=records && Object.keys(records).filter(k=>records[k].earnedAt!=null)
-      return earned?.length?{id,name,earned}:{id,name}
+      return {id,name,...(earned?.length?{earned}:{}),...(crest?{crest}:{})}
     })
   // Historical free text can contain exact defense counts, shipments,
   // reserves or a scout's instructions. Only publish changes of tenure.

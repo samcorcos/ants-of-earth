@@ -1,3 +1,4 @@
+import {wash,stake,watchStatus,closeWatch,watchOrder,watchChoice,watchBoard} from './mesquite.js'
 import {rationStatus,rationOrder,rationBoard,rationChoice} from './storeroom.js'
 import {bloomChoice,plantBloom,bloomBoard,bloomStatus} from './culture.js'
 import {prepareRelay,hasRegion,relayOptions,relayStatus,relayNote,relayChoice,linkName} from './relay.js'
@@ -112,6 +113,7 @@ function reward(n,id){
   }
 }
 function fail(w,reason){
+  if(w.finale.watch)closeWatch(w)
   w.finale.status='failed'
   w.finale.reason=reason
   return report(w,reason+' · Retry in Missions')
@@ -134,6 +136,7 @@ export function endingOrder(w,action){
   if(w.won)return 'Victory recorded · keep playing freely'
   if(!w.qualified)return 'Complete all nine chapters first'
   if(w.finale?.status==='running'){
+    if(w.finale.watch&&typeof action==='string'&&action.startsWith('watch-'))return watchOrder(wash(w),action.slice(6))
     if(typeof action==='string'&&action.startsWith('tray-'))return rationOrder(w,action)
     if(action==='withdraw')return fail(w,'Trial withdrawn')
     if(typeof action==='string'&&action.startsWith('cut-'))return donate(w,action.slice(4))
@@ -156,6 +159,11 @@ export function endingOrder(w,action){
   if(!c)return 'Choose your final chapter'
   const sites=branches(w)
   if(sites.length<(c.id==='graft'?3:2))return 'Settle more nests before starting'
+  let watch
+  if(c.id==='guard'&&hasRegion(w)){
+    watch=stake(w)
+    if(typeof watch==='string')return watch
+  }
   if(c.id==='sow'){
     const pair=ranked(w,'sow').slice(0,2)
     if(pair.some(n=>economy(n).reserve<4))return 'Gather four seeds at each of two nests first'
@@ -168,6 +176,10 @@ export function endingOrder(w,action){
   if(c.id==='mill'&&hasRegion(w)){
     w.finale.title='The damp shelf'
     w.finale.rations={run:w.tick+'-'+w.finale.attempt,slots:[]}
+  }
+  if(watch){
+    w.finale.watch=watch
+    w.finale.title='The wild stem'
   }
   if(relay)w.finale.relay=relay
   if(bloom)w.finale.bloom=bloom
@@ -222,6 +234,19 @@ export function endingStep(w){
   const f=w.finale
   if(w.won||f?.status!=='running')return
   f.elapsed=Math.min(f.duration,Math.floor((w.tick-f.start)/30))
+  if(f.watch){
+    const {lost,ready,repelled,held}=watchStatus(w)
+    if(lost)return fail(w,lost)
+    if(ready){
+      f.status='won'
+      w.won=true
+      f.winners=branches(w).map(n=>n.name)
+      f.record='Mojave Wash · '+held+'s defended · '+repelled+' driven off'
+      return report(w,'Campaign complete · '+f.record)
+    }
+    if(f.elapsed>=f.duration)return fail(w,'The watch ended without enough defended time, aphids or repelled hunters')
+    return
+  }
   if(f.rations){
     const {ready,total,rows}=rationStatus(w)
     if(ready){
@@ -271,6 +296,7 @@ const button=(id,label,style='',off=false)=>'<button class="'+style+'" data-act=
 
 function board(w,c){
   const f=w.finale
+  if(f.watch)return watchBoard(w)+button('withdraw','Withdraw and release guards')
   if(f.rations)return rationBoard(w)+button('withdraw','Withdraw and regroup')
   if(f.bloom)return bloomBoard(w)+button('withdraw','Withdraw and regroup')
   if(f.relay){
@@ -335,8 +361,10 @@ export function endingsHTML(w){
   const f=w.finale,c=chapter(w)
   let body
   if(w.won&&c){
-    body='<small>VICTORY · '+f.winners.length+' SURVIVING NESTS</small>'+keepsake(f)+'<h2>'+(f.rations?f.title:c.title)+'</h2><b>'+f.record+'</b>'+
-      (f.rations?'<p>Workers ate the open seeds before they spoiled. The granaries keep what remains.</p>'+
+    body='<small>VICTORY · '+f.winners.length+' SURVIVING NESTS</small>'+keepsake(f)+'<h2>'+(f.rations||f.watch?f.title:c.title)+'</h2><b>'+f.record+'</b>'+
+      (f.watch?'<p>The aphids survived. Their honeydew can outlast the exposed fruit in Mojave Wash.</p>'+
+        '<strong>The outpost still needs real workers. Change the watch in Lineage if Red discovers it.</strong>':
+        f.rations?'<p>Workers ate the open seeds before they spoiled. The granaries keep what remains.</p>'+
         '<strong>Before drought, prepare a shelf in Lineage. In drought six seeds take 160s. A neighboring convoy takes 25s. Mill dry grain for immediate relief and let the shelf feed workers later.</strong>':
         f.relay?'<p>Two trail crews found a route around Willow Creek. Each spent six sugar to open the way.</p>'+
         '<strong>Supply convoys can cross directly in 25 seconds. The creek bank is open again.</strong>':
@@ -344,19 +372,21 @@ export function endingsHTML(w){
       '<p>Your nests continue to live and grow. Keep playing freely.</p>'
   }else if(w.won)return ''
   else if(f?.status==='running'){
-    body='<small>FINAL CHAPTER · '+(f.duration-f.elapsed)+'s LEFT</small><h2>'+(f.rations?f.title:c.title)+'</h2>'+board(w,c)
+    body='<small>FINAL CHAPTER · '+(f.duration-f.elapsed)+'s LEFT</small><h2>'+(f.rations||f.watch?f.title:c.title)+'</h2>'+board(w,c)
   }else{
     const failure=f?.status==='failed'?'<p class="setback"><b>'+f.title+'</b> · '+f.reason+'. You can try either path again. Supplies already used stay spent.</p>':''
     body='<small>FINAL CHAPTER · CHOOSE A PATH</small>'+failure+
       (w.species==='trail'&&hasRegion(w)?'<p>Open a supply link or earn protein on marked trails.</p>':
+        w.species==='guard'&&hasRegion(w)?'<p>Hold a living outpost or escort carriers home. Close the panel to resume play.</p>':
         w.species==='seed'&&hasRegion(w)?'<p>Use stored seeds to feed workers or sow a new crop. Close the panel to resume play.</p>':
         w.species==='fungus'&&hasRegion(w)?'<p>Grow a shared crop or save three cuttings. Close the panel to resume play.</p>':
         '<p>Two minutes. Three checks at 40, 80 and 120 seconds. Keep at least two colonies alive. Close the panel to resume play.</p>')+
       chapters[w.species].map(choice=>choice.id==='relay'&&hasRegion(w)?
         '<article><h2>'+choice.title+'</h2>'+relayChoice(w)+'</article>':
+        choice.id==='guard'&&hasRegion(w)?'<article><h2>The wild stem</h2>'+watchChoice(w)+'</article>':
         choice.id==='mill'&&hasRegion(w)?'<article><h2>The damp shelf</h2>'+rationChoice(w)+'</article>':
         choice.id==='garden'&&hasRegion(w)?'<article><h2>'+choice.title+'</h2>'+bloomChoice(w)+'</article>':
-        '<article><h2>'+choice.title+'</h2><p>'+(['roads','graft','sow'].includes(choice.id)?'Checks at 40, 80 and 120 seconds. ':'')+choice.goal+'</p>'+
+        '<article><h2>'+choice.title+'</h2><p>'+(['roads','graft','sow','escort'].includes(choice.id)?'Checks at 40, 80 and 120 seconds. ':'')+choice.goal+'</p>'+
         '<p>'+choice.tip+'</p><strong>'+choice.reward+'</strong>'+outlook(w,choice)+
         button(choice.id,(f?.id===choice.id?'Retry':'Begin')+' · '+choice.title,'primary')+'</article>').join('')
   }

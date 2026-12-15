@@ -1,3 +1,4 @@
+import {watchStep,drawWatch} from './mesquite.js'
 import {pacificWatch} from './pacific-pace.js'
 import {biasOf} from './worker-traits.js'
 import {kitchenStep,kitchenExposure,kitchenOrders,kitchenOrder,drawKitchen} from './kitchen.js'
@@ -371,6 +372,7 @@ function advance(s){
     if(t<100||!a.load)delete a.onLog
   }
   const delivered=receipts(e,ants)
+  if(s.mesquite)watchStep(s,delivered,report)
   e.phase=phase(s,t)
   switch(s.habitat){
     case 'garden':return garden(s,e,ants,delivered,t)
@@ -465,6 +467,7 @@ export function drawHabitat(ctx,s,screen,zoom){
   const origin=screen({x:0,y:0})
   ctx.translate(origin.x,origin.y)
   ctx.scale(zoom,zoom)
+  if(s.mesquite)drawWatch(ctx,s)
   const oval=(x,y,rx,ry,color,angle=0)=>{
     ctx.beginPath()
     ctx.ellipse(x,y,rx,ry,angle,0,2*Math.PI)

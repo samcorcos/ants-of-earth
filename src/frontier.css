@@ -161,3 +161,8 @@
 
 .f-crowded .f-index{max-height:60vh;overflow-y:auto;align-content:start}
 .f-crowded .f-world button{width:18px;height:18px;font-size:10px}
+
+.f-crest,.f-marks{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;color:var(--gold)}
+.f-crest svg{width:18px;height:18px}
+#frontier [data-front^="compact:keep:"]{color:#ffb798}
+#frontier .f-compact button{width:100%;white-space:normal}

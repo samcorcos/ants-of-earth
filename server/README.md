@@ -395,3 +395,26 @@ If your last site falls, the qualified nursery stays safe. Settle a wild site fo
 | 256 | 729 | 341 | 704 | 261 | 182 |
 
 Run `node --test tests/server-return.test.js` for costs, unavailable actions, deadlines, a distant outpost loss and private records. After building, run `python tests/server-return-browser.py` for two Chromium timelines with independent players and a SQLite restart. Grove 2 sends aid from Rose gate. Mill pond falls to Coral after its nurses raise 28 guards. Grove 2 keeps the world moving until the first player's return on day four. At Rift Trail, the ordinary founder loses the nest within a minute. Advance relief holds through that first minute.
+
+## A worker can change an alliance
+
+A player can keep their Grove number alone or choose a permanent colony mark in the charter book. The optional mark appears in diplomacy and beside fig offers. Grove numbers remain fixed, so changing territory cannot erase a reputation. Marks are shared symbols and need not be unique. For five minutes after a pact ends, former partners remain in your public contact list even after losing all territory. The list grants no extra sight of guards, stores or routes.
+
+1. Hold Dry creek or Fallen peach. Sign five-minute pacts with two neighbors. Ask each partner to select your nest from a connected site and choose **Back** in **Fig for relief**. A sponsor commits to at most two journeys before the pact expires. It needs at least ten guards and five stock when making the offer and again at each fruit delivery. Either partner may cancel an unsigned offer.
+2. Lead a worker, choose **Reserve next fig** and win the race. Bring it home within the ordinary field rules. A taught trail can collect a later load after another explicit reservation. The reserve uses the four food that would otherwise enter your pantry. The fig lasts 90 seconds at home. Eat it with four empty stock slots or return to the region to select a sponsor.
+3. Shipping permanently spends one guard and one stock. Both journeys must fit inside the pact. Your first shipment commits you to one sponsor. Picking another ends the previous pact and publicly records your switch. Different active offers do not let you dispatch the same fig twice. Scouts see the physical journey under normal sight rules. The packed inventory and the sponsor's intentions stay private.
+4. Delivery sends five actual guards back along the trail at the ordinary five-stock price. Four food enters the sponsor's pantry after payment. If the sponsor cannot leave five guards at home or cannot pay, the fruit spoils and the offer ends. This does not prove betrayal. The sponsor can instead choose to keep the fig before it arrives. If delivered, it feeds up to four stock, breaks the pact and records public evidence. Losing either stop first cancels the agreement. A previously dispatched relief team still follows ordinary supply rules.
+
+This is a specific exclusive provisioning agreement with competing offers. It does not establish general federations, neutral arbitration or permanent military access. A completed delivery can still waste guards if the receiving garrison fills before arrival.
+
+### Replay the same second decision
+
+Run `node --test tests/server-compact.test.js`. At West hedge, honoring an offer costs the sponsor the nest to Cinder. Keeping the fig saves West hedge and leaves a record. Other cases check spoilage, taught routes, delivery limits, interrupted commitments, privacy and identity.
+
+After building, run `python tests/frontier-compact.py`. Four profiles use seed 42, including a 390 × 844 phone viewport for the worker's colony. Two replays restore the same SQLite checkpoint after a cold restart. At second 155, three parties approach the first sponsor. The outcome of that incoming attack has yet to be decided.
+
+| Choice | Evidence | Fallen peach at second 181 |
+| --- | --- | --- |
+| Stay with Honeydew stand | Sable leaves too few guards to send aid. There is no proof of diversion. | Grove 4 takes the nest |
+| Change to Root bridge | The switch is public. Five guards arrive at second 179. | Grove 2 keeps two guards |
+| Change to Root bridge and the sponsor keeps the fig | The switch and the delivered diversion are public. | Grove 4 takes the nest |

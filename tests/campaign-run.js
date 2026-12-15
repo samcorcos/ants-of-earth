@@ -142,13 +142,14 @@ const choice = values.alternate
   : {trail:'relay',guard:'guard',seed:'mill',fungus:'garden'}[species]
 let started
 function finish(){
-  // Guard the two wealthiest sites through three waves. Other lineages
-  // have built granaries, staffed fungus beds or stockpiled caravan food.
   if(choice==='guard'){
-    const rich = ours(w).sort((a,b) => b.sim.sugar-a.sim.sugar).slice(0,2)
-    for(const n of rich){
-      visit(w,n.id)
-      for(let i=n.defense;i<3;i++)order(w,'defend',n.id)
+    const s=site(w,'desert')?.sim
+    if(!s||s.sugar<4)return
+    if(!s.ants.some(a=>a.role==='guard'&&a.auto&&!a.rival&&!a.load)){
+      const a=s.ants.find(a=>!a.rival&&!a.load&&a.role==='general')
+      if(!a)return
+      visit(w,'desert')
+      command(s,{type:'role',role:'guard',id:a.id})
     }
   }
   if(choice==='escort'){
@@ -187,6 +188,10 @@ function finish(){
   assert.equal(w.finale?.status,'running',String(result))
   started = elapsed()
   console.log(started, 'Started', choice)
+  if(choice==='guard'){
+    endingOrder(w,'watch-1')
+    endingOrder(w,'watch-harvest')
+  }
   if(choice==='mill'){
     endingOrder(w,'tray-home-3')
     endingOrder(w,'tray-house-3')

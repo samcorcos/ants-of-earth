@@ -144,3 +144,46 @@ node tests/storeroom.js /tmp/grain-73.json --drought
 python tests/storeroom.py /tmp/grain-42.json --screenshots /tmp/shelves
 node --test tests/storeroom.test.js
 ```
+
+## Which worker should stay on the tree?
+
+The original wood-ant finale charged three posts at each of two nests. I replayed seed 42 and 73 with the existing workforce. Leaving the entrances alone lost at the first check in both. Spending 24 sugar at the two richest sites won both and awarded a post to every nest. No defender needed to visit a contested resource. Those checks still apply to saves already playing Night at the Gates.
+
+The other route, Through the Gap, needs eight sheltered deliveries from two or more nests. Toggling Shelter at Oak, Pantry and Garden gave 14 on seed 42 and 17 on seed 73. Shipping six loads of supplies from those sites to create demand raised the counts to 18 and 19. Leaving Patrol alone failed both. The easier alternate route preserves the option of staying with a familiar approach.
+
+### A territorial alternative
+
+The Wild Stem puts a mesquite outpost in Mojave Wash. This is a hypothetical habitat for the simulated colony. The behaviors behind it are real. Wood ants can patrol persistent trails to honeydew sources and interfere with aphid predators. The number of aphids, threshold for attracting a second hunter, season length and precise economics are game assumptions.
+
+An existing post or four local sugar pays for an attempt. A named worker has to scout the stem before the player gets a report. Ladybirds feed on aphids, Red workers can find and compete for honeydew, and both teams must physically collect their loads. The watch succeeds after 60 defended seconds, at least one hunter driven away and at least five live aphids still defended, within two minutes. Failure releases the patrol and keeps the cost spent. An empty stem cannot become a windfall of twenty plums.
+
+| Orders from the same qualified save | Seed 42 | Seed 73 |
+| --- | --- | --- |
+| No orders, or collect without scouting | Failed, all six lost | Failed, all six lost |
+| One Guard | Failed, three aphids eaten and none driven off | Won, two hunters driven off |
+| Two Guards | Won, no honeydew delivered | Won, one load delivered |
+| One Guard and collect at four drops | Won, five loads delivered | Won, seven loads delivered |
+
+On seed 73 I checked the exact moment of the reversal. At second 46, Worker 03, a generalist scouting nearby, walked within the defense radius of Worker 02 and helped her drive off both ladybirds. During the 42 run, three aphids grew back but no hunter was repelled. The test continued every run to 120 seconds to measure deliveries. In Chromium I sent Worker 02, followed her to the stem, saved and reloaded, then watched a ladybird approach. The patrol remained editable from Lineage after victory on desktop and emulated phone.
+
+### Do the workers still need the tree?
+
+I let the harvesting branch continue under its standing orders. At minute 75 I replayed the same save three ways, keeping extra collection on. The pair branch reassigned an existing generalist. No later orders were given. At minute 92 the results were as follows.
+
+| Patrol at drought onset | Seed 42 aphids / sugar / workers lost | Seed 73 aphids / sugar / workers lost |
+| --- | --- | --- |
+| Release the Guard | 0 / 0 / 6 | 0 / 0 / 6 |
+| Leave one | 0 / 3 / 1 | 4 / 14 / 1 |
+| Post two | 6 / 45 / 0 | 6 / 57 / 0 |
+
+On seed 42, sisters reported Red within sight of the stem for 236 seconds in the single-Guard branch. The second Guard kept the food source working. Dedicating two workers for the entire drought was worth the labor on both tested seeds. A future human test should check whether a player notices the injured guard in time and understands when an extra trip at noon costs too much. This experiment does not show a reason to release a Guard during drought.
+
+```sh
+npm run build
+node tests/campaign-run.js guard --seed 42 --qualified --save /tmp/hood-42.json
+node tests/campaign-run.js guard --seed 73 --qualified --save /tmp/hood-73.json
+node tests/mesquite.js /tmp/hood-42.json --drought
+node tests/mesquite.js /tmp/hood-73.json --drought
+python tests/mesquite.py /tmp/hood-42.json --screenshots /tmp/stem
+node --test tests/mesquite.test.js
+```
