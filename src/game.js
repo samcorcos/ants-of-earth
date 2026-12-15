@@ -1,3 +1,4 @@
+import {trendsHTML} from './trends.js'
 import {drawMacro} from './macro.js'
 import {ordersHTML,bindAtlas} from './orders.js'
 import {inspectorHTML,colonyHTML} from './roles.js'
@@ -49,14 +50,21 @@ function trapKeys(e){
   e.preventDefault()
 }
 let tripUntil=0,birthUntil=0
+function report(headline,body,action,label,glyph='journal',duration=14000){
+  birthUntil=performance.now()+duration
+  html('birth',icon(glyph)+'<span><small>'+headline+'</small>'+body+'</span>'+button(action,label,null,'primary'))
+}
+function sighting(){
+  const witness=s.ants.find(b=>b.id===s.sighting.worker)
+  report('FIRST CONTACT',witness?statusName(witness)+' spotted a rival':'Rival scent nearby','locate','Look here','eye',20000)
+}
 function cycle(){
   const t=s.time%960, hot=s.heat>=.4
   const left=(hot?657.13:t<303?302.87:1262.87)-t
   return (hot?'Slab cools in ':'Heat arrives in ')+clock(Math.max(0,left))
 }
 function notifyBirth(e){
-  birthUntil=performance.now()+16000
-  html('birth',icon('ant')+'<span><small>NEW WORKER</small>Worker '+String(e.number).padStart(2,'0')+' emerged</span>'+button('watch:'+e.id,'Follow her',null,'primary'))
+  report('NEW WORKER','Worker '+String(e.number).padStart(2,'0')+' emerged','watch:'+e.id,'Follow her','ant',16000)
 }
 const player=()=>s.ants.find(a=>a.id===s.player)
 const sisters=()=>s.ants.filter(a=>!a.rival)
@@ -139,15 +147,24 @@ function tick(){
     tripUntil=performance.now()+3500
     $('trip').textContent='While away · '+entry.slice(5)
   }
-  const event=s.events.at(-1)
-  if(event&&lastEvent!==event){
-    lastEvent=event
-    if(event.kind==='birth')notifyBirth(event)
-    if(event.kind==='delivery')tripUntil=0
-    sound(event.kind)
-    if(event.kind!=='birth' && (event.kind==='alarm'||sisters().length<=2||!['delivery','pickup'].includes(event.kind)))toast(event.text)
+  // A single tick can contain several deliveries, a birth and an encounter.
+  if(s.events.at(-1)!==lastEvent){
+    const events=s.events.slice(s.events.lastIndexOf(lastEvent)+1)
+    lastEvent=events.at(-1)
+    let urgent=false
+    for(const event of events){
+      if(event.kind==='birth')notifyBirth(event)
+      if(event.kind==='delivery')tripUntil=0
+      sound(event.kind)
+      if(event.kind==='alarm')urgent=true
+      if(event.kind==='alarm'||(!urgent&&event.kind!=='birth'&&(sisters().length<=2||!['delivery','pickup'].includes(event.kind))))toast(event.text)
+    }
   }
-  if(won){sound('birth');toast('Summer survivors · The colony held through the heat!')}
+  if(s.sighting?.time===s.time)sighting()
+  if(won){
+    sound('birth')
+    report('SUMMER SURVIVORS','Your colony held through the heat','journal','See your story','journal',30000)
+  }
   if(s.over){openPanel('end');save();return}
   if(follow)changeScene(!!player()?.inside)
 }
@@ -342,6 +359,7 @@ function objective(a){
   if(a.task==='forage')return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
   if(!s.stats.delivered)return ['Find the first meal','Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
   if(s.hungry>0)return ['The workers are hungry','Find fruit now. Workers will start dying in '+clock(120-s.hungry)+'.']
+  if(s.history.won&&s.sugar>1)return lateObjective(s)
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
   if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
   if(s.sugar<=1)return ['Running on empty','Find a sweet scent or redirect free workers to fruit under Orders.']
@@ -432,7 +450,7 @@ function openPanel(name){
       break
     case 'journal':
       title='Field journal'
-      body=btn('notes','Field notes · '+noteCount(s)+'/6','guide')+'<p>'+objective(player()).join('. ')+'</p><strong>'+cycle()+'</strong>'+journalHTML(s)+'<h2>Along the trail</h2>'+s.events.slice(-12).reverse().map(e=>row(e.text,clock(e.time))).join('')
+      body=btn('notes','Field notes · '+noteCount(s)+'/6','guide')+'<p>'+objective(player()).join('. ')+'</p><strong>'+cycle()+'</strong>'+trendsHTML(s)+journalHTML(s)+'<h2>Along the trail</h2>'+s.events.slice(-12).reverse().map(e=>row(e.text,clock(e.time))).join('')
       break
     case 'orders':
       title='Foraging orders'
@@ -454,7 +472,7 @@ function openPanel(name){
       break
     case 'end':case 'restart':
       title=name==='end'?'The last worker':'Begin again?'
-      body='<p>This colony lasted '+clock(s.time)+'. Your workers delivered '+s.stats.delivered+' loads and fed '+s.stats.fed+' larvae.</p><p>Starting over replaces the local save.</p><div class="row">'+btn('retry','Same yard',null,'primary')+btn('new','New season')+'</div>'
+      body='<p>This colony lasted '+clock(s.time)+'. Your workers delivered '+s.stats.delivered+' loads and fed '+s.stats.fed+' larvae.</p><p>Starting over replaces the local save.</p><div class="row">'+btn('retry','Same yard',null,'primary')+btn('new','New season')+'</div>'+trendsHTML(s)+journalHTML(s)
       break
     default:
       title='Ants of Earth'
@@ -518,6 +536,12 @@ function action(key){
     case 'plan':return openRoute(id)
     case 'go':return selectFood(id)
     case 'focus':return act('assign',{id})
+    case 'locate':
+      birthUntil=0;changeScene(false)
+      follow=false;survey=true
+      cam={x:s.sighting.x,y:s.sighting.y}
+      zoom=Math.min(zoom,1.25)
+      return
     case 'watch':birthUntil=0;return act('follow',{id})
     case 'role':return send('role',{id,role:key.split(':')[2]})
     case 'take':return act('switch',{id})
@@ -562,8 +586,7 @@ document.addEventListener('keydown',e=>{
   }
   const key={m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)action(key)
-  if(!inside&&k==='d'&&survey)follow=false
-  if(inside&&k==='d')action('dig')
+  if(inside&&k==='d'&&!lens)action('dig')
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>keys.clear())

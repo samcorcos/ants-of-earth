@@ -119,3 +119,16 @@ test('an autonomous carrier obeys the same marked route from the pantry',()=>{
   assert.deepEqual(visits,[[0,null],[1,null],[1,'sugar'],[0,'sugar']])
   assert.equal(s.stats.delivered,2)
 })
+
+test('a worker standing at food picks it up before using the marked return path',()=>{
+  const s=createGame()
+  const f=s.foods[0], a=s.ants[0]
+  command(s,{type:'move',...point(f)})
+  for(let i=0;i<300;i++)step(s)
+  assert.ok(dist(a,f)<5)
+  command(s,{type:'trail',id:f.id,points:[{x:1200,y:900}]})
+  command(s,{type:'food',id:f.id})
+  for(let i=0;i<5;i++)step(s)
+  assert.equal(a.load,'sugar')
+  assert.ok(a.path.some(p=>p.x===1200 && p.y===900))
+})

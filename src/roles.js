@@ -13,6 +13,31 @@ const canGather = a => a.auto && ['carrier','general'].includes(a.role || 'gener
 const canFeed = a => a.auto && ['nurse','general'].includes(a.role || 'general')
 const team = s => s.ants.filter(a => !a.rival)
 const duty = a => cap(a.role || 'general')
+// Older saves may have no personal record. Never infer a worker's past
+// from her current job or from colony totals.
+function history(a) {
+  const c = a.career || {}
+  const facts = [
+    ['finds', 'found', 'patch', 'patches'],
+    ['delivered', 'brought home', 'load', 'loads'],
+    ['fed', 'fed', 'larva', 'larvae'],
+    ['dug', 'dug', 'chamber', 'chambers'],
+    ['escapes', 'survived', 'scare', 'scares']
+  ].filter(([key])=> c[key]>0)
+  const born = Number.isFinite(c.born) ? Math.floor(c.born) : null
+  const start = a.number===1 ? 'First worker' : born===null ? '' :
+    'Emerged at '+Math.floor(born/60)+':'+String(born%60).padStart(2,'0')
+  const count = ([key,,one,many]) => c[key]+' '+(c[key]===1 ? one : many)
+  const verbs = facts.map(f => f[1]+' '+count(f))
+  const last = verbs.pop()
+  const sentence = last ? 'She '+(verbs.length ? verbs.join(', ')+' and ' : '')+last+'.' : ''
+  const highlight = facts.reduce((best,f)=> !best || c[f[0]]>c[best[0]] ? f : best,null)
+  return {
+    story: [start,sentence].filter(Boolean).join(' · '),
+    short: highlight ? count(highlight) : start
+  }
+}
+
 function activity(a) {
   if (a.auto && a.task === 'idle') {
     if (a.role === 'guard') return 'Awaiting a forager'
@@ -57,12 +82,14 @@ export function inspectorHTML(s, a, button, row) {
       '<b>'+cap(role)+'</b><span>'+desc+'</span>', icon, chosen ? 'active' : '')
   }).join('')
   const strength = Math.round(a.health*100)
+  const {story} = history(a)
   return `<section class="labor">
     <div class="worker-log">
       <b>${a.auto ? duty(a) : 'Manual'} · ${activity(a)}</b>
       <span>${a.inside ? 'Nest' : 'Surface'} · ${a.load || 'unloaded'}</span>
       <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
     </div>
+    ${story ? '<div class="worker-history">'+story+'</div>' : ''}
     <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
       ${button('take:'+a.id,'Take control','ant','primary')}
@@ -70,7 +97,9 @@ export function inspectorHTML(s, a, button, row) {
       ${button('workers','All workers','workers')}
     </div>
     <h2>Assign a job</h2>
-    <div class="detail">Choose a job to let her work independently.</div>
+    <div class="detail">${a.load ? 'She’ll deliver her load before taking up her new job.' :
+      a.task==='dig' ? 'She’ll finish digging before changing jobs.' :
+      'Choose a job to let her work independently.'}</div>
     ${tip(s,a)}
     <div class="job-options">${buttons}</div>
   </section>`
@@ -83,7 +112,8 @@ export function colonyHTML(s, button, row) {
     const name = 'Worker '+String(a.number ?? a.id+1).padStart(2,'0')
     const role = a.auto ? duty(a) : 'Manual'
     const label = '<b>'+name+'</b> · '+role+
-      '<span class="detail">'+activity(a)+(a.load?' · '+a.load:'')+'</span>'
+      '<span class="detail">'+activity(a)+(a.load?' · '+a.load:'')+'</span>'+
+      '<span class="career-high">'+history(a).short+'</span>'
     return row(label, button('watch:'+a.id,'Follow')+button('inspect:'+a.id,'Inspect','inspect'))
   }).join('')
   return `<section class="labor">

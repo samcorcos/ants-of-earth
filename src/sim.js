@@ -11,7 +11,7 @@ function notify(s,text,kind='info'){
 }
 
 function worker(s,rival=false){
-  const a={...point(rival?s.rival:s.home),id:s.next++,rival,angle:-.6,moving:false,
+  const a={career:{born:s.time,delivered:0,fed:0,dug:0,finds:0,escapes:0},...point(rival?s.rival:s.home),id:s.next++,rival,angle:-.6,moving:false,
     load:null,task:'idle',role:'general',auto:true,inside:false,reason:'Ready to scout',progress:0,
     target:null,path:[],walked:[],crumbs:[],wait:0,source:-1,visible:!rival,
     health:1,cooldown:0,ux:entrance.x,uy:entrance.y}
@@ -20,6 +20,11 @@ function worker(s,rival=false){
   a.number=c.issued
   s.ants.push(a)
   return a
+}
+
+function credit(a,entry){
+  a.career??={born:0}
+  a.career[entry]=(a.career[entry]||0)+1
 }
 
 function colony(){
@@ -94,7 +99,7 @@ function harvest(s,a,f){
   a.source=f.id
   // A marked trail is a standing order. Rejoin at the nest so a carrier
   // never jumps sideways or cuts through a rock when assigned in the field.
-  if(!a.rival&&f.planned&&f.planned.placed>=(f.fell||0)){
+  if(!a.rival&&f.planned&&f.planned.placed>=(f.fell||0)&&(a.inside||dist(a,f)>80)){
     const approach=a.inside||dist(a,s.home)<1?[]:route(s,a,s.home)
     return surface(s,a,f,'forage','Following your route to '+f.name,approach.concat(f.planned.path.slice(1)))
   }
@@ -291,6 +296,7 @@ function work(s,a,c,dt){
   if(job==='deposit'&&a.load){
     const units=a.load==='sugar'?2:1
     c[a.load]+=units
+    credit(a,'delivered')
     c.stats.delivered++
     if(!a.rival){
       notify(s,'Stored '+units+' '+a.load,'delivery')
@@ -309,6 +315,7 @@ function work(s,a,c,dt){
     }
   }else if(job==='dig'&&c.sugar&&c.rooms<4){
     c.sugar--
+    credit(a,'dug')
     c.rooms++
     c.capacity+=3
     if(!a.rival) notify(s,'Chamber opened · room for three more','dig')
@@ -316,6 +323,7 @@ function work(s,a,c,dt){
     const larva=c.brood.find(b=>b.stage==='larva')
     if(larva){
       c.protein--
+      credit(a,'fed')
       c.stats.fed++
       larva.stage='pupa'
       larva.progress=0
@@ -581,6 +589,7 @@ function perceive(s){
         b.visible=true
         if(!s.contact){
           s.contact=true
+          s.sighting={worker:a.id,x:b.x,y:b.y,time:s.time}
           notify(s,'Rival scent · watch from a distance','alarm')
         }
       }
@@ -589,6 +598,7 @@ function perceive(s){
       if(a.rival) f.known=true
       else if(!f.seen){
         if(a.task==='scout'&&a.auto) reset(a)
+        credit(a,'finds')
         f.seen=true
         notify(s,f.name+' found · '+f.kind+(f.heavy?' for two':''))
       }
@@ -621,6 +631,7 @@ function lose(s,a,c,cause){
 function repel(s,a){
   if(a.cooldown>s.time) return
   a.cooldown=s.time+6
+  credit(a,'escapes')
   a.health-=.35
   const f=s.foods[a.source]
   if(f) f[a.rival?'redAlarm':'alarm']=s.time+60

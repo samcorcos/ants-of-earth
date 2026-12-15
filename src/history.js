@@ -18,11 +18,16 @@ function trip(s) {
   return {id:s.player, start:s.time, ...s.stats}
 }
 
+function sample(s) {
+  const {time,heat,sugar,protein,stats:{delivered,lost}}=s
+  return {time,heat,sugar,protein,delivered,lost,workers:workers(s)}
+}
+
 export function initHistory(s) {
   if (s.history) return
   const a = s.ants.find(a => a.id === s.player)
   s.history = {
-    firsts:{}, peak:workers(s), wasHot:hot(s), holding:false, won:false,
+    series:[sample(s)],firsts:{}, peak:workers(s), wasHot:hot(s), holding:false, won:false,
     away:a && !a.inside ? trip(s) : null, summary:''
   }
 }
@@ -36,6 +41,11 @@ export function recordHistory(s) {
   const h = s.history
   const a = s.ants.find(a => a.id === s.player)
   const n = workers(s)
+  h.series??=[sample(s)]
+  if(s.tick%900===0&&s.time>h.series.at(-1).time){
+    h.series.push(sample(s))
+    if(h.series.length>120)h.series.shift()
+  }
   h.peak = Math.max(n,h.peak)
   h.summary = ''
   if (a && !a.inside) {
@@ -76,6 +86,7 @@ export function recordHistory(s) {
     const rival = s.ants.find(b => b.rival && b.visible)
     remember('neighbor','First rival spotted'+(rival ? ' '+place(s,rival) : ''))
   }
+  if (a?.task==='shadow') remember('shadow','Followed a rival '+place(s,a))
   if (s.rival.seen) remember('rival','Rival nest located '+place(s,s.rival))
   if (s.stats.lost) remember('loss','The colony lost its first worker')
   if (n>=8) remember('eight','The colony grew to eight workers')

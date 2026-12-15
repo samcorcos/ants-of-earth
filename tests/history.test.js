@@ -94,3 +94,25 @@ test('a playable first season earns the heat challenge once with two chambers an
   assert.match(lateObjective(s)[0],/Summer survivors/)
   assert.match(journalHTML(s),/Summer survivors/)
 })
+
+test('colony memories match worker records and survive a reload', () => {
+  let s=createGame()
+  initHistory(s)
+  command(s,{type:'auto'})
+  for(let i=0;i<30*550;i++){
+    step(s)
+    recordHistory(s)
+    if(i===7200)s=JSON.parse(JSON.stringify(s))
+  }
+  const workers=s.ants.filter(a=>!a.rival)
+  assert.ok(workers.length>1)
+  assert.equal(s.stats.lost,0)
+  for(const field of ['delivered','fed']){
+    assert.equal(workers.reduce((n,a)=>n+a.career[field],0),s.stats[field])
+    assert.ok(s.stats[field]>0)
+  }
+  assert.equal(s.history.series.length,19)
+  assert.equal(s.history.series[0].workers,1)
+  assert.ok(s.history.series.at(-1).workers>1)
+  assert.ok(s.history.series.at(-1).heat>.4)
+})

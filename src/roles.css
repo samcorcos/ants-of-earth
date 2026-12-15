@@ -9,9 +9,20 @@
   font-size:13px;
 }
 .worker-log b { color:var(--leaf) }
-#panel .labor h2 { margin:15px 0 3px }
-#panel .labor p { margin:10px 0; font-size:14px; line-height:1.4 }
+#panel .labor h2 { margin:10px 0 3px }
+#panel .labor p { margin:6px 0; font-size:14px; line-height:1.4 }
 #panel .labor .row button { padding:8px 10px }
+.worker-history {
+  margin-top:8px;
+  color:#efdec0;
+  font:italic 15px/1.3 Georgia,serif;
+}
+.career-high {
+  display:block;
+  color:var(--leaf);
+  font-size:12px;
+}
+#panel .labor .list { padding:7px 0 }
 .labor-tip {
   background:#ffcc6610;
   border-left:2px solid var(--gold);
@@ -25,7 +36,7 @@
   display:grid;
   grid-template-columns:21px 65px 1fr;
   text-align:left;
-  padding:8px 11px;
+  padding:7px 11px;
 }
 .job-options svg { color:var(--gold); width:18px; height:18px }
 .job-options span { font-size:13px; color:#dedfd0 }
