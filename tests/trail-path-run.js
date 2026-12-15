@@ -1,6 +1,7 @@
 // node tests/trail-path-run.js
 // Both branches start from the same earned desktop expansion start.
 import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
 import {mature} from './mature.js'
 import {advance,site,visit,order,campaign,launch} from '../src/campaign.js'
 import {command,step} from '../src/sim.js'
@@ -8,8 +9,8 @@ import {recordHistory} from '../src/history.js'
 import {describePath} from '../src/trail-path.js'
 import {choosePath} from '../src/paths.js'
 
-function run(id){
-  const w=campaign(mature(42).s,'trail')
+export function train(starting,id){
+  const w=campaign(structuredClone(starting),'trail')
   const sim=k=>site(w,k).sim
   const home=sim('home'),departure=w.tick
   order(w,'reserve','home')
@@ -58,6 +59,11 @@ function run(id){
   }else{
     until(()=>home.trailPractice.fast>home.time||house.trailPractice.fast>house.time,160)
   }
+  return w
 }
-run('trunk')
-run('mesh')
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const start=mature(42).s
+  train(start,'trunk')
+  train(start,'mesh')
+}

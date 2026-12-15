@@ -91,7 +91,7 @@ export function kitchenStep(s,ants,t,report){
   if(count[side]<k.threshold&&(k.watched||count.tiles<k.threshold))return
   k.next=side
   k.at=Math.max(65,t+k.delay)
-  report(s,'Chair scraping · '+side+' edge watched in '+(k.at-t)+'s. Shift the jam trail '+opposite(side)+'.','alarm')
+  report(s,hidingJam(s)&&s.focus===0?'Chair scraping · jam focus paused until 115s. Carriers can finish their trip.':'Chair scraping · '+side+' edge watched in '+(k.at-t)+'s. Shift the jam trail '+opposite(side)+'.','alarm')
 }
 
 export function kitchenExposure(s,ants){

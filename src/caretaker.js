@@ -13,8 +13,10 @@ const residents=s=>s.ants.filter(a=>!a.rival&&!a.visiting)
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const workerName=a=>'Worker '+String(a.number).padStart(2,'0')
-const doing=(a,job)=>a.task===job||(['home','tunnel'].includes(a.task)&&a.job===job)
+const doing=(a,job)=>a.afterDrop?.type===job||a.task===job||(['home','tunnel'].includes(a.task)&&a.job===job)
+const standing=n=>n.owner==='us'&&n.delegated==='standing'
 const free=(s,a)=>a.auto&&!a.haul&&a.role==='general'&&!a.load&&!a.errand&&!a.afterDrop&&a.health>=.8&&
+  a.id!==s.satellite?.outer&&a.id!==s.satellite?.inner&&
   !s.group?.members.some(m=>m.id===a.id)&&!(s.opening?.active&&s.opening.id===a.id)&&
   (a.task==='idle'||a.task==='scout'||a.task==='forage'&&!s.foods[a.source]?.heavy)
 
@@ -43,9 +45,10 @@ function begin(s,time){
 }
 
 function weather(w,n,s,team,f){
-  // Read only the public forecast for this basin. The owner here is the kin
-  // branch itself, with access to this one site and its actual supplies.
-  if(f?.level===2&&f.startsIn<=600&&f.peakIn&&!f.prepared&&s.sugar>=16&&s.protein>=3){
+  // Don't commit scarce stores to weather protection when workers already
+  // need food. Apply the new floor only to newly delegated player nests.
+  const affordable=cost=>!standing(n)||pantryTime({...s,sugar:s.sugar-cost},team.length)>=50
+  if(f?.level===2&&f.startsIn<=600&&f.peakIn&&!f.prepared&&s.sugar>=16&&s.protein>=3&&affordable(8)){
     seasonOrder({time:w.time,climateStart:w.climateStart,nodes:[{...n,owner:'us'}]},'prepare',n.id)
     if(s.climateShelter===f.start)return 'Sheltered the plum before '+f.event+' · spent 8 sugar and 2 protein'
   }
@@ -56,20 +59,20 @@ function weather(w,n,s,team,f){
     e.policy=true
     return 'Mold spoiled protein · a spare worker will vent during blooms'
   }
-  if(n.id==='creek'&&t>=82&&t<100&&!e.secured&&s.sugar>=6&&ecologyOrder(s,'levee'))
+  if(n.id==='creek'&&t>=82&&t<100&&!e.secured&&s.sugar>=6&&affordable(2)&&ecologyOrder(s,'levee'))
     return 'Raised a dam for the lower pantry · spent 2 sugar'
-  if(n.id==='house'&&t>=65&&t<110&&e.exposure>=76&&s.sugar>=6&&ecologyOrder(s,'hide'))
+  if(n.id==='house'&&t>=65&&t<110&&e.exposure>=76&&s.sugar>=6&&affordable(2)&&ecologyOrder(s,'hide'))
     return 'Masked a strong kitchen scent · spent 2 sugar'
-  if(n.id==='coast'&&t>=75&&t<90&&!e.secured&&s.sugar>=8&&
+  if(n.id==='coast'&&t>=75&&t<90&&!e.secured&&s.sugar>=8&&affordable(3)&&
     team.some(a=>!a.inside&&a.load&&beach(a))&&ecologyOrder(s,'wall'))
     return 'Sheltered a beach carrier before high tide · spent 3 sugar'
 }
 
 export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n.delegated){
   const s=n.sim
-  if(!enabled||!s||s.over||w.active===n.id)return endCaretaking(n)
+  if(!enabled||!s||s.over||(w.active===n.id&&!standing(n)))return endCaretaking(n)
   const time=Math.round(w.time)
-  if(!s.care?.active)s.care={...begin(s,time),delegated:n.owner==='us'}
+  if(!s.care?.active)s.care={...begin(s,time),delegated:n.owner==='us',standing:standing(n)}
   const c=s.care
   if(time<c.next)return
   c.next=time+9
@@ -86,6 +89,11 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
     }
   }
 
+  // The owner chose a specific food line. Leave its workers and food alone.
+  if(standing(n)&&s.focus>=0){
+    c.priority='Waiting for Balance · you chose a food source'
+    return
+  }
   const forecast=w.climateStart==null?null:seasonForecast(w,n)
   const action=weather(w,n,s,team,forecast)
   if(action)return note(action,true)
@@ -125,7 +133,7 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
     dispatch(s,helper,{type:'food',id:source.id})
     return note(workerName(helper)+' diverted to '+source.name+' · '+s.sugar+' sugar left',true)
   }
-  if(!shortage&&s.larvae&&s.protein&&!team.some(a=>doing(a,'feed')||a.role==='nurse'&&a.auto)){
+  if(!shortage&&s.larvae&&s.protein&&!team.some(a=>doing(a,'feed')||a.role==='nurse'&&a.auto&&!a.haul)){
     dispatch(s,helper,{type:'feed'})
     return note(workerName(helper)+' called to feed a larva')
   }
@@ -135,7 +143,7 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
     return note(workerName(helper)+' started a chamber · nursery full',true)
   }
   if(fruit.length<2&&team.length>=2&&(!fruit.length||!shortage)&&
-      (!c.searchAt||time>=c.searchAt)&&!team.some(a=>a.role==='scout'&&a.auto)){
+      (!c.searchAt||time>=c.searchAt)&&!team.some(a=>a.role==='scout'&&a.auto&&!a.haul)){
     // One scouting leg, then return to general duties. The ordinary search
     // heuristic uses sniffing range, remembered bearings and surveyed ground.
     const policy=s.searchPolicy??(s.lineage?.search==='return'?'return':'fan')
@@ -158,7 +166,7 @@ export function caretakerHTML(w,n){
   const s=n.sim,c=s?.care
   if(!c)return n.owner==='kin'?'<p class="detail">Independent workers are checking their stores.</p>':''
   const items=c.history.map(e=>'<li>'+clock(e.time)+' · '+escape(e.text)+'</li>').join('')
-  const summary=c.delegated?(c.active?'While you are away':'Last time away'):
+  const summary=c.standing?(c.active?'Delegated care':'Last delegated period'):c.delegated?(c.active?'While you are away':'Last time away'):
     c.active?'Independent decisions':'Last independent period'
   return '<section class="habitat"><small>'+summary+'</small>'+
     (c.active?'<b>'+escape(c.priority)+'</b><p class="detail">'+clock(pantryTime(s,residents(s).length))+
@@ -169,9 +177,11 @@ export function caretakerHTML(w,n){
 
 export function delegateHTML(w,n){
   if(!w.unlocked||n.owner!=='us'||!n.sim||n.sim.over)return ''
-  const active=n.id===w.active
-  const status=active?'Starts when you leave.':'Until your next visit.'
-  return '<section class="habitat"><small>Nest care · '+(n.delegated?(active?'on standby':'delegated'):'your orders')+'</small>'+
-    '<p class="detail">'+status+' Free workers may interrupt a trip to feed brood or dig the first two chambers. They can spend local food on weather protection. You keep control of flights and shipments.</p>'+
-    '<button data-act="delegate:'+n.id+'">'+(n.delegated?'Stop delegated care':'Delegate care while away')+'</button></section>'
+  const legacy=n.delegated===true
+  const status=legacy?(n.id===w.active?'on standby':'while away'):n.delegated?'delegated':'your orders'
+  const scope=legacy?'Older order · works only while away. Stop and delegate again for continuous care.':
+    'Care continues during visits. Focus a food source to pause new care orders. Balance resumes them.'
+  return '<section class="habitat"><small>Nest care · '+status+'</small>'+
+    '<p class="detail">'+scope+' Free workers on Auto can feed larvae, dig the first two chambers and spend food on weather protection. You direct flights and shipments.</p>'+
+    '<button data-act="delegate:'+n.id+'">'+(n.delegated?'Stop delegated care':'Delegate care')+'</button></section>'
 }

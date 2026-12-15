@@ -2,7 +2,7 @@ import {ledge,drawSunrise} from './sunrise.js'
 // The camera observes the same authoritative worker positions as the plan view.
 // All animated poses, geometry and lights are transient, outside saved state.
 import {
-  WebGLRenderer, PerspectiveCamera, Scene, Color, Fog, HemisphereLight, DirectionalLight,
+  DataTexture, RepeatWrapping, LinearFilter, LinearMipmapNearestFilter, WebGLRenderer, PerspectiveCamera, Scene, Color, Fog, HemisphereLight, DirectionalLight,
   Vector3, Quaternion, Frustum, Matrix4, Sphere, Object3D, InstancedMesh, Mesh, MeshPhongMaterial,
   MeshLambertMaterial, MeshBasicMaterial, RingGeometry, PlaneGeometry, DodecahedronGeometry,
   SphereGeometry, CylinderGeometry, BufferGeometry, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
@@ -168,6 +168,119 @@ function gaster(detail){
   return geometry
 }
 
+// The plan map has roughly one texel per world unit. Fine soil needs a
+// shorter wavelength. Bake one tile of lit grit on lens creation. Mipmaps
+// suppress aliasing while walking and away from the focal plane.
+function gritTexture(){
+  const size=512,mask=size-1,area=size**2
+  const height=new Float32Array(area),value=new Float32Array(area)
+  let seed=75243
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(let i=0;i<24000;i++){
+    const x=rand()*size,y=rand()*size
+    const r=1.2+rand()**4*6.2,q=r*(.55+rand()*.5)
+    const shade=(rand()-.48)*.49,angle=rand()*turn
+    const sin=Math.sin(angle),cos=Math.cos(angle)
+    for(let j=Math.floor(y-r);j<=y+r;j++)for(let k=Math.floor(x-r);k<=x+r;k++){
+      const u=((k-x)*sin+(j-y)*cos)/r,v=((j-y)*sin-(k-x)*cos)/q
+      const d=1-u*u-v*v
+      if(d<=0)continue
+      const at=(j&mask)*size+(k&mask)
+      height[at]=height[at]*.25+Math.sqrt(d)*(.6+.23*r)
+      value[at]=shade
+    }
+  }
+  const pixels=new Uint8Array(area*4)
+  for(let i=0;i<area;i++){
+    const h=height[i]
+    const light=height[(i+1)&(area-1)]-height[(i+size)&(area-1)]
+    const occ=Math.max(0,height[(i+size*2-3)&(area-1)]-h)
+    const tone=clamp(.5+value[i]+light*.17-occ*.12+h*.05+(rand()-.5)*.17,.13,1)
+    pixels.fill(tone*255,i*4,i*4+3)
+    pixels[i*4+3]=255
+  }
+  // Combine two spatial scales once. A single filtered texture lookup
+  // keeps the foreground affordable on software WebGL.
+  const copy=pixels.slice()
+  for(let i=0;i<area;i++){
+    const j=((i*2)&mask)+((Math.floor(i/size)*2)&mask)*size
+    const mix=copy[i*4]*.61+copy[j*4]*.39
+    pixels.fill(mix,i*4,i*4+3)
+  }
+  const grit=new DataTexture(pixels,size,size)
+  grit.wrapS=grit.wrapT=RepeatWrapping
+  grit.magFilter=LinearFilter
+  grit.minFilter=LinearMipmapNearestFilter
+  grit.generateMipmaps=true
+  grit.needsUpdate=true
+  return grit
+}
+
+function mineral(material,grit,rocks=false){
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.grit={value:grit}
+    if(rocks){
+      shader.vertexShader='varying vec3 site;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          site = (instanceMatrix * vec4(position,1.)).xyz;
+        #else
+          site = position;
+        #endif
+      `)
+      shader.fragmentShader='varying vec3 site;\n'+shader.fragmentShader
+    }
+    shader.fragmentShader='uniform sampler2D grit;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      ${rocks?`
+        vec2 pos = site.xz + site.y * vec2(-.29,.34);
+        float dust = (1.-smoothstep(.5,.75,vColor.r));
+        diffuseColor.rgb *= mix(1.,mix(.44,.97,smoothstep(-1.,6.,site.y)),dust);
+      `:`
+        vec2 pos = vMapUv * vec2(3200.,2200.);
+        float dust = .72;
+      `}
+      float grain = texture2D(grit,pos/135.).r;
+      diffuseColor.rgb *= max(.24,1.+(grain-.5)*2.32*dust);
+    `)
+  }
+  return material
+}
+
+// Use the actual supporting planes of the nest pebbles. A circular or
+// hemispherical proxy would make toes visibly hover over their facets.
+export function footholds(geometry){
+  const p=geometry.attributes.position,n=geometry.attributes.normal
+  const faces=[]
+  for(let i=0;i<n.count;i+=3){
+    const normal=new Vector3().fromBufferAttribute(n,i)
+    if(faces.some(f=>f.normal.dot(normal)>.999))continue
+    const offset=normal.dot(new Vector3().fromBufferAttribute(p,i))
+    faces.push({normal,offset})
+  }
+  const pebbles=[]
+  return {
+    reset(){pebbles.length=0},
+    add(x,y,z,w,h,d){pebbles.push({x,y,z,w,h,d})},
+    top(x,z){
+      let height=0
+      for(const p of pebbles){
+        const a=(x-p.x)/p.w,b=(z-p.z)/p.d
+        if(a*a+b*b>1)continue
+        let top=1,bottom=-1
+        for(const {normal:m,offset} of faces){
+          const s=offset-m.x*a-m.z*b
+          if(s<0&&m.y===0){top=-1;break}
+          if(m.y>0)top=Math.min(top,s/m.y)
+          else if(m.y<0)bottom=Math.max(bottom,s/m.y)
+        }
+        if(top>=bottom&&top>0)height=Math.max(height,p.y+top*p.h)
+      }
+      return height
+    }
+  }
+}
+
 function start(canvas,reduced){
   const context=canvas.getContext('webgl2',{antialias:!reduced,alpha:false})
   if(!context)return null
@@ -188,7 +301,10 @@ function start(canvas,reduced){
   groundImage.width=reduced?1600:3200;groundImage.height=reduced?1100:2200
   const map=new CanvasTexture(groundImage)
   map.colorSpace=SRGBColorSpace
-  const terrain=new Mesh(new PlaneGeometry(3200,2200),new MeshBasicMaterial({map}))
+  const grit=gritTexture()
+  const earth=mineral(new MeshBasicMaterial({map}),grit)
+  const smooth=new MeshBasicMaterial({map})
+  const terrain=new Mesh(new PlaneGeometry(3200,2200),earth)
   terrain.position.set(1600,0,1100)
   terrain.rotation.x=-Math.PI/2
   scene.add(terrain)
@@ -208,7 +324,9 @@ function start(canvas,reduced){
   const abdomen=assemble(scene,gaster(reduced?12:18),plates,50)
   const far=assemble(scene,new SphereGeometry(1,7,5),chitin,1200)
   const limbs=assemble(scene,new CylinderGeometry(.75,1,1,6),chitin,1500)
-  const stone=assemble(scene,new DodecahedronGeometry(1,0),new MeshLambertMaterial(),1200)
+  const rock=new DodecahedronGeometry(1,0)
+  const contacts=footholds(rock)
+  const stone=assemble(scene,rock,mineral(new MeshLambertMaterial(),grit,true),1200)
   const blade=assemble(scene,grassBlade(),new MeshLambertMaterial({side:DoubleSide}),1400)
   const disk=document.createElement('canvas')
   disk.width=disk.height=64
@@ -218,7 +336,7 @@ function start(canvas,reduced){
   c.fillStyle=g;c.fillRect(0,0,64,64)
   const shadow=assemble(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
-  return {reduced,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
+  return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
     far,abdomen,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
     groups:[shell,limbs,stone,blade,shadow,far,abdomen],poses:new WeakMap(),track:new Vector3()}
 }
@@ -244,7 +362,7 @@ function visible(r,x,y,z,radius){
 // while slowing down or turning. A large turn, missed step or unreachable
 // foothold starts a new contact instead of stretching the limb.
 const segmentLengths=[[12.1,13.1],[8.2,10.1],[9.7,11.9]]
-export function legPose(P,h,pair,side,gait,effort,last){
+export function legPose(P,h,pair,side,gait,effort,last,top){
   const phase=(gait+(side*(pair===0?-1:1)>0 ? .5 : 0))%1
   const swing=clamp((phase-.6)/.4,0,1)
   const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*phase)
@@ -255,6 +373,12 @@ export function legPose(P,h,pair,side,gait,effort,last){
   const x=pair*14.52+stride,z=side*(15-1.75*pair-2.11*lift)
   let foot=P(x,.62+3.55*lift,z)
   let claw=P(x+(pair||-.7)*3.2,.26+3.66*lift,z+side*2.33)
+  if(top){
+    const touch=top(claw.x,claw.z)
+    claw.y=Math.max(claw.y,touch+.26)
+    const ankle=Math.max(touch*.76,top(foot.x,foot.z),top((foot.x+claw.x)/2,(foot.z+claw.z)/2)*.88)
+    foot.y=Math.max(foot.y,ankle+.62)
+  }
   if(last&&phase<=.6&&last.phase<=phase&&last.foot.distanceToSquared(foot)<16&&
     last.foot.distanceToSquared(coxa)<(femur+tibia-.2)**2){
     foot=last.foot
@@ -333,7 +457,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       }
     }
     for(let j=-1;j<=1;j++){
-      const pose=legPose(P,h,j,side,gait,effort,live&&old.feet[feet.length])
+      const pose=legPose(P,h,j,side,gait,effort,live&&old.feet[feet.length],r.contacts.top)
       feet.push(pose)
       const {hip,coxa,knee,foot,claw}=pose
       limb(hip,coxa,1.13,brown)
@@ -344,7 +468,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       if(distant)continue
       if(a.id===s.player){
         const tip=claw.clone().sub(foot).normalize().multiplyScalar(1.45).add(claw)
-        tip.y=Math.max(.18,tip.y)
+        tip.y=Math.max(.18+r.contacts.top(tip.x,tip.z),tip.y)
         limb(claw,tip,.26,leg)
         if(claw.y<1)shadowAt(r,claw.x,claw.z,2.1,1.4,yaw)
       }
@@ -523,7 +647,6 @@ function landscape(r,s,a){
   const ahead=(X,Z)=>(X-x)*fx+(Z-z)*fz
   r.base.visible=x<520||z<520||x>2680||z>1680
   waterways(r,s,x,z)
-  if(s.mode==='natoma')margin(r,s,a)
   if(s.mode==='park'){
     // Cast the passing cloud in perspective without rebaking the map.
     const width=540*(1-parkLight(s.time))
@@ -550,7 +673,9 @@ function landscape(r,s,a){
     for(let i=0;i<92;i++){
       const angle=i*2.4, radius=25+Math.cos(i*83)*5
       const size=2.5+1.55*Math.cos(i*7)
-      r.stone.add(v(p.x+radius*Math.cos(angle),.38,p.y+radius*Math.sin(angle)),size,size*(.9+.46*Math.cos(i*6)),size,i%2?0xb97539:0x98502b)
+      const X=p.x+radius*Math.cos(angle),Z=p.y+radius*Math.sin(angle),h=size*(.9+.46*Math.cos(i*6))
+      r.stone.add(v(X,.38,Z),size,h,size,i%2?0xb97539:0x98502b)
+      if(Math.hypot(X-x,Z-z)<85)r.contacts.add(X,.38,Z,size,h,size)
     }
   }
   const range=r.low?14:19,span=r.bearing==null?14:range
@@ -571,6 +696,7 @@ function landscape(r,s,a){
       if(gravel<.77&&(!r.low||d<175)&&visible(r,X,0,Z,9)){
         const size=.29+rand()**3*3.5
         r.stone.add(v(X,0,Z),size*1.24,size*.69,size,house?0xd2a96c:gravel<.52?0xa87752:0x866045)
+        if(d<85)r.contacts.add(X,0,Z,size*1.24,size*.69,size)
         if(d<170)shadowAt(r,X+size*.27,Z-size*.3,size*2.3,size*1.58)
       }
       if(house||(X>1820&&X<2280)||gravel<.82||
@@ -594,9 +720,6 @@ function landscape(r,s,a){
       }
       if(d<220)shadowAt(r,X,Z,19*tall,16*tall)
     }
-  }
-  for(const f of s.foods){
-    if(f.seen&&f.amount&&Math.hypot(f.x-x,f.y-z)<460&&visible(r,f.x,8,f.y,62))food(r,f,a)
   }
 }
 
@@ -649,6 +772,8 @@ function wetGround(c,seed){
 function refreshGround(r,s){
   const state=[s.seed,s.mode,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,s.mode==='natoma'?0:Math.round(s.heat*5)].join('/')
   if(state===r.state)return
+  // Keep damp banks, water, polished tiles and the stone crossing smooth.
+  r.terrain.material=(s.mode==='natoma'||s.sunrise||['house','coast','creek'].includes(s.habitat))?r.smooth:r.earth
   const c=r.map.image.getContext('2d')
   if(r.reduced)c.setTransform(.5,0,0,.5,0,0)
   drawYard(c,s,false)
@@ -792,13 +917,18 @@ function render(r,canvas,s,a,dt,keys,still,trail){
   r.camera.updateMatrixWorld()
   r.frustum.setFromProjectionMatrix(r.projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse))
   for(const g of r.groups)g.begin()
+  r.contacts.reset()
+  landscape(r,s,a)
   worker(r,s,a,false,at)
   for(const b of s.ants){
     if(b===a||b.inside||(b.rival&&!b.visible)||Math.hypot(a.x-b.x,a.y-b.y)>460)continue
     const spot=passingSpot(r.lanes,a,b,s.time)
     if(visible(r,spot.x,7,spot.y,37))worker(r,s,b,Math.hypot(a.x-b.x,a.y-b.y)>(r.low?106:174),spot)
   }
-  landscape(r,s,a)
+  for(const f of s.foods){
+    if(f.seen&&f.amount&&Math.hypot(f.x-a.x,f.y-a.y)<460&&visible(r,f.x,8,f.y,62))food(r,f,a)
+  }
+  if(s.mode==='natoma')margin(r,s,a)
   for(const g of r.groups)g.finish()
   r.renderer.render(r.scene,r.camera)
 }

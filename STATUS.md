@@ -58,6 +58,8 @@
 
 - **18:42–18:59 UTC.** Playable mission tree, earned wet and dry adaptation with an actual emerging worker, regional Wood escorts, flooded granaries, family comparison and server-verified succession at worker posts. Replayed the first 30 minutes at normal speed and matched the kitchen setback. Four-season desktop continuation finished seven sites with five reopens. 696 automated tests passed. Next repair camera-sensitive care, require evidence of a working road and replace invented local Atlas terrain with a georeferenced satellite layer.
 
+- **18:59–19:06 UTC.** Added a georeferenced Landsat backdrop, worker footing on gravel and a Living Road finale that counts another worker following a delivered route at two nests. Removed camera dependence from standing care. Replayed earned late saves, documented founding biology and observed the actual difference between delegation and bare Auto. 704 tests, both desktop campaign plans in headless simulation, browser finale, atlas, 3D and packages passed. Unresolved geographic choice, frontier depth and post-victory resilience remain active.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

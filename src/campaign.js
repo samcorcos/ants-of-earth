@@ -79,7 +79,8 @@ export function visit(w,id){
     const a=s.ants.find(a=>a.id===s.player)
     if(a)a.auto=true
   }
-  endCaretaking(site(w,id))
+  // Boolean saves delegated only while away. A standing order survives visits.
+  if(site(w,id).delegated!=='standing')endCaretaking(site(w,id))
   w.active=id
   return true
 }
@@ -177,9 +178,9 @@ export function order(w,kind,id,pick){
     return log(w,'Migration to '+n.name+' · '+count+' on the way'+(seconds<40?' · '+seconds+'s':''),n.id)
   }
   if(kind==='delegate'&&n.owner==='us'&&!n.sim.over&&w.unlocked){
-    n.delegated=!n.delegated
+    n.delegated=n.delegated?false:'standing'
     if(!n.delegated)endCaretaking(n)
-    return log(w,n.name+(n.delegated?' · sisters manage the nest while you are away':' · no new care orders. Sisters finish their current jobs.'),n.id)
+    return log(w,n.name+(n.delegated?' · nest care stays on until stopped':' · no new care orders. Sisters finish their current jobs.'),n.id)
   }
   if(kind==='reserve'){
     if(s.care)s.care.stocking=false
@@ -462,12 +463,16 @@ function advanceTick(w,dt){
     if(n.owner==='red'){redRegionStep(w,n,dt,log);continue}
     const s=n.sim
     if(!s||s.over||!['us','kin'].includes(n.owner))continue
-    if(n.id!==w.active)step(s,dt)
+    // The foreground records immediately after step(), before food bonuses,
+    // habitat changes or defenses. Use the same heat and pantry sample here.
+    if(n.id!==w.active){
+      step(s,dt)
+      recordHistory(s)
+    }
     stepGroup(s,dt)
     recordTrace(w,n)
     traits(s,dt)
     if(n.id!=='home')tickHabitat(s,dt)
-    if(n.id!==w.active)recordHistory(s)
   }
   advancePacific(w,dt,log)
   for(const t of w.trips){

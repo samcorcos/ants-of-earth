@@ -1,3 +1,5 @@
+import {localRelief} from './landsat.js'
+import {pantryTime} from './economy.js'
 import {view as sunPose,spanPoint,park as parkNorth} from './sunrise-map.js'
 import {sunriseOptions,sunriseBerry} from './sunrise.js'
 import {replayList,snapshot} from './tracememory.js'
@@ -56,60 +58,24 @@ function line(c,d,width,color){
   c.lineWidth=width
   c.stroke(typeof d==='string'?new Path2D(d):d)
 }
-function tree(c,x,y,r){
-  dot(c,x+4,y+5,r*1.12,'#091e1c7e')
-  const g=c.createRadialGradient(x-r*.52,y-r*.47,0,x,y,r)
-  g.addColorStop(0,'#95ab56');g.addColorStop(.69,'#4c743f');g.addColorStop(1,'#274729')
-  dot(c,x,y,r,g)
-}
-// The hydrography uses the CC0 NHD layers. Tree cover, fields and playable
-// sites are invented. Place seeds locate a scenario near a named river bend.
-function grounds(c,rand){
-  c.fillStyle='#7d854c'
+// The same California zone II coordinates underpin both the 30 m scene
+// and the public hydrography. The individual yards and nests are fictional.
+function grounds(c){
+  c.fillStyle='#243923'
   c.fillRect(0,0,650,460)
-  c.save()
-  c.rotate(-.17)
-  for(let i=-4;i<26;i++)for(let j=-1;j<23;j++){
-    const x=i*30,y=j*30
-    c.fillStyle=['#abae76','#96995d','#9c9057','#888345','#9c8653','#7f894b'][Math.floor(rand()*6)]
-    c.fillRect(x,y,31,31)
-    for(let k=0;k<12;k++)tree(c,x+rand()*30,y+rand()*30,rand()*4+1)
-  }
-  c.restore()
-  for(let i=0;i<3600;i++){
-    dot(c,rand()*650,rand()*460,rand()*15,rand()>.53?'#e6cb7214':'#31533016')
+  if(localImage?.naturalWidth){
+    c.drawImage(localImage,0,0,650,460)
+    c.fillStyle='#0b221a66'
+    c.fillRect(0,0,650,460)
   }
   const water=new Path2D(americanRiver),lake=new Path2D(lakeNatoma)
   for(const feature of [water,lake]){
-    line(c,feature,87,'#364b2260')
-    line(c,feature,51,'#364b2d99')
-    line(c,feature,30,'#446236')
+    line(c,feature,4,'#12383bb0')
+    line(c,feature,2,'#64999f88')
   }
-  // A riparian tree belt follows the channel, leaving pencil-like margins.
-  for(const d of [americanRiver,lakeNatoma]){
-    let previous
-    for(const part of d.matchAll(/([ML])([-0-9.]+) ([-0-9.]+)/g)){
-      const x=Number(part[2]),y=Number(part[3])
-      if(part[1]==='L'&&previous){
-        const [px,py]=previous
-        const length=Math.hypot(x-px,y-py)
-        for(let i=0;i<length;i+=1.7){
-          const u=x+(px-x)*i/length+(rand()-.5)*43
-          const v=y+(py-y)*i/length+(rand()-.5)*43
-          if(u>-7&&v>-7&&u<657&&v<467)tree(c,u,v,rand()*6+1)
-        }
-      }
-      previous=[x,y]
-    }
-  }
-  for(const feature of [water,lake]){
-    line(c,feature,12,'#163e37')
-    line(c,feature,10,'#acaf72')
-    line(c,feature,8,'#529591')
-    line(c,feature,5,'#225866')
-  }
-  c.fillStyle='#225866';c.fill(lake,'evenodd')
-  c.setLineDash([5,7]);line(c,water,1,'#a5daf297');c.setLineDash([])
+  c.fillStyle='#29607265'
+  c.fill(lake,'evenodd')
+  c.setLineDash([5,7]);line(c,water,1,'#ace8ea9c');c.setLineDash([])
   c.save()
   c.shadowColor='#101709';c.shadowBlur=7
   text(c,127,112,'Fair Oaks','#f7eecc',27,'italic','Georgia')
@@ -123,9 +89,12 @@ function grounds(c,rand){
   text(c,582,367,'1 km',cream,14)
 }
 
-let globe,state
+let globe,state,localImage
 function loadRelief(ui){
   if(!globe){
+    localImage=new Image()
+    localImage.onload=()=>{art[0]=art[3]=null}
+    localImage.src=localRelief
     globe=new Image()
     state=new Image()
     globe.src=globeRelief
@@ -133,8 +102,8 @@ function loadRelief(ui){
     globe.onload=()=>{art[2]=null}
     state.onload=()=>{art[1]=art[3]=null}
   }
-  for(const im of [globe,state])if(!im.complete)im.addEventListener('load',()=>{
-    if(ui.canvas.isConnected&&!ui.ground&&(im===globe?ui.level===2:ui.supply||ui.level===1))draw(ui)
+  for(const im of [globe,state,localImage])if(!im.complete)im.addEventListener('load',()=>{
+    if(ui.canvas.isConnected&&!ui.ground&&(im===globe?ui.level===2:ui.supply||ui.level===(im===state?1:0)))draw(ui)
   },{once:true})
 }
 
@@ -148,7 +117,7 @@ function backdrop(level){
   c.scale(2,2)
   const {americas,california,rivers}=geography()
   c.lineCap=c.lineJoin='round'
-  if(level===0)grounds(c,rand)
+  if(level===0)grounds(c)
   else if(level===1){
     c.fillStyle='#1b434b';c.fillRect(0,0,650,460)
     if(state?.naturalWidth){
@@ -236,6 +205,9 @@ function report(n,w){
   if(!s.sugar)return reason('Out of sugar','Find fruit or send sugar. Worker losses begin in '+Math.max(0,Math.ceil(120-(s.hungry||0)))+'s without food.',9)
   if(p?.state==='dry')return reason('Source empty','Choose another food source for the promised convoy.',6)
   if(p?.state==='blocked')return reason('Route cut','Restore control of a relay or choose another recipient.',6)
+  const seconds=pantryTime(s,s.ants.filter(a=>!a.rival&&!a.visiting).length)
+  if(seconds<60&&!t.some(x=>x.kind==='supply'&&x.cargo!=='protein'&&arrival(x)<seconds))
+    return reason('Sugar · '+Math.ceil(seconds)+'s',s.sugar+' sugar in store. Check returning workers before sending help.',5)
   if(s.sugar<=2)return reason('Low sugar · '+s.sugar,'Top up reserves or check the foraging route.',5)
   if(s.larvae&&!s.protein)return reason('Needs protein','Larvae are waiting. Gather prey or send protein.',5)
   if(n.id==='creek'&&e?.phase==='Water rising'&&!e.secured)return reason('Rising water','Move stores to the high bank before the flood.',6)
@@ -1261,7 +1233,7 @@ function draw(ui,pose){
     action(527,367,214,46,()=>sunTravel(ui,0),'Fly over Fair Oaks Park to the American River')
   }
   if(!ui.supply&&!ui.ground)plate(c,15,14,level===0?192:165,28,ink+'d8')
-  if(!ui.supply&&!ui.ground)text(c,level===0?111:97,29,['River · inferred cover','Regional routes','The Americas'][level],cream,16,'normal','Georgia')
+  if(!ui.supply&&!ui.ground)text(c,level===0?111:97,29,['Landsat · June 2021','Regional routes','The Americas'][level],cream,16,'normal','Georgia')
   const ground=!!ui.ground, showing=ui.supply&&!ground
   const destination=siteTarget(ui),allowed=owned(destination)
   const a=allowed&&remembered(destination)

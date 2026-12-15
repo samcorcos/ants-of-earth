@@ -86,7 +86,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     expect(page.locator('.dispatch h2').first).to_have_text('Sierra Grove')
     assert 'Sugar due in 33s' in atlas.get_attribute('aria-label')
     click(261,145)
-    expect(page.locator('.dispatch h2').first).to_have_text('Oak Hollow')
+    expect(page.locator('.places .active')).to_contain_text('Oak Hollow')
     assert 'Protein · 43s' in atlas.get_attribute('aria-label')
     click(478,88)
     expect(page.locator('.dispatch h2').first).to_have_text('Sierra Grove')

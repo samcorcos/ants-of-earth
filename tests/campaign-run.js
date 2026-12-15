@@ -55,7 +55,7 @@ function manage({sim:s,id}){
     here()
     order(w,'plan',id)
   }
-  if(species==='trail' && (!w.achieved.legacy || (values.alternate && ready()))){
+  if(species==='trail' && !w.achieved.legacy){
     for(const f of s.foods){
       if(!f.seen || !f.amount || f.planned)continue
       here()
@@ -184,6 +184,22 @@ function finish(){
       if(id==='house'&&s.foods[0].seen&&s.foods[0].amount)command(s,{type:'assign',id:0})
     }
   }
+  // Start with two separate routes. The third worker can learn the
+  // first route from a returning carrier and take over on a later trip.
+  const crews=[]
+  if(choice==='roads'){
+    for(const id of ['garden','house','home','creek']){
+      const s=site(w,id).sim
+      const sources=s.foods.filter(f=>f.seen&&f.amount>=3&&!f.heavy&&!(f.alarm>s.time))
+        .sort((a,b)=>b.amount-a.amount)
+      const team=s.ants.filter(a=>!a.rival&&!a.visiting&&!a.load&&!a.haul&&!a.errand&&
+        a.health>=.8&&['idle','move','scout','forage'].includes(a.task))
+      if(sources.length<2||team.length<3)continue
+      crews.push({id,sources,team})
+      if(crews.length===2)break
+    }
+    if(crews.length<2)return
+  }
   let trial=choice
   if(choice==='sow'){
     // Choose cool, well staffed nests with enough fruit for four short trips.
@@ -243,12 +259,15 @@ function finish(){
       assert.ok(pending('supply',to))
     }
   }else if(choice==='roads'){
-    // Create real foraging demand before the deadline. The oldest three
-    // colonies can send surplus sugar while replacements are gathered.
-    for(const [id,a,b] of [['home','house','garden'],['house','garden','creek'],['garden','house','creek']]){
-      visit(w,id)
-      order(w,'supply',a)
-      order(w,'supply',b)
+    for(const {id,sources:[a,b],team} of crews){
+      assert.ok(visit(w,id))
+      const s=site(w).sim
+      for(const [i,f] of [a,b,a].entries()){
+        command(s,{type:'switch',id:team[i].id})
+        if(!f.planned)command(s,{type:'trail',id:f.id,points:[]})
+        command(s,{type:'repeat',id:f.id})
+        assert.equal(team[i].haul?.source,f.id)
+      }
     }
   }
 }

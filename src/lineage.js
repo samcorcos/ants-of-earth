@@ -1,3 +1,4 @@
+import {roadDelivery} from './living-road.js'
 import {trailDelivery} from './trail-path.js'
 import {helping,harvestTips} from './tips.js'
 import {pathDelivery as gardenDelivery,fungalFood} from './fungus-path.js'
@@ -225,6 +226,7 @@ function granary(s) { return 8+4*s.rooms }
 function delivered(s,l,trip,a) {
   const e=l.economy
   if(l.species==='trail'){
+    if(s.road)roadDelivery(s,a,trip)
     if(s.pathId)trailDelivery(s,trip,a)
     const previous=e.previous
     e.previous=trip.marked?trip.source:null
@@ -277,7 +279,8 @@ export function traits(s,dt) {
         const f=s.foods[a.source]
         a.tripRecord={source:a.source,kind:a.load,before:a.career?.delivered??0,
           marked:!!f?.planned&&f.planned.placed>=(f.fell||0),covered:false}
-        if(s.pathId&&l.species==='trail')Object.assign(a.tripRecord,{
+        if(s.road)Object.assign(a.tripRecord,{road:s.road.run,pickup:s.time})
+        if((s.pathId||s.road)&&l.species==='trail')Object.assign(a.tripRecord,{
           started:s.pathStarted,repeat:a.haul?.source===a.source,placed:f?.planned?.placed
         })
         if(s.pathId==='runners'&&l.species==='seed'&&a.role==='carrier')a.tripRecord.runner=true

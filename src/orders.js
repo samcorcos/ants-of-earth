@@ -23,7 +23,7 @@ export function ordersHTML(s,button){
   function site(f){
     const repeating=current.haul?.source===f.id
     const plan=planRoute(s,f,f.planned?.points)
-    const alert=f.id===0&&hidingJam(s)&&s.focus===0?' · Focus paused until crumbs':f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
+    const alert=f.id===0&&hidingJam(s)&&s.focus===0?' · Focus paused until 115s':f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
     const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
     return '<div class="site list" data-site="'+f.id+'">'+number+
       '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+(f.heavy?' · Pair':'')+'</b> · '+f.amount+

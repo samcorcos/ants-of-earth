@@ -1,3 +1,4 @@
+import {startRoad,closeRoad,roadStatus,roadBoard,roadGoal} from './living-road.js'
 import {rescueChoice,selectStore,readyStores,rescueStatus,rescueBoard} from './seed-rescue.js'
 import {climateSide} from './adaptation.js'
 import {cuttingLeaves,showerLoss} from './fungus-path.js'
@@ -129,6 +130,7 @@ function reward(n,id){
 }
 function fail(w,reason){
   if(w.finale.watch)closeWatch(w)
+  if(w.finale.road)closeRoad(w)
   w.finale.status='failed'
   w.finale.reason=reason
   return report(w,reason+' · Retry in Missions')
@@ -202,6 +204,7 @@ export function endingOrder(w,action){
     w.finale.stores=stores.map(n=>({id:n.id,seed:n.sim.seed,name:n.name}))
     delete w.firstStore
   }
+  if(c.id==='roads'&&w.adaptationRecord)startRoad(w.finale,sites)
   if(c.id==='escort'&&w.adaptationRecord)w.finale.climates=true
   if(c.id==='mill'&&hasRegion(w)){
     w.finale.title='The damp shelf'
@@ -261,11 +264,16 @@ function checkpoint(w,c){
   f.round++
   if(!last)return
   if(c.id==='relay'&&arrived(w)<3)return fail(w,'Only '+arrived(w)+' of three convoys arrived')
-  if(c.field&&(count<c.target||sites<2))return fail(w,count+'/'+c.target+' '+c.unit+' · '+sites+'/2 qualifying nests')
+  if(f.road){
+    const score=roadStatus(w)
+    if(!score.ready)return fail(w,score.label+' · deliver from both patches and follow a Repeat worker after her first delivery')
+    f.record=score.rows.filter(r=>r.ready).map(r=>r.n.name+' · '+r.n.sim.road.shared).join(' / ')
+    closeRoad(w)
+  }else if(c.field&&(count<c.target||sites<2))return fail(w,count+'/'+c.target+' '+c.unit+' · '+sites+'/2 qualifying nests')
   f.status='won'
   w.won=true
   f.winners=rows.map(({n})=>n.name)
-  f.record=f.stores?rescueStatus(f,rows).label+' fresh seeds':f.climates?escortScore(rows).label+' sheltered loads':c.field?count+' '+c.unit+' · '+plural(sites,'qualifying nest'):
+  f.record??=f.stores?rescueStatus(f,rows).label+' fresh seeds':f.climates?escortScore(rows).label+' sheltered loads':c.field?count+' '+c.unit+' · '+plural(sites,'qualifying nest'):
     c.id==='relay'?plural(arrived(w),'convoy')+' received':c.id==='guard'?'Three waves repelled':
     c.id==='mill'?'Eighteen seeds shared':'Three gardens preserved'
   for(const {n} of rows)reward(n,c.id)
@@ -355,6 +363,7 @@ function board(w,c){
       '<button data-act="campaign">Open Atlas</button>'+button('withdraw','Withdraw and regroup')
   }
   const {rows,count,sites}=progress(w,c)
+  if(f.road)return roadBoard(w)+button('withdraw','Withdraw and regroup')
   if(f.stores)return rescueBoard(w,rows)
   const score=f.climates?escortScore(rows).label:c.field?count+'/'+c.target+' '+c.unit+' · '+plural(sites,'qualifying nest'):
     c.id==='relay'?arrived(w)+'/3 convoys arrived':c.id==='graft'?f.donors.length+'/3 cuttings':'Wave '+(f.round+1)+' of 3'
@@ -434,7 +443,7 @@ export function endingsHTML(w){
         w.species==='seed'&&hasRegion(w)?'<p>Use stored seeds to feed workers or rescue flooded granaries. Close the panel to resume play.</p>':
         w.species==='fungus'&&hasRegion(w)?'<p>Grow a shared crop or save three cuttings. Close the panel to resume play.</p>':
         '<p>Two minutes. Three checks at 40, 80 and 120 seconds. Keep at least two colonies alive. Close the panel to resume play.</p>')+
-      chapters[w.species].map(c=>c.id==='escort'&&w.adaptationRecord?{...c,...shelter}:c).map(choice=>choice.id==='relay'&&hasRegion(w)?
+      chapters[w.species].map(c=>c.id==='roads'&&w.adaptationRecord?{...c,...roadGoal}:c.id==='escort'&&w.adaptationRecord?{...c,...shelter}:c).map(choice=>choice.id==='relay'&&hasRegion(w)?
         '<article><h2>'+choice.title+'</h2>'+relayChoice(w)+'</article>':
         choice.id==='guard'&&hasRegion(w)?'<article><h2>The wild stem</h2>'+watchChoice(w)+'</article>':
         choice.id==='sow'&&w.adaptationRecord?'<article><h2>'+choice.title+'</h2>'+rescueChoice(w,branches(w))+'<p>'+choice.reward+'</p></article>':

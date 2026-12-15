@@ -99,3 +99,10 @@ python tests/field3d-client.py --screenshots /tmp/fps-play
 ```
 
 The matched test builds an in-memory reference with the same camera and ordinary instancing. To compare bundled input against a prior build, add `--compare /path/to/previous/dist` to the input test. The pre-change renderer is in commit `1d32464`.
+## The first peach walk
+
+Worker 01 at the old oak was walking through the mound at the entrance. The lens now reuses the same twelve supporting planes as each piece of gravel. An ankle and toe sample these planes before the knee bends. During stance the toe stays at the same point on the pebble, and on the next swing the leg can rise clear of the stone. The effect only changes poses. Buried pebbles do not affect simulation speed or steering. The finer grit is a generated texture anchored to the ground. Its mipmaps help the viewer read the speed of the return without a strip of detail moving with the camera.
+
+For the first walk to the peach and back on seed 42, I checked each planted claw against a separate vertical intersection with the actual triangles. Of 54 planted samples over pebbles, 50 were below the surface before this change. None were below it afterwards. Buried ankle samples dropped from 41 to zero. These measurements cover the centers of the joints above small stones. A whole limb, the body and decorative blades can still intersect.
+
+A 1366 × 768 Chromium desktop played the same route on two 480 × 270 SwiftShader framebuffers. Render order alternated on identical simulation ticks. In two passes, reversing the starting order, the median time through one pixel of readback went from 80.2 to 83.9 ms and 70.0 to 75.5 ms. The median frame still submitted 12,198 triangles and seven draws. These times are for a busy shared software renderer. No hardware GPU was available. Recheck contact against independent raycasts with `node --test tests/field3d-gravel.test.js`.
