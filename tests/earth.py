@@ -7,6 +7,7 @@ import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
 from pathlib import Path
 from shutil import which
 from subprocess import check_output
@@ -16,7 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 fixture="""
 import {campaign,site} from './src/campaign.js'
-import {createGame} from './src/sim.js'
+import {createGame,worker} from './src/sim.js'
 import {prepareHabitat} from './src/ecology.js'
 const s=createGame(42),w=campaign(s)
 for(const n of w.nodes){
@@ -30,7 +31,11 @@ for(const n of w.nodes){
   Object.assign(n.sim,{sugar:12,protein:3})
 }
 Object.assign(site(w,'forest').sim,{sugar:0,hungry:70})
-site(w,'creek').sim.protein=0
+const creek=site(w,'creek').sim
+creek.protein=0
+const f=creek.foods[0]
+Object.assign(f,{seen:true,taught:true,line:[creek.home,{x:1290,y:1190},{x:f.x,y:f.y}]})
+Object.assign(worker(creek),{x:1320,y:1167,source:f.id,load:f.kind,angle:2.7,auto:true})
 site(w,'house').sim.pledge={to:'coast',kind:'protein',source:1,packed:1,needed:3,state:'packing'}
 site(w,'desert').aid='creek'
 w.trips=[
@@ -68,6 +73,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
 
     def capture(name):
         if args.screenshots:
+            page.wait_for_timeout(650)
             page.screenshot(path=args.screenshots/(name+'.png'))
 
     before=page.evaluate('debugWorld()')
@@ -93,10 +99,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     capture('pledge-1440')
     atlas.press('s')
     assert 'Fair Oaks atlas' in atlas.get_attribute('aria-label')
+    capture('fair-oaks-1440')
     click(547,47)
     assert 'California atlas' in atlas.get_attribute('aria-label')
+    capture('california-1440')
     click(440,427)
     assert 'Earth atlas' in atlas.get_attribute('aria-label')
+    capture('globe-1440')
     atlas.press('+')
     assert 'California atlas' in atlas.get_attribute('aria-label')
     click(423,308)
@@ -108,7 +117,38 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     expect(page.locator('.dispatch h2').first).to_have_text('Sierra Grove')
     assert 'Supply schematic' in atlas.get_attribute('aria-label')
     assert before==page.evaluate('debugWorld()')
+    click(292,190)
+    click(75,427)
+    expect(atlas).to_have_attribute('aria-label',re.compile('Willow Creek ground'))
+    assert 'Worker 2' in atlas.get_attribute('aria-label')
+    capture('creek-1440')
+    atlas.press('ArrowRight')
+    assert 'Worker 1' in atlas.get_attribute('aria-label')
+    atlas.press('ArrowLeft')
+    assert 'Worker 2' in atlas.get_attribute('aria-label')
+    capture('worker-1440')
+    atlas.press('+')
+    atlas.press('+')
+    capture('detail-1440')
+    atlas.press('-')
+    atlas.press('g')
+    assert 'Supply schematic' in atlas.get_attribute('aria-label')
+    assert before==page.evaluate('debugWorld()')
+    click(440,427)
+    atlas.press('+')
+    atlas.press('+')
+    assert 'Fair Oaks atlas' in atlas.get_attribute('aria-label')
+    atlas.press('+')
+    assert 'Willow Creek ground' in atlas.get_attribute('aria-label')
+    page.set_viewport_size({'width':1024,'height':640})
+    capture('creek-1024')
+    click(541,370)
+    expect(atlas).not_to_be_visible()
+    assert page.evaluate('debugWorld().active')=='creek'
+    assert page.evaluate('debugGame().player')==3
+    assert page.evaluate('debugGame().ants.find(a=>a.id===3).auto')
+    capture('arrived-1024')
     assert not errors,errors
     browser.close()
     server.shutdown()
-    print('Seven sites, route detail, distress, selection, keyboard and scale switching passed')
+    print('Seven sites, distress, two-way shipments, projections, zoom and worker follow passed')

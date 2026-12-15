@@ -1,3 +1,5 @@
+import {advanceOpening,releaseShift} from './opening.js'
+import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {packDeposit} from './pledge.js'
 import {hatchFrame,strong,frameCost,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
@@ -43,8 +45,8 @@ function colony(){
     brood:[{stage:'pupa',progress:.25},{stage:'larva',progress:0}],
     larvae:1,pupae:1,lay:0,hungry:0,focus:-1,stats:{delivered:0,fed:0,lost:0}}
 }
-export function createGame(seed=42,mode='oak'){
-  const s={...terrain(seed),...colony(),ants:[],seed,player:0,next:0,
+export function createGame(seed=42,mode='oak',groundSeed=seed){
+  const s={...terrain(groundSeed),...colony(),ants:[],seed,groundSeed,player:0,next:0,
     time:0,heat:0,trails:[],events:[],message:'',over:false,tick:0}
   Object.assign(s.rival,colony(),{rooms:1,capacity:7})
   configureScenario(s,mode)
@@ -132,6 +134,7 @@ const feeding=b=>b.task==='feed'||(b.task==='tunnel'||b.task==='home')&&b.job===
 function setRole(s,id,role){
   const b=s.ants.find(v=>!v.rival&&v.id===id)
   if(!b||!roles.includes(role)) return
+  releaseShift(s,b)
   b.role=role
   b.auto=true
   b.afterDrop=null
@@ -440,13 +443,13 @@ function auto(s,a,c){
     return nest(s,a,'dig')
   }
   const proteinNeed=6-c.protein-carriers.protein
-  const signals=recruitSense(s,a)
+  const signals=a.rival?rivalSense(s,a):recruitSense(s,a)
   let best, score=-Infinity
   for(const f of s.foods){
-    const clue=signals?.get(f.id),amount=clue?.amount??f.amount
-    if(!amount||!(a.rival?f.known:f.seen)) continue
-    const focus=c.focus===f.id
-    if((a.rival?f.redAlarm:f.alarm)>s.time&&!focus) continue
+    const clue=signals?.get(f.id),amount=clue?.amount??(a.rival?0:f.amount)
+    if(!amount||(a.rival?!clue:!f.seen))continue
+    const focus=c.focus===f.id||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
+    if(!a.rival&&f.alarm>s.time&&!focus)continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1
     if(f.heavy&&!partner&&((available<2&&!strong(a))||crew>=amount)) continue
@@ -463,6 +466,10 @@ function auto(s,a,c){
     const value=-heatCost+(focus?200:0)+need-dist(f,base)/180+(clue?.score??(!a.rival&&f.taught?5:0))
       +(partner?22:0)-crew*2
     if(value>score){score=value;best=f}
+  }
+  if(a.rival&&best){
+    const helper=rivalPartner(s,a,best,signals.get(best.id))
+    if(helper)harvest(s,helper,best,'Racing a lone forager in a pair')
   }
   if(best) return harvest(s,a,best,c.pledge?.state==='packing'&&c.pledge.source===best.id?'Packing exports from '+best.name:signals?.get(best.id)?.why)
   if(sugarNeed<=0&&proteinNeed<=0){
@@ -562,7 +569,7 @@ function travel(s,a,dt){
   if(driving&&!a.drive) return reset(a)
   const p=driving?{x:a.x+a.drive.x*100,y:a.y+a.drive.y*100}:a.path[0]
   if(!p) return arrive(s,a)
-  const speed=(driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)
+  const speed=(driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const d=dist(a,p)
   const surfaceSpeed=exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
@@ -686,6 +693,7 @@ function repel(s,a){
   if(f) f[a.rival?'redAlarm':'alarm']=s.time+60
   if(a.health<=0) return lose(s,a,a.rival?s.rival:s,'overwhelmed by rivals')
   if(!a.rival) notify(s,a.load?'Ambush · load dropped, fleeing home':'Outnumbered · retreating to the nest','alarm')
+  if(a.rival)rivalRepelled(s,a)
   a.load=null
   surface(s,a,a.rival?s.rival:s.home,'flee','Escaping rivals · rest near home to recover')
 }
@@ -707,6 +715,7 @@ function encounters(s){
 
 export function step(s,dt=1/30){
   if(s.over) return
+  if(!s.rival.intel)initRival(s)
   s.tick++
   s.time+=dt
   const temp=heat(s.time)
@@ -732,6 +741,7 @@ export function step(s,dt=1/30){
   grow(s,s.rival,dt)
   if(s.tick%6===0){
     perceive(s)
+    rivalObserve(s)
     sampleTrails(s)
     if(s.habitat==='garden')stepWeb(s)
     encounters(s)
@@ -749,4 +759,5 @@ export function step(s,dt=1/30){
     for(const p of s.trails) p.strength-=1/60
     s.trails=s.trails.filter(p=>p.strength>0)
   }
+  if(s.opening?.active)advanceOpening(s)
 }

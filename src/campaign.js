@@ -1,3 +1,5 @@
+import {redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed} from './red-region.js'
+import {recolonize} from './recolonize.js'
 import {severPledges,pledgeStep} from './pledge.js'
 import {seasonStep} from './seasons-long.js'
 import {hatchFrame} from './descent.js'
@@ -86,8 +88,14 @@ export function launch(w,id,index){
   const option=founders(s,id)[index===3?2:index]
   if(!option)return 'Choose a founder'
   const c=cost(n)
-  const seed=(Math.imul(w.seed+1,733)+w.tick+79*n.index)>>>0
-  const lineage=inherit(s.lineage,id,option.id,seed)
+  // Waiting one tick must not reroll the queen or move a patch of food.
+  // The family draw belongs to this mother's next flight. The ground
+  // belongs to the site, even if an unrelated colony later settles there.
+  n.groundSeed??=n.sim?.groundSeed??n.sim?.seed??(Math.imul(w.seed+1,733)+79*n.index)>>>0
+  s.queensSent=(s.queensSent||0)+1
+  const familySeed=(Math.imul(s.seed+1,0x27d4eb2d)+Math.imul(s.queensSent,0x9e3779b9))>>>0
+  const seed=(familySeed+Math.imul(n.index,0x85ebca6b))>>>0
+  const lineage=inherit(s.lineage,id,option.id,familySeed)
   delete s.lineage.investment
   const special=index===3?depart(s,a.name):null
   const seconds=duration(n)+(special?.delay||0)
@@ -160,7 +168,8 @@ function arrive(w,t){
   if(t.kind==='move')return log(w,settle(a,n,t),n.id)
   if(t.kind==='found'){
     if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.'+arriveSpecial(a,t,null),a.id)
-    const s=createGame(t.seed)
+    n.groundSeed??=t.seed
+    const s=createGame(t.seed,'oak',n.groundSeed)
     s.habitat=n.id;s.lineage=t.lineage
     hatchFrame(s,s.ants[0])
     s.sugar=5;s.protein=1;s.ants[0].auto=true
@@ -181,7 +190,8 @@ function arrive(w,t){
   }
   if(t.kind==='red'){
     if(n.owner!=='wild')return log(w,'Red turned back from '+n.name,n.id)
-    n.owner='red';n.defense=2;n.stores=5
+    n.owner='red';n.defense=2;n.stores=t.from==='home'?3:5
+    settleRed(w,n)
     return log(w,'Red settled '+n.name+' · raid to reopen the site',n.id)
   }
   if(t.kind==='return')return log(w,returnParty(n,t),n.id)
@@ -190,6 +200,7 @@ function arrive(w,t){
     if(red)n.defense=Math.max(0,n.defense-t.power)
     const won=red&&n.defense===0
     const spoils=won?Math.min(2,n.stores):0
+    if(red)contestRed(n,won,t.power)
     if(t.party){
       send(w,n,a,'return',22,{party:t.party,sourceSeed:t.sourceSeed,spoils})
     }else if(won&&a.owner==='us'){
@@ -203,30 +214,31 @@ function arrive(w,t){
     }
     return log(w,'Red held '+n.name+' · '+n.defense+' defense remains',n.id)
   }
-  if(t.kind==='theft'&&n.sim){
+  if(t.kind==='theft'){
+    if(!n.sim)return redReturn(a,t,'cancel')
     const held=withdrawParty(n.sim,t)
-    if(n.owner!=='us'||!raiding(w,t))return
-    if(held)return log(w,'Your workers scattered Red at '+n.name,n.id)
+    if(n.owner!=='us'||!raiding(w,t))return redReturn(a,t,'cancel')
+    if(held)return log(w,'Your workers scattered Red at '+n.name+redReturn(a,t,'scattered'),n.id)
     const guards=n.sim.shaft?2:1
-    if(n.defense>=guards){n.defense-=guards;return log(w,'Guards repelled Red at '+n.name,n.id)}
+    if(n.defense>=guards){n.defense-=guards;return log(w,'Guards repelled Red at '+n.name+redReturn(a,t,'guarded'),n.id)}
     const amount=Math.min(n.sim.shaft?12:8,n.sim.sugar)
     n.sim.sugar-=amount
     if(t.local)a.sim.rival.sugar+=amount
     else a.stores+=amount
-    return log(w,'Red took '+amount+' sugar from '+n.name,n.id)
+    return log(w,'Red took '+amount+' sugar from '+n.name+redReturn(a,t,'loot',amount),n.id)
   }
 }
 function raiding(w,t){
   const base=site(w,t.from)
   if(t.destSeed!=null&&site(w,t.to).sim?.seed!==t.destSeed)return false
-  if(!t.local)return base.owner==='red'
+  if(!t.local)return base.owner==='red'&&(t.redSeed==null||base.redNest?.seed===t.redSeed)
   return base.sim?.seed===t.sourceSeed&&!base.sim.over&&base.sim.ants.some(a=>a.rival&&!a.visiting)
 }
 function red(w){
   const departures=w.trips.length
   const home=site(w,'home').sim
   const reds=w.nodes.filter(n=>n.owner==='red')
-  const source=reds.find(n=>n.stores>=5)
+  const source=reds.find(n=>n.stores>=5&&n.redNest?.ants.length>=2)
   const base=source||site(w,'home')
   const target=w.nodes.find(n=>n.owner==='wild'&&adjacent(n.id,base.id)&&n.index<4)
   if(target&&(source||(!home.over&&home.rival.sugar>=3&&home.ants.some(a=>a.rival)))){
@@ -235,19 +247,19 @@ function red(w){
     send(w,base,target,'red',duration(target)+15)
     log(w,'Red queens heading for '+target.name,target.id)
   }else if(reds.length){
-    const raider=reds.find(n=>ours(w).some(a=>adjacent(a.id,n.id)))
-    const victim=raider&&ours(w).filter(a=>adjacent(raider.id,a.id)).sort((a,b)=>b.sim.sugar-a.sim.sugar)[0]
+    const raider=reds.find(n=>raidReady(n)&&ours(w).some(a=>adjacent(a.id,n.id)))
+    const victim=raider&&redVictim(raider,ours(w).filter(a=>adjacent(raider.id,a.id)),w.time)
     if(victim){
-      send(w,raider,victim,'theft',45,{field:true,destSeed:victim.sim.seed})
+      send(w,raider,victim,'theft',45,{...redDeparture(raider),field:true,destSeed:victim.sim.seed})
       log(w,'Red raiding '+victim.name+' in 45s · guard an entrance',victim.id)
     }
   }else if(ours(w).length>=4){
     // A prosperous rival under the slab can finance an expedition even
     // after all open sites are settled. Quiet patches stay quiet.
     const sources=ours(w).filter(n=>n.sim.rival.sugar>=8&&n.sim.ants.filter(a=>a.rival&&!a.visiting).length>=4)
-    const victim=ours(w).filter(n=>sources.some(a=>adjacent(a.id,n.id))).sort((a,b)=>b.sim.sugar-a.sim.sugar)[0]
+    const a=sources.find(n=>ours(w).some(b=>adjacent(n.id,b.id)))
+    const victim=a&&redVictim(a,ours(w).filter(n=>adjacent(a.id,n.id)),w.time)
     if(victim){
-      const a=sources.find(n=>adjacent(n.id,victim.id))
       a.sim.rival.sugar-=4
       send(w,a,victim,'theft',45,{field:true,local:true,sourceSeed:a.sim.seed,destSeed:victim.sim.seed})
       log(w,'Rivals from '+a.name+' raiding '+victim.name+' in 45s',victim.id)
@@ -277,11 +289,8 @@ export function mission(w){
 }
 function second(w){
   seasonStep(w,log)
+  recolonize(w,log)
   for(const n of w.nodes){
-    if(n.owner==='red'&&w.tick%900===0){
-      n.stores=Math.min(20,n.stores+1)
-      if(n.stores>8&&n.defense<5){n.stores-=3;n.defense++}
-    }
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
     if(s.pledge)pledgeStep(w,n,send,log)
@@ -331,6 +340,7 @@ export function advance(w,dt){
 function advanceTick(w,dt){
   w.tick++;w.time+=dt
   for(const n of w.nodes){
+    if(n.owner==='red'){redRegionStep(w,n,dt,log);continue}
     const s=n.sim
     if(!s||s.over||!['us','kin'].includes(n.owner))continue
     if(n.id!==w.active)step(s,dt)

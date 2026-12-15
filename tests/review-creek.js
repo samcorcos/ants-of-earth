@@ -1,5 +1,6 @@
 // node tests/review-creek.js [--save /tmp/creek.json] [--flood]
 // node tests/review-creek.js --incident /tmp/incident.json
+// node tests/review-creek.js --relief
 // Compare how many workers to move after Willow Creek is settled. Every
 // variant starts at the same moment from earned seed 42 and uses orders.
 import assert from 'node:assert/strict'
@@ -11,8 +12,12 @@ import {advance,blocked,campaign,launch,order,ours,site,visit,workers} from '../
 import {recordHistory} from '../src/history.js'
 import {ecologyOrder} from '../src/ecology.js'
 import {readiness} from '../src/migration.js'
+import {groupOrder} from '../src/groups.js'
+import {pledgeOrder} from '../src/pledge.js'
 
-const {values} = parseArgs({options:{save:{type:'string'},flood:{type:'boolean'},incident:{type:'string'}}})
+const {values} = parseArgs({options:{
+  save:{type:'string'},flood:{type:'boolean'},incident:{type:'string'},relief:{type:'boolean'}
+}})
 
 function run(w,seconds){
   for(let i=0;i<seconds*30;i++){
@@ -92,6 +97,57 @@ function incident(){
   run(w,5)
   assert.equal(creek.incoming,1)
   return w
+}
+
+// Respond to every raid with a field party. After the first one, compare
+// moving labor, sending one convoy, sharing surplus, and packing fresh loads.
+// In the committed branch Pantry Lane also funds guards and two other nests.
+function relief(base,plan,committed=false){
+  const w=structuredClone(base)
+  const creek=site(w,'creek'), house=site(w,'house'), desert=site(w,'desert')
+  let empty=0,invites=0,stock,departure,handled
+  while(creek.sim.time<850 && desert.owner!=='us'){
+    run(w,1)
+    const t=Math.round(creek.sim.time)
+    const raid=w.trips.find(a=>a.kind==='theft'&&a.progress>.75)
+    if(raid&&raid!==handled){
+      handled=raid
+      const s=enter(w,raid.to)
+      groupOrder(s,'size-4')
+      groupOrder(s,'gate')
+      enter(w,'creek')
+    }
+    if(t===132){
+      const s=enter(w,'house')
+      if(committed){
+        if(s.reserve===32)order(w,'reserve','house')
+        for(let i=0;i<3;i++)order(w,'defend','house')
+        order(w,'supply','home')
+        order(w,'supply','garden')
+      }
+      stock=s.sugar
+      if(plan==='pledge'){
+        const jam=s.foods.find(f=>f.name==='Jam'&&f.seen&&f.amount)
+        assert.ok(jam)
+        pledgeOrder(w,'creek',jam.id)
+      }else if(plan==='aid'||plan==='supply')order(w,plan,'creek')
+      enter(w,'creek')
+    }
+    if(t>=132&&plan!=='solo'&&invites<2&&!readiness(house,creek,1)){
+      enter(w,'house')
+      order(w,'move1','creek')
+      invites++
+      enter(w,'creek')
+    }
+    if(!creek.sim.sugar)empty++
+    if(!departure&&!blocked(w,desert)){
+      launch(w,'desert',0)
+      departure=t
+    }
+  }
+  assert.equal(desert.owner,'us')
+  return {committed,stock,plan,invites,packed:house.sim.pledge?.sent||0,empty,departure,
+    settled:Math.round(creek.sim.time),pantrySugar:house.sim.sugar,pantryWorkers:workers(house.sim)}
 }
 
 // maxGap measures seconds with no commands. A human could use that time
@@ -202,6 +258,13 @@ function cross(base,plan){
 
 if(values.incident){
   save(incident(),values.incident)
+}else if(values.relief){
+  const base=incident()
+  console.log('Pantry stock at decision, cargo sent by pledge, seconds empty at Creek, flight timing and final donor resources')
+  console.table([
+    ...['solo','invite','supply','aid','pledge'].map(plan=>relief(base,plan)),
+    ...['aid','pledge'].map(plan=>relief(base,plan,true))
+  ])
 }else if(values.flood){
   const base=fourMigrants()
   console.log('First flood and minimum donor sugar, seconds, bonus deliveries')

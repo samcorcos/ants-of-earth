@@ -12,6 +12,8 @@
 
 - **15:20–15:28 UTC.** Roughly 29 active minutes. Built inherited worker sizes, routed exports with a link to the worker, a Supply map, recurring weather and persistent defense alerts. Removed income from idle pacts. Staged build passed 255 checks plus three alert checks and both extracted launchers. Normal-speed Chromium drought run still underway. [Tradeoffs](PLAYTESTS.md#following-an-export-to-its-worker) are automated evidence. Next test the causes of line failures, intelligence of rival scouts and simultaneous decisions in the first half hour.
 
+- **15:28–15:43 UTC.** About 44 active minutes. A web package built from the ZIP passed an offline close, reopen and restore. The private server is listening on 4173, with no HTTP portal configured. No external service published. Shipped optional sister assignments, phone controls, geographic zoom, fixed terrain across refounding, real costs for Red settlements, responsive ladybirds and a two-player foraging patch. Clean package passed 302 automated tests and both launcher checks. The old timed raid fixture timed out after Red stopped raiding on schedule. Preserve its collision coverage with controlled timing and replay against earned threats. [Comparison and limits](PLAYTESTS.md#worker-choices-and-a-shared-patch). Next address failing shipments after a carrier migrates, observed local raids and aging lineages. Longer-horizon trials are running.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

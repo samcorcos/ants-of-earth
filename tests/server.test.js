@@ -390,7 +390,12 @@ test('Guard spends a finite reserve on the last mature garrison and persists acr
   for(const p of w.players) p.ai=false
   apply(w,a,{type:'found',to:3})
   apply(w,b,{type:'found',to:4})
-  advance(w,120)
+  // Bank four extra stock before Guard so two rallies still leave a
+  // twelve-stock food reserve for the next attack.
+  apply(w,b,{type:'policy',policy:'harvest'})
+  advance(w,30)
+  apply(w,b,{type:'policy',policy:'guard'})
+  advance(w,90)
   let save=w
   for(let i=0;i<3;i++) {
     const attacker=save.players[a.id-1], defender=save.players[b.id-1]
@@ -764,7 +769,7 @@ test('the second nest supplies a besieged neighbor even with the player absent',
   advance(w,15)
   assert.equal(home.guard,2)
   assert.equal(satellite.guard,7)
-  assert.equal(a.stock,71)
+  assert.equal(a.stock,68) // first mature harvest paid for three pairs at home
   assert.equal(w.routes.length,1)
   assert.equal(w.routes[0].type,'supply')
   advance(w,11)
@@ -806,4 +811,83 @@ test('twelve active pacts cannot manufacture stock for landless colonies',()=>{
   assert.equal(control.stock,25)
   assert.equal(hub.stock,control.stock)
   assert.ok(partners.every(p=>p.stock===control.stock))
+})
+
+test('only mature pairs beyond five guards consume food and own projections match the ledger',()=>{
+  const {w,a,b}=charterGame(null,5,4)
+  advance(w,90)
+  const forecast=()=>snapshot(w,a,1).me.food
+  assert.deepEqual(forecast(),{gross:2,demand:0,paid:0,nextStock:26,net:2,shortage:false})
+  advance(w,15)
+  assert.equal(a.stock,26)
+  assert.deepEqual(forecast(),{gross:2,demand:3,paid:3,nextStock:25,net:-1,shortage:false})
+  assert.deepEqual(snapshot(w,a).nodes[4].food,{gross:1,demand:3})
+  assert.equal(snapshot(w,b).nodes[4].food,undefined)
+  for(let i=0;i<24;i++) {
+    const food=forecast()
+    advance(w,15)
+    assert.equal(a.stock,food.nextStock)
+    assert.ok(a.stock>=12)
+  }
+  assert.equal(a.stock,12)
+  for(let guard=0;guard<=12;guard++) {
+    w.nodes[4].guard=guard
+    assert.equal(forecast().demand,guard<7?0:guard<9?1:guard<11?2:3)
+  }
+})
+
+test('a lean site can forage automatically or sustain its full guard by choosing Harvest',()=>{
+  const {w,a}=charterGame(null,5,4)
+  advance(w,315)
+  const reserve=snapshot(w,a).me.food
+  assert.equal(reserve.shortage,true)
+  assert.equal(reserve.demand,3)
+  assert.equal(reserve.paid,2)
+  const other=structuredClone(w)
+  apply(other,other.players[a.id-1],{type:'policy',policy:'harvest'})
+  advance(w,30)
+  advance(other,30)
+  assert.equal(w.nodes[4].guard,10)
+  assert.equal(other.nodes[4].guard,12)
+  assert.equal(a.stock,12)
+  assert.equal(other.players[a.id-1].stock,12)
+})
+
+test('a productive satellite feeds a poor nest through remote observation and offline replay',()=>{
+  const {w,a}=charterGame(null,5,4)
+  advance(w,15)
+  apply(w,a,{type:'claim',from:5,to:6})
+  advance(w,165)
+  const f=snapshot(w,a,15).me.food
+  assert.equal(f.gross,6)
+  assert.equal(f.demand,6)
+  assert.equal(f.net,0)
+  const restored=JSON.parse(JSON.stringify(w))
+  for(let i=0;i<120;i++){
+    const view=snapshot(w,a,i%16)
+    assert.equal(view.me.food.net,0)
+    advance(w,15)
+  }
+  advance(restored,1800)
+  assert.deepEqual(w,restored)
+  assert.equal(a.stock,f.nextStock)
+})
+
+test('Dry creek rewards early defense against an immediate threat and provisioning against a later one',()=>{
+  function holds(first,saveFood) {
+    const {w,a,b}=charterGame(null,6,5)
+    if(saveFood) apply(w,b,{type:'policy',policy:'harvest'})
+    for(const t of [120,165,195,240]) {
+      advance(w,t-w.tick)
+      if(t===165 && saveFood) apply(w,b,{type:'policy',policy:'guard'})
+      if(t===first || t===first+75)
+        for(let i=0;i<2;i++) apply(w,a,{type:'claim',from:6,to:5})
+    }
+    advance(w,11)
+    return w.nodes[4].owner===b.id
+  }
+  assert.equal(holds(120,false),true)
+  assert.equal(holds(120,true),false)
+  assert.equal(holds(165,false),false)
+  assert.equal(holds(165,true),true)
 })

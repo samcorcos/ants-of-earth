@@ -1,3 +1,7 @@
+import {attachTouch} from './touch.js'
+import {drawOpening,openingOrder,openingHTML} from './opening.js'
+import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
+import {drawRivals,rivalNote} from './rival.js'
 import {pledgeOrder} from './pledge.js'
 import {seasonOrder} from './seasons-long.js'
 import {coveredNotice,drawDistress,panelDistress,distressHTML,respond} from './distress.js'
@@ -269,7 +273,7 @@ function badge(p,offset,text,color,cmd){
   // Pull a scented clue along its bearing if a panel covers the source.
   if(cmd.type==='food'&&follow&&dist(p,player())<550){
     const origin=screen(player())
-    const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-120||
+    const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
       (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)
     let k=1
     while(off(x,Y)&&k>.22){
@@ -329,7 +333,7 @@ function surface(){
     }else if(!lens)circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     drawAnt(ctx,ant,time)
   }
-  if(!lens&&!editing){drawTraffic(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
   drawAir(ctx,s,time)
   if(editing)drawPlan(ctx,s,editing.plan,zoom)
   else if(survey)drawTactics(ctx,s,time,world(hover),zoom)
@@ -418,6 +422,14 @@ canvas.onpointerdown=e=>{
 }
 function magnify(factor){zoom=clamp(zoom*factor,Math.max(w/3200,h/2200),lens?6:3.5)}
 canvas.onwheel=e=>{if(!inside||editing)magnify(Math.exp(-e.deltaY*.0012))}
+attachTouch(canvas,(dx,dy,factor)=>{
+  if(modal||lens||inside&&!editing)return
+  if(dx||dy){
+    follow=false;survey=true
+    cam.x-=dx/zoom;cam.y-=dy/zoom
+  }
+  magnify(factor)
+})
 $('map').onpointerdown=e=>{
   const box=$('map').getBoundingClientRect()
   cam.x=(e.clientX-box.left)/box.width*3200;cam.y=(e.clientY-box.top)/box.height*2200
@@ -446,6 +458,7 @@ function objective(a){
     const view=ecologyView(s)
     if(view)return [view.title,'B · Habitat orders in Atlas. '+view.detail]
   }
+  if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us'))return ['A queen is ready','Open Atlas (B) to choose a founding site before Red. Each flight costs sugar and protein.']
   if(s.ecology && !s.rooms && s.sugar>0)return ['Make room for settlers','Dig a chamber. A neighboring nest can then send workers through the Atlas.']
   if(s.ecology?.success){
@@ -456,7 +469,7 @@ function objective(a){
   if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
   if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
-  if(!s.stats.delivered)return ['Find the first meal','Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
+  if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
   if(s.history.won&&s.sugar>1)return ['Beyond the oak','B · Visit a daughter nest, send settlers or guard the gates. Esc → Missions tracks your campaign.']
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
   if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
@@ -509,10 +522,10 @@ function hud(){
 }
 function htmlToastClear(){if($('toast').textContent)$('toast').textContent=''}
 let inspectId, editing
-function openRoute(id){
+function openRoute(id,points){
   const food=s.foods.find(f=>f.id===id)
   if(!food?.seen||!food.amount)return
-  editing={food,points:food.planned?.points.slice()||[],previous:{zoom,cam,follow,survey}}
+  editing={food,points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
   cam={x:(s.home.x+food.x)/2,y:(s.home.y+food.y)/2}
   zoom=Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
   follow=false;survey=true;keys.clear();htmlToastClear()
@@ -584,11 +597,11 @@ function openPanel(name){
       break
     case 'groupPanel':
       title='Field party'
-      body=groupHTML(s)
+      body=reclaimHTML(realm,site(realm))+groupHTML(s)
       break
     case 'orders':
       title='Foraging orders'
-      body='<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+webHTML(s)+trafficHTML(s)+recruitHTML(s)+ordersHTML(s,btn)
+      body=openingHTML(s)+'<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+webHTML(s)+trafficHTML(s)+recruitHTML(s)+ordersHTML(s,btn)
       break
     case 'stores':
       title='Inside the nest'
@@ -621,7 +634,7 @@ function openPanel(name){
     default:
       title='Ants of Earth'
       body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign','Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
-        '<h2>Walk the trail</h2><p>Click to move. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+        '<h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p>'+
@@ -645,10 +658,19 @@ function closePanel(){
     previousFocus?.focus({preventScroll:true})
   }
 }
-function followAt(place,id){
+function followAt(place,id,draft){
   if(!visit(realm,place))return
   closePanel()
   inhabit()
+  if(draft?.scout){
+    const scout=s.ants.find(a=>!a.rival&&a.id===id)
+    if(!scout||scout.load||scout.inside)return toast('Choose a free surface worker')
+    act('follow',{id})
+    act('move',draft.scout)
+    save()
+    return
+  }
+  if(draft){openRoute(draft.id,draft.points);return}
   if(id!=null&&s.ants.some(a=>!a.rival&&a.id===id)){
     act('follow',{id})
     cam={x:player().x,y:player().y}
@@ -664,6 +686,26 @@ function action(key){
     if(type==='resetpath')editing.points=[]
     if(['apply','release','discard'].includes(type))finishRoute(type)
     if(editing)updateRoute()
+    return
+  }
+  if(type==='opening'){
+    const result=openingOrder(s,arg,command)
+    save()
+    if(modal)closePanel()
+    if(result)toast(result)
+    return
+  }
+  if(type==='blockade'){
+    if(!site(realm,arg)?.sim?.reclaim||!visit(realm,arg))return toast('The crossing is over')
+    closePanel()
+    if(site(realm).sim!==s)inhabit()
+    toast(blockade(s))
+    if(s.reclaim.pending||s.group?.blockade){
+      changeScene(false)
+      survey=true;follow=false;zoom=Math.min(zoom,1)
+      cam={...s.reclaim.crossing}
+    }
+    save()
     return
   }
   if(type==='distress'){notice='';openPanel('distress');return}
@@ -844,6 +886,7 @@ function frame(now){
   const hideInset=!!(modal||editing||lens||s.over||performance.now()<birthUntil)
   drawDistress(realm,modal,!!(editing||s.over))
   drawHandoff(s,hideInset)
+  drawOpening(s,hideInset)
   drawWelcome(realm,hideInset)
   if($('frontier')){requestAnimationFrame(frame);return}
   camera(dt)

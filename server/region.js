@@ -1,3 +1,4 @@
+import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -217,6 +218,7 @@ function nursery(w) {
     const crowded=[...count].sort((a,b)=>b[1]-a[1])[0][0]
     const spare=w.nodes.filter(n=>n.owner===crowded).sort((a,b)=>a.yield-b.yield || a.guard-b.guard)[0]
     log(w,w.players[crowded-1].name+' withdrew from '+spare.name+' as a new colony settled.',[crowded],spare.region)
+    loseField(w,spare)
     loseOrchard(w,spare)
     delete spare.detour
     spare.owner=0
@@ -368,6 +370,10 @@ export function apply(w,p,c) {
 
   const target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
+  if(c.type==='forage') {
+    requireRule(target.owner===p.id,'Choose a nest you own.')
+    return fieldOrder(w,target,c,requireRule)
+  }
   if(c.type==='orchard') {
     requireRule(target.owner===p.id,'Choose an orchard you own.')
     return orchardOrder(w,target,c.mode,requireRule)
@@ -423,7 +429,7 @@ function besiege(w,n) {
   p.stock-=12
   p.relief=(p.relief??2)-1
   n.siegeUntil=0
-  n.guard=12
+  n.guard=fieldLimit(w,n)
   log(w,p.name+' rallied at '+n.name+' · siege lifted for 12 stock. '+p.relief+' relief teams left.',[p.id],n.region)
 }
 
@@ -455,8 +461,8 @@ function arrive(w,r) {
   }
   if (r.type==='supply' || friendly) {
     if (friendly && r.type!=='raid') {
-      if(r.type==='supply' && n.owner!==p.id && n.guard<12) progress(w,p,'fungus',n)
-      n.guard=Math.min(12,n.guard+5)
+      if(r.type==='supply' && n.owner!==p.id && n.guard<fieldLimit(w,n)) progress(w,p,'fungus',n)
+      n.guard=Math.min(fieldLimit(w,n),n.guard+5)
       if(n.guard===12) n.mustered=true
       dispatch('Reinforcements arrived.')
     } else dispatch('Allegiance changed. Expedition withdrew.')
@@ -482,6 +488,7 @@ function arrive(w,r) {
     return dispatch('The defenders held. '+n.guard+(n.guard===1?' guard remains.':' guards remain.'))
   }
   if(n.detour?.taught) dispatch('The defenders lost their detour.')
+  loseField(w,n)
   loseOrchard(w,n)
   delete n.detour
   dispatch(n.owner ? 'Captured from '+w.players[n.owner-1].name+'.' : 'A new outpost took root.')
@@ -492,14 +499,41 @@ function arrive(w,r) {
   n.siegeUntil=0
 }
 
+// A new nest carries founding provisions for two minutes. Then one unit
+// feeds each complete pair of guards beyond its first five. Settle income
+// and food across the entire colony before any site withdraws a worker.
+function foodCost(n,tick) {
+  return n.readyAt>tick?0:Math.max(0,Math.floor((n.guard-5)/2))
+}
+function siteIncome(n,p,bloom) {
+  return n.yield*(p.policy==='guard'?1:2)+Number(bloom)
+}
+function settlement(p,gross,demand) {
+  const paid=Math.min(demand,gross+Math.max(0,p.stock-12))
+  const nextStock=Math.min(80,p.stock+gross-paid)
+  return {gross,demand,paid,net:nextStock-p.stock,nextStock,shortage:demand>0 && p.stock+gross-demand<12}
+}
 function income(w) {
-  for (const p of w.players) if (p.qualified) credit(p,1)
-  const bonus=w.regions.map(r=>Number(season(r,w.tick)==='Bloom'))
-  for (const n of w.nodes) if(n.owner) {
+  const gross=w.players.map(p=>Number(p.qualified))
+  const demand=w.players.map(()=>0)
+  const bloom=w.regions.map(r=>season(r,w.tick)==='Bloom')
+  for(const n of w.nodes) if(n.owner) {
+    const i=n.owner-1
+    gross[i]+=siteIncome(n,w.players[i],bloom[n.region])
+    demand[i]+=foodCost(n,w.tick)
+  }
+  const shortages=w.players.map((p,i)=>{
+    const food=settlement(p,gross[i],demand[i])
+    p.stock=food.nextStock
+    return food.shortage
+  })
+  for(const n of w.nodes) if(n.owner) {
     const p=w.players[n.owner-1]
-    const guard=p.policy==='guard'
-    credit(p,n.yield*(guard?1:2)+bonus[n.region])
-    if (!(n.siegeUntil>w.tick)) n.guard=Math.min(12,n.guard+(guard?2:1)+Number(p.bonus[n.region]>w.tick))
+    if(!(n.siegeUntil>w.tick)) {
+      const short=shortages[n.owner-1] && !(n.readyAt>w.tick)
+      if(short && n.guard>8) n.guard--
+      else n.guard=Math.min(short?8:fieldLimit(w,n),n.guard+(p.policy==='guard'?2:1)+Number(p.bonus[n.region]>w.tick))
+    }
     if(n.guard===12) n.mustered=true
   }
   // Pacts grant access. Only a delivered trade earns crossing income.
@@ -612,10 +646,11 @@ export function advance(w,seconds,aiCount) {
   const end=w.tick+seconds
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
-    w.tick=Math.min(end,cycle,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    w.tick=Math.min(end,cycle,w.field?nextField(w):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
     w.deals=w.deals.filter(d=>d.expires>w.tick)
     for(const r of w.routes) if(r.arrival===w.tick) arrive(w,r)
     w.routes=w.routes.filter(r=>r.arrival>w.tick)
+    if(w.field) advanceField(w,log)
     if(w.tick===cycle) {
       income(w)
       // Each region has two AI founders. Benchmarks can also delegate
@@ -632,6 +667,7 @@ export function advance(w,seconds,aiCount) {
         }
       }
       if(colonies.length) maintainOutposts(w,colonies)
+      if(w.field) fieldHarvest(w)
     }
   }
 }
@@ -677,12 +713,19 @@ export function snapshot(w,p,scope) {
     }
     return false
   })
+  const nextHarvest=(Math.floor(tick/15)+1)*15
+  let gross=Number(p.qualified),demand=0
   const nodes=(scoped?w.nodes.filter(n=>visible.has(n.id)):w.nodes).map(n=>{
     const orchard=isOrchard(w,n)
     if(n.owner!==p.id && !n.detour && !orchard) return n
     const {detour=newTrail(),...site}=n
     if(orchard) site.orchard=orchardView(w,n)
-    if(n.owner===p.id) site.detour={...detour,...terms(detour),points:checkpoints}
+    if(n.owner===p.id) {
+      site.detour={...detour,...terms(detour),points:checkpoints}
+      site.food={gross:siteIncome(n,p,season(w.regions[n.region],nextHarvest)==='Bloom'),demand:foodCost(n,nextHarvest)}
+      gross+=site.food.gross
+      demand+=site.food.demand
+    }
     return site
   })
   for(const n of nodes) people.add(n.owner)
@@ -694,9 +737,11 @@ export function snapshot(w,p,scope) {
     })
   const log=scoped?[...new Set([...p.chronicle,...w.regions[region].log])].slice(0,24):w.log
   const {records,...me}=p
+  me.food=settlement(p,gross,demand)
   me.outpost??=false
   me.outpostReport??=''
   me.charters=charters.map(c=>({...c,count:0,earnedAt:null,site:null,...records?.[c.species]}))
   const honors=w.regions[region??firstHome?.region??0].honors??[]
-  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors}
+  const field=(!scoped||region===0||visible.has(5)&&visible.has(6))?fieldView(w,p):undefined
+  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,field}
 }

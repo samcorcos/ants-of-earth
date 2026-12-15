@@ -1,3 +1,4 @@
+import {releaseShift} from './opening.js'
 import {worker} from './sim.js'
 
 // The regular atlas rules still check the route, provisions and queen.
@@ -50,6 +51,7 @@ export function depart(s,name){
     return {kind:'garden',label:'Starter garden',delay:0}
   }
   const party=sisters(s)
+  for(const a of party)releaseShift(s,a,'Joined a founding party')
   s.ants=s.ants.filter(a=>!party.includes(a))
   // Reserve the spaces for the return trip until the destination is secure.
   s.outgoing=(s.outgoing||0)+party.length

@@ -1,0 +1,143 @@
+// A single voluntary job for one sister. Progress belongs to the ordinary
+// simulation, so it follows the nest through saves and changes of camera.
+import {pantryTime} from './economy.js'
+import {dist} from './terrain.js'
+
+const period=120
+const team=s=>s.ants.filter(a=>!a.rival)
+const name=number=>'Worker '+String(number).padStart(2,'0')
+const label=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+const button=(act,text)=>'<button data-act="opening:'+act+'">'+text+'</button>'
+const count=(n,word,plural=word+'s')=>n+' '+(n===1?word:plural)
+const lead=(s,o)=>s.ants.find(a=>a.id===o.id&&!a.rival)
+
+function free(s,a){
+  return a&&a.auto&&!a.rival&&a.role==='general'&&!a.errand&&!a.afterDrop&&
+    !s.group?.members.some(m=>m.id===a.id)&&
+    (a.load||['idle','forage','scout'].includes(a.task)||a.task==='tunnel'&&a.outbound?.job==='forage')
+}
+
+export function openingChoice(s){
+  if(s.over||s.habitat!=='home'||s.opening?.active||s.focus>=0)return
+  const sisters=team(s)
+  if(sisters.length<2)return
+  const a=sisters.find(a=>a.number===2&&free(s,a))||sisters.find(a=>a.id!==s.player&&free(s,a))
+  if(!a)return
+  const fruit=s.foods.filter(f=>f.seen&&f.amount&&f.kind==='sugar'&&!(f.alarm>s.time))
+    .sort((a,b)=>dist(a,s.home)-dist(b,s.home))[0]
+  if(!fruit)return
+  return {a,fruit,fuel:pantryTime(s,sisters.length)}
+}
+
+function finish(s,o,reason){
+  const a=lead(s,o)
+  // Return to normal on the next job. Preserve carried loads and any
+  // route or manual steering the player issued during this assignment.
+  if(a?.role===o.role)a.role='general'
+  o.active=false
+  o.reason=reason
+  o.ended=s.time
+  o.sugarAfter=s.sugar
+  o.fed=s.stats.fed-o.fedBefore
+}
+
+// Transfers, permanent orders and group deployments should inherit only
+// the standing duty, even if they happen between simulation ticks.
+export function releaseShift(s,a,reason='Orders changed'){
+  const o=s.opening
+  if(o?.active&&o.id===a.id&&!a.rival)finish(s,o,reason)
+}
+
+export function advanceOpening(s){
+  const o=s.opening
+  if(!o?.active)return
+  const a=lead(s,o)
+  if(!a)return finish(s,o,'No longer at the nest')
+  o.finds=(a.career?.finds||0)-o.foundBefore
+  o.loads=(a.career?.delivered||0)-o.loadsBefore
+  if(!a.auto||a.role!==o.role||s.focus>=0||a.errand||s.group?.members.some(m=>m.id===a.id))
+    return finish(s,o,'Orders changed')
+  if(o.role==='carrier'){
+    const f=s.foods[o.fruit]
+    if(f.alarm>s.time)return finish(s,o,'Alarm on the trail')
+    if(!f.amount&&!a.load)return finish(s,o,'Fruit depleted')
+  }
+  if(o.role==='scout'&&!s.sugar)return finish(s,o,'Pantry empty')
+  if(s.time>=o.start+period-1e-6)finish(s,o,'Shift complete')
+}
+
+export function openingOrder(s,arg,command){
+  if(arg==='hide'){
+    if(!s.opening)s.opening={}
+    s.opening.hidden=true
+    return 'Find short shifts in Orders'
+  }
+  if(arg==='end'){
+    if(s.opening?.active)finish(s,s.opening,'Recalled')
+    return 'Back to general duties after this trip'
+  }
+  const choice=openingChoice(s)
+  const [role,worker,source]=arg.split('-')
+  if(s.opening?.ended!=null||!choice||choice.a.id!==Number(worker)||choice.fruit.id!==Number(source)||!['scout','carrier'].includes(role))
+    return 'The route or staffing changed. Review Orders.'
+  const {a,fruit}=choice
+  command(s,{type:'role',id:a.id,role})
+  s.opening={id:a.id,number:a.number,role,active:true,start:s.time,
+    fruit:role==='carrier'?fruit.id:null,sugarBefore:s.sugar,fedBefore:s.stats.fed,
+    foundBefore:a.career?.finds||0,loadsBefore:a.career?.delivered||0,finds:0,loads:0}
+  return name(a.number)+(a.load?' · will unload first':' · two minutes on '+(role==='scout'?'scouting duty':fruit.name.toLowerCase()))
+}
+
+function summary(o){
+  return o.role==='scout'?count(o.finds,'new patch','new patches'):count(o.loads,'delivery','deliveries')
+}
+
+function card(s,panel){
+  const o=s.opening
+  if(!panel&&o?.hidden)return ''
+  const close=panel?'':'<button class="short-close" aria-label="Dismiss short shift" data-act="opening:hide">×</button>'
+  if(o?.active){
+    const a=lead(s,o)
+    const remaining=label(Math.max(0,Math.ceil(o.start+period-s.time-1e-6)))
+    return '<small>'+name(o.number)+' · '+(o.role==='scout'?'Scout':s.foods[o.fruit].name)+' · '+remaining+'</small>'+close+
+      '<p>'+summary(o)+' · '+s.sugar+' sugar in store</p><div>'+
+      (!panel&&a&&a.id!==s.player?'<button data-act="watch:'+a.id+'">Follow her</button>':'')+button('end','End shift')+'</div>'
+  }
+  if(o?.ended!=null){
+    if(!panel&&s.time-o.ended>45)return ''
+    return '<small>'+name(o.number)+' · Field report</small>'+close+
+      '<p>'+o.reason+' · '+summary(o)+'.<br>Sugar '+o.sugarBefore+' → '+o.sugarAfter+' · '+count(o.fed,'larva','larvae')+' fed by the colony.</p>'+
+      (panel?'':'<small>O · Review trails</small>')
+  }
+  const choice=openingChoice(s)
+  if(!choice)return ''
+  const {a,fruit,fuel}=choice
+  if(!panel){
+    // Offer when the first trip has borne fruit and an alternate patch
+    // matters. Do not interrupt a handoff or pester a mature colony.
+    if(!s.history?.handoff?.dismissed||!s.stats.delivered||team(s).length>5||
+      (fruit.amount>5&&s.foods.filter(f=>f.seen&&f.amount&&f.kind==='sugar').length>1))return ''
+  }
+  const ids='-'+a.id+'-'+fruit.id
+  return '<small>'+name(a.number)+' · Two minutes</small>'+close+
+    '<p>'+fruit.name+' · '+count(fruit.amount,'load')+' left. Stores last '+label(fuel)+' at this size.</p>'+
+    '<p>Scout for a backup or haul fruit now. She’ll skip nursing either way.</p><div>'+
+    button('scout'+ids,'Scout')+button('carrier'+ids,'Haul '+fruit.name.toLowerCase())+'</div>'
+}
+
+export function openingHTML(s){
+  if(s.habitat!=='home')return ''
+  const body=card(s,true)
+  return body?'<div class="short-shift">'+body+'</div>':''
+}
+
+export function drawOpening(s,hidden){
+  const root=document.getElementById('opening')
+  const html=hidden||s.habitat!=='home'||document.getElementById('handoff')?'':card(s,false)
+  if(root._html===html)return
+  root._html=html
+  root.hidden=!html
+  const act=root.contains(document.activeElement)&&document.activeElement.dataset.act
+  root.innerHTML=html
+  if(act)Array.from(root.querySelectorAll('button')).find(b=>b.dataset.act===act)?.focus({preventScroll:true})
+}

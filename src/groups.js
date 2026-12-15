@@ -1,3 +1,4 @@
+import {releaseShift} from './opening.js'
 import {command} from './sim.js'
 import {dist,point,route} from './terrain.js'
 
@@ -168,6 +169,7 @@ export function groupOrder(s,action){
   if(!available.length)return 'Need a free sister · release a worker or let her finish hauling'
   if(s.group)end(s,false,'Changing group orders')
   for(const a of available.slice(0,count(s))){
+    releaseShift(s,a,'Joined a field party')
     g.members.push({id:a.id,role:a.role})
     a.role='guard'
     a.source=-1

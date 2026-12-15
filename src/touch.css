@@ -1,0 +1,103 @@
+/* Touch targets on the small display. Use normal page scrolling inside
+   dialogs, including when a finger lands on the Orders map. */
+@media (pointer:coarse){
+  body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  button{touch-action:manipulation}
+  #panel{overscroll-behavior:contain}
+  #panel canvas{touch-action:pan-y}
+  #mapTools button{min-height:34px;min-width:32px}
+  #pauseLabel{font-size:0;letter-spacing:0}
+  #pauseLabel:after{content:"PAUSED · TAP ▶ TO RESUME";font-size:12px;letter-spacing:1px}
+  #dock kbd{display:none}
+}
+@media(max-width:920px){
+  #opening,#welcome,#handoff{bottom:194px}
+  #birth{max-width:95vw;white-space:normal;font-size:13px;gap:7px;padding:8px 10px}
+  #birth button{flex:none}
+  #clock button{min-height:36px}
+  #panel{overflow-wrap:anywhere}
+  #panel .list>*{min-width:0}
+}
+@media(max-width:620px){
+  header{padding:0 4px;gap:0}
+  #brand{display:none}
+  #stores{flex:1;min-width:0}
+  #stores button{min-width:0;width:25%;padding:4px 0;min-height:40px;gap:2px;text-align:center}
+  #stores svg{display:none}
+  #stores small{letter-spacing:0;font-size:8px;display:block}
+  #clock{gap:0}
+  #clock button{margin:0;min-width:36px;padding:4px}
+  #clock button:last-child{margin:0}
+  #territory{font-size:0;gap:0}
+  #scene{display:flex;border:0}
+  #scene svg{width:20px;height:20px}
+  #goal{top:66px;width:45vw;font-size:12px;padding:8px}
+  #goal b{font-size:15px}
+  #goal span,#goal .eta{font-size:12px;line-height:1.3}
+  #goal small{letter-spacing:.5px}
+  #dock{width:calc(100vw - 14px);bottom:7px;padding:4px;gap:0}
+  #dock button{flex:1;min-width:0;padding:7px 0;font-size:10px}
+  #status{left:8px;bottom:82px;max-width:50vw;padding:6px 9px}
+  #status b{font-size:16px}
+  #status .detail{font-size:12px}
+  #radar{display:block;right:8px;bottom:82px;padding:3px}
+  #map{display:none}
+  #mapTools{padding:0}
+  #mapTools button{min-height:38px;min-width:34px}
+  #opening,#handoff,#distress{top:66px;bottom:auto;right:8px;width:47vw}
+  #opening small,#handoff small{font-size:10px;letter-spacing:.25px}
+  #welcome{bottom:164px;left:8px}
+  #birth{width:95vw;bottom:167px}
+  #birth>svg{display:none}
+  #toast{font-size:12px;bottom:162px;max-width:94vw;width:max-content}
+  #pauseLabel{max-width:88vw;white-space:nowrap}
+  #panel,#panel.campaign{padding:14px}
+  #panel h1{font-size:24px;margin-right:35px}
+  #panel button{padding:9px}
+  #panel .close{right:10px;top:10px}
+  #panel .site{gap:4px}
+  #panel .site button{font-size:13px;padding:8px 6px}
+  #panel .site .detail{font-size:12px}
+  #panel #sites{max-height:none}
+  #panel .dispatch{padding:5px}
+  #routeTitle{top:68px;padding:8px}
+  #routeTools{bottom:6px;padding:6px;gap:4px}
+  #routeTools button{font-size:12px;padding:9px 7px}
+}
+@media(max-width:365px){
+  #scene{display:none}
+  #stores small{font-size:7px}
+  #dock button{font-size:9px}
+}
+/* Short landscape phones have room to flank the dock. Leave the center
+   open for scents, the nest entrance, and drawing a route. */
+@media(max-height:520px) and (min-width:621px){
+  header{height:48px}
+  #brand{display:none}
+  #goal{top:55px;left:7px;width:190px;font-size:12px;padding:8px}
+  #goal span{font-size:12px;line-height:1.35}
+  #goal b{font-size:16px}
+  #goal .eta{margin-top:5px}
+  #dock{bottom:6px;padding:3px;gap:0}
+  #dock button{min-width:51px;font-size:11px;padding:6px 4px}
+  #status{left:7px;bottom:6px;padding:6px 10px;max-width:19vw}
+  #radar{right:7px;bottom:6px;padding:3px}
+  #map{width:127px}
+  #mapTools{padding:0}
+  #opening,#handoff,#distress{right:7px;top:56px;bottom:auto;max-height:calc(100dvh - 202px);overflow:auto}
+  #welcome{bottom:91px;left:8px}
+  #birth{bottom:80px;width:50vw}
+  #toast{top:54px;bottom:auto;font-size:12px}
+  #routeTitle{top:54px;padding:8px;width:max-content}
+  #routeTitle b{font-size:16px}
+  #routeTools{padding:6px;bottom:6px}
+  #panel,#panel.campaign{padding:12px;max-height:96dvh}
+  #panel h1,#panel.campaign h1{font-size:22px}
+  #panel .close{top:9px;right:12px}
+}
+@media(max-height:520px) and (min-width:621px) and (max-width:735px){
+  #map{display:none}
+  #status{max-width:17vw}
+  #status .detail{display:none}
+  #dock button{min-width:43px}
+}

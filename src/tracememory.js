@@ -61,7 +61,7 @@ export function recordTrace(w,n){
       const f=s.foods[a.source]
       if(!f)continue
       r=runs[a.id]={
-        seed:s.seed,habitat:n.id,generation:s.lineage?.generation??0,
+        seed:s.seed,groundSeed:s.groundSeed,habitat:n.id,generation:s.lineage?.generation??0,
         rooms:s.rooms,shaft:s.shaft&&{...s.shaft},start:w.time,
         worker:a.number??a.id+1,prior:a.career?.delivered??0,
         name:f.name,cargo:a.load,source:{x:f.x,y:f.y},path:[]
@@ -99,7 +99,7 @@ export function traceHTML(w,id){
 }
 
 function snapshot(r){
-  const s={...terrain(r.seed),...r,ants:[],time:0,heat:0}
+  const s={...terrain(r.groundSeed??r.seed),...r,ants:[],time:0,heat:0}
   const image=document.createElement('canvas')
   image.width=3200;image.height=2200
   const c=image.getContext('2d')

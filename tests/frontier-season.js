@@ -95,6 +95,10 @@ function observe(w,s,owned,policy,threat) {
   }
   if(s.loss) s.back??=w.tick
   s.alive++
+  // Expose near-saturation separately from actually hitting the stock limit.
+  s.high=(s.high??0)+Number(p.stock>=70)
+  s.low=(s.low??0)+Number(p.stock<12)
+  s.starved=(s.starved??0)+Number(p.stock===0)
   if(p.stock===80) {
     s.capped++
     if(!s.loss) s.cap??=w.tick
@@ -188,6 +192,9 @@ function report(runs) {
   const eligible=sum(s=>s.back<=end-300)
   return {n:all.length,forkSec:median('fork'),pressureSec:median('threat'),
     quiet5:sum(s=>!(s.threat<=300)&&!(s.loss<=300)),capSec:median('cap'),
+    high:Math.round(100*sum(s=>s.high)/sum(s=>s.alive)),
+    low:Math.round(100*sum(s=>s.low)/sum(s=>s.alive)),
+    starved:Math.round(100*sum(s=>s.starved)/sum(s=>s.alive)),
     fullPct:Math.round(100*sum(s=>s.capped)/sum(s=>s.alive)),
     held10:sum(s=>!(s.loss<=600)),held30:sum(s=>!(s.loss<=1800)),held120:sum(s=>!s.loss),
     home120:sum(s=>!s.lostHome),retry:sum(s=>!!s.back),

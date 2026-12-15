@@ -1,3 +1,4 @@
+import {roseStatus,roseStep} from './rose.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
 import {beach,drawTide,drawRiver,riverWet,onBridge} from './locality.js'
@@ -21,7 +22,7 @@ const valid = id => Object.hasOwn(titles,id)
 const group = s => s.ants.filter(a=>!a.rival)
 const phase = (s,t) => {
   switch(s.habitat){
-    case 'garden': return t<65?'Bloom':t<105?'Ladybirds':'Rain'
+    case 'garden': return t>=105?'Rain':s.ecology?.rose?.beetle?'Ladybirds':'Bloom'
     case 'house': return t<65?'Quiet':t<115?'Breakfast':'Crumbs'
     case 'creek': return t<65?'Low water':t<100?'Water rising':'Flood'
     case 'desert': return t<45?'Dawn':t<115?'Noon':'Dusk'
@@ -186,23 +187,23 @@ function garden(s,e,ants,delivered,t){
   const guarding=arrived||ants.some(a=>!a.inside&&!a.load&&dist(a,stem)<90)
   const contested=s.ants.some(a=>a.rival&&!a.inside&&dist(a,stem)<110)
   e.guarded=guarding&&!contested
+  roseStep(s,t,stem,report)
+  const r=e.rose
+  e.phase=phase(s,t)
   if(t===0){
     replenish(fruit,7)
-    replenish(stem,2)
+    replenish(stem,Math.min(2,r.aphids))
     e.harvest=0
   }
-  if(e.guarded&&t<105){
+  if(e.guarded&&r.aphids&&t<105){
     const adapted=!['seed','fungus'].includes(s.lineage?.species)
-    if(++e.dues>=(adapted?10:20)){
+    if((e.dues+=r.aphids)>=(adapted?60:120)){
       e.dues=0
       e.dew=true
       replenish(stem,Math.min(6,stem.amount+1))
     }
   }
-  if(t>=65&&t<105&&!e.guarded){
-    warn(s,stem)
-    if(t%10===0&&stem.amount)stem.amount--
-  }
+  if(r.beetle&&!r.beetle.retreat&&!e.guarded)warn(s,stem)
   if(t===105){
     if(s.focus===fruit.id)s.focus=-1
     report(s,'Rain washed away the peach. Honeydew can last until bloom.','alarm')
@@ -409,7 +410,7 @@ export function ecologyView(s){
   let detail
   switch(s.habitat){
     case 'garden':
-      detail='Bank 4 peach loads before rain at 105s ('+e.harvest+'/4), or protect the west stem and haul honeydew. '+(e.guarded?'Guarded':'Ladybirds at 65s')+' · '+s.foods[3].amount+'/6 drops.'
+      detail='Bank 4 peach loads before rain at 105s ('+e.harvest+'/4), or protect the west stem and haul honeydew. '+roseStatus(e)+' · '+s.foods[3].amount+'/6 drops.'
       break
     case 'house':
       detail='Jam '+e.harvest+'/3 · exposure '+e.exposure+'%. Bring 3 loads or 1 during breakfast (65–115s) without a wipe. Each adds 1 sugar. Ten worker-seconds on bright tiles during breakfast trigger cleaning.'
@@ -471,17 +472,22 @@ export function drawHabitat(ctx,s,screen,zoom){
       oval(x,y,69,35,i%2?'#49683a':'#668542',.22*i-.65)
       line(x-43,y+8,x+50,y-10,1,'#a8b75f')
     }
-    for(let i=0;i<6;i++){
+    for(let i=0;i<(e.rose?.aphids??4);i++){
       const x=Math.sin(i*2)*36,y=i*13-32
       oval(x,y,7,5,'#203e24')
       oval(x-1,y-1,6,4,'#b5ce53')
       if(i<stem.amount)oval(x-8,y+6,3,3,'#ffe08c')
     }
-    if(e.phase==='Ladybirds'&&!e.guarded){
-      const x=35+Math.sin(s.time)*10
+    if(e.rose?.beetle){
+      const b=e.rose.beetle
+      const travel=b.distance+(b.retreat?17:-13)*(e.fraction??0)
+      ctx.save()
+      ctx.translate(Math.max(0,travel)*.6,-Math.max(0,travel)*.8)
+      const x=35+Math.sin(s.time)*6
       oval(x,-37,11,9,'#331c10')
       oval(x+3,-35,11,10,'#e75832')
       for(const k of [-1,1])oval(x+4,-35+k*4,2.5,2,'#291b13')
+      ctx.restore()
     }
     ctx.translate(-stem.x,-stem.y)
     if(e.phase==='Rain')for(let i=0;i<460;i++){

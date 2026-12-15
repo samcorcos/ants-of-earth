@@ -1,3 +1,4 @@
+import {releaseShift} from './opening.js'
 // Cross-nest adoption is a campaign abstraction. Move individuals with their
 // careers, reserving space at both ends until a flight is safely received.
 import {worker} from './sim.js'
@@ -36,6 +37,7 @@ export function relocate(a,n,count){
     s.introducing??={}
     s.introducing[n.id]=n.sim.seed
   }
+  for(const b of team)releaseShift(s,b,'Joined a migration')
   s.sugar-=count
   s.ants=s.ants.filter(ant=>!team.includes(ant))
   n.sim.incoming=(n.sim.incoming||0)+count

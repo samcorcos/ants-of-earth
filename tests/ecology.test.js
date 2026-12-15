@@ -64,7 +64,12 @@ test('aphids survive ladybirds with a dedicated worker and resume production aft
   play(restored,51)
   assert.deepEqual(restored,s)
   assert.equal(s.ecology.guarded,true)
-  assert.equal(s.foods[3].amount,6)
+  // The first unguarded generation lost six aphids. A late tender
+  // rebuilds the population before restoring the full honeydew store.
+  assert.equal(s.ecology.rose.lost,6)
+  assert.equal(s.ecology.rose.aphids,6)
+  assert.equal(s.foods[3].amount,5)
+  assert.equal(s.ecology.rose.repelled,1)
   assert.equal(tender.task,'guard')
   ecologyOrder(s,'policy')
   assert.equal(tender.task,'idle')

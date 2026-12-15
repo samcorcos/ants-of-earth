@@ -1,5 +1,6 @@
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
+import {sharedField,sharedKey} from './shared-field.js'
 import {orchardView} from './orchard.js'
 import {fieldKey,fieldView} from './frontier-field.js'
 import { icon } from './icons.js'
@@ -134,7 +135,10 @@ function plans(s,from,to){
   const gates=crossings(s,picked).map(n=>button('cross:'+n.id,arrow+regionName(s,n)+' · '+esc(n.name)+' · '+distance(n,picked)+'s')).join('')
   const orchard=picked.orchard&&node(s,picked.orchard.peer)?.orchard
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
-  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+siege+scoutButton(picked)+orchard+gates
+  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+
+    (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
+    siege+(s.field && (picked.id===5||picked.id===6) && picked.owner===s.me.id?
+      button('ground:'+picked.id,icon('food')+'Forage as a worker',true):'')+scoutButton(picked)+orchard+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
@@ -169,6 +173,16 @@ function plans(s,from,to){
     if(from.guard<=5||labor<5)orders+='<p class="f-caution">Leave one guard behind. Harvest every 15 seconds. Sieges pause guard growth.</p>'
   }else orders='<p>Reach this site from a neighboring colony first.</p>'
   return card(leg,heading+orders+change+button('reset','Back to '+esc(from.name)))
+}
+
+function pantry(s){
+  const f=s.me.food
+  if(!f)return ''
+  const change=(f.net>0?'+':'')+f.net
+  const forecast='Next harvest · '+change+' stock → '+f.nextStock
+  const warning=f.shortage?' Reserves low. Large nests send spare guards to forage.':''
+  const cost='Income '+f.gross+' · feeding guards costs '+f.paid+' stock.'
+  return '<p class="'+(f.shortage?'f-caution':'f-brief')+'"><strong>'+forecast+'</strong><br>'+cost+warning+'</p>'
 }
 
 function outpost(s){
@@ -403,6 +417,7 @@ function shared(s,from,to,region,global) {
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards)}</div>
       <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
       ${guards?'<p>Last site only · After 2 min and a full garrison, a repelled attack leaving fewer than 5 guards spends 12 stock to restore all 12 and lift the siege. <strong>Relief teams left · '+(s.me.relief??2)+'/2</strong></p>':''}
+      ${pantry(s)}
       <div class="f-brief">Next harvest in ${15-(s.tick%15)}s · up to 12 guards per site and 80 stock.</div>`)}
     ${outpost(s)}
     ${diplomacy(s)}
@@ -452,7 +467,9 @@ export function openFrontier(onClose) {
   popup.addEventListener('cancel',e=>{e.preventDefault();close()})
   popup.addEventListener('keydown',e=>{
     e.stopPropagation()
-    if(global!=='field'||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+    if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+    if(global==='forage' && sharedKey(field,e.key)) e.preventDefault()
+    if(global!=='field')return
     const step=fieldKey(node(s,fieldId)?.detour,e.key)
     if(step!=null){
       e.preventDefault()
@@ -473,7 +490,8 @@ export function openFrontier(onClose) {
       if(!owned.some(n=>n.id===origin))origin=owned[0]?.id??null
       if(origin===target)target=null
       if(region===null)region=s.region??regionOf(node(s,origin))
-      if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc)
+      if(global==='forage')field=sharedField(content,s,fieldId,field,esc,sendForage)
+      else if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc)
       else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
       else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
     }
@@ -482,6 +500,13 @@ export function openFrontier(onClose) {
     content.querySelectorAll('ul,.f-list div').forEach((el,i)=>{el.scrollTop=scroll[i]??0})
     if(focus)Array.from(content.querySelectorAll('button')).find(b=>b.dataset.front===focus)?.focus({preventScroll:true})
     if(!popup.contains(document.activeElement))popup.focus({preventScroll:true})
+  }
+
+  function sendForage(command){
+    if(done||global!=='forage'||pending||busy==='posting'||queued)return
+    const order={type:'forage',to:fieldId,key:makeKey(),...command}
+    if(busy)queued=order
+    else update(order)
   }
 
   function unavailable(){
@@ -544,7 +569,7 @@ export function openFrontier(onClose) {
         if(s.me.qualified && !prior?.me.qualified && !holdings(s).length) notice.textContent='Sanctuary safe. Choose a wild site to settle.'
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
-        else if(['scout','teach','recall','orchard'].includes(request?.type))notice.textContent=''
+        else if(['scout','teach','recall','orchard','forage'].includes(request?.type))notice.textContent=''
         else if(request?.type==='outpost')notice.textContent=s.me.outpost?'Automatic outpost trips enabled.':'Automatic outpost trips stopped.'
         else if(request?.type==='charter')notice.textContent='Charter selected · '+activeCharter(s)?.title
         else if(request)notice.textContent='Order received · '+request.type
@@ -577,7 +602,7 @@ export function openFrontier(onClose) {
         const next=queued
         queued=null
         if(s&&!done)update(next)
-      }else if(s&&!done)timer=setTimeout(()=>update(pending),switching && status.textContent!=='Disconnected'?0:2000)
+      }else if(s&&!done)timer=setTimeout(()=>update(pending),switching && status.textContent!=='Disconnected'?0:global==='forage'&&!pending?750:2000)
     }
   }
   popup.addEventListener('click',e=>{
@@ -586,6 +611,15 @@ export function openFrontier(onClose) {
     const [type,arg,extra]=key.replace(/^via:/,'region:').split(':')
     if(type==='leave')return close()
     if(type==='refresh')return update()
+    if(type==='ground'){
+      global='forage'
+      fieldId=Number(arg)
+      field=null
+      popup.scrollTop=0
+      render()
+      if(!busy)update(pending)
+      return
+    }
     if(type==='field'||type==='fieldBack'||type==='orchardView'){
       fieldId=type==='field'?Number(arg):null
       field=null

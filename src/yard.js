@@ -4,7 +4,7 @@ import { coolY, slabLeft } from './terrain.js'
 const W = 3200, H = 2200, TAU = Math.PI * 2
 let terrain, key
 export function drawYard(ctx, s) {
-  const next = s.seed
+  const next = (s.groundSeed??s.seed)
   if (!terrain || key !== next) {
     const canvas = document.createElement('canvas')
     canvas.width = W
@@ -49,7 +49,7 @@ function entrance(c, rival) {
 }
 
 function paint(c, s) {
-  let seed = (s.seed | 0) ^ 0x43c20827
+  let seed = ((s.groundSeed??s.seed) | 0) ^ 0x43c20827
   const rand = () => ((seed = (Math.imul(1664525,seed) + 1013904223) | 0) >>> 0)/4294967296
   const span = n => (rand()-.5)*2*n
   const pick = list => list[Math.floor(rand()*list.length)]

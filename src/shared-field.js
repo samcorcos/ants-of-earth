@@ -1,0 +1,229 @@
+// The server sends positions, targets and arrival times. Interpolation here
+// only paints a leg already in progress. Food, tides and ownership stay remote.
+import {drawAnt} from './art.js'
+
+const width=900,height=410
+function oval(c,x,y,a,b,fill,angle=0) {
+  c.beginPath()
+  c.ellipse(x,y,a,b,angle,0,Math.PI*2)
+  c.fillStyle=fill
+  c.fill()
+}
+function trail(c,path,color,size,dash=[]) {
+  c.beginPath()
+  for(const p of path) c.lineTo(p.x,p.y)
+  c.setLineDash(dash)
+  c.strokeStyle=color
+  c.lineWidth=size
+  c.stroke()
+  c.setLineDash([])
+}
+function terrain(f) {
+  const canvas=document.createElement('canvas')
+  canvas.width=width*2
+  canvas.height=height*2
+  const c=canvas.getContext('2d')
+  c.scale(2,2)
+  let seed=7324
+  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  const wash=c.createRadialGradient(385,180,10,440,205,500)
+  wash.addColorStop(0,'#bc8959')
+  wash.addColorStop(.72,'#886341')
+  wash.addColorStop(1,'#523f27')
+  c.fillStyle=wash
+  c.fillRect(0,0,width,height)
+  for(let i=0;i<6200;i++) {
+    const r=.22+4*rnd()**5
+    oval(c,rnd()*width,rnd()*height,r,r*.61,i%2?'#fff2c32c':'#2b1b1836',rnd()*3)
+  }
+  for(const p of f.pools) {
+    for(let i=0;i<140;i++){
+      const angle=rnd()*6.28,d=p.r+2+rnd()**2*28,r=2+rnd()*5
+      const x=p.x+d*Math.sin(angle),y=p.y+d*Math.cos(angle)
+      oval(c,x+2,y+3,r,r*.8,'#2b1d156d')
+      oval(c,x,y,r,r*.82,i%2?'#8e7964':'#c3a882')
+      oval(c,x-1,y-1,r*.6,r*.4,'#f4e1bb59')
+    }
+    const shade=c.createRadialGradient(p.x-12,p.y-8,10,p.x,p.y,p.r)
+    shade.addColorStop(0,f.wet?'#639595':'#d3ae79')
+    shade.addColorStop(1,f.wet?'#173e49':'#8c643e')
+    oval(c,p.x,p.y,p.r,p.r,shade)
+    if(!f.wet) for(let i=0;i<8;i++) {
+      const theta=i*.785
+      const path=[]
+      for(let j=0;j<7;j++) path.push({x:p.x+j*10*Math.cos(theta)+rnd()*10,y:p.y+j*10*Math.sin(theta)+rnd()*8})
+      trail(c,path,'#68432297',1.6)
+    }
+  }
+  for(let i=0;i<114;i++){
+    c.save()
+    const x=rnd()*width,y=i%2?rnd()*36-16:height+12-rnd()*39
+    c.translate(x,y)
+    c.rotate(rnd()*2.3-1.15)
+    const r=12+rnd()*39
+    oval(c,4,5,r,r*.32,'#2c201362')
+    oval(c,0,0,r,r*.32,['#79732f','#485728','#9f9544'][i%3])
+    oval(c,-3,-4,r*.8,r*.16,'#cdd58238')
+    trail(c,[{x:-r,y:0},{x:r,y:0}],'#d2bd7277',1.3)
+    c.restore()
+  }
+  for(const p of f.gates) {
+    for(let i=0;i<140;i++){
+      const t=rnd()*6.28, r=18+rnd()*24
+      oval(c,p.x+r*Math.cos(t),p.y+r*Math.sin(t),rnd()*5+2,4,i%3?'#935929':'#ce9058')
+    }
+    oval(c,p.x,p.y,22,19,'#432416')
+    oval(c,p.x,p.y,18,16,'#211810')
+  }
+  return canvas
+}
+
+function food(c,p,id) {
+  oval(c,p.x+5,p.y+5,24,15,'#321d1561')
+  if(id) {
+    for(let i=0;i<4;i++) {
+      const x=p.x+14*Math.cos(i*1.7),y=p.y+9*Math.sin(i*1.7)
+      oval(c,x,y,12,6,'#6f3510',i)
+      oval(c,x,y-2,11,5,'#eabc66',i)
+      oval(c,x,y-3,7,2,'#ffdc8a',i)
+    }
+  } else {
+    oval(c,p.x,p.y,39,26,'#60343d',-.53)
+    oval(c,p.x,p.y-2,36,23,'#f4c998',-.53)
+    oval(c,p.x,p.y-2,32,19,'#ae4235',-.53)
+    for(let i=0;i<75;i++) {
+      const a=i*2.39,r=Math.sqrt(i/75)
+      const x=30*Math.cos(a)*r,y=17*Math.sin(a)*r
+      oval(c,p.x+x*.86+y*.5,p.y-2-x*.5+y*.86,1.6,1,i%3?'#f8bf80':'#7e2428',a)
+    }
+  }
+}
+function label(c,text,x,y,gold=false) {
+  c.font='600 14px system-ui'
+  c.textAlign='center'
+  const w=c.measureText(text).width+18
+  c.fillStyle=gold?'#ffde91':'#161e16ee'
+  c.beginPath();c.roundRect(x-w/2,y-17,w,25,6);c.fill()
+  c.fillStyle=gold?'#191d10':'#fff3d6'
+  c.fillText(text,x,y)
+}
+function pose(v,i,now) {
+  const a=v.f.workers[i]??v.f.gates[i]
+  if(!a.leg)return {...a,angle:i?Math.PI:0}
+  const {to,end}=a.leg
+  const frac=Math.min(1,(now-v.updated)/1000/Math.max(1,end-v.tick))
+  return {x:a.x+(to.x-a.x)*frac,y:a.y+(to.y-a.y)*frac,
+    moving:frac<1,angle:Math.atan2(to.y-a.y,to.x-a.x)}
+}
+function paint(v,now) {
+  const {c,canvas,f,i}=v
+  if(!canvas.isConnected)return
+  c.drawImage(v.bed,0,0,width,height)
+  for(const p of f.pools) {
+    if(f.wet) for(let j=0;j<4;j++){
+      const r=10+(j*14+now/130)%53
+      c.strokeStyle='#c1f4fa50'
+      c.lineWidth=1.6
+      c.beginPath();c.ellipse(p.x,p.y,r,r*.85,.3,0,Math.PI*2);c.stroke()
+    }
+    label(c,f.wet?'Flooded':'Dry',p.x,p.y+42)
+  }
+  const mine=f.workers[i]
+  if(mine?.route?.length) {
+    const saved=[f.gates[i],...mine.route]
+    trail(c,saved,'#33200988',9)
+    trail(c,saved,mine.auto?'#b2e595':'#ffeeaf',3,[6,4])
+  }
+  if(mine?.away&&mine.steps) trail(c,[f.gates[i],...mine.steps,pose(v,i,now)],'#ffe67a',3)
+  f.crops.forEach((p,j)=>{
+    const fresh=p.ready<=v.tick
+    c.globalAlpha=fresh?1:.3
+    food(c,p,j)
+    c.globalAlpha=1
+    label(c,p.name+(fresh?' +'+p.value:' · '+(p.ready-v.tick)+'s'),p.x,p.y+(j?40:-42),fresh)
+  })
+  for(const j of [0,1]){
+    const gate=f.gates[j],a=f.workers[j]
+    label(c,j?'Fallen peach':'Dry creek',gate.x,gate.y+61,i===j)
+    if(j!==i&&!a)continue
+    const at=pose(v,j,now)
+    if(j===i) {
+      if(a?.leg)trail(c,[at,a.leg.to],'#ffeba5',2,[3,5])
+      oval(c,at.x,at.y,25,25,'#fff1a13a')
+      c.strokeStyle='#ffe994';c.lineWidth=2;c.stroke()
+    }
+    drawAnt(c,{...at,id:-130-j,rival:j!==i,load:a?.load?'sugar':null},now*.001)
+  }
+  if(f.wet||f.workers.some(a=>a?.leg))v.frame=requestAnimationFrame(t=>paint(v,t))
+}
+
+export function sharedKey(view,key) {
+  if(!view?.allowed)return false
+  const k=key.toLowerCase()
+  if(k==='h'||k==='t')view.send({action:k==='h'?'home':'teach'})
+  else {
+    const vector={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]}[k]
+    if(!vector)return false
+    const p=pose(view,view.i,performance.now())
+    view.send({action:'move',x:Math.max(0,Math.min(width,Math.round(p.x+96*vector[0]))),
+      y:Math.max(0,Math.min(height,Math.round(p.y+96*vector[1])))})
+  }
+  return true
+}
+
+export function sharedField(content,s,id,v,esc,send) {
+  const n=s.nodes.find(p=>p.id===id), f=s.field
+  if(!f||n?.owner!==s.me.id) {
+    content.innerHTML='<article class="f-intro"><h2>The trail changed hands</h2><p>Your worker can no longer deliver here. Your sanctuary is safe.</p><button data-front="fieldBack">Back to region</button></article>'
+    return null
+  }
+  const i=id-5, worker=f.workers[i]
+  if(!v?.canvas?.isConnected){
+    content.innerHTML=`<article class="ff-field">
+      <div class="f-split"><div><small>FAIR OAKS · SHARED FORAGING GROUND</small><h2>${esc(n.name)}</h2></div>
+      <button data-front="fieldBack">Back to region</button></div>
+      <div class="ff-layout"><div>
+      <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
+      <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. Take a turn on dry soil to skirt a pool. H returns home. T teaches the last delivery.</p>
+      </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
+      <p class="sf-report" role="status"></p>
+      <div class="ff-buttons"><button data-food="0">Fig</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
+      <div class="ff-body"><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
+      <div class="ff-instructions">One guard leaves until her return. A taught trail needs five guards left behind. Either colony can take the last fruit.</div>
+      </aside></div></article>`
+    const canvas=content.querySelector('canvas')
+    const c=canvas.getContext('2d')
+    c.scale(2,2)
+    v={canvas,c,i,send}
+    canvas.onclick=e=>{
+      const box=canvas.getBoundingClientRect()
+      const x=Math.round((e.clientX-box.left)*width/box.width),y=Math.round((e.clientY-box.top)*height/box.height)
+      const item=v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
+      send({action:'move',x:item?.x??x,y:item?.y??y})
+    }
+    for(const b of content.querySelectorAll('[data-food]')) b.onclick=()=>{
+      const {x,y}=v.f.crops[b.dataset.food]
+      send({action:'move',x,y})
+    }
+    content.querySelector('[data-home]').onclick=()=>send({action:'home'})
+    content.querySelector('[data-teach]').onclick=()=>send({action:'teach'})
+  }
+  if(v.f?.wet!==f.wet)v.bed=terrain(f)
+  if(v.tick!==s.tick)v.updated=performance.now()
+  Object.assign(v,{f,tick:s.tick,allowed:true})
+  const incoming=s.routes.find(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) && r.owner!==s.me.id)
+  content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
+  content.querySelector('.sf-tide').textContent=(f.wet?'Water recedes in ':'Pools flood in ')+f.changeIn+'s'
+  content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s. ':'')+
+    (worker?.report||'Reach the split fig first for four stock, or try a nearby seed for one.')
+  content.querySelector('[data-home]').disabled=!worker?.away&&!worker?.auto
+  content.querySelector('[data-home]').textContent=worker?.auto?'Recall':'Home'
+  content.querySelector('[data-teach]').disabled=!worker?.route?.length||worker?.away||worker?.auto
+  content.querySelector('[data-teach]').textContent=worker?.auto?'Trail running':'Teach trail'
+  for(const b of content.querySelectorAll('[data-food]')) b.disabled=!!worker?.returning
+  const trips=worker?.trips??0
+  content.querySelector('.sf-record').textContent=trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'
+  cancelAnimationFrame(v.frame)
+  paint(v,performance.now())
+  return v
+}

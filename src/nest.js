@@ -253,7 +253,11 @@ export function nestTargets(s,w,h) {
   for(const p of targets) {
     // Clear the bottom left inspector on tablet, and the surface toast on desktop.
     if(p.type==='exit'&&w>1100) p.x=w/2-Math.max(287,210*k)
-    if(p.type==='feed'&&w>900&&p.y<188) p.x=Math.min(p.x,w-332)
+    if(p.type==='feed'&&w>900){
+      // Keep the label and its hit area clear of the regional alert stack.
+      const alerts=globalThis.document?.getElementById('distress')?.hidden===false
+      if(alerts||p.y<188)p.x=Math.min(p.x,w-(alerts?390:332))
+    }
     if(p.type==='dig'&&w<=900&&s.rooms===3&&p.y>h-210) {
       p.x=Math.max(200,p.x)
       p.y=Math.min(h-123,p.y)

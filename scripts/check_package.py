@@ -59,7 +59,7 @@ def main():
         folder = Path(tmp) / "Ants of Earth"
         files = [HTML, ROOT / "play.py", ROOT / "START-HERE.txt"]
         with ZipFile(ROOT / "play" / "Ants-of-Earth.zip") as archive:
-            files += [ROOT / "server" / name for name in ("index.js", "region.js", "orchard.js")]
+            files += [ROOT / "server" / name for name in ("index.js", "region.js", "orchard.js", "field.js")]
             def member(f):
                 return Path("server") / f.name if f.parent.name == "server" else Path(f.name)
             assert sorted(archive.namelist()) == sorted("Ants of Earth/" + member(f).as_posix() for f in files)

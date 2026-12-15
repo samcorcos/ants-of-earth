@@ -1,3 +1,4 @@
+import {releaseShift} from './opening.js'
 // Worker lifespan and job-related exposure run on a compressed game clock.
 // The particular rates are tuning choices. They represent the extra hazards
 // of field work, not a lifespan measured for any of the playable species.
@@ -49,6 +50,7 @@ export function ageWorkers(s,lose,notify){
       continue
     }
     const colony=a.rival?s.rival:s
+    releaseShift(s,a,'Died of old age')
     colony.ageLosses=(colony.ageLosses||0)+1
     if(!a.rival&&a.auto&&specialists.includes(a.role)&&s.succession!=='general'){
       const waiting=s.vacancies??=[]

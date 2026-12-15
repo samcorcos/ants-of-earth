@@ -1,3 +1,5 @@
+import {redRegionHTML} from './red-region.js'
+import {reclaimHTML} from './recolonize.js'
 import {pledgeHTML} from './pledge.js'
 import {seasonHTML,flightWarning} from './seasons-long.js'
 import {muster,partyNames} from './foray.js'
@@ -57,7 +59,7 @@ function choices(w,n){
     const away=w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id)
     const block=away?'Party still away':reason
     const left=workers(s)-party.length
-    return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+
+    return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+redRegionHTML(n)+
       (adjacent(a.id,n.id)?button('raid:'+n.id,block||'Contest · '+power+' strength · 5 sugar','primary',!!block)+
         (block?'':desc(partyNames(party)+' away for 44s · '+left+' stay'+(left<6?' · flights stop':'')+'. Arrive in 22s. A win brings back up to two sugar.')+
         desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
@@ -84,7 +86,7 @@ export function expeditionHTML(w,id,notice){
     '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
     (notice?'<p class="notice">'+notice+'</p>':'')+
     w.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
-    '<hr><small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail)+choices(w,n)+button('memory','Trail memories')+
+    '<hr><small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail)+reclaimHTML(w,n)+choices(w,n)+button('memory','Trail memories')+
     seasonHTML(w)+
     '<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
     (w.log.length?w.log.slice(-6).reverse().map(e=>link(e.id,clock(e.time)+' · '+e.text)).join(''):desc(w.unlocked?'Send a mating flight to Rose Garden or Pantry Lane before Red arrives.':'Red is scouting for new ground. Raise six workers to launch a mating flight.'))+

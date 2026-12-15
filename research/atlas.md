@@ -1,10 +1,10 @@
 # Geography of the campaign atlas
 
-The three scales in [earth.js](../src/earth.js) are a field sketch, a state map and a fixed western-hemisphere globe. Selecting a site uses a campaign identifier. These views require no network requests, address, geolocation or downloaded tiles at runtime.
+The [offline atlas](earth.md) now connects a western-hemisphere globe, California relief, Fair Oaks hydrography and a live worker view. The original outlines in [earth.js](../src/earth.js) supply regional boundaries and a fallback globe. Selecting a site uses a campaign identifier. These views require no network requests, address, geolocation or downloaded tiles at runtime.
 
 ## Mapped geometry
 
-Made with Natural Earth. The [source repository](https://github.com/nvkelso/natural-earth-vector/tree/ca96624a56bd078437bca8184e78163e5039ad19) describes the dataset as **public domain** and free to use in any type of project. Source files were checked against that revision (SHA-256 below). Only simplified vector outlines are embedded in the game.
+Made with Natural Earth. The [source repository](https://github.com/nvkelso/natural-earth-vector/tree/ca96624a56bd078437bca8184e78163e5039ad19) describes the dataset as **public domain** and free to use in any type of project. Source files were checked against that revision (SHA-256 below). This section covers the simplified vector outlines. See [the raster and hydrography notes](earth.md) for the shaded relief and river layers.
 
 | Layer in the source repository | SHA-256 |
 | --- | --- |
@@ -20,6 +20,6 @@ Regional geometry uses the California administrative polygon, plus the Sacrament
 
 The globe's light, colors, mountains, vegetation and habitat icons are stylized. Named campaign sites represent approximate regions. Links, journey times, ownership and the single gateway through Willow Creek describe game decisions. No real ant range, migration corridor or claim to land is implied.
 
-The local view depicts fictional paths, roofs, roses, trees and water. See [the yard notes](place.md) for a proposed public-site recognition test. At this scale, all detail is invented. The atlas has no data about any player's home or a route connecting a solo sanctuary to a shared frontier.
+The local view depicts fictional paths, roofs, roses and trees around a mapped river bend. See [the yard notes](place.md) for a proposed public-site recognition test. The atlas has no data about any player's home or a route connecting a solo sanctuary to a shared frontier.
 
 The shared frontier uses the same Natural Earth 110m land source for a simplified equirectangular world map, projected to 900 × 450. Ports, adjacency, seasonal conditions and colony territories are game data. For mapped terrain affecting worker journeys see [habitat sources](site.md).

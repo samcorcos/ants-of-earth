@@ -3,7 +3,7 @@
 let cached, key
 export function drawBiome(ctx,s){
   if(!s.habitat||s.habitat==='home')return
-  const id=s.seed+'-'+s.habitat+'-'+!!s.rival?.seen
+  const id=(s.groundSeed??s.seed)+'-'+s.habitat+'-'+!!s.rival?.seen
   if(!cached||key!==id){
     const layer=document.createElement('canvas')
     layer.width=2400
@@ -18,7 +18,7 @@ export function drawBiome(ctx,s){
 }
 
 function paintBiome(c,s){
-  let state=(s.seed|0)^93763
+  let state=((s.groundSeed??s.seed)|0)^93763
   const random=()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296
   const turn=Math.PI*2
   function spot(x,y,w,h,fill,angle=0){

@@ -15,6 +15,16 @@ This is a local multiplayer experiment. Keep it on loopback. It trusts the opera
 5. At an international port, try a long-distance exchange. Travel adds 180 seconds. Each end gains eight stock plus 90 seconds of faster local recruitment. Send the trade early in a pact so it arrives while the agreement is active. Outside California, the north and south have opposite five-minute blooming seasons. Bloom adds one stock per harvest for each site in the region.
 6. Leave Guard active while away for faster reinforcement, or harvest for extra stock. Your last stronghold can call two emergency teams per founding. The site must be at least two minutes old and have reached 12 guards. If an attack is repelled with fewer than five guards left, Guard spends 12 stock to restore 12 guards and lift the siege. A successful capture cannot be reversed this way. Teams also serve AI defenders. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
 
+## Feeding large garrisons
+
+For the first two minutes of each occupation the founders bring provisions. Starting at age 120 seconds, every complete pair above five guards eats one stock at each 15-second harvest. Seven or eight guards need one, nine or ten need two, and eleven or twelve need three. An expedition costs guards now and reduces what the nest needs next harvest.
+
+The colony pools all site yields, Bloom bonuses and the one stock from the sanctuary before feeding guards. Dry creek yields one, so a full garrison on Guard draws one from storage each harvest. Holding Fallen peach as well covers both full garrisons. Harvest doubles base yields but raises guards more slowly and disables the two emergency rallies. The forecast assumes current holdings and guards. Arrivals, sieges, orchard work and new orders can change the result.
+
+If paying for the full garrison would put reserves under twelve, the colony protects up to twelve stored stock from feeding costs. Outside a siege, each mature nest above eight guards sends one back to forage per harvest while supplies run short. Smaller mature nests recruit up to eight. Other spending, including automatic relief, can still use the reserve.
+
+Try defending Dry creek against a player at Fallen peach. In our scripted duel, two claims followed 75 seconds later by another pair beat a defender who spent the first 165 seconds on Harvest when the attack started at two minutes. Starting on Guard saved the nest. When the first attack came at 165 seconds, harvesting first paid for a stronger second defense.
+
 ## The orchard crossing
 
 At Mill pond in Fair Oaks and Bluff in Folsom Lake, you can opt into a food exchange. These two public sites have separate bins for honeydew and prey. Each bin holds six. The ordinary eighty-stock limit does not apply to these local stores. Control both ends or play with a treaty partner.
@@ -30,7 +40,7 @@ Try two players on these sites. Both sign a pact, tend for the first minute and 
 
 These are game abstractions. Aphid honeydew provides carbohydrates and prey can supply protein. The crossing, alternating food peaks, barter between lineages and immediate reinforcement are fictional.
 
-Run `node --test tests/orchard.test.js` to replay two opposite outcomes from the same sprint and a comparison across seven seeds. Two colonies on Guard renewed their pact every five minutes without using detours or automatic outposts. We checked the original sites every 15 seconds. On seed 92 the first loss moved from 19m 15s on Rest to 32m 45s with Exchange. On seed 102 it moved from 28m 15s to 10m 15s. These are scripted openings under AI pressure.
+Run `node --test tests/orchard.test.js` to replay two opposite outcomes from the same sprint and a comparison across seven seeds. Two colonies on Guard renewed their pact every five minutes without using detours or automatic outposts. We checked the original sites every 15 seconds. Before feeding costs, on seed 92 the first loss moved from 19m 15s on Rest to 32m 45s with Exchange. On seed 102 it moved from 28m 15s to 10m 15s. These are scripted openings under AI pressure.
 
 ## Set a standing order before leaving
 
@@ -112,7 +122,7 @@ Run `node server/soak.js` for a longer simulation. In seven simulated days, 256 
 
 ## What happens while you are away?
 
-Run `node server/absence.js` to compare the same 42 openings before and after giving the founding player two relief teams. Every player settles a single site on Guard and takes no further actions. Both groups face identical AI rules. The baseline starts with its two teams already spent. We used seven seeds per location, 42 through 102 in increments of ten. The simulation checks ownership at the end of each minute for one hour.
+The table predates feeding costs. Run `node server/absence.js` to compare the same 42 openings before and after giving the founding player two relief teams. Every player settles a single site on Guard and takes no further actions. Both groups face identical AI rules. The baseline starts with its two teams already spent. We used seven seeds per location, 42 through 102 in increments of ten. The simulation checks ownership at the end of each minute for one hour.
 
 | Landing | Median loss minute without relief | With relief | Still held after 30 min without relief | With relief |
 | --- | ---: | ---: | ---: | ---: |
@@ -141,7 +151,7 @@ With all colonies scripted and no database or HTTP traffic, an hour of regional 
 
 ### Comparing policies across ten landings
 
-Run `node tests/frontier-balance.js` for matched 30-minute simulations across ten sites and the same seven seeds. A run ends at the first observed loss of all territory, sampled every 15 seconds. Results include the first five minutes without incoming attacks as a measure of early pressure. No human participants were involved.
+The table predates feeding costs. Run `node tests/frontier-balance.js` for matched 30-minute simulations across ten sites and the same seven seeds. A run ends at the first observed loss of all territory, sampled every 15 seconds. Results include the first five minutes without incoming attacks as a measure of early pressure. No human participants were involved.
 
 | Orders | Quiet first five minutes | Surviving at ten minutes | Surviving at thirty minutes | Original nest held at thirty minutes |
 | --- | ---: | ---: | ---: | ---: |
@@ -153,9 +163,9 @@ Run `node tests/frontier-balance.js` for matched 30-minute simulations across te
 
 The passive Guard lost every Fallen peach and Honeydew stand opening within ten minutes. The automatic outpost kept territory in twelve of those fourteen openings. Its main benefit was somewhere else to live after the first site fell. The rival AI drew incoming threats much sooner. Two test-only conservative policies scored 29/70 and 31/70 at thirty minutes when ranking choices without and with predicted Bloom income. Those results give little reason to add separate seasonal controls.
 
-## Two-hour frontier tournament
+## Two-hour frontier tournament before feeding costs
 
-Run `node tests/frontier-season.js` or add `1` for a smoke test. It writes one JSON line per completed world under the system temporary directory and prints the path. The full run took 57 seconds on one pinned CPU here. It samples every 15 seconds. These are server simulations with scripted orders. They exclude human decision time, HTTP, disk persistence and rendering.
+The following figures are the baseline before large garrisons consumed food. Run `node tests/frontier-season.js` for the current simulation or add `1` for a smoke test. It writes one JSON line per completed world under the system temporary directory and prints the path. The full run took 57 seconds on one pinned CPU here. It samples every 15 seconds. These are server simulations with scripted orders. They exclude human decision time, HTTP, disk persistence and rendering.
 
 Each of 50 seeds gets four pairs of landing sites and five strategies. Both entrants in each world follow the same strategy against 32 ordinary AI colonies. The table counts entrants who continuously held some territory. The last column includes only first recoveries with five more minutes observed.
 
@@ -172,3 +182,19 @@ The aggressive strategy led for continuous territory in every landing pair, but 
 All entrants had two affordable claim destinations by the first 15-second check. Among observed first attacks the median warning appeared 150 seconds into aggressive openings and 540 seconds into Guard openings. Stock reached capacity before defeat in 1,800/2,000 openings. Median time among those that filled was 210 to 255 seconds by strategy. Stock stayed full for 88–93% of occupied samples, limiting the value of trade income.
 
 Five additional worlds had 32 scripted players each alongside 32 AI, with departures from all 16 regions simultaneously and peaks of 65–73 routes in flight. In 25 worlds, a serialized 15-minute absence matched stepwise advances while moving the camera across all regions. Repeating the same 1,005 worlds after ending passive pact income preserved the survival counts. A landless colony with twelve pacts now has 25 stock after 75 seconds, the same as a lone colony. It previously had 80.
+
+## Two-hour tournament with feeding costs
+
+We replayed all 1,005 worlds with the same seeds, openings and scripted actions. Each percentage describes samples taken while an entrant owned territory. A lasting foothold means the entrant never lost all territory during the two-hour run. The extra stock thresholds help distinguish a pantry just shy of full from a genuine shortage.
+
+| Strategy | Full before | Full now | At least 70 stock now | Below 12 now | Lasting foothold now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guard | 88% | 16% | 21% | 2% | 41/400 |
+| Guard plus Root | 89% | 18% | 24% | 2% | 62/400 |
+| Root plus automatic outpost | 93% | 27% | 38% | 1% | 110/400 |
+| Same with renewed pact and available orchard exchange | 92% | 27% | 38% | 2% | 91/400 |
+| Attempt one profitable conquest per minute | 93% | 39% | 56% | 5% | 136/400 |
+
+Early prototypes that charged both recruitment and guard duty left aggressive colonies empty in 63–96% of occupied samples across four seeds. With the founding provisions and automatic foraging, less than 0.1% of samples were empty for each strategy. All 25 offline comparisons passed.
+
+The tradeoff is lower long-term survival, especially for constant expansion. Only 21 aggressive entrants retained their original nest for two hours, compared with 72 using Root and an automatic outpost. With one recovery allowed, both approaches ended with 221 entrants holding territory. The scripts do not adapt their policies to the food forecast, so this measures the cost of an unattended strategy.

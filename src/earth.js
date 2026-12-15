@@ -1,8 +1,16 @@
-// Three scales, one selection. Local geography is a fictional field sketch.
+// Natural Earth and NHD are public domain. Offline data and projections
+// are documented in research/earth.md. Supply is a schematic view.
+import {americanRiver,lakeNatoma,globeRelief,stateRelief} from './geography.js'
+import {drawYard} from './yard.js'
+import {drawBiome} from './biomes.js'
+import {drawHabitat} from './ecology.js'
+import {drawShaft} from './entrances.js'
+import {drawAnt,drawFood} from './art.js'
+import {placeName} from './place.js'
 // Regional and global outlines are derived from Natural Earth (research/atlas.md).
 const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d201a'
 const tau=Math.PI*2
-const local={home:[116,251],garden:[278,135],house:[320,318],creek:[509,194]}
+const local={home:[118,235],garden:[278,97],house:[325,312],creek:[418,180]}
 const regional={creek:[264,181],coast:[246,250],forest:[313,179],desert:[423,308]}
 import {links as edges,supplyRoute} from './supply.js'
 const cache=new WeakMap()
@@ -39,57 +47,81 @@ function tree(c,x,y,r){
   g.addColorStop(0,'#95ab56');g.addColorStop(.69,'#4c743f');g.addColorStop(1,'#274729')
   dot(c,x,y,r,g)
 }
+// The hydrography uses the CC0 NHD layers. Tree cover, fields and playable
+// sites are invented. Place seeds locate a scenario near a named river bend.
+const homeAnchor=world=>({38620524:[187,286],38633778:[272,200]})[world.seed]||local.home
 function grounds(c,rand){
-  c.fillStyle='#958358'
+  c.fillStyle='#7d854c'
   c.fillRect(0,0,650,460)
-  for(let i=0;i<1300;i++){
-    dot(c,rand()*650,rand()*460,rand()*31,rand()>.53?'#fece6e10':'#274f3012')
-  }
-  const water='M558 -10C448 65 603 103 532 169S463 308 623 473'
-  line(c,water,108,'#4b6039')
-  line(c,water,82,'#263f2b')
-  line(c,water,61,'#799d8c')
-  line(c,water,56,'#2b6066')
-  line(c,water,45,'#22505b')
-  c.setLineDash([26,14,4,7])
-  line(c,water,1.4,'#adcfbf70')
-  c.setLineDash([])
-  const path='M-8 108Q196 164 358 239L476 240Q603 246 664 373'
-  line(c,path,31,'#655943')
-  line(c,path,27,'#b9ad86')
-  line(c,'M454 243L535 251',38,'#633b25')
-  c.setLineDash([4,2])
-  line(c,'M454 243L535 251',35,'#ae7c4e')
-  c.setLineDash([])
-  // Clay roof, fence posts and a rose border.
   c.save()
-  c.translate(320,318)
-  c.rotate(.18)
-  c.fillStyle='#402c1f8f';c.fillRect(-69,-31,155,106)
-  c.fillStyle='#a46a45';c.fillRect(-76,-51,153,100)
-  c.fillStyle='#65432e';c.fillRect(-76,0,153,49)
-  for(let i=-75;i<76;i+=6)line(c,'M'+i+' -51v100',1,'#1b110f40')
-  line(c,'M-76 0h153',5,'#ce8956')
+  c.rotate(-.17)
+  for(let i=-4;i<26;i++)for(let j=-1;j<23;j++){
+    const x=i*30,y=j*30
+    c.fillStyle=['#abae76','#96995d','#9c9057','#888345','#9c8653','#7f894b'][Math.floor(rand()*6)]
+    c.fillRect(x,y,31,31)
+    for(let k=0;k<12;k++)tree(c,x+rand()*30,y+rand()*30,rand()*4+1)
+  }
   c.restore()
-  line(c,'M209 403V70H404V182',6,'#54412b')
-  c.setLineDash([1,11])
-  line(c,'M209 403V70H404V182',7,'#ecd08e')
-  c.setLineDash([])
-  for(let i=0;i<4;i++){
-    for(let j=0;j<11;j++){
-      const x=239+j*13,y=89+i*20
-      tree(c,x,y,10)
-      dot(c,x+rand()*7,y+rand()*7,4,rand()>.5?'#ec947c':'#ce5358')
+  for(let i=0;i<3600;i++){
+    dot(c,rand()*650,rand()*460,rand()*15,rand()>.53?'#e6cb7214':'#31533016')
+  }
+  const water=new Path2D(americanRiver),lake=new Path2D(lakeNatoma)
+  for(const feature of [water,lake]){
+    line(c,feature,87,'#364b2260')
+    line(c,feature,51,'#364b2d99')
+    line(c,feature,30,'#446236')
+  }
+  // A riparian tree belt follows the channel, leaving pencil-like margins.
+  for(const d of [americanRiver,lakeNatoma]){
+    let previous
+    for(const part of d.matchAll(/([ML])([-0-9.]+) ([-0-9.]+)/g)){
+      const x=Number(part[2]),y=Number(part[3])
+      if(part[1]==='L'&&previous){
+        const [px,py]=previous
+        const length=Math.hypot(x-px,y-py)
+        for(let i=0;i<length;i+=1.7){
+          const u=x+(px-x)*i/length+(rand()-.5)*43
+          const v=y+(py-y)*i/length+(rand()-.5)*43
+          if(u>-7&&v>-7&&u<657&&v<467)tree(c,u,v,rand()*6+1)
+        }
+      }
+      previous=[x,y]
     }
   }
-  for(const [cx,cy,size] of [[49,41,176],[86,226,86],[70,407,119],[379,18,99],[607,171,79],[153,324,50],[464,120,64],[641,308,94],[411,396,77]]){
-    for(let i=0;i<190;i++){
-      const a=rand()*tau,r=rand()*size
-      tree(c,cx+r*Math.cos(a),cy+r*Math.sin(a),rand()*17+3)
-    }
+  for(const feature of [water,lake]){
+    line(c,feature,12,'#163e37')
+    line(c,feature,10,'#acaf72')
+    line(c,feature,8,'#529591')
+    line(c,feature,5,'#225866')
   }
-  text(c,126,173,'Oak canopy','#fff0bfce',16,'italic','Georgia')
-  text(c,556,288,'Ford','#fff0bfce',16,'italic','Georgia')
+  c.fillStyle='#225866';c.fill(lake,'evenodd')
+  c.setLineDash([5,7]);line(c,water,1,'#a5daf297');c.setLineDash([])
+  c.save()
+  c.shadowColor='#101709';c.shadowBlur=7
+  text(c,127,112,'Fair Oaks','#f7eecc',27,'italic','Georgia')
+  text(c,120,144,'CALIFORNIA',cream,12,'normal')
+  text(c,465,291,'American River','#fff8ce',19,'italic','Georgia')
+  text(c,533,130,'Lake Natoma','#fff8ce',18,'italic','Georgia')
+  line(c,'M558 145l17 29M465 273L492 232',1.4,'#fff6d5aa')
+  c.restore()
+  plate(c,470,350,154,31,ink+'cb')
+  line(c,'M486 362v7h61v-7',1.8,cream)
+  text(c,582,367,'1 km',cream,14)
+}
+
+let globe,state
+function loadRelief(ui){
+  if(!globe){
+    globe=new Image()
+    state=new Image()
+    globe.src=globeRelief
+    state.src=stateRelief
+    globe.onload=()=>{art[2]=null}
+    state.onload=()=>{art[1]=art[3]=null}
+  }
+  for(const im of [globe,state])if(!im.complete)im.addEventListener('load',()=>{
+    if(ui.canvas.isConnected&&!ui.ground&&(im===globe?ui.level===2:ui.supply||ui.level===1))draw(ui)
+  },{once:true})
 }
 
 function backdrop(level){
@@ -104,28 +136,20 @@ function backdrop(level){
   c.lineCap=c.lineJoin='round'
   if(level===0)grounds(c,rand)
   else if(level===1){
-    c.fillStyle='#1b434b'
-    c.fillRect(0,0,650,460)
-    const g=c.createLinearGradient(180,39,436,396)
-    g.addColorStop(0,'#527c53');g.addColorStop(.38,'#93a264');g.addColorStop(.8,'#cf9a59');g.addColorStop(1,'#daac72')
-    for(let r=38;r>=4;r-=9)line(c,california,r,'#8cb4a518')
-    c.fillStyle=g;c.fill(california)
-    c.save()
-    c.clip(california)
-    for(let i=0;i<860;i++){
-      const x=rand()*350+140, y=rand()*382+35
-      dot(c,x,y,rand()*14,rand()>.5?'#eed77f15':'#12351d12')
+    c.fillStyle='#1b434b';c.fillRect(0,0,650,460)
+    if(state?.naturalWidth){
+      c.drawImage(state,0,0,650,460)
+      c.fillStyle='#071f2a88';c.fillRect(0,0,650,460)
+      c.save()
+      c.clip(california)
+      c.drawImage(state,0,0,650,460)
+      c.fillStyle='#34513338';c.fillRect(0,0,650,460)
+      c.restore()
+    }else{
+      c.fillStyle='#899347';c.fill(california)
     }
-    for(let i=0;i<186;i++){
-      const y=rand()*245+55,x=286+(y-130)*.54+43*(rand()-.5)
-      const r=rand()*7+1
-      c.fillStyle='#43503395'
-      c.fill(new Path2D('M'+x+' '+y+'l'+r+' -'+r+'l'+r+' '+r+'Z'))
-      line(c,'M'+x+' '+y+'l'+r+' -'+r,1.1,'#ecdea18a')
-    }
-    line(c,rivers,1.3,'#225a67')
-    c.restore()
-    line(c,california,1.15,'#fdeeafbb')
+    line(c,rivers,1.2,'#1f6481')
+    line(c,california,1.35,'#fff7c7da')
     text(c,114,332,'Pacific Ocean','#dcebc6aa',20,'italic','Georgia')
     text(c,438,203,'Sierra Nevada','#e4eac590',16,'italic','Georgia')
     text(c,507,355,'Mojave','#e4eac590',16,'italic','Georgia')
@@ -136,6 +160,11 @@ function backdrop(level){
     sea.addColorStop(0,'#4b9fac');sea.addColorStop(.85,'#163c5f')
     sea.addColorStop(.93,'#336c81');sea.addColorStop(1,'#10233000')
     dot(c,310,236,192,sea)
+    if(globe?.naturalWidth){
+      c.save();c.beginPath();c.arc(310,236,178,0,tau);c.clip()
+      c.drawImage(globe,132,58,356,356)
+      c.fillStyle='#05374728';c.fillRect(132,58,356,356);c.restore()
+    }else{
     c.fillStyle='#b0b272'
     c.fill(americas,'evenodd')
     c.save()
@@ -146,17 +175,18 @@ function backdrop(level){
     }
     c.restore()
     line(c,americas,.7,'#e6efd4ad')
+    }
     for(let i=1;i<=11;i++){
       c.beginPath();c.ellipse(310,236,178*Math.sin(i*tau/24),178,0,0,tau)
       c.lineWidth=.55;c.strokeStyle='#d2f6f218';c.stroke()
       const y=236+178*Math.cos(i*tau/24),dx=178*Math.sin(i*tau/24)
       line(c,'M'+(310-dx)+' '+y+'h'+2*dx,.7,'#d2f6f229')
     }
-    const dusk=c.createRadialGradient(249,159,60,310,236,181)
-    dusk.addColorStop(0,'#10213100');dusk.addColorStop(.84,'#06152973');dusk.addColorStop(1,'#081a2cce')
+    const dusk=c.createRadialGradient(267,181,42,310,236,180)
+    dusk.addColorStop(0,'#10213100');dusk.addColorStop(.73,'#06152933');dusk.addColorStop(.97,'#081a2c91');dusk.addColorStop(1,'#b2e9e660')
     dot(c,310,236,178,dusk,'#a7e2e476',1.3)
   }
-  for(let i=0;i<64000;i++)dot(c,rand()*650,rand()*460,rand()*.74,rand()>.5?'#ffffce18':'#2015011c')
+  for(let i=0;i<14000;i++)dot(c,rand()*650,rand()*460,rand()*.74,rand()>.5?'#ffffce18':'#2015011c')
   const frame=c.createRadialGradient(325,232,134,325,232,401)
   frame.addColorStop(0,'#06181f00');frame.addColorStop(1,'#071817d1')
   c.fillStyle=frame;c.fillRect(0,0,650,460)
@@ -370,24 +400,257 @@ function drawNetwork(c,ui,action){
   ui.canvas.setAttribute('aria-label','Supply schematic. '+brief.join('. ')+'. '+note+'. Arrows select sites. Enter confirms. S switches map views.')
 }
 
-function draw(ui){
+// Zoom to the actual yard. All displayed coordinates come from the selected
+// simulation. Hidden food and unseen rival workers are never hit targets.
+const frame={x:325,y:198,h:396}
+const magnify=[.162, .33, .72, 1.54, 3]
+const workerName=a=>'Worker '+(a.number??a.id+1)
+const validWorkers=s=>s.ants.filter(a=>!a.rival)
+function groundLayer(s){
+  const b=document.createElement('canvas')
+  b.width=3200;b.height=2200
+  const c=b.getContext('2d')
+  drawYard(c,s)
+  drawBiome(c,s)
+  drawShaft(c,s)
+  if(s.ecology)drawHabitat(c,s,p=>p,1)
+  for(const f of s.foods)if(f.seen&&f.amount)drawFood(c,f,s.time)
+  return b
+}
+function workerSpot(s,a){
+  return a?.inside||!a?s.home:a
+}
+function focusWorker(ui,a){
+  const g=ui.ground
+  const spot=workerSpot(g.site.sim,a)
+  g.focus=a.id
+  g.x=spot.x;g.y=spot.y
+  g.step=Math.max(2,g.step)
+  glide(ui)
+}
+function follow(ui){
+  const g=ui.ground
+  if(!g)return
+  ui.onVisit?.(g.site.id,g.focus)
+}
+function siteTarget(ui){
+  return ui.world.nodes.find(n=>n.id===ui.selected)
+}
+function openGround(ui){
+  if(ui.ground){
+    ui.ground=null
+    fly(ui,false,anchor(ui))
+    return
+  }
+  const n=siteTarget(ui)
+  if(!owned(n))return
+  const s=n.sim,workers=validWorkers(s)
+  const a=workers.find(a=>a.load&&!a.inside&&a.source===s.pledge?.source)??
+    workers.find(a=>a.load&&!a.inside)??workers.find(a=>a.id===s.player)??workers[0]
+  const point=anchor(ui)
+  ui.ground={site:n,layer:groundLayer(s),focus:a?.id,x:1600,y:1100,step:0}
+  fly(ui,true,point)
+}
+function groundZoom(ui,dir,at){
+  const g=ui.ground
+  if(dir>0&&!g.step)return openGround(ui)
+  const step=Math.max(0,Math.min(magnify.length-1,g.step-dir))
+  if(step===g.step)return
+  const center=at||frame
+  if(!at&&dir<0&&!g.step){
+    const s=g.site.sim
+    const f=workerSpot(s,s.ants.find(a=>a.id===g.focus))
+    g.x=f.x;g.y=f.y
+  }else{
+    const k=1/magnify[g.step]-1/magnify[step]
+    g.x+=(center.x-frame.x)*k;g.y+=(center.y-frame.y)*k
+  }
+  g.step=step
+  glide(ui)
+}
+function groundPose(g){
+  const k=magnify[g.step]
+  const clamp=(v,margin,max)=>margin*2>=max?max/2:Math.min(max-margin,Math.max(margin,v))
+  g.x=clamp(g.x,frame.x/k,3200);g.y=clamp(g.y,frame.y/k,2200)
+  return {k,tx:frame.x-k*g.x,ty:frame.y-k*g.y}
+}
+
+function glide(ui){
+  const g=ui.ground,from=g.pose,to=groundPose(g)
+  if(!from||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return draw(ui)
+  const start=performance.now()
+  function animate(now){
+    if(!ui.canvas.isConnected||ui.ground!==g)return
+    const t=Math.min(1,(now-start)/290)
+    const mix=(a,b)=>a+(b-a)*t*t*(3-2*t)
+    draw(ui,{k:mix(from.k,to.k),tx:mix(from.tx,to.tx),ty:mix(from.ty,to.ty)})
+    if(t<1)ui.flight=requestAnimationFrame(animate)
+  }
+  animate(start)
+}
+
+function groundView(ui,c,action,pose){
+  const g=ui.ground,s=g.site.sim
+  g.pose=pose||groundPose(g)
+  const {k,tx,ty}=g.pose
+  c.fillStyle='#0b1715';c.fillRect(0,0,650,460)
+  c.save()
+  c.beginPath();c.rect(0,0,650,frame.h);c.clip()
+  c.translate(tx,ty);c.scale(k,k)
+  c.drawImage(g.layer,0,0)
+  const workers=validWorkers(s)
+  const focus=workers.find(a=>a.id===g.focus)
+  const source=focus?.load?focus.source:s.pledge?.source??s.focus
+  c.lineCap=c.lineJoin='round'
+  for(const f of s.foods){
+    if(!f.seen||!f.amount)continue
+    const drawn=f.planned?.placed>=(f.fell||0)
+    const route=drawn?f.planned.path:f.taught&&f.line
+    if(route?.length){
+      const bold=f.id===source
+      c.beginPath();c.moveTo(s.home.x,s.home.y)
+      for(const p of route)c.lineTo(p.x,p.y)
+      c.lineTo(f.x,f.y)
+      c.strokeStyle='#0b120eb0';c.lineWidth=(bold?6:3.5)/k;c.stroke()
+      c.strokeStyle=cargoColor(f.kind);c.lineWidth=(bold?3:1.8)/k
+      if(!drawn)c.setLineDash([5/k,4/k])
+      c.stroke();c.setLineDash([])
+    }
+    if(g.step<2)dot(c,f.x,f.y,8/k,null,cargoColor(f.kind),1.6/k)
+  }
+  if(g.step<2){
+    dot(c,s.home.x,s.home.y,11/k,null,mint,2/k)
+    if(s.shaft)dot(c,s.shaft.x,s.shaft.y,8/k,null,mint,2/k)
+  }
+  for(const a of s.ants){
+    if(a.inside||a.rival&&!a.visible)continue
+    if(k<.5)dot(c,a.x,a.y,4/k,a.rival?red:a.load?cargoColor(a.load):mint,ink,1.4/k)
+    else drawAnt(c,a,s.time+.00001)
+  }
+  const spot=workerSpot(s,focus)
+  const radius=Math.max(12/k,25)
+  dot(c,spot.x,spot.y,radius,null,ink,4/k)
+  dot(c,spot.x,spot.y,radius,null,gold,2/k)
+  c.restore()
+  const note=focus?(focus.inside?'Underground':focus.load?'Carrying '+focus.load:focus.reason||focus.task):'No worker available'
+  const status=focus?workerName(focus)+' · '+note:note
+  plate(c,11,10,231,30,ink+'ee')
+  text(c,126,26,g.site.name+' · '+(g.step?Math.round(k/magnify[0])+'×':'Whole yard'),cream,14)
+  for(const [x,dir] of [[570,1],[615,-1]]){
+    plate(c,x-19,10,38,34,ink+'ee',gold)
+    text(c,x,28,dir===1?'−':'+',gold,22)
+    action(x,27,40,38,()=>groundZoom(ui,dir),dir===1?'Zoom out':'Zoom in')
+  }
+  plate(c,13,352,423,37,ink+'f2')
+  c.font='bold 14px Arial';c.fillStyle=cream
+  c.fillText(status,224,371,401)
+  if(focus&&ui.onVisit){
+    plate(c,445,352,192,37,gold)
+    text(c,541,371,'Follow '+workerName(focus),ink,15)
+    action(541,370,194,40,()=>follow(ui),'Visit '+g.site.name+' · '+status)
+  }
+  const handles=workers.filter(a=>!a.inside).map(a=>({a,x:tx+k*a.x,y:ty+k*a.y}))
+  const max=Math.max(14,17*k)
+  g.nearest=(x,y)=>{
+    if(y>=frame.h)return
+    let best=max,found
+    for(const h of handles){
+      const d=Math.hypot(x-h.x,y-h.y)
+      if(d<best){best=d;found=h.a}
+    }
+    return found
+  }
+  const under=workers.filter(a=>a.inside)
+  if(under.length){
+    const x=tx+k*s.home.x,y=ty+k*s.home.y
+    if(y>44&&y<338&&x>32&&x<616){
+      plate(c,x-35,y+17,70,23,ink+'e5')
+      text(c,x,y+29,under.length+' inside',mint,12)
+      action(x,y+29,72,24,()=>focusWorker(ui,under[(under.indexOf(focus)+1)%under.length]),'Cycle underground workers')
+    }
+  }
+  ui.canvas.setAttribute('aria-label',g.site.name+' ground. '+status+'. Select a worker or use left and right. Enter follows. Drag to pan. Plus and minus zoom. G returns to the atlas.')
+}
+
+function anchor(ui){
+  if(ui.supply)return stations[ui.selected]||[325,210]
+  if(ui.level===2)return [237,125]
+  if(ui.level===1)return regional[ui.selected]||regional.creek
+  return ui.selected==='home'?homeAnchor(ui.world):local[ui.selected]||[325,210]
+}
+
+// Scale the outgoing and incoming views about the selected patch. The
+// simulation never advances here. All controls still work during the move.
+function fly(ui,inward,at,duration=410){
+  cancelAnimationFrame(ui.flight)
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return draw(ui)
+  const snap=()=>{
+    const copy=document.createElement('canvas')
+    copy.width=1300;copy.height=920
+    copy.getContext('2d').drawImage(ui.canvas,0,0)
+    return copy
+  }
+  const first=snap()
+  draw(ui)
+  const last=snap(),c=ui.canvas.getContext('2d')
+  const start=performance.now()
+  // Willow Creek shares the river's state-plane coordinates. Match a
+  // ground point to its geographic counterpart through the whole descent.
+  const match=inward&&ui.ground?.site.id==='creek'&&ui.level===0&&!ui.supply
+  const [x,y]=at
+  const frameAt=now=>{
+    if(!ui.canvas.isConnected)return
+    const ratio=Math.max(0,Math.min(1,(now-start)/duration))
+    const t=ratio*ratio*(3-2*ratio)
+    const amount=duration<300?1.8:3.3
+    c.save()
+    c.setTransform(2,0,0,2,0,0)
+    c.fillStyle=ink;c.fillRect(0,0,650,460)
+    function layer(canvas,scale,opacity){
+      c.globalAlpha=opacity
+      c.drawImage(canvas,x*(1-scale),y*(1-scale),650*scale,460*scale)
+    }
+    if(match){
+      const {tx,ty,k}=ui.ground.pose
+      const scale=k/.095
+      const dx=tx-scale*52,dy=ty-scale*114
+      const r=1+t*(scale-1)
+      c.drawImage(first,t*dx,t*dy,650*r,460*r)
+      c.globalAlpha=t
+      c.drawImage(last,t*dx-r*dx/scale,t*dy-r*dy/scale,650*r/scale,460*r/scale)
+    }else if(inward){
+      layer(first,amount**t,1)
+      layer(last,amount**(t-1),t)
+    }else{
+      layer(last,amount**(1-t),1)
+      layer(first,amount**-t,1-t)
+    }
+    c.restore()
+    if(ratio<1)ui.flight=requestAnimationFrame(frameAt)
+  }
+  frameAt(start)
+}
+
+function draw(ui,pose){
+  cancelAnimationFrame(ui.flight)
   const {canvas,level,world,selected,onSelect}=ui
   const c=canvas.getContext('2d')
   if(canvas.width!==1300||canvas.height!==920){canvas.width=1300;canvas.height=920}
   c.setTransform(1,0,0,1,0,0)
-  c.drawImage(ui.supply?atlasGround():backdrop(level),0,0)
+  if(!ui.ground)c.drawImage(ui.supply?atlasGround():backdrop(level),0,0)
   c.scale(2,2)
   const targets=ui.targets=[]
   function action(x,y,w,h,click,hint){
     targets.push({x,y,w,h,click,hint})
   }
-  const zoom=step=>()=>{ui.level=step;ui.supply=false;choice.set(world,false);draw(ui)}
+  const zoom=step=>()=>switchScale(ui,step)
   const names=['Fair Oaks','California','Earth']
-  const sites=level===0?local:regional
+  const sites=level===0?{...local,home:homeAnchor(world)}:regional
   const node=id=>world.nodes.find(n=>n.id===id)
   const tint=n=>n?.owner==='us'?mint:n?.owner==='red'?red:cream
   const region=id=>level===1&&local[id]?'creek':id
-  if(ui.supply)drawNetwork(c,ui,action)
+  if(ui.ground)groundView(ui,c,action,pose)
+  else if(ui.supply)drawNetwork(c,ui,action)
   else if(level!==2){
     for(const [from,to] of edges){
       if(!sites[from]||!sites[to])continue
@@ -420,7 +683,7 @@ function draw(ui){
       const color=tint(n)
       const label=hub?'Fair Oaks':n.name
       const select=hub?zoom(0):()=>onSelect(id)
-      const title=hub?'Zoom to the neighborhood':n.name
+      const title=hub?'Zoom to the neighborhood':id==='home'&&placeName(world.seed)?n.name+' · '+placeName(world.seed):n.name
       const w=Math.max(110,label.length*8.3+30)
       const [cx,cy]=level===0?[x,y+41]:({
         creek:[171,171],coast:[155,265],forest:[391,153],desert:[500,295]
@@ -442,6 +705,8 @@ function draw(ui){
       action(cx,cy,w,32,select,title)
     }
     if(level===0){
+      const name=placeName(world.seed)
+      if(name)text(c,sites.home[0],sites.home[1]-32,name,cream,14)
       plate(c,460,31,175,32,ink+'df',gold)
       text(c,547,48,'Beyond the creek',gold,15)
       action(547,47,175,36,zoom(1),'View regional sites')
@@ -456,28 +721,44 @@ function draw(ui){
     action(310,236,356,356,zoom(1),'Zoom to California')
   }
 
-  if(!ui.supply)plate(c,15,14,level===0?192:165,28,ink+'d8')
-  if(!ui.supply)text(c,level===0?111:97,29,['Fair Oaks · field sketch','Regional routes','The Americas'][level],cream,16,'normal','Georgia')
+  if(!ui.supply&&!ui.ground)plate(c,15,14,level===0?192:165,28,ink+'d8')
+  if(!ui.supply&&!ui.ground)text(c,level===0?111:97,29,['River · inferred cover','Regional routes','The Americas'][level],cream,16,'normal','Georgia')
+  const ground=!!ui.ground, showing=ui.supply&&!ground
+  const allowed=owned(siteTarget(ui))
+  plate(c,15,406,121,42,ground?gold:ink+'ea',allowed?gold:ink)
+  text(c,75,428,ground?'Back · G':'Ground · G',ground?ink:allowed?gold:'#a6a790',15)
+  if(allowed)action(75,427,121,42,()=>openGround(ui),ground?'Back to atlas':'Inspect '+siteTarget(ui).name+' and follow a worker')
   plate(c,146,406,358,42,ink+'ea','#fff4bf4a')
   names.forEach((name,i)=>{
     const x=210+115*i
-    if(!ui.supply&&level===i)plate(c,x-56,411,112,32,gold)
+    if(!ground&&!ui.supply&&level===i)plate(c,x-56,411,112,32,gold)
     text(c,x,428,name,!ui.supply&&i===level?ink:cream,15)
     action(x,427,114,42,zoom(i),name)
   })
-  plate(c,513,406,119,42,ui.supply?gold:ink+'ea',gold)
-  text(c,573,428,'Supply · S',ui.supply?ink:gold,15)
+  plate(c,513,406,119,42,showing?gold:ink+'ea',gold)
+  text(c,573,428,'Supply · S',showing?ink:gold,15)
   action(573,427,119,42,()=>toggleSupply(ui),'View all seven sites and supply routes')
-  if(!ui.supply)canvas.setAttribute('aria-label',names[level]+' atlas. Use plus or minus to zoom, arrows to select sites, Enter to confirm. S shows supply routes.')
+  if(!ui.supply&&!ui.ground)canvas.setAttribute('aria-label',names[level]+' atlas. Use plus or minus to zoom, arrows to select sites, Enter to confirm. G inspects ground. S shows supply routes.')
+}
+
+function switchScale(ui,level){
+  const inward=!ui.ground&&level<ui.level
+  const point=anchor(ui)
+  ui.ground=null
+  ui.supply=false
+  ui.level=level
+  choice.set(ui.world,false)
+  fly(ui,inward,inward?point:anchor(ui))
 }
 
 function toggleSupply(ui){
-  ui.supply=!ui.supply
+  ui.supply=!!ui.ground||!ui.supply
+  ui.ground=null
   choice.set(ui.world,ui.supply)
   draw(ui)
 }
 
-export function drawEarth(canvas,world,selectedId,onSelect){
+export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
   let ui=cache.get(canvas)
   if(!ui){
     const suggest=world.nodes.filter(owned).length>=3||world.nodes.some(n=>owned(n)&&n.sim.pledge)
@@ -485,36 +766,71 @@ export function drawEarth(canvas,world,selectedId,onSelect){
     cache.set(canvas,ui)
     canvas.classList.add('earth-atlas')
     canvas.tabIndex=0
-    const target=e=>{
+    const locate=e=>{
       const r=canvas.getBoundingClientRect()
-      const x=(e.clientX-r.left)*650/r.width, y=(e.clientY-r.top)*460/r.height
-      return ui.targets.find(t=>Math.abs(t.x-x)<=t.w/2&&Math.abs(t.y-y)<=t.h/2)
+      return {x:(e.clientX-r.left)*650/r.width,y:(e.clientY-r.top)*460/r.height}
     }
-    canvas.onmousemove=e=>{
+    const target=e=>{
+      const {x,y}=locate(e)
+      const button=ui.targets.find(t=>Math.abs(t.x-x)<=t.w/2&&Math.abs(t.y-y)<=t.h/2)
+      if(button)return button
+      const a=ui.ground?.nearest(x,y)
+      if(a)return {hint:workerName(a)+' · '+(a.load||a.task),
+        click:()=>ui.ground.focus===a.id&&ui.ground.step>=2?follow(ui):focusWorker(ui,a)}
+    }
+    canvas.onpointerdown=e=>{
+      ui.moved=false
+      if(!ui.ground||e.button||target(e))return
+      const start=locate(e)
+      if(start.y>=frame.h)return
+      canvas.setPointerCapture(e.pointerId)
+      ui.drag={start,x:ui.ground.x,y:ui.ground.y}
+    }
+    canvas.onpointermove=e=>{
+      if(ui.drag&&ui.ground){
+        const {x,y}=locate(e)
+        const dx=x-ui.drag.start.x,dy=y-ui.drag.start.y
+        if(Math.hypot(dx,dy)<3&&!ui.moved)return
+        ui.moved=true
+        ui.ground.x=ui.drag.x-dx/magnify[ui.ground.step]
+        ui.ground.y=ui.drag.y-dy/magnify[ui.ground.step]
+        draw(ui)
+        return
+      }
       const t=target(e)
-      canvas.style.cursor=t?'pointer':'default'
-      canvas.title=t?.hint||'Scroll to zoom'
+      canvas.style.cursor=t?'pointer':ui.ground?'grab':'default'
+      canvas.title=t?.hint||(ui.ground?'Drag to pan · select a worker':'Scroll to zoom')
     }
-    canvas.onclick=e=>target(e)?.click()
-    const change=delta=>{
-      ui.supply=false
-      choice.set(ui.world,false)
-      ui.level=Math.min(2,Math.max(0,ui.level+delta))
-      draw(ui)
+    canvas.onlostpointercapture=canvas.onpointercancel=()=>{ui.drag=null}
+    canvas.onclick=e=>{if(!ui.moved)target(e)?.click()}
+    const change=(delta,point)=>{
+      if(ui.ground)return groundZoom(ui,delta,point)
+      if(delta<0&&owned(siteTarget(ui))&&(ui.supply||ui.level===0||(ui.level===1&&!local[ui.selected])))return openGround(ui)
+      switchScale(ui,Math.min(2,Math.max(0,ui.level+delta)))
     }
     canvas.onwheel=e=>{
       if(e.ctrlKey||!e.deltaY)return
       const dir=Math.sign(e.deltaY)
-      if(!ui.supply&&((ui.level===0&&dir<0)||(ui.level===2&&dir>0)))return
+      if(!ui.supply&&!ui.ground&&((ui.level===0&&dir<0&&!owned(siteTarget(ui)))||(ui.level===2&&dir>0)))return
       e.preventDefault()
-      if(e.timeStamp-(ui.lastZoom??-500)>340){change(dir);ui.lastZoom=e.timeStamp}
+      if(e.timeStamp-(ui.lastZoom??-500)>200){change(dir,locate(e));ui.lastZoom=e.timeStamp}
     }
     canvas.onkeydown=e=>{
-      if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)toggleSupply(ui)
+      if(e.ctrlKey||e.metaKey||e.altKey)return
+      if(e.key.toLowerCase()==='s')toggleSupply(ui)
+      else if(e.key.toLowerCase()==='g')openGround(ui)
       else if(e.key==='+'||e.key==='=')change(-1)
       else if(e.key==='-')change(1)
-      else if(e.key==='Enter')ui.onSelect(ui.selected)
+      else if(e.key==='Enter')ui.ground?follow(ui):ui.onSelect(ui.selected)
       else if(['ArrowLeft','ArrowRight'].includes(e.key)){
+        if(ui.ground){
+          const workers=validWorkers(ui.ground.site.sim)
+          const index=workers.findIndex(a=>a.id===ui.ground.focus)
+          const next=workers[(index+(e.key==='ArrowLeft'?-1:1)+workers.length)%workers.length]
+          if(next)focusWorker(ui,next)
+          e.preventDefault();e.stopPropagation()
+          return
+        }
         const ns=ui.world.nodes
         const i=ns.findIndex(n=>n.id===ui.selected)
         ui.selected=ns[(i+(e.key==='ArrowLeft'?-1:1)+ns.length)%ns.length].id
@@ -524,8 +840,12 @@ export function drawEarth(canvas,world,selectedId,onSelect){
       e.preventDefault()
       e.stopPropagation()
     }
-  }else if(ui.selected!==selectedId)ui.level=local[selectedId]?0:1
-  Object.assign(ui,{world,selected:selectedId,onSelect})
+    loadRelief(ui)
+  }else if(ui.selected!==selectedId||ui.world!==world){
+    ui.level=local[selectedId]?0:1
+    ui.ground=null
+  }
+  Object.assign(ui,{world,selected:selectedId,onSelect,onVisit})
   draw(ui)
 }
 

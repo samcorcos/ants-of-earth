@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def package(tmp):
     source = tmp / "source"
-    for name in ("scripts/package.py", "server/index.js", "server/region.js", "server/orchard.js",
+    for name in ("scripts/package.py", "server/index.js", "server/region.js", "server/orchard.js", "server/field.js",
                  "START-HERE.txt", "play.py", "dist/Ants-of-Earth.html"):
         file = source / name
         file.parent.mkdir(exist_ok=True, parents=True)
