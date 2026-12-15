@@ -1,0 +1,140 @@
+import {dist} from './terrain.js'
+
+// One contested shortcut, with a scent at the food and independent testimony
+// at each nest. The public map knows the occupied sites, never rival stores.
+export function initBorder(s){
+  if(s.time===0&&s.mode==='oak'&&!s.border)s.border={food:17,marks:0}
+}
+
+export function stamp(s,a,f){
+  const b=s.border
+  delete a.crossed
+  if(!b||b.done||a.visiting||f.id!==b.food)return
+  const step=a.rival?-1:1
+  b.marks=Math.max(-3,Math.min(3,b.marks+step))
+  a.crossed={strength:b.marks*step,at:s.time,number:a.number}
+}
+
+export function witness(s){
+  const b=s.border
+  if(!b||b.done)return
+  const f=s.foods[b.food]
+  if(f.fell){b.done=true;return}
+  if(!f.seen)return
+  if(s.ants.some(a=>!a.rival&&!a.inside&&dist(a,f)<180)){
+    if(!b.view)b.view={}
+    b.view.at=s.time
+    b.view.marks=b.marks
+  }
+  // One optional introduction after the worker handoff. A loaded scout's
+  // first contact takes precedence over either phase of this opportunity.
+  if(b.view&&!busy(s)&&(!s.history?.handoff||s.history.handoff.dismissed)&&roster(s)>=3){
+    b.intro??=s.time
+    if(b.ours?.strength===3)b.review??=s.time
+  }
+}
+const busy=s=>s.track?.offer||s.track?.mission||s.track?.report||s.opening?.active||s.incursion
+const roster=s=>s.ants.filter(a=>!a.rival).length
+
+export function recount(s,a){
+  const b=s.border
+  const note=a.crossed
+  delete a.crossed
+  if(!b||b.done||a.visiting||a.source!==b.food||a.load!=='sugar'||!note)return
+  const side=a.rival?'red':'ours'
+  if(!b[side]||note.at>b[side].at)b[side]=note
+}
+
+export function challenge(w,send,log){
+  const home=w.nodes[0],s=home.sim,b=s.border
+  if(!b||b.done||s.over||home.owner!=='us')return
+  const target=w.nodes.find(n=>n.id==='house')
+  if(target.owner!=='wild'||w.trips.some(t=>t.to==='house'&&(t.kind==='red'||t.kind==='found'))){
+    b.done=true
+    return
+  }
+  if(b.red?.strength!==3)return
+  const r=s.rival,residents=s.ants.filter(a=>a.rival&&!a.visiting).length
+  if(!residents&&!r.brood.some(b=>b.stage==='pupa'))delete b.red
+  if(r.sugar<10||r.protein<2||residents<4)return
+  r.sugar-=10
+  r.protein-=2
+  b.redLaunch=s.time
+  b.done=true
+  send(w,home,target,'red',26,{originSeed:s.seed,outpost:false,shortcut:true})
+  w.redAt=Math.max(w.redAt,w.time+185)
+  log(w,'Red returned with three plum marks · queen to Pantry Lane in 26s. Contest the nest after landing.',target.id)
+}
+
+export function trailPermit(w){
+  const n=w.nodes[0],s=n.sim,b=s.border
+  if(!b||b.done||b.ours?.strength!==3||n.owner!=='us'||s.over||w.active!=='home')return false
+  return roster(s)>=4&&s.sugar>=10&&s.protein>=2&&
+    !(n.ready>w.time)&&!w.trips.some(t=>(t.kind==='found'||t.kind==='red')&&t.to==='house')&&
+    w.nodes.find(m=>m.id==='house').owner==='wild'
+}
+export function markRing(ctx,s,z){
+  const b=s.border
+  if(!b?.view||b.done)return
+  const f=s.foods[b.food]
+  const count=b.view.marks
+  ctx.save()
+  ctx.translate(f.x,f.y)
+  if(s.time-b.view.at>2)ctx.globalAlpha=.6
+  const r=54
+  ctx.lineCap='round'
+  for(let i=0;i<3;i++){
+    const start=(i*2+1)*Math.PI/3+.1
+    ctx.beginPath()
+    ctx.arc(0,0,r,start,start+1.87)
+    ctx.lineWidth=6/z
+    ctx.strokeStyle='#291d13'
+    ctx.stroke()
+    ctx.lineWidth=3.5/z
+    ctx.strokeStyle=i<Math.abs(count)?count>0?'#91efc0':'#ff8166':'#fff8e9aa'
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+export function passText(s){
+  const b=s.border
+  if(!b?.view||b.done||busy(s))return
+  if(b.ours?.strength===3)return 'Review Pantry flight'
+  if(!s.foods[b.food].amount)return
+  const c=b.view.marks
+  const where=s.time-b.view.at>2?'Last seen · ':''
+  return where+(c===0?'Open':(c>0?'Us ':'Red ')+Math.abs(c)+'/3')+' · '+(s.focus===b.food?'Release':'Focus carriers')
+}
+
+export function borderCard(s){
+  const b=s.border
+  if(!b?.view||b.hidden||b.done||busy(s))return ''
+  const close='<button class="short-close" aria-label="Dismiss shortcut" data-act="hidePass">×</button>'
+  if(b.ours?.strength===3&&s.time-b.review<(b.shown?120:75))
+    return '<small>Pantry Lane · 26s</small>'+close+
+      '<p>A carrier reported three marks. Fly with four workers at home for 10 sugar and 2 protein.</p>'+
+      '<button data-act="site:house">Review flight</button>'
+  if(!b.shown&&s.time-b.intro<55&&s.foods[b.food].amount)
+    return '<small>Border plum</small>'+close+
+      '<p>Each pickup erases one rival mark or adds yours. Bring three home for a shortcut to Pantry Lane. Red can too.</p>'+
+      '<button data-act="seePass">See plum</button>'
+  return ''
+}
+
+export function borderHTML(w,n){
+  if(n.id!=='house')return ''
+  const s=w.nodes[0].sim,b=s.border
+  if(!b)return ''
+  if(b.redLaunch!=null)return '<p>Red opened a shortcut here. A carrier brought word of three marks from the border plum. Each of your pickups could erase one.</p>'
+  if(b.took!=null)return '<p>Your valley queen took the route opened by three plum marks at Oak Hollow.</p>'
+  if(b.done||!b.view||w.active!=='home'||n.owner!=='wild'||w.trips.some(t=>t.to===n.id&&t.kind==='found'))return ''
+  if(b.ours?.strength!==3)return '<p>At Oak Hollow, pick the border plum to erase a Red mark or add one of yours. Either side can fly early once a carrier returns with three marks.</p>'
+  const ready=trailPermit(w)
+  return '<section class="habitat"><small>Border plum · 3/3 · 26 seconds</small>'+
+    '<p>The last load carried three marks. A newer delivery can close the shortcut. At least four workers must stay home. Valley foragers soften strong specializations.</p>'+
+    (ready?'<p'+(s.sugar<16?' class="alarm"':'')+'>'+(s.sugar<16?'Low reserve · ':'')+'After flight · '+(s.sugar-10)+' sugar and '+(s.protein-2)+' protein.</p>'+
+      '<button class="primary" data-act="flyPass">Send queen · 10 sugar + 2 protein</button>':
+      '<p>'+(w.nodes[0].ready>w.time?'Next queen in '+Math.ceil(w.nodes[0].ready-w.time)+'s.':'Needs 4 workers, 10 sugar and 2 protein.')+'</p>')+
+    '</section><small>Regular flights</small>'
+}

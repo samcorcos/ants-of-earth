@@ -1,3 +1,4 @@
+import {meanBias} from './worker-traits.js'
 import {pantryTime} from './economy.js'
 
 // A compressed regional weather model, not a forecast for real California.
@@ -24,7 +25,7 @@ function burden(s,event){
   // This surcharge models water conservation or clearing wet chambers. A dry
   // lineage is cheaper to sustain through drought, a wet lineage through rain.
   const l=s?.lineage, dry=event==='drought'
-  const fit=(l?.genes?.climate||0)*(dry?1:-1)
+  const fit=meanBias(s)*(dry?1:-1)
   const base=({seed:dry?9:25,fungus:dry?28:17,guard:dry?21:14})[l?.species]??18
   return Math.max(0,Math.round(base-12*fit))
 }

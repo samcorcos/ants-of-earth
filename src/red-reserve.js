@@ -14,7 +14,9 @@ export function redReceipt(s,a){
 }
 
 export function redGoal(s){
-  return s.rival.intel?.reserve?.goal??(s.rival.reserve||ordinary)
+  const base=s.rival.intel?.reserve?.goal??(s.rival.reserve||ordinary)
+  const report=s.border&&!s.border.done&&s.rival.intel?.board?.[s.border.food]
+  return report?.foreign&&s.time-report.at<120?Math.max(base,18):base
 }
 
 export function redReserveNote(s){

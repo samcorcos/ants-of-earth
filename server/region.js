@@ -356,7 +356,7 @@ function endPact(w,d) {
 }
 
 function breakWatch(w,n) {
-  if(w.watches) w.watches=w.watches.filter(a=>a.from!==n.id)
+  if(w.watches?.length) w.watches=w.watches.filter(a=>a.from!==n.id)
   for(const r of w.routes) if(r.type==='watch' && r.from===n.id) r.cut=true
 }
 function sweep(w,p,n) {
@@ -500,6 +500,8 @@ function arrive(w,r) {
     if(friendly) return dispatch('Friendly territory. The scout turned back.')
     w.watches??=[]
     w.watches.push({owner:p.id,from:r.from,to:r.to,until:w.tick+75})
+    if(p.recon?.phase==='watch' && p.recon.to===n.id && p.recon.owner===n.owner)
+      return dispatch('After a failed attack, a scout is checking for support. Sweep now or keep a linked reserve of 6 guards.')
     return dispatch('A scout is watching this junction for 75 seconds.')
   }
   if(r.outpost && r.type==='claim' && n.owner) {
@@ -675,7 +677,37 @@ function maintainOutposts(w,colonies) {
   }
 }
 
-function ai(w,p,owned) {
+// Specialize existing colonies. The attack record already contains the last
+// two outcomes. Remember only one active question or short-lived answer.
+const pathfinders=new Set(['Rain','Mist','Cloud','Reef'])
+function readWatch(w,p) {
+  const m=p.recon
+  if(w.routes.some(r=>r.owner===p.id && r.type==='watch')) return
+  const target=w.nodes[m.to-1]
+  if(target.owner!==m.owner) { delete p.recon; return }
+  const observed=w.watches?.some(a=>a.owner===p.id && a.to===target.id)
+  // Only an arrived, unbroken watch reveals the next ring and its traffic.
+  const support=observed && target.links.some(id=>{
+    const n=w.nodes[id-1]
+    return n.owner===target.owner && n.guard>=6
+  })
+  const relief=observed && w.routes.some(r=>r.to===target.id && (r.type==='supply'||r.type==='relay'))
+  m.phase=observed && !support && !relief?'press':'avoid'
+  m.until=w.tick+120
+  const reason=!observed?'lost its scout':support?'spotted a staffed reserve':relief?'saw relief coming':'found no support'
+  log(w,p.name+' '+reason+' at '+target.name+(m.phase==='press'?' and will prioritize it.':' and will avoid it for 2 minutes.'),[p.id,m.owner],target.region)
+}
+
+function needsScout(w,p,to) {
+  if(!to.owner || p.stock<6 || p.recon?.phase==='watch' || p.recon?.until>w.tick ||
+      w.watches?.some(a=>a.owner===p.id)) return false
+  return p.evidence?.some(e=>!e.help && e.kind.startsWith('repelled') &&
+    e.tick>w.tick-180 && e.tick>(p.recon?.until??-1) && e.site===to.name &&
+    e.region===to.region && e.other===w.players[to.owner-1].name)
+}
+
+function ai(w,p,owned,incoming) {
+  if(p.recon?.phase==='watch') readWatch(w,p)
   if (!owned.length) {
     if (p.stock>=8) apply(w,p,{type:'found',to:w.nodes.find(n=>!n.owner).id})
     return
@@ -686,39 +718,45 @@ function ai(w,p,owned) {
     if(alerted) apply(w,p,{type:'sweep',to:alerted.id})
   }
   if(p.stock<5) return
-  const candidates=[]
-  const open=lastLanding(w)>1
-  const incoming=new Set(w.routes.filter(r=>r.owner===p.id).map(r=>r.to))
+  const memory=p.recon?.until>w.tick?p.recon:null
+  let open
+  // Pool all eligible origins once per target, preserving trail order for ties.
+  const candidates=new Map()
   for(const from of owned) if(from.guard>5) for(const id of from.links) {
     const to=w.nodes[id-1]
-    if (to.owner===p.id || (!to.owner && !open)) continue
-    if (incoming.has(id)) continue
-    const score=to.yield*3-to.guard+(to.owner?2:0)+orchardInterest(p,to)
-    candidates.push({from,to,score})
+    if (to.owner===p.id || incoming?.has(id)) continue
+    if (!to.owner && !(open??=lastLanding(w)>1)) continue
+    if (memory?.to===id && memory.owner===to.owner && memory.phase==='avoid') continue
+    let choice=candidates.get(id)
+    if(!choice) {
+      choice={to,waves:[]}
+      candidates.set(id,choice)
+    }
+    for(let guards=from.guard;guards>5;guards-=5) choice.waves.push(from)
   }
-  // Prefer a vulnerable flank over a repeated, ineffective raid.
-  const strength=new Map()
-  for (const {from,to} of candidates)
-    strength.set(to.id,(strength.get(to.id)||0)+5*Math.floor((from.guard-1)/5))
-  for (const candidate of candidates) {
-    const defenders = candidate.to.guard
-    const force = strength.get(candidate.to.id)
-    if (defenders>=5 && Math.min(p.stock,force)>defenders) candidate.score+=12
+  let best,high=-Infinity
+  for(const choice of candidates.values()) {
+    const {to,waves}=choice
+    if(memory?.to===to.id && memory.owner===to.owner) { best=choice; break }
+    let score=to.yield*3-to.guard+(to.owner?2:0)+orchardInterest(p,to)
+    if(to.guard>=5 && Math.min(p.stock,waves.length*5)>to.guard) score+=12
+    if(score>high) { best=choice; high=score }
   }
-  const best=candidates.sort((a,b)=>b.score-a.score)[0]
   if (!best) return
-  const {from,to}=best
+  const {to,waves}=best
+  const from=waves[0].id
+  if(pathfinders.has(p.name) && needsScout(w,p,to)) {
+    apply(w,p,{type:'watch',from,to:to.id})
+    p.recon={phase:'watch',to:to.id,owner:to.owner}
+    return
+  }
   // A single wave cannot dislodge a full garrison. Concentrate several
   // nearby colonies when there is enough labor to break through. The march
   // leaves the origin exposed, giving the other side a chance to respond.
-  const waves = candidates.filter(c=>c.to===to).flatMap(c=>
-    Array(Math.floor((c.from.guard-1)/5)).fill(c.from))
   const needed = Math.floor(to.guard/5)+1
   if (needed<=waves.length && p.stock>=needed*5) {
-    for (const origin of waves.slice(0,needed)) {
-      apply(w,p,{type:'claim',from:origin.id,to:to.id})
-    }
-  } else if(to.owner) apply(w,p,{type:'raid',from:from.id,to:to.id})
+    for(let i=0;i<needed;i++) apply(w,p,{type:'claim',from:waves[i].id,to:to.id})
+  } else if(to.owner) apply(w,p,{type:'raid',from,to:to.id})
 }
 
 // Visit only event boundaries. After downtime we replay the same transitions,
@@ -751,9 +789,16 @@ export function advance(w,seconds,aiCount) {
           if(!holdings.has(n.owner)) holdings.set(n.owner,[])
           holdings.get(n.owner).push(n)
         }
+        // Every agent acts at most once this turn. Orders from earlier agents
+        // cannot change another colony's list of outgoing destinations.
+        const destinations=new Map()
+        for(const r of w.routes) {
+          if(!destinations.has(r.owner)) destinations.set(r.owner,new Set())
+          destinations.get(r.owner).add(r.to)
+        }
         for(let i=(w.tick/30)%2;i<agents.length;i+=2) {
           const p=agents[i]
-          ai(w,p,(holdings.get(p.id)||[]).filter(n=>n.owner===p.id))
+          ai(w,p,(holdings.get(p.id)||[]).filter(n=>n.owner===p.id),destinations.get(p.id))
         }
       }
       if(colonies.length) maintainOutposts(w,colonies)

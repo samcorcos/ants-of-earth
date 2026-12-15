@@ -88,6 +88,8 @@ export function shuttle(s,a,surface){
   }else{
     if(!r.loads.length)return wait(a,'Waiting at the fruit relay')
     const load=r.loads.shift()
+    if(load.crossed)a.crossed=load.crossed
+    else delete a.crossed
     a.load='sugar'
     a.searchSample=load.sample||null
     // A picker can pass on her last report here. No update reaches the
@@ -115,9 +117,10 @@ export function shuttlePickup(s,a,f,surface){
 export function cacheDrop(s,a,reset){
   const r=s.satellite
   if(a.id!==r.outer||!a.load||a.source!==r.source||dist(a,r.cache)>=1||r.loads.length>=2)return false
-  r.loads.push({sample:a.searchSample||null,note:s.recruit?.memory[a.id]?.[a.source]||null})
+  r.loads.push({crossed:a.crossed,sample:a.searchSample||null,note:s.recruit?.memory[a.id]?.[a.source]||null})
   a.load=null
   a.searchSample=null
+  delete a.crossed
   a.source=-1
   a.crumbs=[point(a)]
   a.career??={born:0}

@@ -19,7 +19,8 @@ const tau=Math.PI*2
 // stays over the entrance as the creek board comes into focus.
 const local={home:homeAnchor({}),garden:[278,97],house:[325,312],creek:projected(1150,1200)}
 const regional={creek:[264,181],coast:[246,250],forest:[313,179],desert:[423,308]}
-import {links as edges,supplyRoute} from './supply.js'
+import {freightLinks,supplyRoute} from './supply.js'
+import {currentRelay,sealed,sameEdge,linkName} from './relay.js'
 const cache=new WeakMap()
 const art=[]
 
@@ -302,6 +303,14 @@ function lane(c,from,to,color,width,dash,progress,offset=0){
   return pin
 }
 
+function closure(c,[x,y],[a,b]){
+  c.save()
+  c.translate((x+a)/2,(y+b)/2)
+  dot(c,0,0,10,ink,danger,1)
+  line(c,'M-4 -4L4 4M-4 4L4 -4',2.8,danger)
+  c.restore()
+}
+
 function drawNetwork(c,ui,action){
   const {world:w,selected,onSelect}=ui
   const node=id=>w.nodes.find(n=>n.id===id)
@@ -312,9 +321,14 @@ function drawNetwork(c,ui,action){
   const plans=[]
   const active=w.trips.map(t=>({...t,trip:t,path:pathOf(t),
     broken:t.kind==='supply'&&(t.interrupted||pathOf(t).slice(1).some((id,i)=>!owned(node(id))||t.stops?.[i]!=null&&t.stops[i]!==node(id).sim.seed))}))
-  for(const [a,b] of edges){
+  for(const [a,b] of freightLinks(w)){
     const on=owned(node(a))&&owned(node(b))
-    lane(c,a,b,on?'#b4cbb4a3':'#a4a9977a',on?2.5:1.4,on?[]:[2,6])
+    if(sealed(w,a,b)){
+      lane(c,a,b,danger,3,[4,4])
+      closure(c,stations[a],stations[b])
+    }else if(on&&sameEdge(a,b,w.bypass)){
+      lane(c,a,b,mint,4,[])
+    }else lane(c,a,b,on?'#b4cbb4a3':'#a4a9977a',on?2.5:1.4,on?[]:[2,6])
   }
   for(const n of w.nodes)if(owned(n)){
     const p=n.sim.pledge
@@ -405,6 +419,9 @@ function drawNetwork(c,ui,action){
     c.textAlign='center';c.textBaseline='middle';c.fillStyle=color
     c.fillText(label?.replaceAll(' · ','  ·  ')||'',325,y,625)
   }
+  const relay=currentRelay(w)
+  if(relay)brief.push(linkName(w,relay.closed)+' closed to convoys')
+  if(w.bypass)brief.push('Direct supply trail '+linkName(w,w.bypass))
   ui.canvas.setAttribute('aria-label','Supply schematic. '+brief.join('. ')+'. '+note+'. Arrows select sites. Enter confirms. S switches map views.')
 }
 
@@ -770,15 +787,17 @@ function draw(ui,pose){
   if(ui.ground)groundView(ui,c,action,pose)
   else if(ui.supply)drawNetwork(c,ui,action)
   else if(level!==2){
-    for(const [from,to] of edges){
+    for(const [from,to] of freightLinks(world)){
       if(!sites[from]||!sites[to])continue
       const [x,y]=sites[from], [u,v]=sites[to]
       const path='M'+x+' '+y+'L'+u+' '+v
       const bright=region(selected)===from||region(selected)===to
       line(c,path,5,'#11221796')
       c.setLineDash([6,6])
-      line(c,path,bright?2.5:1.6,bright?gold:'#fff7cfb0')
+      const closed=sealed(world,from,to),direct=sameEdge(from,to,world.bypass)
+      line(c,path,closed||direct?3:bright?2.5:1.6,closed?danger:direct?mint:bright?gold:'#fff7cfb0')
       c.setLineDash([])
+      if(closed)closure(c,sites[from],sites[to])
     }
     for(const t of world.trips||[]){
       const path=t.route||[t.from,t.to]

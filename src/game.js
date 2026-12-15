@@ -6,6 +6,7 @@ import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
+import {markRing,passText} from './border.js'
 import {drawOpening,openingOrder,openingHTML} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
@@ -326,6 +327,7 @@ function surface(){
     drawRecruit(ctx,s,zoom)
   }
   for(const f of s.foods)if(f.seen&&!(s.habitat==='garden'&&f.id===3))drawFood(ctx,f,time)
+  if(!lens&&!editing)markRing(ctx,s,zoom)
   if(s.ecology)drawHabitat(ctx,s,p=>p,1)
   if(s.web)drawWeb(ctx,s,zoom,!!lens)
   if(a?.target && !a.auto&&!lens&&!editing){
@@ -384,6 +386,8 @@ function surface(){
     const text=f.seen?f.name+' · '+f.amount+(f.heavy?' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):(sweet?'Sweet scent':'Savory scent')
     badge(f,f.seen?-Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
+  const border=passText(s)
+  if(border)badge(s.foods[s.border.food],Math.max(45,74*zoom),border,'#bcf5d6',{type:'pass'})
   drawMap($('map'),s,view)
 }
 function hit(p){
@@ -429,6 +433,7 @@ canvas.onpointerdown=e=>{
   }
   const c=hit(hover)
   if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
+  if(c?.type==='pass')return action('pass')
   if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
   if(c?.type==='inspect'&&!e.button){inspectId=c.id;openPanel('inspect');return}
   if(c?.type==='food')selectFood(c.id)
@@ -739,6 +744,24 @@ function action(key){
     if(editing)updateRoute()
     return
   }
+  if(s.border&&!s.border.done&&['pass','seePass','hidePass'].includes(type)){
+    const b=s.border
+    if(type==='pass'&&b.ours?.strength===3)return action('site:house')
+    if(type==='hidePass')b.hidden=true
+    else if(type==='seePass'){
+      b.shown=true
+      changeScene(false);follow=false;survey=true
+      cam={...s.foods[b.food]};zoom=1
+    }else act('assign',{id:s.focus===b.food?-1:b.food})
+    save()
+    return
+  }
+  if(type==='flyPass'&&modal==='campaign'&&selected==='house'){
+    notice=launch(realm,selected,2,true)
+    save()
+    openPanel('campaign')
+    return
+  }
   if(type==='opening'){
     const result=openingOrder(s,arg,command)
     save()
@@ -798,7 +821,7 @@ function action(key){
     toast(result)
     return
   }
-  if(type==='ending'){const top=$('panel').scrollTop;toast(endingOrder(realm,arg));save();openPanel('missions');$('panel').scrollTop=top;return}
+  if(type==='ending'){const top=arg.startsWith('cut-')?$('panel').scrollTop:0;toast(endingOrder(realm,arg));save();openPanel('missions');$('panel').scrollTop=top;return}
   if(type==='invite'){
     notice=inviteSisters(realm,Number(arg),key.split(':')[2])
     save()

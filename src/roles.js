@@ -1,3 +1,4 @@
+import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
 import { explain } from './reasons.js'
 
@@ -82,6 +83,11 @@ export function inspectorHTML(s, a, button, row) {
     return button('role:'+a.id+':'+role,
       '<b>'+cap(role)+'</b><span>'+desc+'</span>', icon, chosen ? 'active' : '')
   }).join('')
+  const inherited=a.career?.inherited
+  const historyNote=inherited?'<div class="worker-history">Raised in generation '+inherited.generation+
+    ' · '+({fan:'Fan out',return:'Retrace',classic:'Roam'}[inherited.search]||'Roam')+
+    ' · local climate '+cost(inherited.climate,s.habitat)+'% sugar use'+
+    (s.searchPolicy?' · scouting order overrides her preference':'')+'</div>':''
   const strength = Math.round(a.health*100)
   const {story} = history(a)
   return `<section class="labor">
@@ -91,7 +97,7 @@ export function inspectorHTML(s, a, button, row) {
       <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
     </div>
     ${story ? '<div class="worker-history">'+story+'</div>' : ''}
-    ${frameHTML(a)}
+    ${frameHTML(a)}${historyNote}
     <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
       ${button('take:'+a.id,'Take control','ant','primary')}

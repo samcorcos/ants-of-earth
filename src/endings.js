@@ -1,3 +1,4 @@
+import {prepareRelay,hasRegion,relayOptions,relayStatus,relayNote,relayChoice,linkName} from './relay.js'
 // The final two minutes use the same clocks and stores as the surrounding
 // campaign. Qualifying opens a choice. Neither path is entered automatically.
 const chapters={
@@ -135,6 +136,14 @@ export function endingOrder(w,action){
     if(typeof action==='string'&&action.startsWith('cut-'))return donate(w,action.slice(4))
     return 'Finish or withdraw from the current trial first'
   }
+  let relay
+  if(w.species==='trail'&&hasRegion(w)&&typeof action==='string'&&action.split('-')[0]==='relay'){
+    const options=relayOptions(w)
+    const pair=action==='relay'?options[0]:options.find(ids=>'relay-'+ids.join('-')===action)
+    if(!pair)return 'Hold both creek approaches and two regional nests'
+    relay=prepareRelay(w,pair)
+    action='relay'
+  }
   const c=chapters[w.species].find(x=>x.id===action)
   if(!c)return 'Choose your final chapter'
   const sites=branches(w)
@@ -148,6 +157,7 @@ export function endingOrder(w,action){
     round:0,events:[],donors:[],deliveries:w.deliveries||0,
     attempt:(w.finale?.attempt||0)+1,
     baseline:sites.map(n=>({id:n.id,seed:n.sim.seed,count:tally(n,c)}))}
+  if(relay)w.finale.relay=relay
   return report(w,c.title+' · 120 seconds to secure the lineage')
 }
 
@@ -199,6 +209,22 @@ export function endingStep(w){
   const f=w.finale
   if(w.won||f?.status!=='running')return
   f.elapsed=Math.min(f.duration,Math.floor((w.tick-f.start)/30))
+  if(f.relay){
+    const {ready,lost,wait}=relayStatus(w)
+    if(lost)return fail(w,lost)
+    if(ready){
+      w.bypass=f.relay.endpoints.map(e=>e.id)
+      const pair=w.bypass.map(id=>w.nodes.find(n=>n.id===id))
+      for(const n of pair)n.sim.sugar-=6
+      f.status='won'
+      w.won=true
+      f.winners=branches(w).map(n=>n.name)
+      f.record=linkName(w,w.bypass)+' · '+f.elapsed+'s'
+      return report(w,'New supply trail · '+f.record)
+    }
+    if(f.elapsed>=f.duration)return fail(w,wait)
+    return
+  }
   if(remaining(f)<=0)checkpoint(w,chapter(w))
 }
 
@@ -206,6 +232,13 @@ const button=(id,label,style='',off=false)=>'<button class="'+style+'" data-act=
 
 function board(w,c){
   const f=w.finale
+  if(f.relay){
+    const {wait,lost}=relayStatus(w)
+    return relayNote(w)+'<p>'+(lost||wait||'The trail is ready.')+'</p>'+
+      '<p>Open Atlas and send sugar to both crews. A convoy holds every leg of its path until arrival. Send one load from Willow Creek to avoid a queue.</p>'+
+      '<p>Every crew needs six delivered sugar and seven in store. Work ends as soon as both can spend six and keep one.</p>'+
+      '<button data-act="campaign">Open Atlas</button>'+button('withdraw','Withdraw and regroup')
+  }
   const {rows,count,sites}=progress(w,c)
   const score=c.field?count+'/'+c.target+' '+c.unit+' · '+plural(sites,'qualifying nest'):
     c.id==='relay'?arrived(w)+'/3 convoys arrived':c.id==='graft'?f.donors.length+'/3 cuttings':'Wave '+(f.round+1)+' of 3'
@@ -262,7 +295,9 @@ export function endingsHTML(w){
   let body
   if(w.won&&c){
     body='<small>VICTORY · '+f.winners.length+' SURVIVING NESTS</small>'+keepsake(f)+'<h2>'+c.title+'</h2><b>'+f.record+'</b>'+
-      '<p>'+c.story+'</p><strong>'+c.reward+'</strong><p>'+f.winners.join(' · ')+'</p>'+
+      (f.relay?'<p>Two trail crews found a route around Willow Creek. Each spent six sugar to open the way.</p>'+
+        '<strong>Supply convoys can cross directly in 25 seconds. The creek bank is open again.</strong>':
+        '<p>'+c.story+'</p><strong>'+c.reward+'</strong>')+'<p>'+f.winners.join(' · ')+'</p>'+
       '<p>Your nests continue to live and grow. Keep playing freely.</p>'
   }else if(w.won)return ''
   else if(f?.status==='running'){
@@ -270,8 +305,11 @@ export function endingsHTML(w){
   }else{
     const failure=f?.status==='failed'?'<p class="setback"><b>'+f.title+'</b> · '+f.reason+'. You can try either path again. Supplies already used stay spent.</p>':''
     body='<small>FINAL CHAPTER · CHOOSE A PATH</small>'+failure+
-      '<p>Two minutes. Three checks at 40, 80 and 120 seconds. Keep at least two colonies alive. Close the panel to resume play.</p>'+
-      chapters[w.species].map(choice=>'<article><h2>'+choice.title+'</h2><p>'+choice.goal+'</p>'+
+      (w.species==='trail'&&hasRegion(w)?'<p>Open a supply link or earn protein on marked trails.</p>':
+        '<p>Two minutes. Three checks at 40, 80 and 120 seconds. Keep at least two colonies alive. Close the panel to resume play.</p>')+
+      chapters[w.species].map(choice=>choice.id==='relay'&&hasRegion(w)?
+        '<article><h2>'+choice.title+'</h2>'+relayChoice(w)+'</article>':
+        '<article><h2>'+choice.title+'</h2><p>'+(choice.id==='roads'?'Checks at 40, 80 and 120 seconds. ':'')+choice.goal+'</p>'+
         '<p>'+choice.tip+'</p><strong>'+choice.reward+'</strong>'+outlook(w,choice)+
         button(choice.id,(f?.id===choice.id?'Retry':'Begin')+' · '+choice.title,'primary')+'</article>').join('')
   }

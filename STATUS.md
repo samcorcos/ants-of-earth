@@ -26,6 +26,8 @@
 
 - **16:38–16:43 UTC.** About 104 minutes active. Connected summer survivors to a checked six-turn charter plan, linked a worker's berry pickup on Vancouver Island to an overseas defense, and reduced the rendering cost of following a single worker. [Three-profile replay](PLAYTESTS.md#one-fruit-at-two-scales) passed along with 446 Node checks, extracted solo and multiplayer servers, offline browser reopening, charter and 3D client checks. The two-hour normal-speed run continues. Next test generational turnover, the rival plum race and whether a species victory leaves useful choices.
 
+- **16:43–16:48 UTC.** About 109 active minutes. [A fast queen, a lasting supply link, mixed generations and hostile scouting](PLAYTESTS.md#decisions-that-outlive-the-flight). The isolated build passed 465 checks, both packaged launchers, offline reopening, desktop and touch missions, the plum flight, queen replacement and both responses to Rain. Late arrivals to full shared regions still face severe crowding. Measuring options for players 129–256, the cost of passive succession, and whether Pantry Lane can repay Oak Hollow before human discovery.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

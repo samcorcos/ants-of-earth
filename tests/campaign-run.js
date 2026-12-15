@@ -171,9 +171,13 @@ function finish(){
   started = elapsed()
   console.log(started, 'Started', choice)
   if(choice==='relay'){
-    for(const [from,to] of [['house','garden'],['garden','home'],['home','house']]){
-      visit(w,from)
+    // Use the open approach for one crew. Staging the other load at the
+    // creek keeps the second convoy off that busy approach.
+    const {via,endpoints}=w.finale.relay
+    for(const [from,to] of [[via,endpoints[0].id],['creek',endpoints[1].id]]){
+      assert.ok(visit(w,from))
       order(w,'supply',to)
+      assert.ok(pending('supply',to))
     }
   }else if(['roads','escort','sow'].includes(choice)){
     // Create real foraging demand before the deadline. The oldest three

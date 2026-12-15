@@ -173,6 +173,8 @@ function advance(s) {
   const l=s.lineage,next=project(s),split=next.speciated&&!l.speciated
   s.sugar-=4
   s.protein--
+  // An era models a new population occupying the same jobs.
+  for(const a of s.ants)if(!a.rival&&a.career)delete a.career.inherited
   l.eras=(l.eras??0)+1
   for(const key of ['generation','season','isolation','speciated','divergence','corridor'])l[key]=next[key]
   l.genes={climate:next.climate,marker:next.marker}
@@ -232,6 +234,16 @@ function delivered(s,l,trip) {
 
 // Call after worker updates. Count only observed, completed deposits. An
 // escape, canceled harvest, imported supplies or a dead worker cannot count.
+export function climateLoad(s,count) {
+  const current=s.lineage?.generation?cost(s.lineage.genes.climate,s.habitat):0
+  let load=count*current
+  for(const a of s.ants||[]){
+    const older=a.career?.inherited
+    if(older&&!a.rival&&!a.visiting)load+=cost(older.climate,s.habitat)-current
+  }
+  return load/100
+}
+
 export function traits(s,dt) {
   if(!s.lineage||s.over)return
   const l=s.lineage,e=l.economy
@@ -255,7 +267,8 @@ export function traits(s,dt) {
       delete a.tripRecord
     }
   }
-  if(l.generation>0) s.energy=clamp(s.energy+dt*workers*cost(l.genes.climate,s.habitat)/100,0,75)
+  const load=climateLoad(s,workers)
+  if(load)s.energy=clamp(s.energy+dt*load,0,75)
   if(l.species==='seed')drawGrain(s,e)
   if(l.species==='guard'&&e.policy==='shelter'&&guarded){
     for(const a of s.ants)if(!a.rival&&(a.inside||Math.hypot(a.x-s.home.x,a.y-s.home.y)<70))

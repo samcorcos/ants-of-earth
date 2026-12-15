@@ -2,6 +2,7 @@ import {homecoming,holdAtGate,restSavings} from './harvester.js'
 import {marshPace} from './natoma.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
+import {stamp,witness,recount} from './border.js'
 import {advanceOpening,releaseShift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {redGoal,redReceipt} from './red-reserve.js'
@@ -343,6 +344,7 @@ function work(s,a,c,dt){
     c[a.load]+=units
     credit(a,'delivered')
     c.stats.delivered++
+    if(s.border&&a.crossed)recount(s,a)
     if(a.rival)redReceipt(s,a)
     if(!a.rival){
       if(s.pulse)homecoming(s,a)
@@ -508,6 +510,7 @@ function auto(s,a,c){
 }
 
 function pick(s,a,f){
+  if(s.border)stamp(s,a,f)
   a.load=f.kind
   a.source=f.id
   f.amount--
@@ -794,6 +797,7 @@ export function step(s,dt=1/30){
   if(s.tick%6===0){
     perceive(s)
     rivalObserve(s)
+    if(s.border)witness(s)
     sampleTrails(s)
     if(s.habitat==='garden')stepWeb(s)
     encounters(s)

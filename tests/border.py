@@ -1,0 +1,59 @@
+"""Review a physically earned path without spending, then send a queen."""
+from pathlib import Path
+from shutil import which
+import subprocess
+import sys
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parent.parent
+build = Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'dist/Ants-of-Earth.html'
+origin = 'http://localhost'
+save = subprocess.check_output(['node', 'tests/border-run.js', '--fixture'], cwd=root, text=True)
+state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [
+    {'name': 'ants-of-earth.1', 'value': save}]}]}
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=which('chromium'))
+    p = browser.new_page(storage_state=state, viewport={'width': 1280, 'height': 720})
+    errors = []
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    p.route(origin + '/', lambda r: r.fulfill(path=build.resolve()))
+    p.goto(origin + '/')
+    p.set_default_timeout(105000)
+    press = p.keyboard.press
+    press('x')
+    press('x')
+    press('Space')
+    view = p.locator('#opening [data-act="seePass"]')
+    view.wait_for()
+    press('Space')
+    view.click()
+    p.wait_for_timeout(300)
+    p.mouse.click(640, 434)
+    assert p.evaluate('debugGame().focus') == 17
+    print('Focused', p.evaluate('debugGame().time'))
+    press('Space')
+    review = p.locator('#opening [data-act="site:house"]')
+    # Pause on the first affordable report. A birth message can occupy
+    # the same space briefly at high playback speed.
+    p.wait_for_function("debugGame().border.ours?.strength === 3 && debugGame().sugar >= 10")
+    press('Space')
+    print('Returned', p.evaluate('debugGame().time'))
+    review.wait_for(timeout=30000)
+    pantry = '() => [debugGame().sugar, debugGame().protein]'
+    before = p.evaluate(pantry)
+    review.click()
+    assert p.evaluate(pantry) == before
+    assert p.evaluate('debugWorld().trips.length') == 0
+    p.locator('[data-act="flyPass"]').click()
+    assert p.evaluate(pantry) == [before[0] - 10, before[1] - 2]
+    assert p.evaluate('debugWorld().trips.map(t => [t.kind,t.to,t.duration])') == [['found', 'house', 26]]
+    print('Departed', p.evaluate('debugGame().time'), 'pantry', p.evaluate(pantry))
+    press('Escape')
+    press('Space')
+    p.wait_for_function("debugWorld().nodes.find(n => n.id === 'house').owner === 'us'")
+    press('b')
+    print('Settled', p.evaluate('debugGame().time'))
+    assert not errors, errors
+    browser.close()

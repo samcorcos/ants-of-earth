@@ -1,3 +1,4 @@
+import {initBorder,challenge,trailPermit} from './border.js'
 import {turnedAway,introductions} from './estrangement.js'
 import {closeRefuge,refugeStep,refugeOrder} from './refuge.js'
 import {reliefStep} from './relief.js'
@@ -42,6 +43,7 @@ export const ours=w=>w.nodes.filter(n=>n.owner==='us')
 export const duration=n=>n.index>=4?75:n.id==='creek'?50:35
 export function campaign(s,species='trail'){
   s.habitat='home'
+  initBorder(s)
   s.lineage??=createLineage(species,s.seed)
   initHistory(s)
   const nodes=places.map(([id,name,detail],index)=>({id,name,detail,index,owner:index?'wild':'us',defense:0,ready:0}))
@@ -90,9 +92,9 @@ function send(w,a,n,kind,seconds,extra={}){
   }
   w.trips.push({from:a.id,to:n.id,kind,start:w.time,duration:seconds,progress:0,...extra})
 }
-export function launch(w,id,index){
+export function launch(w,id,index,pass=false){
   const a=site(w),s=a.sim,n=site(w,id)
-  const reason=blocked(w,n)
+  const reason=pass?(id==='house'&&index===2&&trailPermit(w)?'':'The shortcut is unavailable'):blocked(w,n)
   if(reason)return reason
   if(index===3){
     const blocked=departureBlock(s)
@@ -111,7 +113,8 @@ export function launch(w,id,index){
   const lineage=inherit(s.lineage,id,option.id,familySeed)
   delete s.lineage.investment
   const special=index===3?depart(s,a.name):null
-  const seconds=duration(n)+(special?.delay||0)
+  const seconds=pass?26:duration(n)+(special?.delay||0)
+  if(pass){s.border.done=true;s.border.took=w.time}
   s.sugar-=c.sugar;s.protein-=c.protein
   a.ready=w.time+145
   send(w,a,n,'found',seconds,{lineage,seed,special})
@@ -336,6 +339,7 @@ export function mission(w){
   ]
 }
 function second(w){
+  challenge(w,send,log)
   seasonStep(w,log)
   recolonize(w,log)
   for(const n of w.nodes){

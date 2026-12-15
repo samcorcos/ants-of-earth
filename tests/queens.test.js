@@ -29,7 +29,12 @@ test('succession needs a cohort, an adult workforce and real stores, without rer
   const saved=JSON.parse(JSON.stringify(w))
   const n=site(saved)
   assert.match(queenOrder(saved,'0'),/generation 1/)
-  assert.deepEqual(n.sim.ants,old)
+  const retained=structuredClone(n.sim.ants)
+  for(const a of retained)if(!a.rival){
+    assert.deepEqual(a.career.inherited,{climate:0,search:'classic',generation:0})
+    delete a.career.inherited
+  }
+  assert.deepEqual(retained,old)
   assert.deepEqual(n.sim.lineage.genes,preview.candidate.genes)
   assert.deepEqual(n.sim.lineage.family,preview.candidate.family)
   assert.deepEqual([n.sim.sugar,n.sim.protein],[21,4])
@@ -83,4 +88,49 @@ test('local selection preserves the founding entry, bounds history and never cla
   assert.equal(s.lineage.successionLog.at(-1).generation,40)
   assert.equal(s.lineage.speciated,false)
   assert.equal(s.lineage.eras,0)
+})
+
+import {climateLoad} from '../src/lineage.js'
+import {seasonForecast} from '../src/seasons-long.js'
+import {searchTarget,searchOrder} from '../src/search.js'
+import {relocate,settle} from '../src/migration.js'
+
+test('the standing workforce keeps its climate and scouting until new sisters emerge',()=>{
+  const w=world(),n=site(w),s=n.sim
+  const prior=seasonForecast(w,n).extra
+  const old=s.ants.find(a=>!a.rival)
+  old.auto=true
+  const dry=successors(s)[0]
+  queenOrder(w,'0')
+  const count=s.ants.filter(a=>!a.rival).length
+  assert.equal(climateLoad(s,count),0)
+  assert.equal(seasonForecast(w,n).extra,prior)
+  assert.equal(searchTarget(s,old),undefined)
+  searchOrder(s,'fan')
+  assert.ok(searchTarget(s,old))
+  searchOrder(s,'inherit')
+  assert.equal(searchTarget(s,old),undefined)
+  assert.ok(dry.upkeep<0)
+  worker(s)
+  assert.equal(climateLoad(s,count+1),dry.upkeep/100)
+  s.sugar=25;s.protein=6;s.stats.fed+=10
+  queenOrder(w,'1')
+  assert.equal(climateLoad(s,count+1),dry.upkeep/100)
+  const saved=JSON.parse(JSON.stringify(w))
+  assert.equal(climateLoad(site(saved).sim,count+1),dry.upkeep/100)
+})
+test('a migrant retains her own climate costs and scouting in the receiving habitat',()=>{
+  const w=world(),a=site(w),n=site(w,'forest')
+  n.sim=createGame(21)
+  n.sim.habitat=n.id
+  n.owner='us'
+  a.sim.lineage.genes.climate=1
+  a.sim.lineage.generation=2
+  a.sim.lineage.search='fan'
+  const trip=relocate(a,n,1)
+  assert.equal(trip.party.length,1)
+  settle(a,n,{...trip,duration:15})
+  const newcomer=n.sim.ants.find(b=>b.origin===a.name)
+  assert.equal(newcomer.career.inherited.search,'fan')
+  assert.equal(climateLoad(n.sim,2),cost(1,'forest')/100)
 })

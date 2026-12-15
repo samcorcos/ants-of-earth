@@ -1,3 +1,4 @@
+import {retainTraits} from './worker-traits.js'
 // Managed replacement stands in for succession in one local population.
 // Workers never turn into queens. A cohort unlocks choices among related
 // reproductives, independently of buying eras or sending a new founder.
@@ -46,6 +47,7 @@ function install(w,n,option){
   if(!budget(s))return 'Keep at least ten sugar and three protein before succession'
   const {candidate:c,title,upkeep}=option
   const from=cost(l.genes.climate,s.habitat)
+  for(const a of s.ants)retainTraits(s,a)
   s.sugar-=4
   s.protein-=2
   s.replacedAt=s.stats.fed
@@ -95,6 +97,8 @@ export function queenHTML(w,n){
     '<button data-act="queen:choose">Choose future queens myself</button>':
     '<button data-act="queen:local">Delegate to the colony</button>'
   const current=cost(l.genes.climate,n.id)
+  const veterans=s.ants.filter(a=>!a.rival&&!a.visiting&&a.career?.inherited)
+  const retained=veterans.length?'<p>'+veterans.length+' of '+adults(s)+' workers still follow an earlier family. Inspect one to see her inherited scouting and climate costs. Orders can change how she scouts.</p>':''
   const text=automatic?'At 16 sugar and 4 protein, sisters back the lowest local upkeep. Ties favor familiar scent. They wait out closures.':
     'Keep the current queen as long as you like. Replacing her costs 4 sugar and 2 protein and keeps at least 6 sugar and 1 protein here.'
   const line=ready(s)&&n.owner==='us'?successors(s).map(({title,i,candidate:c,upkeep})=>
@@ -105,9 +109,9 @@ export function queenHTML(w,n){
   const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Gen '+r.generation+' · '+r.queen+
     '<span>'+pct(r.from)+' → '+pct(r.upkeep)+' here · '+labels[r.search]+' · scent '+r.previousRecognition+' → '+r.recognition+'</span></li>').join('')
   return '<section class="lineage-pane"><h2>Next queen · '+Math.min(cohort,fed(s))+'/'+cohort+' larvae fed</h2>'+
-    '<p>'+text+' A cohort needs ten meals and four adult workers. Current upkeep '+pct(current)+
-    ' · scent '+l.recognition+'. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+
+    '<p>'+text+' A cohort needs ten meals and four adult workers. New daughters now '+pct(current)+
+    ' · scent '+l.recognition+'. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+retained+
     '<div class="lineage-policies">'+line+'</div>'+control+
     (history?'<details><summary>'+l.replacements+' replacements here · first and latest queens</summary><ol>'+history+'</ol></details>':'')+
-    '<p>One generation passes for the breeding population. The workers keep their jobs and sizes. New sisters inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
+    '<p>One generation passes for the breeding population. Living workers keep their size, climate tolerance and scouting tendency. New sisters inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
 }

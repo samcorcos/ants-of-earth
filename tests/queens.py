@@ -41,7 +41,15 @@ with sync_playwright() as pw:
     print(p.locator('#panel [data-act^="queen:"]').all_inner_texts(),flush=True)
     click('queen:0')
     after=p.evaluate('debugGame()')
-    assert after['ants']==before['ants']
+    for old, new in zip(before['ants'],after['ants'],strict=True):
+        if not new['rival'] and not new.get('visiting'):
+            inherited=new['career'].pop('inherited')
+            assert inherited==old['career'].pop('inherited',dict(
+                generation=before['lineage']['generation'],
+                climate=before['lineage']['genes']['climate'],
+                search=before['lineage'].get('search','classic')))
+        assert old==new
+    expect(p.locator('#panel')).to_contain_text('workers still follow an earlier family')
     assert before['sugar']==after['sugar']+4 and before['protein']==after['protein']+2
     assert after['lineage']['generation']==before['lineage']['generation']+1
     assert p.locator('#panel [data-act="queen:0"]').count()==0

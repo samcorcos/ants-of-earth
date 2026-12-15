@@ -1,3 +1,5 @@
+import {relayNote,linkName} from './relay.js'
+import {borderHTML} from "./border.js"
 import {crossingLinks} from './estrangement.js'
 import {refugeHTML} from './refuge.js'
 import {reliefHTML} from './relief.js'
@@ -118,9 +120,11 @@ export function expeditionHTML(w,id,notice,next){
     '<canvas id="earth" width="1300" height="920" aria-label="Campaign map"></canvas>'+
     '<div class="places">'+w.nodes.map(b=>button('site:'+b.id,b.name,(b===n?'active ':'')+b.owner)).join('')+'</div>'+
     '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
-    (notice?'<p class="notice">'+notice+'</p>':'')+
+    (notice?'<p class="notice">'+notice+'</p>':'')+relayNote(w)+
+    (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
+      (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+
     w.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
-    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail))+reclaimHTML(w,n)+choices(w,n,next)+(n.sim?.stats.delivered?button('memory','Trail memories'):'')+
+    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail))+borderHTML(w,n)+reclaimHTML(w,n)+choices(w,n,next)+(n.sim?.stats.delivered?button('memory','Trail memories'):'')+
     seasonHTML(w)+
     (!w.unlocked&&!w.log.length?'':'<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
     (w.log.length?w.log.slice(-6).reverse().map(e=>link(e.id,clock(e.time)+' · '+e.text)).join(''):desc(w.unlocked?'Send a mating flight to Rose Garden or Pantry Lane before Red arrives.':'Six workers can send a queen to another site.')))+
@@ -144,8 +148,11 @@ export function missionsHTML(w){
     {trail:'Draw a route through Orders and keep carriers using it.',guard:'Assign guards to accompany loaded carriers.',seed:'Have workers collect grain before the heat.',fungus:'Keep nurse labor available to tend the fungus.'}[w.species],
     'Send supplies or enable automatic relief. Use two different pairs of nests. Each leg takes 25s and needs an open trail through your territory.'
   ]
+  const history=mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+
+    (w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(hints[i])+'</div>').join('')
   return (w.won?'<h2>Your lineage spans California</h2><p>Keep playing, try another lineage, or compete on the frontier.</p>':'')+
-    (w.qualified?endingsHTML(w):'')+mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+(w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(hints[i])+'</div>').join('')+button('campaign','Back to atlas','primary')
+    (w.qualified?endingsHTML(w)+'<details><summary>Completed chapters</summary>'+history+'</details>':history)+
+    button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){
   return crossingLinks(w)+queenHTML(w,site(w))+lineageHTML(site(w).sim)+ancestryHTML(w)+button('campaign','Atlas')

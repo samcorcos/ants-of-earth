@@ -1,3 +1,4 @@
+import {sealed,relayArrival} from './relay.js'
 import {failedStop} from './shipment.js'
 // Shared atlas graph. Each convoy reserves its directed legs until arrival.
 // Opposing traffic has its own lane. A busy bridge can force a longer haul.
@@ -7,12 +8,15 @@ export const links=[
   ['creek','desert'],['creek','forest'],['creek','coast']
 ]
 
+// Extra links are freight trails only. Founders and migrants still use links.
+export const freightLinks=w=>w.bypass?[...links,w.bypass]:links
 const open=(w,id)=>w.nodes.some(n=>n.id===id&&n.owner==='us'&&n.sim&&!n.sim.over)
 const leg=(a,b)=>a+'>'+b
 const itinerary=t=>t.route??[t.from,t.to] // Saves from before routed convoys.
 
 export function supplyRoute(w,fromId,toId){
   if(fromId===toId||!open(w,fromId)||!open(w,toId))return null
+  const graph=freightLinks(w)
   const busy=new Set()
   for(const trip of w.trips){
     if(trip.kind!=='supply')continue
@@ -24,10 +28,10 @@ export function supplyRoute(w,fromId,toId){
   const queue=[[fromId]],seen=new Set([fromId])
   for(const path of queue){
     const here=path.at(-1)
-    for(const [a,b] of links){
+    for(const [a,b] of graph){
       if(here!==a&&here!==b)continue
       const next=here===a?b:a
-      if(seen.has(next)||busy.has(leg(here,next))||!open(w,next))continue
+      if(seen.has(next)||sealed(w,a,b)||busy.has(leg(here,next))||!open(w,next))continue
       const route=[...path,next]
       if(next===toId)return route
       seen.add(next)
@@ -45,6 +49,7 @@ export function supplyArrived(w,t){
   const path=itinerary(t)
   if(t.from===t.to||path[0]!==t.from||path.at(-1)!==t.to)return false
   if(t.interrupted||t.route&&failedStop(w,t)||!path.slice(1).every(id=>open(w,id)))return false
+  relayArrival(w,t,path)
   w.deliveries=(w.deliveries||0)+1
   w.routes??=[]
   const key=[t.from,t.to].sort().join(':')

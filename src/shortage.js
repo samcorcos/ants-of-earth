@@ -7,7 +7,7 @@ const nest=(w,id)=>w.nodes.find(n=>n.id===id)
 // Plan against the stable graph. A shipment currently crossing a bridge can
 // delay a backup, but it must not make the order disappear from the menu.
 function reserves(w,source,target){
-  const graph={nodes:w.nodes,trips:[]}
+  const graph={...w,trips:[]}
   const options=[]
   for(const n of w.nodes){
     if(!live(n)||n===source||n===target||n.aid||n.respond||n.sim.sugar<16||n.sim.climate?.closed)continue

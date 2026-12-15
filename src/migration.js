@@ -1,3 +1,4 @@
+import {retainTraits} from './worker-traits.js'
 import {releaseShift} from './opening.js'
 // Cross-nest adoption is a campaign abstraction. Move individuals with their
 // careers, reserving space at both ends until a flight is safely received.
@@ -36,6 +37,7 @@ export function relocate(a,n,count){
     s.introducing[n.id]=n.sim.seed
   }
   for(const b of team){
+    retainTraits(s,b)
     b.career.originKey??=s.seed+'/'+b.id
     releaseShift(s,b,'Joined a migration')
   }

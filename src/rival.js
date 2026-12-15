@@ -37,6 +37,7 @@ function exchange(s,a){
 function see(s,a,f,others){
   const old=a.reports[f.id]
   const update={...old,at:s.time,amount:f.amount}
+  if(s.border?.food===f.id)update.foreign=!s.border.done&&s.border.marks>0
   if(others>1){
     update.guarded=s.time+100
     delete update.lone
@@ -114,7 +115,8 @@ export function rivalSense(s,a){
     const r=a.reports[id]
     if(r.avoid>s.time)continue
     const guarded=r.guarded>s.time
-    const race=!guarded&&r.lone>s.time&&r.amount>=2&&s.rival.sugar>=3
+    const contested=r.foreign&&s.time-r.at<120
+    const race=!guarded&&(r.lone>s.time||contested)&&r.amount>=2&&s.rival.sugar>=3
     const revisit=!r.amount&&s.time-r.at>240&&s.time>1800
     if(!r.amount&&!revisit)continue
     const stale=s.time-r.at>120
@@ -127,8 +129,8 @@ export function rivalSense(s,a){
       score=-12
       why='Risking a defended route'
     }else if(race){
-      score=6
-      why='Racing a lone forager'
+      score=contested?18:6
+      why=contested?'Challenging rival scent':'Racing a lone forager'
     }
     clues.set(Number(id),{amount:revisit?1:r.amount,score,why,race,guarded})
   }

@@ -4,7 +4,7 @@
 import {dist,point} from './terrain.js'
 
 const names={classic:'Roam',fan:'Fan out',return:'Retrace',adapt:'Adapt'}
-const policy=s=>s.searchPolicy??s.lineage?.search??'classic'
+const policy=(s,a)=>s.searchPolicy??a?.career?.inherited?.search??s.lineage?.search??'classic'
 const bearings=['east','southeast','south','southwest','west','northwest','north','northeast']
 function bearing(s,p){
   return (8+Math.round(Math.atan2(p.y-s.home.y,p.x-s.home.x)*4/Math.PI))%8
@@ -76,7 +76,7 @@ function scent(s,a,kind,team){
 }
 
 export function searchTarget(s,a,kind='sugar'){
-  const mode=policy(s)
+  const mode=policy(s,a)
   if(a.rival||!a.auto||mode==='classic'||!Object.hasOwn(names,mode))return
   const learned=mode==='adapt'?advice(s,kind,a):null
   const team=learned?[]:s.ants.filter(b=>b!==a&&!b.rival&&b.task==='scout'&&b.target)

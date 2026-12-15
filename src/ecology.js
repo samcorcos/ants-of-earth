@@ -1,3 +1,4 @@
+import {biasOf} from './worker-traits.js'
 import {kitchenStep,kitchenExposure,kitchenOrders,kitchenOrder,drawKitchen} from './kitchen.js'
 import {roseStatus,roseStep,roseCommunity,tendRose,drawRose} from './rose.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
@@ -307,9 +308,8 @@ function desert(s,e,ants,t){
   if(heat){
     if(e.policy)for(const f of s.foods)if(f.x>1250)warn(s,f)
     const outside=ants.filter(a=>!a.inside&&a.x>1250)
-    const climate=s.lineage?.genes?.climate||0
     // Additional worker-seconds of upkeep in exposed ground.
-    s.energy+=outside.length*Math.max(.5,2-climate)
+    for(const a of outside)s.energy+=Math.max(.5,2-biasOf(s,a))
   }
   if(t===115&&s.sugar>=5&&ants.length>=3)achieve(s,'The colony made it to dusk with five sugar in reserve')
 }
