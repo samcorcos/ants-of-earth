@@ -9,9 +9,12 @@ function notify(s,text,kind='info'){
 
 function worker(s,rival=false){
   const a={...point(rival?s.rival:s.home),id:s.next++,rival,angle:-.6,moving:false,
-    load:null,task:'idle',auto:true,inside:false,reason:'Ready to scout',progress:0,
+    load:null,task:'idle',role:'general',auto:true,inside:false,reason:'Ready to scout',progress:0,
     target:null,path:[],walked:[],crumbs:[],wait:0,source:-1,visible:!rival,
     health:1,cooldown:0,ux:entrance.x,uy:entrance.y}
+  const c=rival?s.rival:s
+  c.issued=(c.issued??(s.ants.filter(v=>v.rival===rival).length+c.stats.lost))+1
+  a.number=c.issued
   s.ants.push(a)
   return a
 }
@@ -79,37 +82,122 @@ function nest(s,a,job='enter'){
     a.walked=[entrance]
     a.crumbs=[]
   }
-  const paths={deposit:pantryPath,feed:nursePath,dig:digPaths[c.rooms],visit:queenPath}
-  const reasons={deposit:'Delivering to the pantry',feed:'Walking to the nursery',dig:'Reaching the dig site',visit:'Visiting the queen'}
+  const paths={deposit:pantryPath,feed:nursePath,attend:nursePath,dig:digPaths[c.rooms],visit:queenPath}
+  const reasons={deposit:'Delivering to the pantry',feed:'Walking to the nursery',attend:'Taking a shift in the nursery',dig:'Reaching the dig site',visit:'Visiting the queen'}
   walkNest(a,paths[job]||pantryPath,job,reasons[job]||'Entering the nest')
 }
 
 function harvest(s,a,f){
   a.source=f.id
-  const via=!a.rival&&a.auto&&dist(a,s.home)<35&&f.line?.length?f.line:null
+  const via=!a.rival&&a.auto&&dist(a,s.home)<35&&f.taught&&f.line?.length?f.line:null
   surface(s,a,f,'forage',via?'Following the '+f.name+' trail':'Seeking '+f.kind+' at '+f.name,via)
 }
 
+const roles=['general','carrier','nurse','scout','guard']
+const hauler=b=>!b.role||b.role==='general'||b.role==='carrier'
+const onFoodRoute=b=>b.task==='forage'||b.task==='waiting'||b.task==='tunnel'&&b.outbound?.job==='forage'
+const feeding=b=>b.task==='feed'||(b.task==='tunnel'||b.task==='home')&&b.job==='feed'
+
+function setRole(s,id,role){
+  const b=s.ants.find(v=>!v.rival&&v.id===id)
+  if(!b||!roles.includes(role)) return
+  b.role=role
+  b.auto=true
+  b.afterDrop=null
+  // Keep a meal in transit and finish an excavation that's already under way.
+  if(!b.load&&!['dig','flee'].includes(b.task)){
+    reset(b,'idle','Taking up '+role+' duties')
+    b.outbound=null
+    b.source=-1
+  }
+  notify(s,'Worker '+(b.number??b.id+1)+' · '+role)
+}
+
+// Explore neighboring unvisited sectors, turning toward a scent only within
+// sniffing distance. Never consult distant, undiscovered food or rival locations.
+function scout(s,a){
+  s.surveyed??={}
+  const team=s.ants.filter(v=>!v.rival&&v!==a&&v.task==='scout'&&v.target)
+  const visited=s.surveyed
+  let score=Infinity, destination
+  const scent=s.foods.filter(f=>!f.seen&&f.amount&&dist(a,f)<530)
+    .sort((u,v)=>dist(a,u)-dist(a,v))[0]
+  if(scent) return surface(s,a,scent,'scout','Tracking an unfamiliar scent')
+  for(let i=0;i<70;i++){
+    const p={x:160+320*(i%10),y:155+315*Math.floor(i/10)}
+    const age=s.time-(visited[i]??-3600)
+    const redundant=team.some(b=>dist(p,b.target)<330)
+    const value=dist(a,p)+Math.max(0,300-age)*8+(redundant?1800:0)
+    if(value<score){score=value;destination=p}
+  }
+  surface(s,a,destination,'scout','Searching ground beyond known trails')
+}
+
+function escort(s,a){
+  const team=s.ants.filter(b=>!b.rival&&b!==a)
+  let best=-Infinity, ward
+  for(const b of team){
+    if(b.inside||!(b.load||onFoodRoute(b))||b.task==='flee') continue
+    const f=s.foods[b.source]
+    const risk=s.ants.some(v=>v.rival&&v.visible&&dist(v,b)<300)
+    const covered=team.some(v=>v.task==='escort'&&v.escortId===b.id)
+    const value=(risk?800:0)+(f?.alarm>s.time?400:0)+(b.load?150:0)
+      +(a.escortId===b.id?200:0)-(covered?500:0)-dist(a,b)/4
+    if(value>best){best=value;ward=b}
+  }
+  a.escortId=ward?.id??null
+  if(!ward){
+    if(!a.inside&&dist(a,s.home)>60) return surface(s,a,s.home,'move','Returning to guard the entrance')
+    reset(a,'idle','Guarding the entrance until a forager leaves')
+    a.wait=.5
+    return
+  }
+  surface(s,a,ward,'escort','Escorting worker '+(ward.number??ward.id+1)+' until she returns')
+  a.refresh=s.time+.4
+}
+
 export function command(s,c){
-  let a=s.ants.find(v=>v.id===s.player)
+  const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
+  // Clicking a chamber while the pantry bar fills queues one next action.
+  // Repeated home/drop clicks must not restart the unloading timer.
+  if(a.load&&a.inside&&['food','move','feed','dig','visit','exit','home','drop','enter'].includes(c.type)){
+    const depositing=a.task==='deposit'||(a.task==='tunnel'&&a.job==='deposit')
+    if(!depositing) nest(s,a)
+    if(!['home','drop','enter'].includes(c.type)){
+      a.auto=false
+      a.afterDrop={...c}
+      notify(s,'After delivery · '+c.type)
+    }
+    return
+  }
   if(['feed','dig'].includes(c.type)&&(a.task===c.type||(['home','tunnel'].includes(a.task)&&a.job===c.type))) return
   const f=s.foods.find(v=>v.id===c.id)
   switch(c.type){
+    case 'role':
+      return setRole(s,c.id,c.role)
     case 'assign':
       if(c.id!==-1&&(!f?.seen||!f.amount)) return notify(s,'Find an active food source first')
       s.focus=c.id
-      for(const b of s.ants) if(!b.rival&&b.auto&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
+      for(const b of s.ants) if(!b.rival&&b.auto&&hauler(b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
+      if(f?.heavy&&s.ants.filter(v=>!v.rival&&v.auto&&hauler(v)).length<2){
+        return notify(s,'Beetles take two · pair a worker or lead the harvest')
+      }
       return notify(s,f?'Free workers will collect '+f.name:'Workers will balance stores')
+    case 'follow':
     case 'switch': {
       const b=s.ants.find(v=>!v.rival&&v.id===c.id)
       if(!b) return
-      if(a!==b) a.auto=true
-      b.auto=false
+      if(a!==b){
+        a.auto=true
+        a.afterDrop=null
+      }
+      if(c.type==='switch') b.auto=false
       s.player=b.id
-      return notify(s,'Following worker '+(b.id+1))
+      return notify(s,'Following worker '+(b.number??b.id+1))
     }
     case 'auto':
+      a.afterDrop=null
       a.auto=true
       return notify(s,'Worker released to colony duties')
     case 'help': {
@@ -151,6 +239,7 @@ export function command(s,c){
       surface(s,a,s.home,'flee','Retreating from danger')
       return
     case 'cancel':
+      a.afterDrop=null
       a.auto=false
       reset(a)
       return
@@ -192,6 +281,11 @@ function work(s,a,c,dt){
     }
     a.load=null
     a.source=-1
+    if(a.afterDrop&&a.id===s.player){
+      const queued=a.afterDrop
+      a.afterDrop=null
+      command(s,queued)
+    }
   }else if(job==='dig'&&c.sugar&&c.rooms<4){
     c.sugar--
     c.rooms++
@@ -213,7 +307,7 @@ function travelTunnel(s,a,dt){
   const p=a.path[0]
   if(p){
     const d=dist({x:a.ux,y:a.uy},p)
-    const t=Math.min(1,dt*95/(d||1))
+    const t=d===0?1:Math.min(1,dt*95/d)
     a.angle=Math.atan2(p.y-a.uy,p.x-a.ux)
     a.moving=true
     a.ux+=(p.x-a.ux)*t
@@ -244,23 +338,33 @@ function travelTunnel(s,a,dt){
 // can send every worker outward while a hungry larva waits at the entrance.
 function auto(s,a,c){
   if(a.load) return nest(s,a)
+  if(a.role==='scout') return scout(s,a)
+  if(a.role==='guard') return escort(s,a)
   const team=s.ants.filter(b=>b.rival===a.rival)
   const carriers={sugar:0,protein:0}
   const routes=new Map()
-  let nurses=0, available=0
+  let nurses=0, waitingNurses=0, available=0
   for(const b of team){
-    if(b.auto) available++
+    if(b.auto&&hauler(b)) available++
     if(b.load) carriers[b.load]++
-    else if(b.task==='forage'||b.task==='waiting'||b.task==='tunnel'&&b.outbound?.job==='forage'){
+    else if(onFoodRoute(b)){
       const source=s.foods[b.source]
       if(!source) continue
       carriers[source.kind]++
       routes.set(source.id,(routes.get(source.id)||0)+1)
-    }else if(b.task==='feed'||(b.task==='tunnel'||b.task==='home')&&b.job==='feed'){
-      nurses++
-    }
+    }else if(feeding(b)) nurses++
+    else if(b.role==='nurse'&&b.auto) waitingNurses++
   }
-  if(Math.min(c.larvae,c.protein)>nurses) return nest(s,a,'feed')
+  const meals=Math.min(c.larvae,c.protein)-nurses
+  if(a.role==='nurse'){
+    if(meals>0) return nest(s,a,'feed')
+    if(!a.inside) return nest(s,a,'attend')
+    if(dist({x:a.ux,y:a.uy},nursePath.at(-1))>1) return nest(s,a,'attend')
+    a.wait=.5
+    a.reason=c.larvae&&!c.protein?'Tending brood · waiting for protein':'In the nursery · watching for hungry larvae'
+    return
+  }
+  if(a.role!=='carrier'&&meals>waitingNurses) return nest(s,a,'feed')
   const base=a.rival?c:s.home
   const sugarNeed=12-c.sugar-2*carriers.sugar
   const proteinNeed=6-c.protein-carriers.protein
@@ -271,8 +375,10 @@ function auto(s,a,c){
     if((a.rival?f.redAlarm:f.alarm)>s.time&&!focus) continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1
+    if(f.heavy&&!partner&&(available<2||crew>=f.amount)) continue
+    if(f.heavy&&!partner&&c.sugar<=1&&!carriers.sugar) continue
     if(!focus){
-      if(!partner&&(crew>=f.amount||f.heavy&&available<2)) continue
+      if(!partner&&crew>=f.amount) continue
       if(!partner&&(f.kind==='sugar'?sugarNeed:proteinNeed)<=0) continue
     }
     const need=f.kind==='sugar'?sugarNeed+(c.sugar<3?8:0):proteinNeed*2
@@ -311,6 +417,15 @@ function pick(s,a,f){
 }
 
 function arrive(s,a){
+  if(a.task==='escort'){
+    a.refresh=0
+    return
+  }
+  if(a.task==='flee'){
+    a.crumbs=[point(a)]
+    reset(a,'idle','Back at the entrance · recovering')
+    return
+  }
   if(a.task==='home') return nest(s,a,a.job)
   if(a.task==='assist'){
     reset(a,'guard','Standing by for help')
@@ -321,12 +436,24 @@ function arrive(s,a){
     const f=s.foods[a.source]
     if(f?.amount){
       if(f.heavy){
-        const b=s.ants.find(b=>b!==a&&b.rival===a.rival&&!b.inside&&!b.load&&dist(b,f)<75&&(b.auto||b.task==='waiting'))
+        const b=s.ants.find(b=>b!==a&&b.rival===a.rival&&!b.inside&&!b.load&&dist(b,f)<75&&
+          ((onFoodRoute(b)&&b.source===f.id)||b.task==='guard'||b.task==='assist'))
         if(!b){
           if(a.task!=='waiting'){
             reset(a,'waiting','Heavy prey · call a second worker')
             a.wait=60
             if(!a.rival) notify(s,a.reason)
+          }
+          // A missing partner may have been reassigned or ambushed.
+          // Don't hold a solo carrier forever at an impossible pickup.
+          if(a.auto&&a.wait<55&&!s.ants.some(v=>v!==a&&v.rival===a.rival&&onFoodRoute(v)&&v.source===f.id)){
+            f[a.rival?'redAlarm':'alarm']=s.time+30
+            if(!a.rival&&s.focus===f.id){
+              s.focus=-1
+              notify(s,'Partner lost · switching to available food')
+            }
+            reset(a)
+            return
           }
           if(a.wait>0) return
           reset(a)
@@ -342,11 +469,16 @@ function arrive(s,a){
 }
 
 function travel(s,a,dt){
+  if(a.task==='escort'){
+    if(!a.auto) return reset(a)
+    if(s.time>=a.refresh) escort(s,a)
+    if(a.task!=='escort'||!a.path.length||dist(a,a.target)<25) return
+  }
   const driving=a.task==='drive'
   if(driving&&!a.drive) return reset(a)
   const p=driving?{x:a.x+a.drive.x*100,y:a.y+a.drive.y*100}:a.path[0]
   if(!p) return arrive(s,a)
-  const speed=driving?100:a.task==='flee'?145:a.load?53:a.auto?70:94
+  const speed=driving?100:a.task==='flee'?145:a.task==='escort'?110:a.load?53:a.auto?70:94
   const d=dist(a,p)
   const surfaceSpeed=exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
@@ -394,8 +526,11 @@ function grow(s,c,dt){
       b.progress=0
     }else{
       b.stage='born'
-      worker(s,rival)
-      if(!rival) notify(s,'A new worker emerges','birth')
+      const born=worker(s,rival)
+      if(!rival){
+        notify(s,'Worker '+born.number+' emerges','birth')
+        Object.assign(s.events.at(-1),{id:born.id,number:born.number})
+      }
     }
   }
   c.brood=c.brood.filter(b=>b.stage!=='born')
@@ -408,6 +543,8 @@ function perceive(s){
   for(const a of s.ants){
     if(a.inside) continue
     if(!a.rival){
+      s.surveyed??={}
+      s.surveyed[Math.floor(a.x/320)+Math.floor(a.y/315)*10]=s.time
       if(!s.rival.seen&&dist(a,s.rival)<210){
         s.rival.seen=true
         notify(s,'A rival nest under the slab','alarm')
@@ -423,6 +560,7 @@ function perceive(s){
     for(const f of s.foods) if(dist(a,f)<180){
       if(a.rival) f.known=true
       else if(!f.seen){
+        if(a.task==='scout'&&a.auto) reset(a)
         f.seen=true
         notify(s,f.name+' found · '+f.kind+(f.heavy?' for two':''))
       }

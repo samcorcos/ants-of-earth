@@ -1,0 +1,132 @@
+// A compact, serializable record of firsts. Never consume or alter simulation events.
+const clock = t => [Math.floor(t / 60), Math.floor(t % 60)]
+  .map(n => String(n).padStart(2, '0')).join(':')
+const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const workers = s => s.ants.reduce((n,a) => n + !a.rival, 0)
+const hot = s => s.heat >= 0.4
+const ready = (s,n) => n >= 8 && s.sugar >= 3
+const challenge = 'Keep 8 workers and at least 3 sugar from a heat warning until the slab cools.'
+
+function place(s,p) {
+  const dx = p.x-s.home.x, dy = p.y-s.home.y
+  if (Math.hypot(dx,dy)<125) return 'at the nest'
+  const compass = ['east','southeast','south','southwest','west','northwest','north','northeast']
+  return compass[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8]+' of home'
+}
+
+function trip(s) {
+  return {id:s.player, start:s.time, ...s.stats}
+}
+
+export function initHistory(s) {
+  if (s.history) return
+  const a = s.ants.find(a => a.id === s.player)
+  s.history = {
+    firsts:{}, peak:workers(s), wasHot:hot(s), holding:false, won:false,
+    away:a && !a.inside ? trip(s) : null, summary:''
+  }
+}
+
+export function returnSummary(s) {
+  return s.history?.summary || ''
+}
+
+export function recordHistory(s) {
+  initHistory(s)
+  const h = s.history
+  const a = s.ants.find(a => a.id === s.player)
+  const n = workers(s)
+  h.peak = Math.max(n,h.peak)
+  h.summary = ''
+  if (a && !a.inside) {
+    if (h.away?.id !== a.id) h.away = trip(s)
+  } else {
+    const t = h.away
+    if (a && t?.id === a.id) {
+      const {delivered,fed,lost} = s.stats
+      h.summary = 'Away '+clock(s.time-t.start)+' · '+(delivered-t.delivered)+' delivered · '+
+        (fed-t.fed)+' brood fed · '+(lost-t.lost)+' lost'
+      h.lastTrip = h.summary
+    }
+    h.away = null
+  }
+
+  const m = h.firsts
+  function remember(id,text) {
+    if (!m[id]) m[id] = {time:s.time,text}
+  }
+  if (!m.find) {
+    const patch = s.foods.find(f => f.seen)
+    if (patch) remember('find',patch.name+' discovered '+place(s,patch))
+  }
+  if (s.stats.delivered) remember('store','The first load reached the pantry')
+  if (s.stats.fed) remember('feed','A larva took its last meal before pupation')
+  if (s.rooms) remember('dig','Three new spaces beneath the oak')
+  if (n>=2) remember('sister','Two workers shared the nest')
+  if (!m.carry || !m.pair) {
+    for (const b of s.ants) {
+      if (b.rival || !b.load) continue
+      const f = s.foods[b.source]
+      if (!f) continue
+      if (b.auto && !m.carry) remember('carry','An independent carrier collected '+f.name.toLowerCase()+' '+place(s,f))
+      if (f.heavy) remember('pair','Two workers lifted a beetle '+place(s,f))
+    }
+  }
+  if (s.contact && !m.neighbor) {
+    const rival = s.ants.find(b => b.rival && b.visible)
+    remember('neighbor','First rival spotted'+(rival ? ' '+place(s,rival) : ''))
+  }
+  if (s.rival.seen) remember('rival','Rival nest located '+place(s,s.rival))
+  if (s.stats.lost) remember('loss','The colony lost its first worker')
+  if (n>=8) remember('eight','The colony grew to eight workers')
+
+  // Crossing both temperature thresholds prevents credit for partial cycles.
+  const heating = hot(s)
+  if (!h.wasHot && heating && !h.won) h.holding = ready(s,n)
+  if (h.holding && !ready(s,n)) {
+    remember('setback',n<8 ? 'The heat watch ended below eight workers' : 'The heat watch ended below three sugar')
+    h.holding = false
+  }
+  h.wasHot = heating
+  if (h.holding && !heating) {
+    h.holding = false
+    h.won = true
+    remember('summer','Summer survivors! Eight workers and a pantry reserve through the heat.')
+    return true
+  }
+  return false
+}
+
+export function lateObjective(s) {
+  const h = s.history
+  const n = workers(s)
+  if (h?.won) return ['Summer survivors!', 'The slab cooled with the nest supplied. How far can your trails reach?']
+  if (n < 2) return null
+  if (h?.holding) return ['Hold through the heat',n+' workers · '+s.sugar+' sugar. Keep 8 workers and 3 sugar until the slab cools.']
+  if (n >= 8) {
+    if (hot(s)) return ['Prepare for the next heat','Stock the pantry and find a backup fruit trail before the next hot spell.']
+    return ['Summer challenge',challenge]
+  }
+  if (s.capacity < 8 && n+s.brood.length >= s.capacity)
+    return ['Room for eight','Dig another chamber. Workers and brood share '+s.capacity+' spaces.']
+  if (n < 4 && !h?.firsts.pair && s.foods.some(f => f.seen && f.heavy && f.amount))
+    return ['Two sets of jaws','Try calling a helper at a beetle, or keep a carrier on fruit and seek smaller prey.']
+  if (n < 4 && !s.contact)
+    return ['Beyond the stones','Leave the trail to your sisters. Scout east across the slab or search nearby for protein.']
+  return ['Grow the colony · '+n+'/8',s.larvae && !s.protein
+    ? 'Find a savory scent. Brood needs protein to become the next generation of workers.'
+    : 'Prepare for a hot spell. Expand the nest and build a reserve of fruit before the crossing slows.']
+}
+
+export function journalHTML(s) {
+  const h = s.history
+  if (!h) return ''
+  const memories = Object.values(h.firsts).reverse()
+  const title = h.won ? 'Summer survivors!' : h.holding ? 'Heat watch in progress' : 'Summer challenge'
+  return '<h2>'+title+'</h2><p>'+(h.won ? 'The nest held through a full hot spell. Continue exploring the yard.' : challenge)+'</p>'+
+    '<p><strong>'+escape(h.peak)+'</strong> workers at peak · <strong>'+escape(s.stats.delivered)+'</strong> loads stored · <strong>'+
+    escape(s.stats.fed)+'</strong> larvae fed</p>'+
+    (h.lastTrip ? '<p class="detail">Last trip · '+escape(h.lastTrip)+'</p>' : '')+
+    (memories.length ? '<h2>Colony memories</h2>' : '')+
+    memories.map(m => '<div class="list"><span>'+escape(m.text)+'</span><small>'+clock(m.time)+'</small></div>').join('')
+}

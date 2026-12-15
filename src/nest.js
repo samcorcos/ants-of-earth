@@ -214,23 +214,33 @@ export function nestTargets(s,w,h) {
   const sitter=workers.find(a=>a.task==='feed')
   const player=workers.find(a=>a.id===s.player)
   const compact=k<.85
-  add('exit',entrance,655,10,'↑  Surface','',40)
+  const needProtein=s.larvae>0&&!s.protein
+  const hint=!s.sugar?'Find a sweet scent':needProtein?'Scout for protein':'Explore the yard'
+  add('exit',entrance,396,12,'↑  Surface  ·  E',hint,40)
   add(player?.load?'drop':'home',pantry,546,221,player?.load?'Deliver '+player.load:'Pantry',
     Math.floor(s.sugar)+' sugar  ·  '+Math.floor(s.protein)+' protein',84)
   add('visit',queen,224,113,'Visit queen',used+' / '+s.capacity+' spaces')
   const count=(n,one,many)=>n+' '+(n===1?one:many)
   add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
-       'Feed brood  ·  1 protein',count(s.brood.filter(b=>b.stage==='egg').length,'egg','eggs')+'  ·  '+
+       needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',count(s.brood.filter(b=>b.stage==='egg').length,'egg','eggs')+'  ·  '+
        count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae'))
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     add('dig',pos,pos.x,pos.y+(digger?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
         compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar','+3 spaces  ·  30 sec',70)
   }
+  const pupa=workers.length===1 && s.brood.find(b=>b.stage==='pupa')
+  if(pupa) {
+    const seconds=Math.ceil((1-pupa.progress)*240)
+    const target=targets.find(t=>t.type==='feed')
+    target.detail='Pupa '+Math.floor(pupa.progress*100)+'%  ·  '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left'
+  }
+  if(needProtein&&!sitter)targets.find(t=>t.type==='feed').labelAction='exit'
   const narrow=w<600
   for(const p of targets) {
     // Clear the bottom left inspector on tablet, and the surface toast on desktop.
-    if(p.type==='exit'&&w>1100) p.x=w/2+Math.max(228,185*k)
+    if(p.type==='exit'&&w>1100) p.x=w/2-Math.max(287,210*k)
+    if(p.type==='feed'&&w>900&&p.y<188) p.x=Math.min(p.x,w-332)
     if(p.type==='dig'&&w<=900&&s.rooms===3&&p.y>h-210) {
       p.x=Math.max(200,p.x)
       p.y=Math.min(h-123,p.y)
@@ -249,7 +259,7 @@ export function nestTargets(s,w,h) {
 function near(point,pointer,k) {
   if(!pointer) return false
   const dx=pointer.x-point.x, dy=pointer.y-point.y
-  return (Math.abs(dx)<(point.type==='exit'?57:94)*k && Math.abs(dy)<(point.detail?28:18)*k)
+  return (Math.abs(dx)<(point.type==='exit'?74:94)*k && Math.abs(dy)<(point.detail?28:18)*k)
     || Math.hypot(pointer.x-point.cx,(pointer.y-point.cy)*1.65)<point.r
 }
 function labelScale(w,h) {
@@ -261,7 +271,10 @@ export function nestClick(s,x,y,width,height) {
   const ant=s.ants.find(a=>a.inside&&!a.rival&&Math.hypot(x-(layout.x+a.ux*layout.k),y-(layout.y+a.uy*layout.k))<17*layout.k)
   if(ant)return {type:'inspect',id:ant.id}
   const target=nestTargets(s,width,height).find(p=>near(p,{x,y},scale))
-  return target?{type:target.type}:null
+  if(!target)return null
+  if(target.labelAction&&Math.abs(x-target.x)<94*scale&&Math.abs(y-target.y)<28*scale)
+    return {type:target.labelAction}
+  return {type:target.type}
 }
 function label(c,p,hover,k) {
   c.save()
@@ -337,7 +350,7 @@ function contextTip(c,s,p,w,h) {
   let tip
   const earliest=s.brood.filter(b=>b.stage==='pupa').reduce((m,b)=>Math.max(m,b.progress),-1)
   switch(target.type){
-    case 'inspect': tip='Inspect worker '+String(target.id+1).padStart(2,'0'); break
+    case 'inspect': tip='Inspect worker '+String(s.ants.find(a=>a.id===target.id)?.number??target.id+1).padStart(2,'0'); break
     case 'visit':
       tip=s.brood.length+s.ants.filter(a=>!a.rival).length>=s.capacity?'No room for eggs. Dig a chamber.':
         !s.sugar?'The queen needs sugar to lay.':'Workers and brood share this space.'
@@ -348,6 +361,9 @@ function contextTip(c,s,p,w,h) {
       break
     case 'dig': tip='One worker digs for 30 seconds.'; break
     case 'drop': case 'home': tip='Workers eat sugar. Larvae eat protein.'; break
+    case 'exit':
+      tip=s.larvae&&!s.protein?'Return to the surface to find protein for the larvae.':'Go outside to forage or follow a trail.'
+      break
     default:return
   }
   c.save()

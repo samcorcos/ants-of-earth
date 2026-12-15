@@ -283,3 +283,28 @@ test('fast expansion trades a bigger workforce for vulnerability to a lean seaso
   assert.ok(expanded.lost > compact.lost)
   assert.ok(expanded.survivors < compact.survivors)
 })
+
+test('a direct order wins in the morning, the autonomous shaded detour wins at noon', () => {
+  function crossing(time, auto) {
+    const s = createGame()
+    const a = player(s)
+    s.ants = [a]
+    s.time = time
+    Object.assign(a, { x: 1800, y: 1000 })
+    Object.assign(s.foods[0], { x: 2300, y: 1000, seen: true })
+    command(s, auto ? { type: 'auto' } : { type: 'move', x: 2300, y: 1000 })
+    let detour = false
+    advance(s, 30, () => {
+      if (a.y > 1060) detour = true
+      return a.x >= 2299
+    })
+    assert.ok(a.x >= 2299)
+    return { duration: s.time - time, detour }
+  }
+  const early = crossing(0, true)
+  assert.equal(early.detour, false)
+  assert.ok(crossing(0, false).duration < early.duration)
+  const hot = crossing(480, true)
+  assert.ok(hot.detour)
+  assert.ok(hot.duration < crossing(480, false).duration)
+})

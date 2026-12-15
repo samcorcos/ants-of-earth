@@ -64,3 +64,13 @@ h2{font-size:20px;color:var(--gold);margin:20px 0 6px}
 @media(max-width:1100px){#dock button{min-width:58px;padding:9px 5px 5px}#status{max-width:190px;padding:10px}#status svg{display:none}#map{width:130px}#stores button{padding:5px 10px}#toast{top:auto;bottom:110px}#brand{font-size:20px}#brand small{font-size:8px}header{padding:0 7px}}
 @media(max-width:900px){#status{bottom:104px;left:10px}#radar{bottom:104px;right:10px}#brand span+span,#stores small,#clock #time{display:none}#goal{left:10px;top:70px;width:216px;padding:9px 12px}header{height:58px}#dock{bottom:10px}#brand svg{height:35px}#stores button{font-size:18px;padding:5px}#toast{bottom:172px}}
 @media(max-width:570px){#radar,#dock kbd,#brand,#stores svg{display:none}#stores small{display:block;font-size:8px;letter-spacing:0}#dock button{font-size:10px;min-width:42px;padding:7px 3px}#dock{gap:0}#goal{width:185px}#goal b{font-size:16px}#goal span{font-size:11px}#status{bottom:86px}#clock button{padding:5px}}
+.eta{color:var(--gold);margin-top:10px;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:space-between}
+progress{height:5px;width:34%;background:#ffffff20;border:0;border-radius:9px;overflow:hidden;accent-color:var(--gold)}
+progress::-webkit-progress-bar{background:#ffffff20}
+progress::-webkit-progress-value{background:var(--gold)}
+#toast:empty{display:none}
+#trip{width:220px;right:20px;top:94px;padding:12px 14px;font-size:13px;pointer-events:none}
+#birth{bottom:125px;left:50%;transform:translateX(-50%);padding:12px 16px;display:flex;align-items:center;gap:14px;white-space:nowrap}
+#birth>svg{color:var(--gold);width:28px;height:28px}
+#panel .active{box-shadow:inset 0 0 0 1px var(--gold)}
+#panel strong{font-weight:600}

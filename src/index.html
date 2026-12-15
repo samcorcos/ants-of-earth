@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Ants of Earth · Fair Oaks</title><style>/*style*/</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Ants of Earth · Fair Oaks</title><style>/*style*/</style></head>
 <body>
 <canvas id="game" aria-label="Ants of Earth landscape"></canvas>
 <header>
@@ -9,6 +9,7 @@
  <div id="clock"><span id="time">00:00</span><button data-act="pause" title="Pause (Space)" id="pause"></button><button data-act="speed" title="Change speed (X)" id="speed">1×</button><button data-act="menu" title="Field guide and settings (Esc)" data-icon="menu"></button></div>
 </header>
 <button id="goal" class="glass" data-act="journal"></button>
+<div id="trip" class="glass" hidden></div><div id="birth" class="glass" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pauseLabel" class="glass" hidden>PAUSED · SPACE TO RESUME</div>
 <div id="status" class="glass" data-act="inspect" role="button" tabindex="0"></div>
