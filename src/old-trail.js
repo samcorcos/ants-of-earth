@@ -42,7 +42,49 @@ export function retrace(n,r){
   const points=recoverBends(s.home,f,r.path)
   const plan=planRoute(s,f,points),direct=planRoute(s,f)
   if(!plan.path.length||!direct.path.length)return {note:'The old path is blocked.'}
-  const estimate=p=>p.seconds+'s'+(p.hot?' · hot':'')+(p.mud?' · mud':'')+(p.risk?' · rival':'')+(webRisk(s,p.path)?' · web':'')
+  const estimate=p=>cost(s,p)
   return {points,id:f.id,note:'Today’s round trip · old trail ~'+estimate(plan)+' / direct ~'+estimate(direct)+
     '. Review the draft before replacing any trail.'}
+}
+
+function cost(s,p){
+  return p.seconds+'s'+(p.hot?' · hot':'')+(p.mud?' · mud':'')+
+    (p.risk?' · rival':'')+(webRisk(s,p.path)?' · web':'')
+}
+
+// The delivery record belongs to recordTrace. Only remember which one the
+// player steered this session. A preview isn't a standing order or a save field.
+const guided=new WeakMap()
+export function rememberBend(s,a){
+  const record=s.traceRuns?.[a.id],food=s.foods[a.source]
+  if(record&&food)guided.set(s,{record,food,fell:food.fell})
+}
+
+export function taughtReturn(n,fresh=false){
+  const s=n.sim,entry=guided.get(s)
+  if(!entry||!entry.record.fate||fresh&&entry.offered)return
+  const {record,food}=entry
+  if(fresh)entry.offered=true
+  if(!food?.amount||food.fell!==entry.fell||!food.seen)return
+  const draft=retrace(n,record)
+  if(!draft?.points?.length||draft.id!==food.id)return
+  const current=planRoute(s,food,food.planned?.points)
+  const saved=planRoute(s,food,draft.points)
+  const title=food.name+' #'+(food.id+1)+' · ~'+cost(s,saved)+' vs ~'+cost(s,current)+(food.planned?' marked':' direct')
+  return {...draft,title,current,marked:!!food.planned}
+}
+export function forgetBend(s,food){
+  if(guided.get(s)?.food===food)guided.delete(s)
+}
+
+export function drawComparison(ctx,draft,zoom){
+  if(!draft)return
+  ctx.save()
+  ctx.setLineDash([3/zoom,5/zoom])
+  ctx.lineWidth=3/zoom
+  ctx.strokeStyle='#e5d3ff'
+  ctx.beginPath()
+  for(const p of draft.current.path)ctx.lineTo(p.x,p.y)
+  ctx.stroke()
+  ctx.restore()
 }

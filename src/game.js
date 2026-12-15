@@ -1,3 +1,4 @@
+import {study,studyHTML,studyControl} from './playtest.js'
 import {leadFlight} from './campaign.js'
 import {leaveJourney,clutchHint} from './founding.js'
 import {journeyView} from './founder-view.js'
@@ -7,7 +8,7 @@ import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
 import {activeViews,mechanicKey,mechanicHint} from './mechanics/view.js'
 import {clashHint,clashTitle} from './clash.js'
-import {retrace} from './old-trail.js'
+import {retrace,rememberBend,taughtReturn,forgetBend,drawComparison} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
 import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
@@ -219,17 +220,31 @@ function returnHome(){
   ;({speed,acc,inside,zoom,cam,follow,survey,overview}=old)
   toast('Your colony · paused')
 }
+let storageUnreadable=false,saveFailed=false
 function save(){
   if(trial)return false
   if(!s||recovering)return false
-  try{localStorage.setItem(activeKey,dump(snapshot()));return true}catch{return false}
+  // A failed read is different from an empty slot. Don't let a transient
+  // failure turn the new yard's first autosave into an overwrite.
+  if(storageUnreadable)return false
+  try{
+    localStorage.setItem(activeKey,dump(snapshot()))
+    if(saveFailed)toast('Saving resumed · Colony saved')
+    saveFailed=false
+    return true
+  }catch{
+    if(!saveFailed)toast('Could not save · Keep this tab open')
+    saveFailed=true
+    return false
+  }
 }
 function start(seed=42,restore=false,mode='oak',established=false,incoming){
   if(lens)toggleLens()
   if(s&&!restore&&!s.over&&!trial)archiveRun(snapshot())
   let loaded=incoming
   if(restore&&!incoming){
-    const {data,problem}=readActive()
+    const {data,problem,unreadable}=readActive()
+    storageUnreadable=!!unreadable
     loaded=data
     if(problem){
       recovering=true
@@ -249,6 +264,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   site(realm).sim=s
   selected=realm.active;notice='';chosen=realm.species;atlasRead=realm.log.at(-1)
   $('brand').querySelector('small').textContent=site(realm).name.toUpperCase()+' · CA'
+  study?.run(s,restore?'restore':'restart')
   initHistory(s);initLessons(s,realm);tripUntil=birthUntil=0
   muted=loaded?.muted??muted; scents=loaded?.scents??scents
   if(muted)sound('mute')
@@ -261,12 +277,14 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
   if(s.over){openPanel('end');return}
   if(recovering){paused=true;return}
+  if(storageUnreadable){toast('Cannot read saved colony · Saving disabled until reload');return}
   if(loaded) {paused=true;sound('pause');toast('Colony restored · Space to continue')}
   else {sound('resume');toast('');save()}
   if(mode==='natoma'&&!loaded)descendNatoma(s,screen,()=>zoom)
 }
 function inhabit(){
   s=site(realm).sim
+  study?.run(s,'visit')
   if(editing){editing=null;$('routeTitle').hidden=$('routeTools').hidden=true}
   if(lens)toggleLens()
   pendingFood=null;mark=null;keys.clear()
@@ -283,6 +301,7 @@ function inhabit(){
 function toast(t){$('toast').textContent=t; toastEnd=performance.now()+3400}
 function send(type,opts={}){
   if(type!=='drive')sound('order')
+  study?.command(s,type,opts)
   command(s,{type,...opts})
 }
 function act(type,opts={}){
@@ -336,6 +355,7 @@ function tick(){
   const delivered=first&&s.stats.delivered,meals=first&&s.stats.fed
   const exiting=a.inside&&a.job==='exit'
   step(s,1/30)
+  study?.watch(s)
   if(a.id!==s.player||a.task==='flee')pendingFood=null
   sampleMotion(s)
   const won=recordHistory(s)
@@ -360,6 +380,9 @@ function tick(){
     const e=realm.log.at(-1)
     report(matchMedia('(pointer:coarse)').matches?'ATLAS':'ATLAS · B',e.text,'site:'+e.id,'View','map',16000,/ received (six sugar|three protein)$/.test(e.text)?1:3)
   }
+  const guided=taughtReturn(site(realm),true)
+  if(guided&&unlocks(s,realm).orders)
+    report('DETOUR DELIVERED',guided.title,'detour','Teach this detour','order',15000,1)
   const entry=returnSummary(s)
   if(entry&&sisters().length>=2){
     tripUntil=performance.now()+3500
@@ -544,7 +567,7 @@ function surface(){
   if(!lens&&!editing)drawMarkers(ctx,realm,s,zoom)
   if(scents&&!lens&&!editing)drawContact(ctx,s,zoom)
   drawAir(ctx,s,time)
-  if(editing){drawLocalWatch(ctx,s,zoom);drawPlan(ctx,s,editing.plan,zoom)}
+  if(editing){drawLocalWatch(ctx,s,zoom);drawComparison(ctx,editing.draft,zoom);drawPlan(ctx,s,editing.plan,zoom)}
   else if(survey)drawTactics(ctx,s,time,world(hover),zoom)
   ctx.restore()
   const grad=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.26,w*.5,h*.5,Math.hypot(w,h)*.55)
@@ -619,6 +642,7 @@ function hit(p,repeat=false){
 }
 function bendHome(p){
   act('bend',p)
+  rememberBend(s,player())
   mark={...p,t:s.time}
 }
 function fieldOrder(e){
@@ -651,6 +675,7 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(realm.journey)return
   if(modal)return
+  study?.field(s,e)
   hover={x:e.clientX,y:e.clientY}
   if(e.button===1){
     e.preventDefault()
@@ -797,7 +822,7 @@ function objective(a){
   if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
     return ['A meal for the larva',a.afterDrop?.type==='feed'?'Feeding after delivery. The older pupa needs no food.':'Press N to feed the larva after delivery. The older pupa needs no food.']
   if(!a.auto&&canBend(s,a))return ['Carry it home','Right-click a detour or press Shift + WASD to skirt Red. H goes straight home.']
-  if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
+  if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. Bring a load home to teach your sisters the outward path.']
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
   if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
   if(scents&&!s.stats.delivered&&a.task==='idle'&&dist(a,s.home)<50&&s.foods[a.source]?.heavy)return ['Back at the entrance','Choose another savory scent for protein or a gold one for sugar.']
@@ -911,10 +936,10 @@ function hud(){
 }
 function htmlToastClear(){if($('toast').textContent)$('toast').textContent=''}
 let inspectId, editing
-function openRoute(id,points,gather=false){
+function openRoute(id,points,gather=false,draft){
   const food=s.foods.find(f=>f.id===id)
   if(!food?.seen||!food.amount)return
-  editing={food,gather,points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
+  editing={food,gather,draft,points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
   cam={x:(s.home.x+food.x)/2,y:(s.home.y+food.y)/2}
   zoom=s.mode==='park'&&id===0?Math.min(1.4,(w-50)/560,Math.max(.35,(h-235)/440)):Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
   follow=false;survey=true;keys.clear();htmlToastClear()
@@ -925,7 +950,12 @@ function updateRoute(){
   const plan=editing.plan=planRoute(s,food,points)
   const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.mud?' · Slow mud':'')+(plan.risk?' · Rival nearby':'')+(webRisk(s,plan.path)?' · Crosses web':''):'Unreachable waypoint'
   html('routeTitle','<small>TRAIL PLANNING · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.</span>')
-  if(s.mode==='park'&&food.id===0){
+  if(editing.draft){
+    const d=editing.draft
+    html('routeTitle','<small>TEACH A DETOUR · PAUSED</small><b>'+food.name+' · '+details+
+      '</b><span>Purple · '+(d.marked?'marked trail':'direct')+' ~'+d.current.seconds+'s. Set trail sends future carriers both ways. Red can move.</span>')
+  }
+  if(s.mode==='park'&&food.id===0&&!editing.draft){
     const duration=path=>planRoute(s,food,path).seconds
     const rim=patchRoutes(s.seed)
     html('routeTitle','<small>'+(isWindow(s.seed)?placeName(s.seed).toUpperCase():'FAIR OAKS PARK')+' · '+parkWeather(s.time)+' · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Green cover shelters workers. Carrier times assume the light stays the same.</span>')
@@ -937,7 +967,10 @@ function updateRoute(){
 function finishRoute(type){
   if(!editing)return
   if(type==='apply'&&!editing.plan.path.length)return
-  if(type!=='discard')send('trail',{id:editing.food.id,points:type==='release'?null:editing.points})
+  if(type!=='discard'){
+    forgetBend(s,editing.food)
+    send('trail',{id:editing.food.id,points:type==='release'?null:editing.points})
+  }
   ;({zoom,cam,follow,survey}=editing.previous)
   const gather=editing.gather&&type==='apply'
   editing=null;keys.clear()
@@ -957,6 +990,7 @@ function openPanel(name,interruption=false){
   const a=s.ants.find(a=>a.id===inspectId)||player()
   let title,body
   const view=unlocks(s,realm)
+  study?.panel(s,name,a)
   const btn=button
   switch(name){
     case 'turns':
@@ -1026,7 +1060,8 @@ function openPanel(name,interruption=false){
       const forecastText=sisters().length>=8&&!s.history.won?' · '+forecast(s,sisters().length):''
       const policies=openingHTML(s)+searchHTML(s)+(view.workers||s.recruit?recruitHTML(s):'')+huntHTML(s)
       const standing=standingOrders(s,btn,policies,keepStanding||trial?.id==='move'||!!s.searchNest)
-      body=ordersHTML(s,btn,view)+
+      const d=taughtReturn(site(realm))
+      body=(d?row(d.title,btn('detour','Teach this detour','order')):'')+ordersHTML(s,btn,view)+
         '<div class="orderReport"><strong>'+cycle()+'</strong>'+forecastText+
         (view.rival?btn('groupPanel','Field party · P','workers'):'')+'</div>'+
         webHTML(s)+trafficHTML(s)+standing
@@ -1069,7 +1104,8 @@ function openPanel(name,interruption=false){
         (view.frontier?btn('frontier','Shared frontier'):'')+btn('journal','Journal','journal')+
         (view.workers?btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye'):'')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<footer>'+btn('showAll',view.all?'Show earned tools only':'Show everything')+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'+
-        '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+        studyHTML(btn)+
+        '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Bring a detour home to compare it in Orders and teach it both ways. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Open Brood to teach a route before the first sister emerges.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
@@ -1090,6 +1126,7 @@ function openPanel(name,interruption=false){
     ?'CAMPAIGN TIME · '+(realm.time>=3600?Math.floor(realm.time/3600)+'h '+clock(realm.time%3600):clock(realm.time))
     :site(realm).name.toUpperCase()+' · NEST AGE '+clock(s.time)
   $('panel').innerHTML=(name==='end'||name==='menu'&&!view.all?'':btn('close','','close','close'))+'<small>'+stamp+'</small><h1>'+title+'</h1>'+body
+  if(name==='end')$('panel').insertAdjacentHTML('beforeend',studyHTML(btn))
   if(trial)$('panel').querySelectorAll('[data-act="frontier"],[data-act="sharedFlight"],[data-act="archive"]').forEach(el=>el.remove())
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
@@ -1147,6 +1184,10 @@ function shortcut(key,args){
   action(key)
 }
 function action(key){
+  if(key.startsWith('study:')){
+    studyControl(key.split(':')[1],s)
+    return openPanel(s.over?'end':'menu')
+  }
   if(key==='showAll'){
     realm.showEverything=!unlocks(s,realm).all
     save()
@@ -1507,6 +1548,13 @@ function action(key){
       return
     case 'pause':paused=!paused;sound(paused?'pause':'resume');keys.clear();return
     case 'speed':speed=speed===1?2:speed===2?4:speed===4&&realm.unlocked?8:1;return
+    case 'detour':{
+      const draft=taughtReturn(site(realm))
+      if(reportKind==='DETOUR DELIVERED')birthUntil=0
+      if(!draft)return toast('Return trail no longer available')
+      if(lens)toggleLens()
+      return openRoute(draft.id,draft.points,false,draft)
+    }
     case 'plan':return openRoute(id)
     case 'repeat':{
       const helper=key.split(':')[2]
@@ -1543,12 +1591,17 @@ function action(key){
 window.addEventListener('pointerdown',()=>sound('unlock'),{capture:true,once:true})
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]')
-  if(b)action(b.dataset.act)
+  if(b){
+    if(!$('frontier'))study?.click(s,b.dataset.act)
+    action(b.dataset.act)
+  }
   else if(e.target===$('shade'))closePanel()
 })
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
   const k=e.key.toLowerCase()
+  if(study&&!$('frontier')&&!e.target.isContentEditable&&!e.target.closest?.('input,textarea,select')&&
+      (!modal||k==='escape'||k==='b'&&modal==='campaign'))study.key(s,k)
   sound('unlock')
   if(realm.journey){
     e.preventDefault()
@@ -1605,12 +1658,13 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>keys.clear())
 window.addEventListener('resize',size)
-window.addEventListener('pagehide',save)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();paused=true;sound('pause');keys.clear()}})
+window.addEventListener('pagehide',()=>{study?.save(s);save()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){study?.save(s);save();paused=true;sound('pause');keys.clear()}})
 let prev,acc=0,autosave=0,nextBackdropPaint=0
 function frame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
   listen(s,lens?player():cam,lens?.heading||0,!modal&&!paused&&!editing&&!s.over&&!inside&&!$('frontier')&&!$('pacific'))
+  study?.frame(s,modal||paused||editing||s.over||$('frontier'))
   if($('frontier')){requestAnimationFrame(frame);return}
   if(!modal&&!paused&&!editing){
     acc+=dt*speed

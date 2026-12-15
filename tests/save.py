@@ -41,6 +41,52 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         expect(p.locator('#pauseLabel')).to_be_visible()
         assert p.evaluate('k=>localStorage.getItem(k)', BACKUP) == raw
         p.close()
+    # A transient read failure must never turn into an immediate overwrite.
+    raw = (ROOT/'tests/fixtures/saves/established.json').read_text()
+    saved = {'cookies': [], 'origins': [{'origin': ORIGIN, 'localStorage': [
+        {'name': ACTIVE, 'value': raw}]}]}
+    p = browser.new_page(storage_state=saved, viewport={'width':1280,'height':720})
+    p.route(ORIGIN+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    p.on('pageerror', lambda error: errors.append(str(error)))
+    p.add_init_script("""
+      const read = Storage.prototype.getItem
+      Storage.prototype.getItem = function(key) {
+        if (key === 'ants-of-earth.1') {
+          Storage.prototype.getItem = read
+          throw new Error('transient storage failure')
+        }
+        return read.call(this,key)
+      }
+    """)
+    p.goto(ORIGIN)
+    p.reload()
+    assert p.evaluate('k=>localStorage.getItem(k)', ACTIVE) == raw
+    p.close()
+
+    p = browser.new_page(viewport={'width':1280,'height':720})
+    p.route(ORIGIN+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    p.on('pageerror', lambda error: errors.append(str(error)))
+    p.add_init_script("""
+      // Record the transient status even on a slow first paint.
+      window.saveWarnings = []
+      new MutationObserver(changes=>{
+        for (const change of changes) if (change.target.id === 'toast')
+          for (const n of change.addedNodes) if (n.textContent.includes('Could not save'))
+            saveWarnings.push(n.textContent)
+      }).observe(document, {subtree:true, childList:true})
+      const write = Storage.prototype.setItem
+      Storage.prototype.setItem = function(key,value) {
+        if (key === 'ants-of-earth.1' && !window.spaceAvailable)
+          throw new DOMException('Full','QuotaExceededError')
+        return write.call(this,key,value)
+      }
+    """)
+    p.goto(ORIGIN)
+    p.wait_for_function('window.saveWarnings.length === 1',timeout=10000)
+    p.evaluate('window.spaceAvailable=true')
+    p.keyboard.press('Escape')
+    p.locator('#panel [data-act="save"]').click()
+    assert p.evaluate('k=>JSON.parse(localStorage.getItem(k)).version', ACTIVE) >= 2
     browser.close()
     assert not errors, errors
     print('PASS corrupt and future saves, reload, download, restart and restore')

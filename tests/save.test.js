@@ -129,3 +129,37 @@ test('a background hatch and an occupied Red site survive the same reload',()=>{
   assert.equal(child.firstClutch.scout,3)
   assert.equal(site(w,'house').redNest.tick,360)
 })
+
+test('unversioned partial histories recover their chart and keep summer milestones',()=>{
+  const legacy=JSON.parse(fixture('established'))
+  const {won,firsts}=legacy.s.history
+  delete legacy.s.history.series
+  delete legacy.realm.achieved
+  delete legacy.realm.ledger
+  const d=load(JSON.stringify(legacy))
+  assert.equal(d.s.history.won,won)
+  assert.deepEqual(d.s.history.firsts,firsts)
+  assert.equal(d.s.history.series[0].time,d.s.time)
+  assert.deepEqual(d.realm.ledger,[])
+  assert.deepEqual(d.realm.achieved,{})
+})
+
+test('invalid lessons, a broken flight or an incomplete remote site never reach the next tick',()=>{
+  for(const change of [
+    d=>{d.realm.lessons='bad'},
+    d=>{d.realm.journey.to='nowhere'},
+    d=>{d.realm.nodes.length--},
+    d=>{d.s.foods=[]},
+    d=>{delete d.s.ants[0].path},
+    d=>{Object.assign(site(d.realm,'house'),{owner:'red',redNest:{}})}
+  ]){
+    const d=JSON.parse(fixture('incubating'))
+    change(d)
+    assert.throws(()=>load(JSON.stringify(d)),/Incomplete colony/)
+  }
+})
+
+test('a failure to read storage cannot be mistaken for a new profile',()=>{
+  assert.equal(readActive({getItem:()=>{throw Error('blocked')}}).unreadable,true)
+  assert.deepEqual(readActive({getItem:()=>null}),{})
+})

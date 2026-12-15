@@ -27,6 +27,20 @@ Give five fresh players the same build individually. Say “Play as long as you 
 
 Afterward ask “What were you trying to do when you left the nest?” and “What surprised you?” On a repeat trip, ask what they expect to find just before the nest comes into view. Compare predictions with actual changes. Keep human results pending until people play. Continue independent testing in the meantime.
 
+### First five fresh players · human observations only
+
+Pending. Use the [one-page facilitator sheet](docs/playtest.md) and the same frozen build throughout. Record the commit and build hash here when the first session starts. **Pass mark: three of five choose a second attempt before an offer.** Keep invited retries and forced restarts separate. Note whether leaving the peach line within about two minutes of Worker 02’s first solo departure was an intentional choice.
+
+| Seat | First meal / Worker 02 noticed | Solo departure / off line within ~2 min | Surprise or stall | Restart before offer | After offer | Coaching / interruption |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | | | | | | |
+| 2 | | | | | | |
+| 3 | | | | | | |
+| 4 | | | | | | |
+| 5 | | | | | | |
+
+After five sessions, describe the weakest moment, the change made and the follow-up observations here. Keep scripted evidence in the journal below.
+
 ## Journal
 
 Append a short entry after each meaningful test cycle. Label evidence **headless**, **scripted client**, **agent playthrough** or **human**. Separate observations from interpretations.
@@ -655,3 +669,10 @@ In a separate Oak 42 campaign replay (`tests/fork-run.js`), the old generalist f
 ### Checkpoint 44 · simulation parity (automated)
 
 Compared full seeded states and drawing commands in six habitats at baseline and after each of eight extraction steps. All nine snapshots matched. Replayed the hopper fixture and checked the headless dependency boundary. All 828 Node tests passed. Packaged launch, frontier restart and solo offline restoration passed. In Chromium the hopper trip succeeded at 1536 and 1280 width. The litter trip pulled the vent, taught the path with Shift and banked protein at 1280.
+
+### Checkpoint 45 · teach the way home, playtest dry run and storage faults
+
+- **Simulation and Chromium.** On Crossing 69, bent Worker 01’s loaded return out of Red’s path. At 5:01 Orders offered the delivered detour (49s versus 47s direct). Canceled it, reopened, marked the route and restored it after reload. With immediate dispatch Worker 02 delivered two loads versus one in 105s. Waiting three simulation seconds before dispatch flipped the first trip. Only the original trail delivered within 49s. The offered path is temporary, so a failed trip or stale draft cannot change an order.
+- **Scripted dry run only.** Opt-in recording at Oak logged the first delivery at 0:18, dig at 0:24, departure from the line at 1:04, Worker 02 foraging at 3:00, Follow or Inspect at 3:04 and a restart at 0:54 wall time. Tested independent profiles, export and erasure. The event timeline cannot establish intention. The five human rows remain blank.
+- **Headless.** Reproduce 18 openings with `node tests/policies.js --space`. Lean 42 failed at a three-room rush after 180 seconds without sugar. Waiting for full rooms survived with 13 workers, 20 sugar and one worker lost. Stopping at two early rooms left 10 workers and 43 sugar with no losses. Oak and Crossing survived all six policies each. These are seed-specific outcomes.
+- 835 Node tests passed, both ZIP checks and the offline reopen passed. Corrupt nested campaign state and denied storage were tested separately. A second review found another issue with archive swaps near the storage limit. Hold the participant build until the fix lands.

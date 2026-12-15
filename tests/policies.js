@@ -18,7 +18,7 @@ const modes = ['oak', 'lean', 'crossing']
 // All policies start by following the closest sweet scent. The controller
 // uses the same 530-unit range as the client. After that, only discovered
 // sites and the player's own colony inform orders.
-function controller(s, policy) {
+function controller(s, policy, limit=4, waitForSpace=false) {
   let opening, scoutId, sentScout = false
   const order = (type, options) => command(s, { type, ...options })
   return second => {
@@ -64,7 +64,7 @@ function controller(s, policy) {
     const rapid = policy === 'rapid'
     const full = workers.length + s.brood.length >= s.capacity
     const free = !a.load && ['idle', 'scout', 'forage'].includes(a.task)
-    if (s.rooms < (rapid ? 4 : 2) && s.sugar >= 2 && free && (!s.rooms || full || rapid)) {
+    if (s.rooms < (rapid ? limit : 2) && s.sugar >= 2 && free && (!s.rooms || full || rapid && !waitForSpace)) {
       order('dig')
     }
     if (policy === 'auto') return
@@ -129,11 +129,11 @@ function recovery(s, decide, first) {
   }
 }
 
-function play(mode, seed, policy, extend = false) {
+function play(mode, seed, policy, extend = false, limit=4, waitForSpace=false) {
   const s = createGame(seed, mode)
   assert.equal(s.mode, mode)
   initHistory(s)
-  const decide = controller(s, policy)
+  const decide = controller(s, policy, limit, waitForSpace)
   let emptyTicks = 0
   for (let tick = 0; tick < 30 * 1800 && !s.over; tick++) {
     if (tick % 30 === 0) decide(tick / 30)
@@ -176,7 +176,16 @@ function pressure(seed) {
   return {seed,first:'none'}
 }
 
-if (process.argv.includes('--standing')) standing(modes,seeds,controller)
+if (process.argv.includes('--space')) {
+  // The same search and Focus rules, changing only the timing and cap of
+  // excavation. Seed 42 in Lean lost both workers with six beds to spare.
+  const rows=[]
+  for (const mode of modes) for (const limit of [2,3,4]) for (const wait of [false,true]) {
+    const r=play(mode,42,'rapid',false,limit,wait)
+    rows.push({...r,limit,wait})
+  }
+  console.table(rows)
+} else if (process.argv.includes('--standing')) standing(modes,seeds,controller)
 else if (process.argv.includes('--recovery')) {
   const results = ['rapid', 'early'].map(policy =>
     seeds.map(seed => play('crossing', seed, policy, true)))

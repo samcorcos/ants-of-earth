@@ -1,3 +1,5 @@
+import {links} from './supply.js'
+import {initHistory} from './history.js'
 import {chamberTicks} from './founding.js'
 
 // Keep storage keys stable. Schema versions belong to the contents, including
@@ -10,6 +12,16 @@ export const version=2
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
   d=>{
+    // Old campaigns may have a milestone record but no chart yet. Rebuild
+    // the original defaults while keeping every actual milestone intact.
+    for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)]){
+      const old=s?.history
+      if(record(old)&&(!old.firsts||!old.series)){
+        delete s.history
+        initHistory(s)
+        Object.assign(s.history,old)
+      }
+    }
     if(d.realm){
       d.realm.ledger??=[]
       d.realm.achieved??={}
@@ -27,7 +39,10 @@ function schema(d){
   return v
 }
 const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p.y)
-const list=xs=>Array.isArray(xs)&&xs.every(x=>x&&typeof x==='object')
+const record=x=>x&&typeof x==='object'&&!Array.isArray(x)
+const list=xs=>Array.isArray(xs)&&xs.every(record)
+const sites=[...new Set(links.flat())]
+
 // A guided queen lands before her first worker emerges. Only a remote site
 // can be in this state, including when the player has left the flight view.
 function validChamber(s,n,w){
@@ -42,24 +57,39 @@ function validChamber(s,n,w){
     s.firstClutch?.sugar===false&&s.firstClutch.protein===false&&s.pupae>0&&
     pupa?.stage==='pupa'&&pupa.atLanding&&Number.isFinite(pupa.progress)&&pupa.progress>=.95&&pupa.progress<=1
 }
-function validNest(s,n,w){
-  return s && point(s.home) && point(s.rival) && s.stats &&
+function validBody(s){
+  return s && point(s.home) && point(s.rival) && record(s.stats) &&
     [s.tick,s.time,s.sugar,s.protein,s.seed,s.rooms].every(Number.isFinite) &&
     [s.ants,s.brood,s.events,s.trails,s.foods,s.obstacles,s.rival.brood].every(list) &&
-    s.ants.every(point) && s.foods.every(point) &&
+    s.ants.every(a=>point(a)&&list(a.path)) && s.foods.length>0 && s.foods.every(point)
+}
+function validNest(s,n,w){
+  return validBody(s) &&
     (s.incubation===undefined
       ? s.over||s.ants.some(a=>a.id===s.player&&!a.rival)
       : validChamber(s,n,w)) &&
-    (!s.history||s.history.firsts&&Array.isArray(s.history.series))
+    (!s.history||record(s.history.firsts)&&list(s.history.series)&&s.history.series.length>0)
+}
+function validJourney(w){
+  const j=w.journey
+  if(j==null)return true
+  const target=w.nodes.find(n=>n.id===j.to)
+  return j.from===w.active&&target&&[0,3].includes(j.scout)&&
+    Number.isFinite(j.start)&&Number.isFinite(j.duration)&&j.duration>0&&
+    (target.sim?.incubation&&target.sim.seed===j.seed||
+      w.trips.some(t=>t.guided&&t.from===j.from&&t.to===j.to&&t.seed===j.seed))
 }
 function valid(d){
   if(!validNest(d?.s))return false
   const w=d.realm
   if(!w)return true // pre-campaign save
-  return list(w.trips)&&list(w.log)&&list(w.ledger)&&w.achieved&&list(w.nodes)&&
+  return list(w.trips)&&list(w.log)&&list(w.ledger)&&record(w.achieved)&&list(w.nodes)&&
+    (w.lessons==null||record(w.lessons))&&
+    sites.every(id=>w.nodes.some(n=>n.id===id))&&
     Number.isFinite(w.tick)&&Number.isFinite(w.time)&&
-    w.nodes.some(n=>n.id==='home')&&w.nodes.some(n=>n.id===w.active)&&
+    w.nodes.some(n=>n.id===w.active)&&validJourney(w)&&
     new Set(w.nodes.map(n=>n.id)).size===w.nodes.length&&
+    w.nodes.every(n=>!n.redNest||validBody(n.redNest))&&
     w.nodes.every(n=>n.id===w.active||(!n.sim?n.owner!=='us':validNest(n.sim,n,w)))
 }
 export function playable(d){
@@ -101,7 +131,7 @@ export function readActive(storage){
   try{
     storage??=localStorage
     raw=storage.getItem(activeKey)
-  }catch{return {}}
+  }catch{return {unreadable:true}}
   if(raw===null)return {}
   try{return {data:load(raw)}}catch(error){
     let backup

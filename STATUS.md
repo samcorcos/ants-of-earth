@@ -94,6 +94,8 @@
 
 - **20:40 UTC.** First part of #8. Hopper, litter, kitchen and rose use fixed-order hooks. Separated drawing and moved long Atlas paths to data. Matched state and drawing traces, passed 828 tests and desktop trips. Remaining site hooks still need migration.
 
+- **20:40–20:46 UTC.** Worker 01 can now teach a personally steered, successful detour. Three seconds changed whether Worker 02 benefited. Added the consent-based local playtest recorder and observed a scripted dry run. 835 tests passed. Hold the participant build for the archive quota fix.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |
