@@ -893,6 +893,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       pending=null
       if(!prior||request||recovered){
         if(s.me.qualified && !prior?.me.qualified && !holdings(s).length) notice.textContent='Sanctuary safe. Choose a wild site to settle.'
+        else if(join&&holdings(s).length)notice.textContent=''
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='duty')notice.textContent=request.action==='start'?'Nurses mobilized.':'Nurses stood down.'
         else if(request?.type==='found'&&request.scouted&&holdings(s).length)notice.textContent='Scouts settled '+holdings(s)[0].name+'. Check for incoming claims before sending a worker.'

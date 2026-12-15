@@ -103,6 +103,22 @@ In the two-profile replay a Dry creek worker leaves for the fig at second 60, le
 
 Run `python tests/frontier-alert.py` after building to replay both rescues. `node --test tests/server.test.js tests/shared-field.test.js` compares defeat and recovery from the same authenticated checkpoint, tests a competing worker and a spare trail and checks that a loaded worker needs time to get home.
 
+### Get there before the fig ripens
+
+After teaching the main crop trail, choose **Wait beside the crop**. The worker goes out early instead of taking spare trips. First arrival gets first pick at ripening. Simultaneous arrivals use the usual rotating priority. Other residents can see a waiting worker. They might take a seed instead, press the exposed nest or draw her away with a raid. Floods can still cut the route home. This works at the fig, on the salmonberry shore and on ordinary shared grounds.
+
+Choose **Wait at the nest** to end early departures. If she is waiting beside the crop she'll walk home immediately. The taught trail continues. **Recall** cancels the trail too.
+
+On seed 42, Dry creek starts on Harvest, switches to Guard at second 15 and teaches the first fig delivery at second 19. The worker returns to the empty fig by second 27 if sent early. Each row below begins with the same two colonies.
+
+| Fallen peach's response | Ordinary trail | Wait beside the crop | Wait and follow Guard |
+| --- | --- | --- | --- |
+| Leave for the fig at second 40 | Fallen peach takes the fig | Dry creek takes it | Dry creek takes it |
+| Send two claims at second 45 | Dry creek holds with no guards | Fallen peach takes the nest | Dry creek holds with no guards |
+| Raid at second 31, then go for the fig at 40 | Fallen peach takes the fig | Dry creek takes it | Fallen peach takes it |
+
+Run `node --test tests/server-wait.test.js` and, after building, `python3 tests/frontier-wait.py`. The desktop test restarts two authenticated profiles from a SQLite checkpoint with a worker already waiting. Frontier world version 4 preserves earlier trips and keeps early departure off until requested.
+
 ## Ship a salmonberry from Vancouver Island
 
 Choose **World → Vancouver Island** and settle at **Vancouver Ridge** or **Vancouver Verge**. A colony in Folsom Lake can also dispatch a claim from Ridge to Vancouver Ridge or from Beach to Vancouver Verge. The two island ports share a foraging ground. They have separate military trails and different approaches to one berry. The map uses a coarse island anchor. The shoreline, seasonal runoff, worker-scale distances, cargo rules and compressed seasons are invented for the game.

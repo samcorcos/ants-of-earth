@@ -144,7 +144,7 @@
 }
 #frontier .f-report{color:var(--leaf)}
 #frontier [data-front^="outpost:"]+.f-brief{margin-top:10px;font-size:12px;line-height:1.5}
-#frontier [data-duty][aria-pressed=true]{color:var(--leaf);border:1px solid #a8ee8a66}
+#frontier :is([data-duty],[data-wait])[aria-pressed=true]{color:var(--leaf);border:1px solid #a8ee8a66}
 #frontierAlarm{position:fixed;left:50%;top:132px;transform:translateX(-50%);max-width:calc(100vw - 20px);width:max-content;display:flex;align-items:center;gap:2px;padding:4px;background:#2b1e17;border:1px solid #f0b594;z-index:4}
 #frontierAlarm button{padding:8px 10px;font-size:14px;color:#ffcb9e}
 #frontierAlarm button:first-child{text-align:left}

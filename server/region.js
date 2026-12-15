@@ -175,9 +175,15 @@ function openRoom(w) {
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
-export const VERSION=3
+export const VERSION=4
 export function migrate(w,seed=42) {
   if (w.version===VERSION) return w
+  // A stationary leg can now represent waiting at a crop. Preserve old
+  // journeys and leave every existing trail on its original schedule.
+  if (w.version===3) {
+    w.version=VERSION
+    return w
+  }
   if (w.version===1) addCalifornia(w,seed)
   if (w.version!==2) throw new Error('Unsupported frontier save version.')
   for (const p of w.players) {

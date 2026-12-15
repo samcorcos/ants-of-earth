@@ -27,7 +27,7 @@ frontier fungus groups handoff intercept kitchen living-road mission-tree nurser
 place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
 rose satellite-start satellite server-honeydew server-landings-browser server-return-browser
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
-sunrise ui-ladder web welcome wood-path wood launcher frontier-restart
+sunrise ui-ladder web welcome wood-path wood launcher frontier-restart frontier-wait
 """.split()
 
 

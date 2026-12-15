@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **23:27 UTC.** About 12 active minutes this run. The [shared harvest](research/frontier-watch.md) now trades early access for a missing guard. Two paired profile cases passed across restarts. On `96c5155`, the solo site and launcher passed. The historical build’s full desktop regression is still running. Last issue sweep 23:24 UTC. #2 and #11 verified and closed.
+
 - **23:15 UTC onward.** Started from `3e2dff8`. Verified the revised vision at `e828152` on master. Browser distribution replaces the committed archive. First issue sweep at 23:15 found eight open tickets. Start from [the current playtest entry](PLAYTESTS.md#web-build-and-away-orders) for results and failures.
 
 [Playtest evidence](PLAYTESTS.md) · [Work log and earlier milestones](docs/history.md) · [Build and test commands](README.md#development)

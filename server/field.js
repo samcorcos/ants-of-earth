@@ -163,7 +163,7 @@ function candidate(i,owner,land) {
 function recall(w,a) {
   if(!a.away||a.returning) return
   Object.assign(a,position(a,w.tick))
-  if(a.leg) a.steps.push(point(a))
+  if(a.leg && !a.leg.wait) a.steps.push(point(a))
   home(w,a)
 }
 
@@ -251,6 +251,16 @@ export function fieldOrder(w,n,c,check) {
     a.duty=false
     recall(w,a)
     a.report='Returning to guard duty.'
+  } else if(c.action==='wait') {
+    check(a.auto && sourceOf(a,a.route)===0 && typeof c.enabled==='boolean','Teach a trail to the main crop first.')
+    if(c.enabled)a.wait=true
+    else {
+      delete a.wait
+      if(a.leg?.wait){
+        recall(w,a)
+        a.report='Leaving the crop. The taught trail stays active.'
+      }
+    }
   } else if(c.action==='duty') {
     check(a.auto && typeof c.enabled==='boolean','Teach this worker a trail before setting standing orders.')
     a.duty=c.enabled
@@ -265,6 +275,7 @@ export function fieldOrder(w,n,c,check) {
   }
   // Replacing a personally taught path also ends its reserve shift.
   if(c.action==='home' || c.action==='move'){
+    delete a.wait
     const p=w.players[n.owner-1]
     if(p.skill?.roads?.from===n.id)delete p.skill.roads
     if(p.job?.job==='roads' && p.job.from===n.id)delete p.job
@@ -296,6 +307,10 @@ function delegate(w,a) {
   if(p.stock>=capacity(p)&&!planting&&!(needsTeam(w,n)&&!threatened(w,n))&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
+  else if(a.wait && f.ready[source]>w.tick) {
+    start(w,n,a,a.route)
+    a.report='Heading out early to wait beside the crop.'
+  }
   else if(f.ready[source]>w.tick) {
     if(spare && f.ready[sourceOf(a,spare)]<=w.tick) {
       start(w,n,a,spare)
@@ -308,7 +323,7 @@ function delegate(w,a) {
 
 function arrive(w,f,a,log,remember) {
   const n=w.nodes[(a.site??a.i+5)-1],p=w.players[a.owner-1]
-  const {to,blocked}=a.leg
+  const {to,blocked,wait}=a.leg
   Object.assign(a,to)
   a.leg=null
   if(blocked) {
@@ -325,7 +340,7 @@ function arrive(w,f,a,log,remember) {
     }
     return home(w,a,true)
   }
-  if(!a.returning) a.steps.push(point(a))
+  if(!a.returning&&!wait) a.steps.push(point(a))
   if(a.queue.length) return walk(a,a.queue.shift(),w.tick)
   if(a.returning) {
     a.returning=false
@@ -388,6 +403,13 @@ function arrive(w,f,a,log,remember) {
     a.report='Choose the next turn or a food source.'
     return
   }
+  // Waiting occupies a real guard. A worker who loses a tie goes home
+  // empty instead of keeping her place ahead of the next arrivals.
+  if(source===0 && a.wait && !wait && f.ready[0]>w.tick){
+    a.leg={start:w.tick,end:f.ready[0],to:point(a),wait:true}
+    a.report='Waiting here leaves one fewer guard at home.'
+    return
+  }
   if(f.ready[source]>w.tick) a.report=source===0 && f.wild?.took===f.ready[0]?
     'The beetle got the seeds.':'Another worker got there first.'
   else {
@@ -446,8 +468,16 @@ export function advanceField(w,log,remember,clock) {
 }
 
 function arrivals(w,f,log,remember,slots=2) {
-  // Alternate tie priority by the fig's refresh cycle, independently of HTTP order.
+  // Longest wait wins. Simultaneous arrivals still use rotating priority.
+  // Resolve just these pickups first. No crop can be picked twice.
+  const waiting=[]
+  for(const a of f.workers)if(a?.leg?.wait&&a.leg.end===w.tick)waiting.push(a)
   const first=(Math.floor(w.tick/40)+w.seed)%slots
+  if(waiting.length) {
+    const rank=a=>(a.i-first+slots)%slots
+    waiting.sort((a,b)=>a.leg.start-b.leg.start||rank(a)-rank(b))
+    for(const a of waiting)arrive(w,f,a,log,remember)
+  }
   for(let j=0;j<slots;j++) {
     const i=(first+j)%slots
     const a=f.workers[i]
