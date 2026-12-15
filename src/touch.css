@@ -18,6 +18,15 @@
   #panel{overflow-wrap:anywhere}
   #panel .list>*{min-width:0}
 }
+/* A fresh food discovery can coincide with a first-contact action. */
+@media(max-width:1100px) and (min-height:521px){
+  #birth:not([hidden])~#toast{bottom:248px}
+}
+/* Both panels have the same corner on phones. Orders keeps the trail
+   decision available while a raid or flood needs the space. */
+@media(max-width:620px),(max-height:520px){
+  body:has(#distress:not([hidden])) #opening{display:none}
+}
 @media(max-width:620px){
   header{padding:0 4px;gap:0}
   #brand{display:none}

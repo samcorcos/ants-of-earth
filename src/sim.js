@@ -1,7 +1,10 @@
+import {marshPace} from './natoma.js'
+import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {advanceOpening,releaseShift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {packDeposit} from './pledge.js'
+import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {hatchFrame,strong,frameCost,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense} from './recruit.js'
@@ -196,11 +199,13 @@ function escort(s,a){
 export function command(s,c){
   const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
-  // Clicking a chamber while the pantry bar fills queues one next action.
-  // Repeated home/drop clicks must not restart the unloading timer.
-  if(a.load&&a.inside&&['food','move','feed','dig','shaft','east','visit','exit','home','drop','enter'].includes(c.type)){
+  // Queue chamber orders throughout a return trip, including the surface.
+  // A repeated order must preserve the route and the unloading timer.
+  const chamber=['feed','dig','shaft','visit'].includes(c.type)
+  if(a.load&&(chamber||a.inside&&['food','move','east','exit','home','drop','enter'].includes(c.type))){
+    const returning=a.task==='home'&&a.job==='deposit'&&s.satellite?.outer!==a.id
     const depositing=a.task==='deposit'||(a.task==='tunnel'&&a.job==='deposit')
-    if(!depositing) nest(s,a)
+    if(!returning&&!depositing) nest(s,a)
     if(!['home','drop','enter'].includes(c.type)){
       a.auto=false
       a.afterDrop={...c}
@@ -262,12 +267,14 @@ export function command(s,c){
     case 'drive':
       if(a.inside||!(c.dx||c.dy)) return
       a.auto=false
+      if(a.afterDrop)a.afterDrop=null
       reset(a,'drive','Under direct control')
       a.drive={x:c.dx,y:c.dy}
       return
     case 'move':
       if(!Number.isFinite(c.x)||!Number.isFinite(c.y)) return
       a.auto=false
+      if(a.afterDrop)a.afterDrop=null
       return surface(s,a,c,'move','Walking to your marker')
     case 'food':
       if(a.load) return notify(s,'Take your load home first')
@@ -295,6 +302,7 @@ export function command(s,c){
     case 'retreat':
       a.auto=false
       if(a.inside) return
+      if(a.afterDrop)a.afterDrop=null
       surface(s,a,s.home,'flee','Retreating from danger')
       return
     case 'cancel':
@@ -409,6 +417,7 @@ function travelTunnel(s,a,dt){
 // can send every worker outward while a hungry larva waits at the entrance.
 function auto(s,a,c){
   if(a.load) return nest(s,a)
+  if(s.satellite&&shuttle(s,a,surface))return
   if(a.role==='scout') return scout(s,a)
   if(a.role==='guard') return escort(s,a)
   const team=s.ants.filter(b=>b.rival===a.rival)
@@ -506,6 +515,7 @@ function pick(s,a,f){
       f.line.push(...route(s,a,f))
     }
   }
+  if(s.satellite&&shuttlePickup(s,a,f,surface))return
   if(!a.rival&&f.planned&&f.planned.placed>=(f.fell||0)){
     const path=f.planned.path.slice().reverse()
     // A helper may have joined near the food rather than exactly on it.
@@ -517,6 +527,7 @@ function pick(s,a,f){
 }
 
 function arrive(s,a){
+  if(a.task==='trace')return // Pick the next local scent at the perception step.
   if(a.task==='escort'){
     a.refresh=0
     return
@@ -526,7 +537,11 @@ function arrive(s,a){
     reset(a,'idle','Back at the entrance · recovering')
     return
   }
-  if(a.task==='home') return nest(s,a,a.job)
+  if(a.task==='home'&&s.satellite&&cacheDrop(s,a,reset))return
+  if(a.task==='home'){
+    if(!a.load&&a.afterDrop)a.afterDrop=null // Lost to high tide.
+    return nest(s,a,a.job)
+  }
   if(a.task==='assist'){
     reset(a,'guard','Standing by for help')
     a.wait=20
@@ -563,6 +578,7 @@ function arrive(s,a){
       }
       return pick(s,a,f)
     }
+    if(s.satellite?.outer===a.id)s.satellite.closing='The fruit ran out'
     if(!a.rival) notify(s,'This patch is empty')
   }
   reset(a)
@@ -580,7 +596,8 @@ function travel(s,a,dt){
   if(!p) return arrive(s,a)
   const speed=(driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const d=dist(a,p)
-  const surfaceSpeed=exposed(a.x,a.y)?1-.65*s.heat:1
+  const surfaceSpeed=s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
+    exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
   a.angle=Math.atan2(p.y-a.y,p.x-a.x)
   a.moving=true
@@ -619,7 +636,7 @@ function grow(s,c,dt){
     c.hungry=60
   }
   c.lay+=dt
-  if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)<c.capacity&&c.sugar){
+  if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)+(c.refuge?.places||0)+(c.welcome?1:0)<c.capacity&&c.sugar){
     c.lay=0
     c.brood.push({stage:'egg',progress:0})
   }
@@ -719,6 +736,7 @@ function repel(s,a){
   if(!a.rival) notify(s,a.load?'Ambush · load dropped, fleeing home':'Outnumbered · retreating to the nest','alarm')
   if(a.rival)rivalRepelled(s,a)
   if(a.searchSample)a.searchSample=null
+  if(a.afterDrop)a.afterDrop=null
   a.load=null
   surface(s,a,a.rival?s.rival:s.home,'flee','Escaping rivals · rest near home to recover')
 }
@@ -747,6 +765,7 @@ export function step(s,dt=1/30){
   if(s.heat<.4&&temp>=.4) notify(s,'Pavement heating up · the shaded crack stays cool')
   if(s.heat>=.4&&temp<.4) notify(s,'Pavement cooling · direct crossings are quick again')
   s.heat=temp
+  if(s.satellite)advanceSatellite(s,nest,notify)
   prepareTraffic(s,dt)
   for(const a of s.ants){
     const c=a.rival?s.rival:s
@@ -770,6 +789,7 @@ export function step(s,dt=1/30){
     sampleTrails(s)
     if(s.habitat==='garden')stepWeb(s)
     encounters(s)
+    advanceContact(s,command)
   }
   if(s.tick%30===0){
     ageWorkers(s,lose,notify)

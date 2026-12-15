@@ -1,3 +1,5 @@
+import {turnedAway,introductions} from './estrangement.js'
+import {closeRefuge,refugeStep,refugeOrder} from './refuge.js'
 import {reliefStep} from './relief.js'
 import {caretakerStep,endCaretaking} from './caretaker.js'
 import {scentBarrier} from './scent.js'
@@ -116,6 +118,7 @@ export function launch(w,id,index){
   return log(w,(special?.label||'Queen in flight')+' to '+n.name+' · '+seconds+'s',id)
 }
 function independent(w,n){
+  closeRefuge(w,n)
   severPledges(w,n.id)
   for(const other of w.nodes)if(other.aid===n.id)other.aid=null
   n.owner='kin'
@@ -148,6 +151,11 @@ export function order(w,kind,id){
     a.defense++;s.sugar-=4
     return log(w,a.name+' · posted a defense at entrance '+a.defense,a.id)
   }
+  if(kind==='freeRefuge'&&a===n){
+    delete s.refuge
+    return 'New eggs can fill all free spaces'
+  }
+  if(kind==='refuge')return refugeOrder(w,a,n)
   if(kind==='respond'&&a===n&&a.owner==='us'){
     a.respond=!a.respond
     a.aid=null
@@ -226,6 +234,7 @@ function arrive(w,t){
       // the route contains additional unfamiliar relays.
       const delivered=kind==='protein'?2:4
       n.sim[kind]+=delivered
+      turnedAway(w,t)
       n.refusal={...t.barrier,time:w.time,kind,delivered}
       return log(w,second.name+' turned away a carrier from '+first.name+' · '+n.name+' received '+delivered+' '+kind,n.id)
     }
@@ -348,6 +357,8 @@ function second(w){
     }else if(s.sugar>=4)n.warned=false
   }
   reliefStep(w,send)
+  refugeStep(w,send,log)
+  introductions(w,send,log)
   if(w.time>=w.redAt&&w.unlocked)red(w)
   localRaidStep(w,send,log)
   if(!w.unlocked&&ours(w).some(n=>workers(n.sim)>=6)){
@@ -409,6 +420,7 @@ function advanceTick(w,dt){
   for(const n of w.nodes){
     if(n.sim?.over&&['us','kin'].includes(n.owner)){
       severPledges(w,n.id)
+      closeRefuge(w,n)
       n.owner='wild';n.defense=0
       let entry=w.ledger.find(l=>l.id===n.id&&l.seed===n.sim.seed&&!l.ended)
       if(!entry){

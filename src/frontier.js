@@ -157,6 +157,13 @@ function scoutReport(s){
   return body?card('SCOUTS',body):''
 }
 
+function workerStatus(s,n){
+  const worker=s.field.workers[n.id-5]
+  if(!worker?.auto)return ''
+  const duty=worker.duty?(s.me.policy==='guard'?'Recall on danger':'Harvest spare trails'):'Repeat one trail'
+  return '<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
+}
+
 function plans(s,from,to){
   const own=holdings(s)
   const picked=to||from
@@ -176,7 +183,7 @@ function plans(s,from,to){
     (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
     (picked.owner&&picked.owner!==s.me.id?record(s,picked.owner):'')+
     siege+(s.field && (picked.id===5||picked.id===6) && picked.owner===s.me.id?
-      button('ground:'+picked.id,icon('food')+'Forage as a worker',true):'')+scoutButton(picked)+orchard+gates
+      button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+scoutButton(picked)+orchard+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
@@ -466,8 +473,71 @@ function shared(s,from,to,region,global) {
   </div></div>`
 }
 
+// Only monitor a world that the player opened in this page. No requests
+// during ordinary solo play or after the authenticated session changes.
+let stopMonitor, jump
+function monitor(id){
+  const panel=document.createElement('aside')
+  panel.id='frontierAlarm'
+  panel.hidden=true
+  panel.className='glass'
+  panel.innerHTML='<button data-act="frontier"></button><button aria-label="Dismiss this warning">×</button>'
+  document.body.append(panel)
+  let timer,stopped=false,ctrl,alert,ignored
+  stopMonitor=()=>{
+    stopped=true
+    clearTimeout(timer)
+    ctrl?.abort()
+    panel.remove()
+  }
+  panel.firstChild.onclick=()=>{jump=alert}
+  panel.lastChild.onclick=()=>{ignored=alert.key;panel.hidden=true}
+  async function poll(){
+    if(stopped)return
+    if(document.hidden){
+      panel.hidden=true
+      timer=setTimeout(poll,2000)
+      return
+    }
+    ctrl=new AbortController()
+    const timeout=setTimeout(()=>ctrl.abort(),8000)
+    let wait=2000
+    try{
+      const res=await fetch('/api/state',{headers:{'X-Ants-Region':'home'},
+        signal:ctrl.signal,credentials:'same-origin',cache:'no-store',redirect:'error'})
+      if(stopped)return
+      if(res.status===401)return stopMonitor()
+      if(!res.ok)throw Error()
+      const s=await res.json()
+      if(stopped)return
+      if(s.me.id!==id)return stopMonitor()
+      const arrivals=threats(s)
+      const r=arrivals[0]
+      const key=r&&[r.owner,r.to,r.arrival].join('-')
+      panel.hidden=!r||key===ignored
+      if(panel.hidden)return
+      const site=node(s,r.to)
+      const worker=s.field?.workers[r.to-5]
+      alert={key,id:r.to,region:site.region,worker:!!worker}
+      const action=worker?.away&&!worker.returning?'Lead worker':worker?'View worker':'Defend'
+      const waves=arrivals.filter(a=>a.to===r.to && a.arrival===r.arrival).length
+      const danger=waves>1?waves+' waves':r.type
+      panel.firstChild.textContent='Frontier · '+site.name+' · '+danger+' in '+routeETA(s,r)+'s · '+action+' →'
+    }catch{
+      panel.hidden=true
+      wait=8000
+    }finally{
+      clearTimeout(timeout)
+      if(!stopped)timer=setTimeout(poll,wait)
+    }
+  }
+  poll()
+}
+
 export function openFrontier(onClose) {
   if(document.querySelector('#frontier'))return
+  stopMonitor?.()
+  stopMonitor=null
   const popup=document.createElement('dialog')
   popup.id='frontier'
   popup.setAttribute('aria-labelledby','f-heading')
@@ -480,6 +550,12 @@ export function openFrontier(onClose) {
   let s=null, origin=null, target=null, busy=false, done=false, timer=0, pending=null
   let region=null, queued=null, global=false, switching=false
   let fieldId=null, field=null
+  if(jump){
+    origin=jump.id
+    region=jump.region
+    if(jump.worker){fieldId=jump.id;global='forage'}
+    jump=null
+  }
   const content=popup.querySelector('main')
   const status=popup.querySelector('#f-connection')
   const notice=popup.querySelector('.f-notice')
@@ -490,6 +566,7 @@ export function openFrontier(onClose) {
     window.removeEventListener('keydown',escape,true)
     popup.close()
     popup.remove()
+    if(s?.me.qualified)monitor(s.me.id)
     onClose?.()
   }
   // Some actions remove the button that had focus. Escape must still close

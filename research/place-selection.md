@@ -1,6 +1,6 @@
-# Choose a Fair Oaks starting site
+# Choose a Lower American River starting site
 
-In the solo game, open **Menu → Restart → Choose a Fair Oaks site**. Selecting a pin changes the preview. Starting a colony or choosing **Random site** replaces the active save. The selected lineage applies as it does to other new seasons. Random selection draws uniformly from the three openings. Retry keeps the same seed.
+In the solo game, open **Menu → Restart → Fair Oaks & Lake Natoma**. Selecting a pin changes the preview. Starting a colony or choosing **Random site** replaces the active save. The selected lineage applies as it does to other new seasons. Random selection draws uniformly from the four openings including [Lake Natoma](natoma.md). Retry keeps the same seed.
 
 ## Which geography is real?
 
@@ -22,4 +22,4 @@ Each pin chooses an opening and a repeatable seed equal to the rounded latitude 
 
 At West Bend a peach east of home supplies twelve loads. At South Hook the pantry begins with two sugar, and the western peach has only two loads. At Upper Reach the rival nest is closer to the crossing and a peach beside the slab supplies 38 loads. These ecological differences are design choices. Nothing about latitude alone predicts ant abundance, prey, or fruit.
 
-Run `node --test tests/place.test.js` for geometry, seed and first delivery checks. After `npm run build`, run `python tests/place.py` for Chromium coverage of the three previews, starts, reloads and random selection.
+Run `node --test tests/place.test.js` for geometry, seed and first delivery checks. After `npm run build`, run `python tests/place.py` for Chromium coverage of the four previews, starts, reloads and random selection.

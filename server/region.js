@@ -1,4 +1,4 @@
-import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView } from './field.js'
+import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -387,6 +387,8 @@ export function apply(w,p,c) {
   if (c.type==='policy') {
     requireRule(['harvest','guard'].includes(c.policy),'Choose guard or harvest.')
     p.policy=c.policy
+    if(w.field && c.policy==='guard') for(const n of [w.nodes[4],w.nodes[5]])
+      if(n.owner===p.id) fieldWarning(w,n)
     return
   }
   if (c.type==='offer' || c.type==='accept') {
@@ -460,6 +462,7 @@ export function apply(w,p,c) {
   const overseas=crossing && Math.max(origin.region,target.region)>=4
   const arrival=w.tick+(overseas?180:crossing?60:0)+4+Math.ceil(distance(origin,target)/4)
   w.routes.push({from:c.from,to:c.to,owner:p.id,type:c.type,arrival,partner:target.owner})
+  if(w.field && (c.type==='claim'||c.type==='raid')) fieldWarning(w,target)
 }
 
 // A last nest needs a mature garrison before its standing policy can call

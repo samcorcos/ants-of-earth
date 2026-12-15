@@ -22,6 +22,7 @@ export function windfall(s) {
   // Stable patch IDs let a saved game resume without changing map geometry.
   // An inbound carrier can still teach the old route on delivery.
   const empty = s.foods.filter(f => f.kind === 'sugar' && !f.amount &&
+    !(s.satellite?.source===f.id&&s.satellite.loads.length) &&
     !s.ants.some(a => a.source === f.id && (a.load || a.task === 'forage' || a.outbound?.job === 'forage')))
   const east = index % 2 === 1
   const local = empty.filter(f => (f.x > 1900) === east)

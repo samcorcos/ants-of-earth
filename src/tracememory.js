@@ -6,12 +6,13 @@ import {drawYard} from './yard.js'
 import {drawBiome} from './biomes.js'
 import {drawShaft} from './entrances.js'
 import {drawFood,drawAnt} from './art.js'
+import {drawSatellite} from './satellite.js'
 
 const maxMemories=16
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
 const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-const title=r=>'Gen '+r.generation+' · '+clock(r.start)+' · Worker '+r.worker+' · '+r.name+' · '+r.fate
+const title=r=>'Gen '+r.generation+' · '+clock(r.start)+' · Worker '+r.worker+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
 function addPoint(r,p){
   const path=r.path
   const last=path.at(-1)
@@ -35,6 +36,7 @@ function finish(node,r,w,fate){
   r.fate=fate
   r.end=w.time
   delete r.prior
+  delete r.priorDrops
   delete r.lastSeen
   r.path=r.path.map(p=>({x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10}))
   // Keep the founding trip, the first trip of each new generation and first
@@ -67,12 +69,20 @@ export function recordTrace(w,n){
         worker:a.number??a.id+1,prior:a.career?.delivered??0,
         name:f.name,cargo:a.load,source:{x:f.x,y:f.y},path:[]
       }
+      const relay=s.satellite
+      if(relay?.source===a.source){
+        if(relay.outer===a.id)r.priorDrops=a.career?.relayed||0
+        if(relay.inner===a.id&&dist(a,relay.cache)<1){
+          r.source={...relay.cache}
+          r.fromCache=true
+        }
+      }
     }
     r.lastSeen=w.tick
     // x/y stop at the entrance. Tunnel travel uses independent ux/uy.
     addPoint(r,a)
     if(!a.load){
-      finish(n,r,w,a.career?.delivered>r.prior?'Delivered':'Load lost')
+      finish(n,r,w,a.career?.delivered>r.prior?'Delivered':a.career?.relayed>r.priorDrops?'Cached':'Load lost')
       const p=s.pledge
       if(r.fate==='Delivered'&&p?.last?.id===a.id&&p.last.time===s.time){
         n.exportTrip={...r,destination:p.to,carrierKey:p.last.key}
@@ -111,7 +121,9 @@ function snapshot(r){
   drawYard(c,s)
   drawBiome(c,s)
   drawShaft(c,s)
-  drawFood(c,{...r.source,name:r.name,amount:1,max:1,kind:r.cargo,id:0})
+  if(!r.fromCache)drawFood(c,{...r.source,name:r.name,amount:1,max:1,kind:r.cargo,id:0})
+  if(r.fromCache||r.fate==='Cached')
+    drawSatellite(c,{satellite:{cache:r.fromCache?r.source:r.path.at(-1),loads:[1]}},1)
   return image
 }
 

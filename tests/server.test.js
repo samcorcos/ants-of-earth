@@ -955,3 +955,58 @@ test('an occupied junction keeps its scout through restart and exposes the same 
   const record=(await outside.state()).evidence.find(e=>e.id===observer.id)
   assert.deepEqual(record.events,[{tick:136,site:'Mill pond',region:0,other:farmer.name,kind:'aid',help:true}])
 })
+
+test('a delegated worker turns back for an attack, survives restart, then resumes a personally taught trail',async t=>{
+  const {client,elapse,restart,backup}=await setup(t)
+  const a=client(),b=client()
+  const owner=await a.qualify(),rival=await b.qualify()
+  await a.order({type:'found',to:5})
+  await b.order({type:'found',to:6})
+  const worker=(action,options={})=>({type:'forage',to:5,action,...options})
+  const duty=worker('duty',{enabled:true,key:'defend',trips:40,route:[{x:450,y:205}]})
+  await a.order(duty,409)
+  await b.order(duty,409)
+  await a.order({type:'policy',policy:'harvest'})
+  await a.order(worker('move',{x:265,y:85}))
+  elapse(5)
+  await a.order(worker('move',{x:450,y:205}))
+  elapse(19)
+  const taught=await a.order(worker('teach'))
+  assert.equal(taught.field.workers[0].earned,4)
+  elapse(21)
+  await a.order({type:'policy',policy:'guard'})
+  backup()
+  for(const delegate of [false,true]) {
+    if(delegate) {
+      elapse(-26)
+      await restart(true)
+      await a.order(duty)
+      const ack=await a.order(duty)
+      assert.equal(ack.field.workers[0].trips,1)
+      assert.equal(ack.field.workers[0].route.length,2)
+    }
+    elapse(15)
+    for(let i=0;i<2;i++) {
+      const sight=(await b.order({type:'claim',from:6,to:5})).field.workers[0]
+      for(const key of ['auto','route','paths','duty','recalls']) assert.equal(sight[key],undefined)
+    }
+    await restart()
+    elapse(11)
+    const result=await b.state()
+    assert.equal(result.nodes[4].owner,delegate?owner.id:rival.id)
+    assert.equal(result.nodes[4].guard,delegate?0:1)
+    if(!delegate) {
+      assert.equal(result.field.workers[0],null)
+      await b.order(worker('duty',{enabled:true}),409)
+    }
+  }
+  elapse(133)
+  const recovered=await a.state()
+  const home=recovered.field.workers[0]
+  assert.equal(recovered.tick,204)
+  assert.equal(home.recalls,1)
+  assert.equal(home.trips,2)
+  assert.equal(home.earned,8)
+  assert.ok(home.duty && home.auto && !home.away)
+  assert.equal(recovered.nodes[4].guard,8)
+})

@@ -1,10 +1,11 @@
+import {drawSilt} from './natoma.js'
 import { coolY, slabLeft } from './terrain.js'
 // A provisional patch of oak litter. Coordinates and geometry come from the sim.
 // All detail is baked once in world space so camera motion never resamples a seed.
 const W = 3200, H = 2200, TAU = Math.PI * 2
 let terrain, key
 export function drawYard(ctx, s) {
-  const next = (s.groundSeed??s.seed)
+  const next = s.mode==='natoma'?'lake:'+s.seed:(s.groundSeed??s.seed)
   if (!terrain || key !== next) {
     const canvas = document.createElement('canvas')
     canvas.width = W
@@ -161,6 +162,7 @@ function paint(c, s) {
     dot(x-1,y+6*v,5,3,'#88a038',v)
     dot(x+2,y+8*v,2,1,'#b6c853',v)
   }
+  if(s.mode==='natoma')drawSilt(c)
   // Dusty river stones. Only large stones in the obstacle list block traversal.
   function stone(x,y,r,boulder=false) {
     c.save()

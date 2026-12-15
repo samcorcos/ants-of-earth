@@ -3,7 +3,7 @@
 // direction, enters the nest or flees, the next tick reflects her absence.
 const radius=25
 const near=(a,p,d)=>p&&(a.x-p.x)**2+(a.y-p.y)**2<d*d
-const hauling=a=>!a.inside&&!a.visiting&&(a.task==='forage'||a.task==='home'&&a.load)
+const hauling=a=>!a.inside&&!a.visiting&&(a.task==='forage'||a.task==='relay'||a.task==='home'&&a.load)
 const entrance=(s,a)=>a.rival?near(a,s.rival,88)?'Red entrance':null:
   near(a,s.home,88)?'Nest entrance':near(a,s.shaft,88)?'East shaft':null
 

@@ -20,6 +20,8 @@
 
 - **16:04–16:13 UTC.** About 74 active minutes. [Compared automatic relief, succession, rival adaptation, farm labor and shared scouting](PLAYTESTS.md#can-the-world-look-after-itself). Fixed a chamber click conflict in narrow layouts. Clean build passed 375 tests, both launchers, offline restore, emergency sharing, Leafcutter chamber, guard and three-profile scouting checks. Browser tests used automated profiles. Next test space reservations before a migration, first contact, field relays and autonomous defense.
 
+- **16:13–16:29 UTC.** About 90 minutes of active work. [Worker relays, first contact, refuge, an actual family split and recovery](PLAYTESTS.md#the-new-family-on-the-other-side) and a fourth mapped start at Lake Natoma. The clean package passed 406 tests and browser checks covering both launchers, offline play, live and disconnected defense, first contact, cache transfer, all four starts, migration and adoption. Eight scripted campaign paths passed after fixing a stale kitchen action. Next simplify the Atlas, distinguish a season from local nest age, test real diplomatic commitments and improve the surviving rivals.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

@@ -40,3 +40,15 @@ The [local frontier](../server/README.md) has its own six-turn sanctuary and eco
 ## Next playtest
 
 Save just before the second worker's first independent return. Compare scouting, hauling and leaving her on general duties while the player digs. Change only one visible condition, such as remaining fruit. Record the next shortage, time to another usable patch, missed feedings and first independent return. At five minutes ask what the new worker made possible. At first contact ask where Red lives and how the player knows. At thirty minutes ask which route they would change on a second attempt. Preserve the unprompted answers separately from the scripted measurements.
+
+## Follow-up experiments
+
+The measurements above describe the earlier builds. Two later changes let a player intervene in the gap between first contact and a raid.
+
+**A rival now spends real labor.** In the later seed 42 Pantry opening, Rose Garden sent a party against Oak at +639 seconds. Six workers became three at home and nine sugar became five. The expedition failed and all three travelers were lost. At +825, Rose targeted Pantry instead. With one worker left at Rose, a player could decide whether to exploit that absence. `python tests/review-alerts.py --earned` replays the regional attack. The default version controls two observed crossings to make a local raid coincide with a flood and a worker arrival.
+
+**A sighting can lead to the food instead of the nest.** When a loaded rival passes within view, one nearby automatic worker can give up her current trip, trace the scent in reverse and attempt a single pickup. The ring stays at the sighting. Only a sister close to a stretch of trail can follow it. Red can scatter her. A successful deposit teaches the ordinary route.
+
+This is a game model. The visible load, a worker-laid trail and food odor are different cues. The 65-second lifetime, precise backtracking and ability to read a rival's trail are design assumptions. See the [pavement ant research](pavement.md) for evidence on recruitment and its limits. Avoid a species-specific claim about following rival trails without a relevant observation.
+
+Run `node tests/contact.js` to compare pass, immediate tracking and delayed tracking. In the December 15 experiment, Crossing seed 77 gained two deliveries and two sugar over passing during the next 90 seconds. Oak 1234 lost one delivery and two sugar despite a successful pickup. On Crossing 69, tracking immediately taught a peach route. Waiting 16 seconds led to retreat. The worker resumed her ordinary job afterward. `python tests/contact.py` checks the actual decision in desktop and touch layouts, including saving during the trip. In the next uncoached test, watch whether the player notices which job will stop and whether the new route stays worth using once Red responds.

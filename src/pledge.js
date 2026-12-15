@@ -63,6 +63,7 @@ function assess(w,a,p){
   if(p.packed===p.needed)return {state:'packing',route}
   const f=s.foods[p.source]
   if(!f?.seen||!f.amount){
+    if(s.satellite?.source===p.source&&s.satellite.loads.length)return {state:'packing'}
     if(s.ants.some(v=>!v.rival&&v.load===p.kind&&v.source===p.source))return {state:'packing'}
     // Switch only to a route sisters have already demonstrated, never to
     // undiscovered windfalls. Prefer nearby trails with a full batch left.

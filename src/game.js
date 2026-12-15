@@ -1,3 +1,5 @@
+import {crossingHTML,introduction} from './estrangement.js'
+import {satelliteOrder,drawSatellite} from './satellite.js'
 import {queenOrder} from './queens.js'
 import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
@@ -20,13 +22,14 @@ import {archiveRun,archiveHTML,restoreRun} from './archive.js'
 import {traceHTML,mountTrace} from './tracememory.js'
 import {endingOrder} from './endings.js'
 import {drawIncursion} from './incursion.js'
+import {drawContact} from './contact.js'
 import {documentary} from './documentary.js'
 import {groupHTML,groupOrder,drawGroup} from './groups.js'
 import {gate,drawShaft} from './entrances.js'
 import {drawBiome} from './biomes.js'
 import {campaign,site,advance,visit,order,launch} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
-import {drawEarth} from './earth.js'
+import {drawEarth,descendNatoma} from './earth.js'
 import {ecologyOrder,ecologyView,drawHabitat} from './ecology.js'
 import {lineageOrder} from './lineage.js'
 import {openFrontier} from './frontier.js'
@@ -58,7 +61,7 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 const cap=str=>str.charAt(0).toUpperCase()+str.slice(1)
 const storeKey='ants-of-earth.1'
-let realm,selected,notice='',chosen='trail',atlasRead=0
+let realm,selected,meetingIndex,notice='',chosen='trail',atlasRead=0
 let s, paused=false, speed=1, modal='', follow=true, survey=false, scents=true, muted=false
 let w,h,dpr,zoom,cam,view,hover={x:-1,y:-1},toastEnd=0,lastEvent,inside,mark,labels=[],pendingFood=null
 const keys=new Set()
@@ -142,6 +145,7 @@ function start(seed=42,restore=false,mode='oak',established=false){
   if(s.over){openPanel('end');return}
   if(loaded) {paused=true;sound('pause');toast('Colony restored · Space to continue')}
   else {sound('resume');toast('');save()}
+  if(mode==='natoma'&&!loaded)descendNatoma(s,screen,()=>zoom)
 }
 function inhabit(){
   s=site(realm).sim
@@ -230,6 +234,7 @@ function tick(){
       if(event.kind==='delivery')tripUntil=0
       sound(event.kind)
       if(event.kind==='alarm')urgent=true
+      if(s.sighting?.time===s.time&&event.text.startsWith('Rival scent'))continue // First contact has its own action.
       if(event.kind==='alarm'||(!urgent&&event.kind!=='birth'&&(sisters().length<=2||!['delivery','pickup'].includes(event.kind))))toast(event.text)
     }
   }
@@ -337,7 +342,8 @@ function surface(){
     }else if(!lens)circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     drawAnt(ctx,ant,time)
   }
-  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(scents&&!lens&&!editing)drawContact(ctx,s,zoom)
   drawAir(ctx,s,time)
   if(editing){drawLocalWatch(ctx,s,zoom);drawPlan(ctx,s,editing.plan,zoom)}
   else if(survey)drawTactics(ctx,s,time,world(hover),zoom)
@@ -540,7 +546,7 @@ function openRoute(id,points){
 function updateRoute(){
   const {food,points}=editing
   const plan=editing.plan=planRoute(s,food,points)
-  const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.risk?' · Rival nearby':'')+(webRisk(s,plan.path)?' · Crosses web':''):'Unreachable waypoint'
+  const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.mud?' · Slow mud':'')+(plan.risk?' · Rival nearby':'')+(webRisk(s,plan.path)?' · Crosses web':''):'Unreachable waypoint'
   html('routeTitle','<small>TRAIL PLANNING · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.</span>')
   html('routeTools',button('undo','Undo')+button('resetpath','Direct')+button('release','Let ants choose')+button('discard','Cancel')+button('apply','Set trail',null,'primary'))
 }
@@ -570,8 +576,8 @@ function openPanel(name,interruption=false){
       notice='';atlasRead=realm.log.at(-1)
       break
     case 'place':
-      title='Choose a starting site'
-      body=placeHTML()
+      title='Lower American River'
+      body=placeHTML(chosen)
       break
     case 'archive':
       title='Lineage archives'
@@ -588,6 +594,10 @@ function openPanel(name,interruption=false){
     case 'lineages':
       title='Your lineage'
       body=bloodlineHTML(realm)
+      break
+    case 'encounter':
+      title='A change of scent'
+      body=(notice?'<p class="notice">'+notice+'</p>':'')+crossingHTML(realm,realm.encounters?.[meetingIndex])+btn('lineages','Family tree')
       break
     case 'steward':{
       const from=site(realm),to=site(realm,selected)
@@ -643,11 +653,11 @@ function openPanel(name,interruption=false){
       break
     case 'end':case 'restart':
       title=name==='end'?'The last worker':'Begin again?'
-      body=btn('archive','Lineage archives')+btn('place','Choose a Fair Oaks site','map')+seasonsHTML(s,btn)+restartHTML(chosen)+(name==='end'?trendsHTML(s)+journalHTML(s):'')
+      body=btn('archive','Lineage archives')+btn('place','Fair Oaks & Lake Natoma','map')+seasonsHTML(s,btn)+restartHTML(chosen)+(name==='end'?trendsHTML(s)+journalHTML(s):'')
       break
     default:
       title='Ants of Earth'
-      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign','Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
+      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign','Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
@@ -780,6 +790,12 @@ function action(key){
     save();openPanel('lineages');$('panel').scrollTop=top
     return
   }
+  if(type==='satellite'){
+    const top=$('panel').scrollTop
+    toast(satelliteOrder(s,arg))
+    save();openPanel('orders');$('panel').scrollTop=top
+    return
+  }
   if(type==='search'){
     const top=$('panel').scrollTop
     toast(searchOrder(s,arg))
@@ -808,6 +824,14 @@ function action(key){
     return
   }
   if(type==='visit'&&arg){if(visit(realm,arg)){closePanel();inhabit()}return}
+  if(type==='encounter'||type==='welcomeWorker'){
+    const meeting=realm.encounters?.[id]
+    if(!meeting)return
+    meetingIndex=id
+    notice=type==='welcomeWorker'?introduction(realm,meeting):''
+    meeting.read=true
+    save();openPanel('encounter');return
+  }
   if(type==='backBranch'){selected=arg;openPanel('steward');return}
   if(type==='steward'){
     const message=order(realm,type,arg)
@@ -815,7 +839,7 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
-  if(['site','found','habitat','planwork','respond','reserve','move1','move3','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
+  if(['site','found','habitat','planwork','refuge','freeRefuge','respond','reserve','move1','move3','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg
     else if(type==='found')notice=launch(realm,selected,id)
     else if(type==='habitat')notice=ecologyOrder(s,arg)?'Orders updated':'Order unavailable'

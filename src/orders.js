@@ -1,6 +1,7 @@
 import {pantryTime} from './economy.js'
 import {drawAtlas,atlasHit} from './atlas.js'
 import {planRoute} from './trail.js'
+import {satelliteHTML} from './satellite.js'
 
 export function ordersHTML(s,button){
   const sites=s.foods.filter(f=>f.seen&&f.amount)
@@ -23,7 +24,7 @@ export function ordersHTML(s,button){
     '<div><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
     '<p>Focus sends free carriers to a patch. Use Trail to plan a safer path or Go to harvest it yourself.</p>'+
     '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
-    '<div id="sites">'+available+'</div></div></div>'
+    satelliteHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
 }
 
 export function bindAtlas(s){

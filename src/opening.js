@@ -1,5 +1,6 @@
 // A single voluntary job for one sister. Progress belongs to the ordinary
 // simulation, so it follows the nest through saves and changes of camera.
+import {contactHTML,contactOrder} from './contact.js'
 import {pantryTime} from './economy.js'
 import {planRoute} from './trail.js'
 import {dist} from './terrain.js'
@@ -68,6 +69,7 @@ export function advanceOpening(s){
 }
 
 export function openingOrder(s,arg,command){
+  if(arg.startsWith('track-'))return contactOrder(s,arg.slice(6),command)
   if(arg==='hide'){
     if(!s.opening)s.opening={}
     s.opening.hidden=true
@@ -146,13 +148,13 @@ function card(s,panel){
 
 export function openingHTML(s){
   if(s.habitat!=='home')return ''
-  const body=card(s,true)
-  return body?'<div class="short-shift">'+body+'</div>':''
+  return [contactHTML(s,true),card(s,true)].filter(Boolean)
+    .map(body=>'<div class="short-shift">'+body+'</div>').join('')
 }
 
 export function drawOpening(s,hidden){
   const root=document.getElementById('opening')
-  const html=hidden||s.habitat!=='home'||document.getElementById('handoff')?'':card(s,false)
+  const html=hidden||s.habitat!=='home'||document.getElementById('handoff')?'':contactHTML(s)||card(s,false)
   if(root._html===html)return
   root._html=html
   root.hidden=!html

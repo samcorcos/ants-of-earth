@@ -129,6 +129,11 @@ function paint(v,now) {
     label(c,f.wet?'Flooded':'Dry',p.x,p.y+42)
   }
   const mine=f.workers[i]
+  if(v.spare) {
+    const saved=[f.gates[i],...v.spare]
+    trail(c,saved,'#19343177',7)
+    trail(c,saved,'#a6eaff',2.5,[3,5])
+  }
   if(mine?.route?.length) {
     const saved=[f.gates[i],...mine.route]
     trail(c,saved,'#33200988',9)
@@ -198,7 +203,8 @@ export function sharedField(content,s,id,v,esc,send) {
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">Fig</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
       <div class="ff-body"><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
-      <div class="ff-instructions">One guard leaves until her return. A taught trail needs five guards left behind. Either colony can take the last fruit.</div>
+      <button data-duty aria-pressed="false">Follow colony policy</button><div class="sf-orders ff-instructions"></div>
+      <div class="ff-instructions">A taught trail runs while away and leaves five guards behind. Manual steering cancels the order.</div>
       </aside></div></article>`
     const canvas=content.querySelector('canvas')
     const c=canvas.getContext('2d')
@@ -216,6 +222,7 @@ export function sharedField(content,s,id,v,esc,send) {
     }
     content.querySelector('[data-home]').onclick=()=>send({action:'home'})
     content.querySelector('[data-teach]').onclick=()=>send({action:'teach'})
+    content.querySelector('[data-duty]').onclick=()=>send({action:'duty',enabled:!v.f.workers[i].duty})
   }
   if(v.f?.wet!==f.wet)v.bed=terrain(f)
   for(const j of [0,1]){
@@ -224,15 +231,31 @@ export function sharedField(content,s,id,v,esc,send) {
       v.updated[j]=performance.now()
   }
   Object.assign(v,{f,tick:s.tick,allowed:true})
-  const incoming=s.routes.find(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) && r.owner!==s.me.id)
+  const attacks=s.routes.filter(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) &&
+    r.owner!==s.me.id && !s.deals.some(d=>d.accepted && (d.from===r.owner||d.to===r.owner)))
+  const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]
+  const waves=attacks.filter(a=>a.arrival===incoming.arrival).length
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
   content.querySelector('.sf-tide').textContent=(f.wet?'Water recedes in ':'Pools flood in ')+f.changeIn+'s'
-  content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s. ':'')+
+  content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
     (worker?.report||'Reach the split fig first for four stock, or try a nearby seed for one.')
   content.querySelector('[data-home]').disabled=!worker?.away&&!worker?.auto
   content.querySelector('[data-home]').textContent=worker?.auto?'Recall':'Home'
   content.querySelector('[data-teach]').disabled=!worker?.route?.length||worker?.away||worker?.auto
   content.querySelector('[data-teach]').textContent=worker?.auto?'Trail running':'Teach trail'
+  const duty=content.querySelector('[data-duty]')
+  duty.hidden=!worker?.auto
+  duty.setAttribute('aria-pressed',String(!!worker?.duty))
+  const guard=s.me.policy==='guard'
+  v.spare=worker?.duty&&!guard&&worker.paths?.[1]
+  duty.textContent=worker?.duty?'Following '+(guard?'Guard':'Harvest')+' · Stop following':'Follow colony policy'
+  const count=(n,label)=>n?' · '+n+' '+label+(n===1?'':'s'):''
+  const counts=count(worker?.recalls,'recall')+count(worker?.diversions,'spare trip')
+  content.querySelector('.sf-orders').textContent=!worker?.auto?'':!worker.duty?
+    'Guard recalls her at the first warning. Harvest uses a second taught trail while waiting for food.':
+    (guard?'Guard recalls her before pickup. She must still walk home.':
+      v.spare?'Harvest uses the blue spare trail when food runs out. She may miss the next fruit.':
+      'Harvest needs a spare trail. Carry home another crop, teach it and follow policy again.')+counts
   for(const b of content.querySelectorAll('[data-food]')) b.disabled=!!worker?.returning
   const trips=worker?.trips??0
   content.querySelector('.sf-record').textContent=trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'

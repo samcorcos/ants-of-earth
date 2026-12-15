@@ -79,7 +79,7 @@ function manage({sim:s,id}){
     assert.ok(ecologyOrder(s,action))
   }
   if(['garden','house','forest'].includes(id) && !e.policy)habitat('policy')
-  if(id==='house' && e.exposure>=44 && !e.success && s.sugar>=2)habitat('hide')
+  if(id==='house' && e.exposure>=44 && !e.swept && !e.success && s.sugar>=2)habitat('hide')
   if(id==='creek' && !e.secured && e.age%150>=75 && e.phase!=='Flood' && s.sugar>=2)habitat('levee')
   if(id==='coast' && !e.success && count>=2){
     if(!e.secured && e.phase!=='High tide' && s.sugar>=3)habitat('wall')

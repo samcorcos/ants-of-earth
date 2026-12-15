@@ -13,3 +13,7 @@
 .place-picker input:focus-visible~.place-map{outline:2px solid var(--gold)}
 #panel .place-picker .place-foot{margin:10px 0 0;font-size:12px;color:#bbc5b2}
 @media(max-width:400px){.place-map label b{font-size:11px;padding:5px 6px}}
+.lake-pin{display:flex;align-items:center;gap:12px;cursor:pointer;color:#e1dfbf;margin-top:7px;font-size:13px;border:1px solid #ffdf9a45;border-radius:10px;overflow:hidden}
+.lake-pin svg{width:81px;height:auto}
+.lake-pin:hover,#place-natoma:checked~.lake-pin{border-color:var(--gold);color:var(--gold);background:#ffdf9a12}
+#place-natoma:checked~.place-natoma,#place-natoma:checked~.row .place-natoma{display:block}

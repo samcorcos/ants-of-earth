@@ -63,6 +63,25 @@ These are game abstractions. Aphid honeydew provides carbohydrates and prey can 
 
 Run `node --test tests/orchard.test.js` to replay two opposite outcomes from the same sprint and a comparison across seven seeds. Two colonies on Guard renewed their pact every five minutes without using detours or automatic outposts. We checked the original sites every 15 seconds. Before feeding costs, on seed 92 the first loss moved from 19m 15s on Rest to 32m 45s with Exchange. On seed 102 it moved from 28m 15s to 10m 15s. These are scripted openings under AI pressure.
 
+## Leave a worker in charge
+
+In Fair Oaks, settle at **Dry creek** or **Fallen peach**. Choose **Forage as a worker**. Both nests reach the same fig and seed patches. Only one worker can collect a ripe item. The fig is worth four stock and needs 40 seconds to replenish. Each seed is worth one stock and needs 30 seconds. The hollows flood for a minute every other minute. Take a turn above the pool, then click the fig. Your worker must carry it back before you can **Teach trail**.
+
+Teaching repeats that exact route even after you leave. Each trip borrows a guard and leaves at least five behind. A worker who loses a race walks home empty. Only a delivery credits the pantry. A full pantry, a siege or too few guards keeps her home. Recall or steer her yourself to cancel automatic trips. A new occupant must teach its own routes.
+
+Select **Follow colony policy** after teaching to give your worker a standing order. Change policy on the region screen.
+
+- **Guard** turns an outbound worker around when a hostile raid or claim approaches. She walks her own path back and stays until danger passes. If she has already picked up food she finishes the delivery, even when that leaves the entrance exposed. A surviving colony resumes the trail when five guards can stay home.
+- **Harvest** keeps the two most recently taught destinations. Teach the seed first, then guide her to the fig and teach that path too. Follow policy again. When the fig is empty she can take the seed path. She may still be away when the fig ripens or an attack lands.
+
+An early shift to Harvest has a cost. On seed 42, a worker teaches a seed path and then a fig detour, with the other player taking the next ripe fig. Starting on Harvest leaves Dry creek with nine guards at second 60. Cinder sends two groups and takes Dry creek at second 72. Keeping Guard for the first harvest leaves ten guards, changes Cinder’s target and lets the worker deliver eleven stock by second 129, including two spare trips.
+
+After visiting your qualified frontier, return to solo and close the menu. While the page is visible it checks the same server about every two seconds. A warning offers a jump to a threatened worker or region. Opening it pauses solo play. Frontier time continues. You can dismiss the warning or let the colony decide. Closing the page ends these alerts. Orders still run on the server clock. Bad connectivity or a short attack can leave too little time to intervene.
+
+In the two-profile replay a Dry creek worker leaves for the fig at second 60, leaving nine guards. Two claims arrive from Fallen peach at second 71. Repeating the route alone loses the nest. A player responding to the warning, or the Guard order without an active player, gets the tenth guard home in time. The defenders hold with zero guards. With Guard active the worker brings back another fig by second 204 despite a server restart during her recall.
+
+Run `python tests/frontier-alert.py` after building to replay both rescues. `node --test tests/server.test.js tests/shared-field.test.js` compares defeat and recovery from the same authenticated checkpoint, tests a competing worker and a spare trail and checks that a loaded worker needs time to get home.
+
 ## Set a standing order before leaving
 
 Choose **Allow automatic trips** to maintain a second nest. At each harvest a lone nest looks for a vacant neighbor, favoring rich patches with fewer rival neighbors and shorter crossings. With multiple nests, the colony can send supplies to a neighboring nest with seven or fewer guards facing a siege or incoming attack. A besieged or threatened nest never sends workers. Your other expeditions must finish first.
@@ -80,7 +99,7 @@ Open one of your own sites and guide its scout along the local supply trail. You
 
 When fewer than five guards remain during a siege, trained carriers deliver automatically, even while you are away. They try on a repelled attack, on teaching and after each 15-second harvest. A mature last stronghold on Guard uses its larger emergency response first when eligible. Carrier relief leaves the siege in place. The site needs 75 seconds between deliveries. Recall the scout to stop spending or teach a different route. Recall preserves the cooldown. Losing the site erases that occupation's trail. A successful capture cannot be reversed by a late delivery.
 
-The server checks each connected step, the owner and the actual payment. Your path survives a restart and remains private. Deliveries and losses appear in the shared event log. Every site currently uses the same schematic patch. The supply paths, guard costs and immediate delivery are game abstractions.
+The server checks each connected step, the owner and the actual payment. Your path survives a restart and remains private. Your colony history records deliveries and losses. The public map reports captures. Every site currently uses the same schematic patch. The supply paths, guard costs and immediate delivery are game abstractions.
 
 ## Lineage charters
 

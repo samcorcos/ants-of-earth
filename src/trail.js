@@ -1,3 +1,4 @@
+import {muddy,wetEmpty,wetLoaded} from './natoma.js'
 import { dist, exposed, point, route } from './terrain.js'
 import { pantryPath } from './tunnels.js'
 
@@ -14,7 +15,7 @@ function nearSegment(p,a,b) {
 }
 
 export function planRoute(s,f,waypoints=[]) {
-  const empty={path:[],waypoints:[],stretches:[],seconds:0,hot:false,risk:false}
+  const empty={path:[],waypoints:[],stretches:[],seconds:0,hot:false,risk:false,mud:false}
   if (!f || f.seen===false || !Array.isArray(waypoints)) return empty
   const path=[point(s.home)], markers=[]
   for(const target of [...waypoints.slice(0,8),f]) {
@@ -30,7 +31,7 @@ export function planRoute(s,f,waypoints=[]) {
 
   const rivals=s.ants.filter(a=>a.rival&&a.visible&&!a.inside)
   const stretches=[]
-  let seconds=serviceSeconds, hot=false, risk=false
+  let seconds=serviceSeconds, hot=false, risk=false, mud=false
   for(let i=1;i<path.length;i++) {
     const a=path[i-1], b=path[i], length=dist(a,b)
     // Resolve bends in the narrow shaded crack without adding artificial
@@ -40,19 +41,21 @@ export function planRoute(s,f,waypoints=[]) {
     for(let j=1;j<=n;j++) {
       const to=j===n?b:{x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n}
       const sun=s.heat>0&&exposed((from.x+to.x)/2,(from.y+to.y)/2)
+      const wet=s.mode==='natoma'&&muddy((from.x+to.x)/2,(from.y+to.y)/2)
       const danger=rivals.some(p=>nearSegment(p,from,to))
       const slow=sun&&s.heat>=.4
-      seconds+=carrierPace*length/n/(sun?1-.65*s.heat:1)
+      seconds+=(wet?1/(70*wetEmpty)+1/(53*wetLoaded):carrierPace)*length/n/(sun?1-.65*s.heat:1)
+      mud ||= wet
       hot ||= slow
       risk ||= danger
-      if (!stretch || stretch.hot!==slow || stretch.risk!==danger) {
-        stretch={from,to,hot:slow,risk:danger}
+      if (!stretch || stretch.hot!==slow || stretch.risk!==danger || stretch.wet!==wet) {
+        stretch={from,to,hot:slow,risk:danger,wet}
         stretches.push(stretch)
       } else stretch.to=to
       from=to
     }
   }
-  return {path,waypoints:markers,stretches,seconds:Math.ceil(seconds),hot,risk}
+  return {path,waypoints:markers,stretches,seconds:Math.ceil(seconds),hot,risk,mud}
 }
 
 export function drawPlan(ctx,s,plan,zoom) {
@@ -66,13 +69,13 @@ export function drawPlan(ctx,s,plan,zoom) {
   for(const p of plan.path) ctx.lineTo(p.x,p.y)
   ctx.stroke()
   // Distinguish heat and rival warnings by line weight and pattern too.
-  for(const {from,to,hot,risk} of plan.stretches) {
+  for(const {from,to,hot,risk,wet} of plan.stretches) {
     ctx.beginPath()
     ctx.moveTo(from.x,from.y)
     ctx.lineTo(to.x,to.y)
-    ctx.strokeStyle=risk?'#ff795f':hot?'#ffd581':'#c0f7c3'
-    ctx.lineWidth=(risk?5:hot?4:3)/zoom
-    ctx.setLineDash(risk?[1/zoom,7/zoom]:hot?[]:[8/zoom,6/zoom])
+    ctx.strokeStyle=risk?'#ff795f':wet?'#8ae6ff':hot?'#ffd581':'#c0f7c3'
+    ctx.lineWidth=(risk?5:hot||wet?4:3)/zoom
+    ctx.setLineDash(risk?[1/zoom,7/zoom]:hot||wet?[]:[8/zoom,6/zoom])
     ctx.lineDashOffset=-s.time*14/zoom
     ctx.stroke()
   }

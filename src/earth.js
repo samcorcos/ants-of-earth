@@ -6,7 +6,11 @@ import {drawBiome} from './biomes.js'
 import {drawHabitat} from './ecology.js'
 import {drawShaft} from './entrances.js'
 import {drawAnt,drawFood} from './art.js'
-import {fairOaks,homeAnchor,projected,riverPlan,riverOverlay} from './river-plan.js'
+import {fairOaks,homeAnchor as riverHome,projected,riverPlan,riverOverlay} from './river-plan.js'
+import {shorePlan,shoreOverlay} from './shore-plan.js'
+import {lakeFrame,lakeSeed} from './natoma.js'
+const lakeAnchor=[lakeFrame.x+1150*lakeFrame.scale,lakeFrame.y+1200*lakeFrame.scale]
+const homeAnchor=w=>w.seed===lakeSeed?lakeAnchor:riverHome(w)
 import {placeName} from './place.js'
 // Regional and global outlines are derived from Natural Earth (research/atlas.md).
 const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d201a'
@@ -494,15 +498,16 @@ function glide(ui){
 
 function crossing(ui){
   const g=ui.ground
-  if(g.site.id!=='creek')return
+  const lake=g.site.sim.mode==='natoma'
+  if(!lake&&g.site.id!=='creek')return
   if(g.preview){
     g.preview=null
     Object.assign(g,g.before)
   }else{
-    const plan=riverPlan(g.site.sim)
+    const plan=lake?shorePlan(g.site.sim):riverPlan(g.site.sim)
     if(!plan)return
     g.before={x:g.x,y:g.y,step:g.step}
-    Object.assign(g,{preview:plan,x:1010,y:1620,step:1})
+    Object.assign(g,{preview:plan,x:lake?1310:1010,y:lake?985:1620,step:1})
   }
   glide(ui)
 }
@@ -519,18 +524,19 @@ function inspectRoute(ui,bridge){
 }
 function crossingControls(ui,c,action,focus){
   const g=ui.ground,p=g.preview
-  const title=p?'Close crossing · R':'River crossing · R'
+  const lake=g.site.sim.mode==='natoma'
+  const title=p?'Close crossing · R':lake?'Mud crossing · R':'River crossing · R'
   plate(c,250,10,155,34,p?gold:ink+'ef',gold)
   text(c,327,28,title,p?ink:gold,14)
   action(327,27,155,35,()=>crossing(ui),title)
-  if(!p)return 'R previews the river crossing.'
+  if(!p)return lake?'R previews the mud crossing.':'R previews the river crossing.'
   plate(c,13,49,205,29,ink+'ec')
-  text(c,115,64,'Peak water · '+p.phase,'#a4ecff',14)
+  text(c,115,64,lake?p.phase:'Peak water · '+p.phase,'#a4ecff',14)
   const {k,tx,ty}=g.pose
-  const x=tx+k*910,y=ty+k*1410
+  const x=tx+k*(lake?1650:910),y=ty+k*(lake?805:1410)
   if(x>124&&x<636&&y>100&&y<284){
     plate(c,x-118,y-13,97,26,ink+'ee')
-    text(c,x-70,y,'Dry log  ›',mint,14)
+    text(c,x-70,y,lake?'East tip  ›':'Dry log  ›',mint,14)
   }
   const label=(x,y,width,caption,active,cb)=>{
     plate(c,x,y,width,36,active?gold:ink+'f5',gold)
@@ -538,15 +544,17 @@ function crossingControls(ui,c,action,focus){
     action(x+width/2,y+18,width,36,cb,caption)
   }
   c.fillStyle=ink+'f4';c.beginPath();c.roundRect(11,293,628,54,13);c.fill()
-  const note=p.bridge?p.food+' · review a trail':p.scout?'Explore the south bank':'Far bank depleted'
-  const detail=p.bridge?'Flood · dashed trail slows recruiting. Return over the log for +1 sugar.':
+  const note=p.bridge?p.food+' · review a trail':p.scout?(lake?'Explore the north bank':'Explore the south bank'):'Far bank depleted'
+  const detail=lake?(p.bridge?'Mud slows loaded ants. Compare the dashed shortcut with the longer dry trail.':
+    p.scout?'Scout with a free worker. Return to this map to plan a dry trail around the east tip.':
+    'Look for fruit on dry ground. The green dot marks the eastern tip of the mudflat.'):p.bridge?'Flood · dashed trail slows recruiting. Return over the log for +1 sugar.':
     p.scout?'Scout with a free worker. A loaded return over the log during flood earns +1 sugar.':
     'Return over the log with a load during the flood to earn +1 sugar.'
   text(c,111,309,note,cream,14)
   text(c,325,332,detail,cream,14,'normal')
   if(p.bridge){
     const direct='1  Direct · ~'+p.direct.seconds+'s'
-    const bridge='2  Log · ~'+p.bridge.seconds+'s'
+    const bridge=(lake?'2  East tip · ~':'2  Log · ~')+p.bridge.seconds+'s'
     label(216,284,197,direct,false,()=>inspectRoute(ui,false))
     label(423,284,204,bridge,true,()=>inspectRoute(ui,true))
     return [p.phase,note,direct,bridge,detail].join('. ')
@@ -589,7 +597,7 @@ function groundView(ui,c,action,pose){
     }
     if(g.step<2)dot(c,f.x,f.y,8/k,null,cargoColor(f.kind),1.6/k)
   }
-  if(g.preview)riverOverlay(c,g.preview,k)
+  if(g.preview)(s.mode==='natoma'?shoreOverlay:riverOverlay)(c,g.preview,k)
   if(g.step<2){
     dot(c,s.home.x,s.home.y,11/k,null,mint,2/k)
     if(s.shaft)dot(c,s.shaft.x,s.shaft.y,8/k,null,mint,2/k)
@@ -641,7 +649,7 @@ function groundView(ui,c,action,pose){
       action(x,y+29,72,24,()=>focusWorker(ui,under[(under.indexOf(focus)+1)%under.length]),'Cycle underground workers')
     }
   }
-  const hint=g.site.id==='creek'&&ui.onVisit?crossingControls(ui,c,action,focus):''
+  const hint=(g.site.id==='creek'||s.mode==='natoma')&&ui.onVisit?crossingControls(ui,c,action,focus):''
   ui.canvas.setAttribute('aria-label',g.site.name+' ground. '+status+'. Select a worker or use left and right. Enter follows. Drag to pan. Plus and minus zoom. G returns to the atlas. '+hint)
 }
 
@@ -669,7 +677,8 @@ function fly(ui,inward,at,duration=410){
   const start=performance.now()
   // Willow Creek shares the river's state-plane coordinates. Match a
   // ground point to its geographic counterpart through the whole descent.
-  const match=inward&&ui.ground?.site.id==='creek'&&ui.level===0&&!ui.supply
+  const mapping=ui.ground?.site.sim.mode==='natoma'?lakeFrame:ui.ground?.site.id==='creek'?fairOaks:null
+  const match=inward&&mapping&&ui.level===0&&!ui.supply
   const [x,y]=at
   const frameAt=now=>{
     if(!ui.canvas.isConnected)return
@@ -685,12 +694,12 @@ function fly(ui,inward,at,duration=410){
     }
     if(match){
       const {tx,ty,k}=ui.ground.pose
-      const scale=k/fairOaks.scale
-      const dx=tx-scale*fairOaks.x,dy=ty-scale*fairOaks.y
-      const r=1+t*(scale-1)
-      c.drawImage(first,t*dx,t*dy,650*r,460*r)
+      const scale=k/mapping.scale
+      const dx=tx-scale*mapping.x,dy=ty-scale*mapping.y
+      const r=scale**t, f=scale===1?t:(r-1)/(scale-1)
+      c.drawImage(first,f*dx,f*dy,650*r,460*r)
       c.globalAlpha=t
-      c.drawImage(last,t*dx-r*dx/scale,t*dy-r*dy/scale,650*r/scale,460*r/scale)
+      c.drawImage(last,f*dx-r*dx/scale,f*dy-r*dy/scale,650*r/scale,460*r/scale)
     }else if(inward){
       layer(first,amount**t,1)
       layer(last,amount**(t-1),t)
@@ -931,4 +940,51 @@ const americas=new Path2D('M157,175 158,177 157,178 157,176ZM240,99 244,99 245,1
 const california=new Path2D('M457,315 457,318 459,323 463,330 464,334 471,340 471,341 463,350 460,355 460,366 457,371 454,373 454,382 456,386 461,389 461,392 460,397 458,398 450,399 384,406 384,401 383,400 381,401 380,391 379,385 374,378 356,362 351,361 350,362 347,361 347,357 344,351 335,351 326,348 323,346 322,342 312,336 309,337 299,334 287,334 282,330 283,322 282,317 282,312 282,310 276,307 275,305 276,302 275,299 271,297 268,293 264,290 262,286 259,283 253,272 246,266 245,257 249,251 248,247 246,244 238,242 231,234 231,228 228,221 228,213 230,212 232,212 232,217 234,220 238,223 241,224 232,206 234,204 240,203 251,203 253,202 257,202 254,201 246,202 242,200 238,202 231,199 229,201 229,211 228,211 216,203 214,205 214,196 217,200 216,197 212,193 210,188 205,185 193,171 193,164 190,154 191,149 190,139 182,127 175,122 174,117 174,113 177,104 178,105 179,103 178,102 181,95 181,88 183,80 181,71 180,68 178,65 179,61 178,57 301,57 301,168 355,216 398,256ZM304,349 310,351 313,350 314,351 314,352 306,353 304,352 303,349ZM292,351 290,351 288,351 290,349ZM300,355 296,355 294,351 299,351 301,353ZM349,374 350,377 346,377 345,373 343,373 342,371ZM317,381 314,380 313,378 316,378ZM349,395 345,394 342,388 343,387Z')
 const rivers=new Path2D('M464,333 464,334 465,335M468,337 471,339M457,315 457,319 458,320M459,323 459,324M463,329 464,331M470,342 470,343M466,346 463,348 463,350M462,351 460,353 460,355M460,356 460,359M460,363 459,367M459,368 457,371M454,373 454,374M454,376 454,377M455,383 455,385 455,387 459,387M461,395 460,396 460,397M457,398 455,398 454,399M231,100 232,103 231,104M231,85 232,82 235,84 236,85 233,91 231,93 231,95 232,97 231,100M231,104 230,105 230,108 232,109 233,112 236,114 238,115 238,118 237,119 239,119 237,121 238,122 237,124 239,125 241,132 240,134 242,135 242,138 245,141 244,143 242,155 243,159 244,160 245,160 245,163 248,166 249,168 248,169 249,171 249,172 251,173 252,176 254,176M254,176 255,176 254,179 255,180M255,180 256,182 258,182 257,185 256,186 258,188 257,188 257,191 256,192 255,193 257,196 256,196 255,199 253,198 252,199M310,241 312,239M266,217 265,216 265,215 264,215 263,206 261,204 259,204M337,238 335,234 332,232 331,229 327,228 324,224 321,228 319,235 317,235 316,236 314,236 314,238 312,239M310,241 306,246 303,248 299,248 293,250 292,249 291,249 288,246 288,244 285,238 282,236 280,236 279,235 279,234 278,233 277,231 274,229 273,226 266,217M263,145 258,147M263,145 264,144 263,143 265,141 266,140 268,138 271,138 273,136 280,135 284,140 286,138 288,137 290,137 291,138 293,138 294,138 296,137M254,176 254,173 254,172 255,170 255,167 254,165 255,162 253,153 254,153 254,151 256,148 258,147')
 return {americas,california,rivers}
+}
+
+// A short, interruptible descent from the public hydrograph to the live
+// nest. The intermediate vector layer shares every point with the mudflat.
+export function descendNatoma(s,screen,scale){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+  canvas.id='lake-arrival'
+  canvas.setAttribute('aria-hidden','true')
+  canvas.style.cssText='position:fixed;inset:0;pointer-events:none;width:100vw;height:100dvh;z-index:1000'
+  const w=canvas.width=innerWidth,h=canvas.height=innerHeight
+  const map=backdrop(0),lake=new Path2D(lakeNatoma),layer=groundLayer(s)
+  const events=new AbortController()
+  const end=()=>{events.abort();canvas.remove()}
+  for(const name of ['resize','pointerdown','keydown','wheel'])
+    window.addEventListener(name,end,{capture:true,signal:events.signal})
+  let start
+  function frame(now){
+    if(events.signal.aborted)return
+    start??=performance.now()
+    const t=Math.max(0,Math.min(1,(now-start)/2400)),p=t*t*(3-2*t)
+    if(t===1)return end()
+    const center=screen(s.home),a0=Math.min(w/650,h/460)
+    const a=a0*(scale()/lakeFrame.scale/a0)**p,z=a*lakeFrame.scale
+    const x=w/2+(lakeAnchor[0]-325)*a0*(1-p)+(center.x-w/2)*p
+    const y=h/2+(lakeAnchor[1]-230)*a0*(1-p)+(center.y-h/2)*p
+    c.fillStyle=ink;c.fillRect(0,0,w,h)
+    c.save()
+    c.translate(x,y);c.scale(a,a);c.translate(-lakeAnchor[0],-lakeAnchor[1])
+    if(a<12)c.drawImage(map,0,0,650,460)
+    c.globalAlpha=Math.min(1,Math.max(0,(a-3)/9))
+    c.fillStyle='#8c824f';c.fillRect(0,0,650,460)
+    c.fillStyle='#3e817c';c.fill(lake,'evenodd')
+    c.strokeStyle='#e7d898';c.lineWidth=2/a;c.stroke(lake)
+    c.restore()
+    c.globalAlpha=Math.min(1,Math.max(0,(a-12)/33))
+    c.drawImage(layer,x-s.home.x*z,y-s.home.y*z,3200*z,2200*z)
+    c.globalAlpha=1
+    dot(c,x,y,5,gold,ink,2)
+    plate(c,w/2-148,h-96,296,66,ink)
+    text(c,w/2,h-75,'Lake Natoma · California',cream,18,'bold','Georgia')
+    text(c,w/2,h-51,'Mapped shore · imagined mudflat',mint,13)
+    canvas.style.opacity=Math.min(1,(1-t)*6)
+    requestAnimationFrame(frame)
+  }
+  document.body.append(canvas)
+  requestAnimationFrame(frame)
 }

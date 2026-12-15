@@ -1,5 +1,6 @@
 // The markers are public river vertices, never players' or households'
 // coordinates. Each vertex's rounded latitude in microdegrees is its seed.
+import {shore,lakeSeed} from './natoma.js'
 import {river} from './locality.js'
 
 const sites=[
@@ -8,7 +9,8 @@ const sites=[
   {id:'hook',name:'South Hook',vertex:25,seed:38620524,mode:'lean',
    detail:'Start with two sugar in storage. The peach to the west holds just two loads. Scout for another supply before it runs out.'},
   {id:'reach',name:'Upper Reach',vertex:44,seed:38633778,mode:'crossing',
-   detail:'The rival nest sits closer to the pavement. A rich peach lies at the crossing. Bring company or find a quieter trail.'}
+   detail:'The rival nest sits closer to the pavement. A rich peach lies at the crossing. Bring company or find a quieter trail.'},
+  {id:'natoma',name:'Lake Natoma',mode:'natoma',seed:lakeSeed}
 ]
 
 export function placeStart(id){
@@ -59,23 +61,41 @@ function relief(){
   </svg>`
 }
 
-export function placeHTML(){
+function lakeAdvice(species){
+  const tip={
+    seed:'Harvesters get grain only from dry patches. Skirt the east tip to reach fruit north of home.',
+    fungus:'Damp air speeds up your fungus and its mold. Keep a second nurse ready for a deep bed.',
+    guard:'An escort slows in the mud too. Take the east tip to keep your escorts moving.'
+  }
+  return 'Three loads of peach to the east. '+(tip[species]||'Mud slows loaded ants. Scout north, then draw a longer but faster trail around the east tip.')
+}
+
+export function placeHTML(species='trail'){
   return `<div class="place-picker" role="radiogroup" aria-label="Fair Oaks starting site">
     ${sites.map((p,i)=>`<input type="radio" name="place" tabindex="0" value="${p.id}" id="place-${p.id}" aria-label="${p.name}" ${i===0?'checked':''}>`).join('')}
     <div class="place-map">
       ${relief()}
-      ${sites.map(({vertex,id,name})=>{
+      ${sites.filter(p=>p.vertex!=null).map(({vertex,id,name})=>{
         const [x,y]=river[vertex]
         return `<label for="place-${id}" style="left:${(x-70)/32.2}%;top:${(y-480)/17.8}%"><b>${name}</b></label>`
       }).join('')}
     </div>
+    <label class="lake-pin" for="place-natoma">
+      <svg viewBox="0 0 3200 2200" aria-label="North up. A trail curves around two wet banks.">
+        <rect width="3200" height="2200" fill="#99965a"/>
+        <path d="M${shore.join('L')}Z" fill="#417875" stroke="#96e9da" stroke-width="72"/>
+        <path d="M1150 1200L1875 800L1300 440" stroke="#ffeaab" stroke-width="90" stroke-dasharray="155 60" fill="none"/>
+        <circle cx="1150" cy="1200" r="215" fill="#ffde8b" stroke="#10211a" stroke-width="80"/>
+      </svg>
+      <span><b>Lake Natoma</b><br>Upstream · sticky mudflat</span>
+    </label>
     ${sites.map(p=>`<section class="place-${p.id}">
-      <p>${p.detail}</p>
+      <p>${p.detail||lakeAdvice(species)}</p>
     </section>`).join('')}
     <div class="row">
       <button class="primary" data-act="settleHere:selected">${sites.map(p=>`<span class="place-${p.id}">Start at ${p.name}</span>`).join('')}</button>
       <button data-act="settleHere:random">Random site</button>
     </div>
-    <p class="place-foot">Pick a pin to preview your solo start. Starting replaces this save. The river follows public NHD data. Site names and ant-scale terrain are imagined.</p>
+    <p class="place-foot">Pick a pin to preview your solo start. Starting replaces this save. River and lake outlines follow public NHD mapping. Soil, plants and water levels are imagined.</p>
   </div>`
 }

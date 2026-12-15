@@ -2,9 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,apply,register,createRegion,snapshot,RuleError} from '../server/region.js'
 
-function patch() {
+function patch(residents=false) {
   const w=createRegion(42)
-  for(const p of w.players) p.ai=false
+  if(!residents) for(const p of w.players) p.ai=false
   const [a,b]=[5,6].map(to=>{
     const p=register(w)
     for(const action of ['defend','defend','forage','nurse','nurse','nurse']) apply(w,p,{type:'yard',action})
@@ -153,4 +153,113 @@ test('the trail stays bounded over a day offline and the guard cap survives ever
   }
   advance(saved,86400)
   assert.deepEqual(w,saved)
+})
+
+test('Harvest repeats only taught paths and spends real labor when another colony takes the fig',()=>{
+  const {w,a,move,order}=patch()
+  apply(w,a,{type:'policy',policy:'harvest'})
+  move(140,85)
+  advance(w,7)
+  order('teach')
+  move(265,85)
+  advance(w,5)
+  move(450,205)
+  advance(w,19)
+  order('teach')
+  const duty={type:'forage',to:5,action:'duty',enabled:true,paths:[[{x:760,y:85}]]}
+  assert.throws(()=>apply(w,a,{...duty,enabled:'yes'}),RuleError)
+  const fixed=structuredClone(w)
+  apply(w,a,duty)
+  advance(w,14)
+  advance(fixed,14)
+  assert.equal(w.nodes[4].guard,fixed.nodes[4].guard-1)
+  assert.deepEqual(w.field.workers[0].leg.to,{x:140,y:85})
+  assert.equal(w.field.workers[0].earned,5)
+  advance(w,4)
+  move(450,205,6)
+  advance(w,8)
+  assert.equal(w.field.workers[1].load,1)
+  assert.equal(w.field.ready[0],97)
+  const restored=JSON.parse(JSON.stringify(w))
+  advance(restored,72)
+  for(let i=0;i<72;i++)advance(w,1)
+  assert.deepEqual(restored,w)
+  const a1=w.field.workers[0]
+  assert.equal(a1.diversions,2)
+  assert.equal(a1.earned,11)
+  assert.equal(a1.trips,5)
+  assert.deepEqual(a1.route,[{x:265,y:85},{x:450,y:205}])
+  assert.equal(a1.paths.length,2)
+  assert.equal(w.nodes[4].guard,12)
+  order('home')
+  advance(w,300)
+  assert.equal(a1.trips,5)
+})
+
+test('Guard turns the scout back along the real trail and never diverts a loaded carrier',()=>{
+  for(const second of [67,70]) {
+    const {w,a,b,move,order}=patch()
+    move(265,85)
+    advance(w,5)
+    move(450,205)
+    advance(w,19)
+    order('teach')
+    apply(w,a,{type:'forage',to:5,action:'duty',enabled:true})
+    advance(w,second-w.tick)
+    const scout=w.field.workers[0]
+    assert.equal(!!scout.load,second===70)
+    const guards=w.nodes[4].guard
+    apply(w,b,{type:'raid',from:6,to:5})
+    assert.equal(w.nodes[4].guard,guards)
+    if(second===67) {
+      assert.equal(scout.recalls,1)
+      assert.deepEqual(scout.leg.to,{x:265,y:85})
+      advance(w,6)
+      assert.ok(scout.away)
+      advance(w,1)
+      assert.equal(scout.away,false)
+      assert.equal(w.nodes[4].guard,guards+1)
+      assert.equal(scout.earned,4)
+    } else {
+      assert.equal(scout.recalls,undefined)
+      advance(w,13)
+      assert.equal(scout.earned,4)
+      advance(w,1)
+      assert.equal(scout.earned,8)
+    }
+  }
+})
+
+test('keeping the first Guard shift changes whether Cinder takes a nest using a backup trail',()=>{
+  for(const delay of [0,15]){
+    const {w,a,move,order}=patch(true)
+    const harvest=()=>apply(w,a,{type:'policy',policy:'harvest'})
+    if(!delay) harvest()
+    move(140,85)
+    advance(w,7)
+    order('teach')
+    move(265,85)
+    advance(w,5)
+    move(450,205)
+    advance(w,3)
+    if(delay) harvest()
+    advance(w,16)
+    order('teach')
+    apply(w,a,{type:'forage',to:5,action:'duty',enabled:true})
+    advance(w,18)
+    move(450,205,6)
+    advance(w,11)
+    const waves=w.routes.filter(r=>r.to===5&&r.type==='claim'&&r.owner===1)
+    assert.equal(waves.length,delay?0:2)
+    advance(w,12)
+    if(!delay) {
+      assert.equal(w.nodes[4].owner,1)
+      assert.equal(w.field.workers[0],null)
+    } else {
+      advance(w,57)
+      assert.equal(w.nodes[4].owner,a.id)
+      assert.equal(w.field.workers[0].diversions,2)
+      assert.equal(w.field.workers[0].earned,11)
+    }
+  }
 })

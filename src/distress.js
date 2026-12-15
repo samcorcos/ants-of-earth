@@ -1,3 +1,4 @@
+import {scentWarning} from './estrangement.js'
 import {shortage} from './shortage.js'
 // Rebuild alerts from live tasks and the time-stamped campaign log. No wall
 // clock, extra event stream or independent save format to get out of sync.
@@ -72,6 +73,8 @@ function flood(n){
 
 export function distressQueue(w,full=false){
   const items=[]
+  const refused=scentWarning(w)
+  if(refused)items.push(refused)
   for(const t of w.trips){
     if(t.kind!=='theft'&&t.kind!=='move')continue
     const n=site(w,t.to)

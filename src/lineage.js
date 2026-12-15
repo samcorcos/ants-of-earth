@@ -1,3 +1,4 @@
+import {muddy} from './natoma.js'
 import {cropSeconds,deepBed,fungusHTML,fungusOrder} from './fungus.js'
 import {foundFamily,matingOrder,familyHTML} from './descent.js'
 // Ecological play models. Costs and gains are tuned game abstractions.
@@ -215,7 +216,10 @@ function delivered(s,l,trip) {
     e.escorts++
     if(e.policy==='escort'){s.sugar++;e.bonus++}
   }
-  if(l.species==='seed'&&s.heat<.4&&e.reserve<granary(s)){
+  const patch=s.mode==='natoma'&&s.foods[trip.source]
+  const damp=patch&&muddy(patch.x,patch.y)
+  if(l.species==='seed'&&damp)e.damp=(e.damp||0)+1
+  if(l.species==='seed'&&!damp&&s.heat<.4&&e.reserve<granary(s)){
     e.grain++
     e.reserve++
   }
@@ -258,7 +262,7 @@ export function traits(s,dt) {
     if(deepBed(s,dt,nurses))return
     const labor=Math.min(nurses,e.beds)
     if(e.garden&&labor){
-      e.progress+=dt*labor/cropSeconds(s.habitat)
+      e.progress+=dt*labor/cropSeconds(s.mode==='natoma'?'forest':s.habitat)
       if(e.progress>=1-1e-9){
         e.progress=Math.max(0,e.progress-1)
         e.garden--
@@ -286,12 +290,12 @@ function harvestReport(s,l) {
   switch(l.species) {
     case 'trail': return e.runs+' marked runs · '+e.bonus+' extra food. Choose Orders → Trail → Set trail, then focus the source.'
     case 'guard': return e.escorts+' escorted deliveries · '+e.bonus+' extra sugar. A Guard must reach the loaded worker before she enters the nest.'
-    case 'seed': return e.grain+' seeds collected · '+e.reserve+'/'+granary(s)+' stored. Dig chambers for space or mill the harvest when full.'
+    case 'seed': return (s.mode==='natoma'?(e.damp||0)+' damp loads · only dry land yields grain. ':'')+e.grain+' seeds collected · '+e.reserve+'/'+granary(s)+' stored. Dig chambers for space or mill the harvest when full.'
     case 'fungus': {
       if(e.deep)return e.harvest+' crops · '+e.garden+' spare leaves. Ordinary crop paused at '+Math.floor(e.progress*100)+'%.'
       const tending=s.ants.filter(a=>!a.rival&&a.auto&&a.inside&&a.role==='nurse').length
       return e.harvest+' crops · '+e.garden+' leaves · '+Math.floor(e.progress*100)+'% grown. '+
-        Math.min(tending,e.beds)+'/'+e.beds+' beds staffed. A crop takes '+cropSeconds(s.habitat)+' nurse-seconds. Every two chambers open another bed.'
+        Math.min(tending,e.beds)+'/'+e.beds+' beds staffed. A crop takes '+cropSeconds(s.mode==='natoma'?'forest':s.habitat)+' nurse-seconds. Every two chambers open another bed.'
     }
   }
 }

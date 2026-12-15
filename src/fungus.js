@@ -9,10 +9,10 @@ const strain=habitat=>habitat==='forest'?1.56:habitat==='desert'? .32 : .75
 
 // Resolve the next harvest or outbreak exactly. Forecasts and live play
 // use this same routine, including when a worker leaves during a batch.
-const speedFor=(s,staff)=>2.5*Math.min(capacity(s),staff>=2?staff-1:staff)/cropSeconds(s.habitat)
+const speedFor=(s,staff)=>2.5*Math.min(capacity(s),staff>=2?staff-1:staff)/cropSeconds(s.mode==='natoma'?'forest':s.habitat)
 function grow(s,b,time,staff){
   const speed=speedFor(s,staff)
-  const rate=strain(s.habitat)*(staff>=2? .22 : 1)
+  const rate=strain(s.mode==='natoma'?'forest':s.habitat)*(staff>=2? .22 : 1)
   let used=0
   while(time>0&&b.remaining&&b.mold<100){
     const mold=rate*b.remaining
@@ -106,7 +106,7 @@ export function fungusHTML(s){
   const nurse=staff===1?'One Nurse grows the crop.':staff>1?'One Nurse weeds. The rest grow crops.':'No Nurse underground.'
   const goal=b.policy==='brood'?'2 protein':'3 sugar'
   const first=staff?Math.ceil((1-b.progress)/speedFor(s,staff)-1e-8):0
-  const slow=staff?Math.ceil((1-e.progress)*cropSeconds(s.habitat)/Math.min(staff,capacity(s))-1e-8):0
+  const slow=staff?Math.ceil((1-e.progress)*cropSeconds(s.mode==='natoma'?'forest':s.habitat)/Math.min(staff,capacity(s))-1e-8):0
   const timing=active||!ready?'':'<p>First '+goal+' in <b>'+first+'s</b> with a deep bed or <b>'+slow+'s</b> if you stay with ordinary growth.</p>'
   const bars=active?'<div role="img" aria-label="Growth '+Math.floor(b.progress*100)+' percent. Mold '+Math.floor(b.mold)+' percent.">'+
     [['Next crop',b.progress*100,'#b7df9f'],['Mold',b.mold,'#f69873']].map(([name,amt,c])=>
@@ -125,7 +125,7 @@ export function fungusHTML(s){
     action='<button data-act="lineage:bed-start" class="primary" '+(ready?'':'disabled')+'>Start deep bed · 3 leaves</button>'+
       (!ready?'<p>'+(e.garden<3?'Bring back fruit for three leaves. ':'')+(!staff?'In Workers, assign a Nurse. Wait until she reaches the nest.':'')+'</p>':'')
   }
-  return '<h2>Deep bed · '+(active?count(b.crops,'crop')+' gathered':'optional')+'</h2>'+
+  return (s.mode==='natoma'?'<p>Damp lakeshore · both fungus and mold grow faster here.</p>':'')+'<h2>Deep bed · '+(active?count(b.crops,'crop')+' gathered':'optional')+'</h2>'+
     (active?'<p>'+count(b.remaining,'crop')+' left · '+goal+' each. Policy changes apply to the next batch.</p>':
       '<p>Stack three leaves to grow food 2½ times faster per grower. A second Nurse slows mold. At 100% mold, unfinished crops spoil. Ordinary growth pauses safely.</p>')+
     timing+bars+'<p style="color:'+color+'"><b>'+nurse+'</b> '+(staff||active?'Expect '+result(pred)+' at this staffing. ':'')+

@@ -73,6 +73,37 @@ function candidate(i,owner) {
   return {...gates[i],i,owner,away:false,auto:false,load:null,route:[],steps:[],queue:[],trips:0,earned:0,report:''}
 }
 
+function recall(w,a) {
+  if(!a.away||a.returning) return
+  Object.assign(a,position(a,w.tick))
+  if(a.leg) a.steps.push(point(a))
+  home(w,a)
+}
+
+// Only react to expeditions that the owner can see. A recall retraces the
+// actual outward journey. Even an automatic response may arrive too late.
+function threatened(w,n) {
+  return n.siegeUntil>w.tick || w.routes.some(r=>!r.outpost && r.to===n.id &&
+    (r.type==='raid'||r.type==='claim') && r.owner!==n.owner &&
+    !w.deals.some(d=>d.accepted && (d.from===n.owner&&d.to===r.owner || d.to===n.owner&&d.from===r.owner)))
+}
+function defend(w,n,a) {
+  if(!a?.auto || !a.duty || a.owner!==n.owner || w.players[a.owner-1].policy!=='guard' || !threatened(w,n)) return false
+  if(!a.returning) {
+    recall(w,a)
+    a.report=a.away?'Threat detected. Retracing the trail to defend.':'Guard duty. Waiting for danger to pass.'
+    if(a.away) {
+      a.recalled=true
+      a.recalls=(a.recalls??0)+1
+    }
+  }
+  return true
+}
+export function fieldWarning(w,n) {
+  if(fieldSite(n.id)) defend(w,n,w.field?.workers[n.id-5])
+}
+const sourceOf=path=>crops.findIndex(c=>dist(c,path.at(-1))<1)
+
 export function fieldOrder(w,n,c,check) {
   check(fieldSite(n.id),'Choose Dry creek or Fallen peach.')
   const i=n.id-5
@@ -91,18 +122,23 @@ export function fieldOrder(w,n,c,check) {
       walk(a,target,w.tick)
     } else start(w,n,a,[target])
     a.auto=false
+    a.duty=false
     a.report='Following your direction.'
   } else if(c.action==='home') {
     check(a.away || a.auto,'Already on guard duty.')
     a.auto=false
-    if(a.away&&!a.returning) {
-      Object.assign(a,position(a,w.tick))
-      if(a.leg) a.steps.push(point(a))
-      home(w,a)
-    }
+    a.duty=false
+    recall(w,a)
     a.report='Returning to guard duty.'
+  } else if(c.action==='duty') {
+    check(a.auto && typeof c.enabled==='boolean','Teach this worker a trail before setting standing orders.')
+    a.duty=c.enabled
+    if(a.away) a.report=a.duty?'Following colony policy.':'Following only the taught trail.'
   } else {
     check(c.action==='teach' && !a.away && a.route.length && !a.auto,'Bring food back before teaching this trail.')
+    // A spare path must have been walked home with a real load and taught.
+    // Retain at most two distinct destinations per occupation.
+    a.paths=[a.route,...(a.paths??[]).filter(path=>sourceOf(path)!==sourceOf(a.route))].slice(0,2)
     a.auto=true
     a.report='Trail taught. Watching the patch.'
   }
@@ -112,13 +148,21 @@ export function fieldOrder(w,n,c,check) {
 }
 
 function delegate(w,a) {
-  if(a.away||!a.auto) return
+  if(!a.auto) return
   const n=w.nodes[site(a.i)-1], p=w.players[n.owner-1]
-  const source=crops.findIndex(c=>dist(c,a.route.at(-1))<1)
+  if(defend(w,n,a)||a.away) return
+  const source=sourceOf(a.route)
+  const spare=a.duty && p.policy==='harvest' && a.paths?.[1]
   if(p.stock>=80) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
-  else if(w.field.ready[source]>w.tick) a.report='Waiting for fresh food.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
+  else if(w.field.ready[source]>w.tick) {
+    if(spare && w.field.ready[sourceOf(spare)]<=w.tick) {
+      start(w,n,a,spare)
+      a.report='Main source empty. Following the spare trail.'
+      a.diversions=(a.diversions??0)+1
+    } else a.report='Waiting for fresh food.'
+  }
   else start(w,n,a,a.route)
 }
 
@@ -140,13 +184,17 @@ function arrive(w,f,a,log) {
     a.away=false
     n.guard=Math.min(12,n.guard+1)
     if(n.guard===12) n.mustered=true
+    if(a.recalled) {
+      a.report='Returned to defend. The taught route is saved.'
+      delete a.recalled
+    }
     if(a.load) {
       const food=crops[a.load-1]
       const amount=Math.min(food.value,80-p.stock)
       p.stock+=amount
       a.trips++
       a.earned+=amount
-      a.route=a.steps
+      if(!a.auto) a.route=a.steps
       a.load=null
       a.report=food.name+' delivered · +'+amount+' stock.'
       if(!a.auto || a.trips===2) log(w,p.name+' at '+n.name+' · '+a.report,[p.id],n.region)
@@ -197,7 +245,7 @@ export function fieldHarvest(w) {
       // Compete only once the adjacent human has started working this patch.
       const rival=f.workers[1-i]
       if(!rival || w.players[rival.owner-1].ai || n.guard<=5 || n.siegeUntil>w.tick || p.stock===80) continue
-      if(a?.route.length) a.auto=true
+      if(a?.route.length) {a.auto=true;a.duty=true}
       else if(f.ready[0]<=w.tick && w.tick%120<40) {
         fieldOrder(w,n,{action:'move',...crops[0]},ok=>{if(!ok)throw Error('Invalid AI forage order')})
         continue
