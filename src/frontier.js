@@ -1,5 +1,6 @@
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
+import {fieldKey,fieldView} from './frontier-field.js'
 import { icon } from './icons.js'
 
 const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -112,16 +113,25 @@ function sanctuary(s){
   </article>`
 }
 
+function scoutButton(n){
+  if(!n?.detour)return ''
+  const action=n.detour.taught?'View taught trail':n.detour.path.length>1?'Resume scouting':'Lead a worker'
+  return button('field:'+n.id,icon('ant')+action,true)
+}
+
 function plans(s,from,to){
   const own=holdings(s)
   const picked=to||from
   const labor = s.me.stock
   if(!picked)return card('FOUND A COLONY','<h2>Choose a wild site</h2><p>High yield supports growth. Look for a second source along a connected trail before settling.</p>')
+  let advice='Send another wave before recovery.'
+  if(picked.owner===s.me.id||ally(s,picked.owner))advice='Send supply to defend.'
+  if(picked.detour)advice=picked.detour.taught?'A relief trail is marked.':'Lead a worker to open a relief trail.'
   const siege=picked.siegeUntil>s.tick
-    ? '<p class="f-caution">Under siege. Guard growth paused for '+(picked.siegeUntil-s.tick)+'s. '+(picked.owner===s.me.id||ally(s,picked.owner)?'Send supply to defend.':'Send another wave before recovery.')+'</p>'
+    ? '<p class="f-caution">Under siege. Guard growth paused for '+(picked.siegeUntil-s.tick)+'s. '+advice+'</p>'
     : ''
   const gates=crossings(s,picked).map(n=>button('cross:'+n.id,arrow+regionName(s,n)+' · '+esc(n.name)+' · '+distance(n,picked)+'s')).join('')
-  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+siege+gates
+  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+siege+scoutButton(picked)+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
@@ -156,6 +166,17 @@ function plans(s,from,to){
     if(from.guard<=5||labor<5)orders+='<p class="f-caution">Leave one guard behind. Harvest every 15 seconds. Sieges pause guard growth.</p>'
   }else orders='<p>Reach this site from a neighboring colony first.</p>'
   return card(leg,heading+orders+change+button('reset','Back to '+esc(from.name)))
+}
+
+function outpost(s){
+  if(!('outpost' in s.me))return ''
+  const active=!!s.me.outpost
+  return card('OUTPOSTS · '+(active?'AUTOMATIC':'MANUAL'),
+    '<p>With one nest, send a founder to a wild neighbor. With several, reinforce a threatened nest. Never attack.</p>'+
+    '<p class="f-report">'+esc(s.me.outpostReport)+'</p>'+
+    button('outpost:'+(active?'off':'on'),active?'Stop automatic trips':'Allow automatic trips',!active)+
+    '<div class="f-brief">Each trip costs 5 guards and 5 stock. Keep at least 5 guards at home and 12 stock in reserve. A second nest ends last-site rallies.'+
+    (active?' Trips already underway will finish.':'')+'</div>')
 }
 
 function diplomacy(s){
@@ -222,7 +243,7 @@ function atlas(s,current){
 }
 
 function threats(s){
-  return s.routes.filter(r=>node(s,r.to)?.owner===s.me.id&&r.owner!==s.me.id&&
+  return s.routes.filter(r=>!r.outpost&&node(s,r.to)?.owner===s.me.id&&r.owner!==s.me.id&&
       !ally(s,r.owner)&&['raid','claim'].includes(r.type)).sort((a,b)=>a.arrival-b.arrival)
 }
 function travel(s,region,from,to){
@@ -238,7 +259,7 @@ function travel(s,region,from,to){
   return '<section class="f-border"><small>GETTING HERE</small><p>Select a border trail from a linked region. Each crossing risks the guards you leave at home.</p>'+
     links.map(id=>button('via:'+id,arrow+esc(regions(s).find(r=>r.id===id).name))).join('')+'</section>'
 }
-function dispatches(s){
+function dispatches(s,picked){
   const attack=threats(s)[0]
   if(!attack)return ''
   const dest=node(s,attack.to)
@@ -246,7 +267,7 @@ function dispatches(s){
     .sort((a,b)=>distance(a,dest)-distance(b,dest))[0]
   return '<section class="f-warning"><small>INCOMING '+esc(attack.type.toUpperCase())+' · '+routeETA(s,attack)+'s</small>'+
     '<p>'+owner(s,attack.owner)+' is heading for '+esc(dest.name)+' · '+guardsLabel(dest)+'.</p>'+
-    (support?button('rescue:'+support.id+':'+dest.id,'Plan relief from '+esc(support.name),true):
+    (dest===picked?'':scoutButton(dest))+(support?button('rescue:'+support.id+':'+dest.id,'Plan relief from '+esc(support.name),true):
       button('alert:'+dest.id,'View '+esc(dest.name)))+'</section>'
 }
 function claimsPreview(s,from,to){
@@ -374,12 +395,13 @@ function shared(s,from,to,region,global) {
       ${card('COLONY HISTORY · LATEST FIRST','<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
     </div>
   </div><div>
-    ${dispatches(s)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
+    ${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
     ${card('STANDING ORDERS',`
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards)}</div>
       <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
       ${guards?'<p>Last site only · After 2 min and a full garrison, a repelled attack leaving fewer than 5 guards spends 12 stock to restore all 12 and lift the siege. <strong>Relief teams left · '+(s.me.relief??2)+'/2</strong></p>':''}
       <div class="f-brief">Next harvest in ${15-(s.tick%15)}s · up to 12 guards per site and 80 stock.</div>`)}
+    ${outpost(s)}
     ${diplomacy(s)}
   </div></div>`
 }
@@ -401,6 +423,7 @@ export function openFrontier(onClose) {
   popup.showModal()
   let s=null, origin=null, target=null, busy=false, done=false, timer=0, pending=null
   let region=null, queued=null, global=false, switching=false
+  let fieldId=null, field=null
   const content=popup.querySelector('main')
   const status=popup.querySelector('#f-connection')
   const notice=popup.querySelector('.f-notice')
@@ -419,12 +442,20 @@ export function openFrontier(onClose) {
     if(e.key!=='Escape')return
     e.preventDefault()
     e.stopPropagation()
-    if(global){global=false;render();return}
+    if(global){global=false;field=null;render();return}
     close()
   }
   window.addEventListener('keydown',escape,true)
   popup.addEventListener('cancel',e=>{e.preventDefault();close()})
-  popup.addEventListener('keydown',e=>e.stopPropagation())
+  popup.addEventListener('keydown',e=>{
+    e.stopPropagation()
+    if(global!=='field'||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+    const step=fieldKey(node(s,fieldId)?.detour,e.key)
+    if(step!=null){
+      e.preventDefault()
+      content.querySelector('[data-front="scout:'+step+'"]')?.click()
+    }
+  })
   popup.addEventListener('keyup',e=>e.stopPropagation())
 
   function render(){
@@ -439,7 +470,8 @@ export function openFrontier(onClose) {
       if(!owned.some(n=>n.id===origin))origin=owned[0]?.id??null
       if(origin===target)target=null
       if(region===null)region=s.region??regionOf(node(s,origin))
-      content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
+      if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc)
+      else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
     }
     const list=content.querySelector('details')
     if(list && expanded)list.open=true
@@ -508,6 +540,8 @@ export function openFrontier(onClose) {
         if(s.me.qualified && !prior?.me.qualified && !holdings(s).length) notice.textContent='Sanctuary safe. Choose a wild site to settle.'
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
+        else if(['scout','teach','recall'].includes(request?.type))notice.textContent=''
+        else if(request?.type==='outpost')notice.textContent=s.me.outpost?'Automatic outpost trips enabled.':'Automatic outpost trips stopped.'
         else if(request?.type==='charter')notice.textContent='Charter selected · '+activeCharter(s)?.title
         else if(request)notice.textContent='Order received · '+request.type
         else notice.textContent=''
@@ -548,6 +582,13 @@ export function openFrontier(onClose) {
     const [type,arg,extra]=key.replace(/^via:/,'region:').split(':')
     if(type==='leave')return close()
     if(type==='refresh')return update()
+    if(type==='field'||type==='fieldBack'){
+      fieldId=type==='field'?Number(arg):null
+      field=null
+      global=type==='field'?'field':false
+      popup.scrollTop=0
+      return render()
+    }
     if(type==='atlas'||type==='book'){
       global=global?false:type
       popup.scrollTop=0
@@ -587,8 +628,13 @@ export function openFrontier(onClose) {
       return
     }
     const order={type,key:makeKey()}
+    if(['scout','teach','recall'].includes(type)){
+      order.to=fieldId
+      if(type==='scout')order.step=Number(arg)
+    }
     if(type==='yard')order.action=arg
     if(type==='policy')order.policy=arg
+    if(type==='outpost')order.enabled=arg==='on'
     if(type==='charter')order.species=arg
     if(type==='offer'||type==='accept')order.to=Number(arg)
     if(type==='found')order.to=target

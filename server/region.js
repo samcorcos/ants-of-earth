@@ -215,6 +215,7 @@ function nursery(w) {
     const crowded=[...count].sort((a,b)=>b[1]-a[1])[0][0]
     const spare=w.nodes.filter(n=>n.owner===crowded).sort((a,b)=>a.yield-b.yield || a.guard-b.guard)[0]
     log(w,w.players[crowded-1].name+' withdrew from '+spare.name+' as a new colony settled.',[crowded],spare.region)
+    delete spare.detour
     spare.owner=0
     spare.guard=0
     spare.siegeUntil=0
@@ -263,9 +264,77 @@ function progress(w,p,species,n) {
   log(w,p.name+' earned '+title+' at '+n.name+'.',[p.id],n.region)
 }
 
+// Each site's scout records only a path through this local supply patch.
+// Save the path and cooldown with the occupation. Costs, terrain and links
+// are authoritative, so a client never declares what its workers deliver.
+const checkpoints=[
+  ['Nest',8,50,[1,4]],
+  ['Fern',27,22,[0,2]],
+  ['Moss',53,16,[1,3]],
+  ['Bark',77,24,[2,6]],
+  ['Pebbles',33,80,[0,5]],
+  ['Root',68,78,[4,6]],
+  ['Stores',92,50,[3,5]]
+].map(([name,x,y,links],id)=>{
+  const branch=id===0 || id===6 ? 0 : id<4 ? 1 : 2
+  return {id,name,x,y,links,cost:branch*3,guards:[0,3,5][branch]}
+})
+
+const newTrail=()=>({path:[0],taught:false,uses:0,readyAt:0})
+function terms(trail) {
+  const {guards,cost}=checkpoints[trail.path[1]??0]
+  return {guards,cost}
+}
+
+function deliverRelief(w,n) {
+  const trail=n.detour
+  if(!trail?.taught || trail.readyAt>w.tick || !(n.siegeUntil>w.tick) || n.guard>=5) return
+  const p=w.players[n.owner-1]
+  const {guards,cost}=terms(trail)
+  if(p.stock<cost) return
+  p.stock-=cost
+  n.guard+=guards
+  trail.uses++
+  trail.readyAt=w.tick+75
+  const via=checkpoints[trail.path[2]].name
+  log(w,p.name+' at '+n.name+' · '+via+' detour brought '+guards+' guards for '+cost+' stock.',[p.id],n.region)
+}
+
+function scout(w,p,n,c) {
+  requireRule(n.owner===p.id,'Choose your own nest to lead a scout.')
+  const trail=n.detour??newTrail()
+  const path=trail.path
+  if(c.type==='recall') {
+    // Reassigning a scout cannot bypass a delivery cooldown.
+    trail.path=[0]
+    trail.taught=false
+  } else {
+    requireRule(!trail.taught,'Recall the scout before changing the trail.')
+    if(c.type==='scout') {
+      requireRule(checkpoints[path.at(-1)].links.includes(c.step),'Walk to a connected point.')
+      if(c.step===path.at(-2)) path.pop()
+      else {
+        requireRule(path.at(-1)!==6,'Teach this route or retrace your steps.')
+        path.push(c.step)
+      }
+    } else {
+      requireRule(path.at(-1)===6,'Guide your scout to the stores first.')
+      trail.taught=true
+      deliverRelief(w,n)
+    }
+  }
+  n.detour=trail
+}
+
 export function apply(w,p,c) {
   if (c.type==='yard') return train(p,c.action)
   requireRule(p.qualified,'Secure the sanctuary first.')
+  if (c.type==='outpost') {
+    requireRule(typeof c.enabled==='boolean','Choose whether to maintain a satellite.')
+    p.outpost=c.enabled
+    p.outpostReport=c.enabled?'Checking your nests at the next harvest.':''
+    return
+  }
   if (c.type==='charter') {
     requireRule(charters.some(k=>k.species===c.species),'Choose a lineage charter.')
     p.charter=c.species
@@ -296,6 +365,7 @@ export function apply(w,p,c) {
 
   const target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
+  if (['scout','teach','recall'].includes(c.type)) return scout(w,p,target,c)
   if (c.type==='found') {
     requireRule(!w.nodes.some(n=>n.owner===p.id),'Expand from your existing nest.')
     requireRule(!target.owner,'That landing is occupied.')
@@ -342,7 +412,7 @@ function besiege(w,n) {
   const p=w.players[n.owner-1]
   progress(w,p,'guard',n)
   if(p.policy!=='guard' || !n.mustered || n.readyAt>w.tick || n.guard>=5 ||
-     (p.relief??2)<=0 || p.stock<12 || w.nodes.some(o=>o!==n && o.owner===p.id)) return
+     (p.relief??2)<=0 || p.stock<12 || w.nodes.some(o=>o!==n && o.owner===p.id)) return deliverRelief(w,n)
   p.stock-=12
   p.relief=(p.relief??2)-1
   n.siegeUntil=0
@@ -354,6 +424,9 @@ function arrive(w,r) {
   const p=w.players[r.owner-1], n=w.nodes[r.to-1]
   const friendly=n.owner===p.id||allied(w,p.id,n.owner)
   const dispatch=text=>log(w,p.name+' at '+n.name+' · '+text,[r.owner,n.owner],n.region)
+  if(r.outpost && r.type==='claim' && n.owner) {
+    return dispatch('Another party settled first. The satellite withdrew without a fight.')
+  }
   // A treaty signed in transit takes precedence. Supply never reinforces an enemy.
   if (r.type==='trade') {
     if(!friendly || n.owner!==r.partner || w.nodes[r.from-1].owner!==p.id)
@@ -386,7 +459,7 @@ function arrive(w,r) {
     if (n.guard>=4) {
       n.guard-=2
       besiege(w,n)
-      return dispatch('Raid repelled. '+n.guard+' guards remain.')
+      return dispatch('Raid repelled. '+n.guard+(n.guard===1?' guard remains.':' guards remain.'))
     }
     const victim=w.players[n.owner-1]
     const amount=Math.min(5,victim.stock,80-p.stock)
@@ -398,8 +471,10 @@ function arrive(w,r) {
   if (n.guard>=5) {
     n.guard-=5
     besiege(w,n)
-    return dispatch('The defenders held. '+n.guard+' guards remain.')
+    return dispatch('The defenders held. '+n.guard+(n.guard===1?' guard remains.':' guards remain.'))
   }
+  if(n.detour?.taught) dispatch('The defenders lost their detour.')
+  delete n.detour
   dispatch(n.owner ? 'Captured from '+w.players[n.owner-1].name+'.' : 'A new outpost took root.')
   n.owner=p.id
   n.mustered=false
@@ -421,6 +496,62 @@ function income(w) {
   for (const d of w.deals) if (d.accepted) {
     credit(w.players[d.from-1],1)
     credit(w.players[d.to-1],1)
+  }
+  // Retry only after the entire shared harvest, including treaty income.
+  for(const n of w.nodes) if(n.detour?.taught) deliverRelief(w,n)
+}
+
+// Optional defensive standing order. Never directs a claim at a rival.
+// It looks for a second foothold or relief for a pressured neighbor using
+// the same costs and travel times as a manual order.
+function maintainOutposts(w,colonies) {
+  const holdings=new Map(colonies.map(p=>[p.id,[]]))
+  let wild=0
+  for(const n of w.nodes) {
+    if(!n.owner) wild++
+    else holdings.get(n.owner)?.push(n)
+  }
+  const pending=new Set(w.routes.map(r=>r.owner))
+  const traffic=new Set()
+  for(const r of w.routes) if(r.type==='claim'||r.type==='raid') {
+    const owner=w.nodes[r.to-1].owner
+    if(!owner || (!r.outpost && owner!==r.owner && !allied(w,r.owner,owner))) traffic.add(r.to)
+  }
+  for(const p of colonies) {
+    const owned=holdings.get(p.id)
+    let choice
+    if(pending.has(p.id)) p.outpostReport='Waiting for your expedition to finish.'
+    else if(!owned.length) p.outpostReport='Found a nest to resume.'
+    else if(p.stock<17) p.outpostReport='Saving 17 stock to keep 12 in reserve.'
+    else {
+      let ready=false
+      for(const from of owned) {
+        if(from.guard<10 || from.siegeUntil>w.tick || traffic.has(from.id)) continue
+        ready=true
+        for(const id of from.links) {
+          const to=w.nodes[id-1]
+          if(owned.length>1) {
+            if(to.owner!==p.id || to.guard>7 || !(to.siegeUntil>w.tick || traffic.has(id))) continue
+            if(!choice || to.guard<choice.to.guard) choice={type:'supply',from,to}
+          } else if(wild>1 && !to.owner && !traffic.has(id)) {
+            const rivals=to.links.filter(i=>w.nodes[i-1].owner && w.nodes[i-1].owner!==p.id).length
+            const score=to.yield-2*rivals-(to.region===from.region?0:2)
+            if(!choice || choice.score<score) choice={type:'claim',from,to,score}
+          }
+        }
+      }
+      if(!choice) {
+        p.outpostReport=!ready?'Waiting for a safe nest with 10 guards.':
+          owned.length>1?'Watching for a neighbor that needs relief.':'No open neighboring trail.'
+        continue
+      }
+      const {type,from,to}=choice
+      apply(w,p,{type,from:from.id,to:to.id})
+      w.routes.at(-1).outpost=true
+      traffic.add(to.id)
+      p.outpostReport=(type==='claim'?'Founders':'Relief')+' sent from '+from.name+' to '+to.name+' for 5 guards and 5 stock.'
+      log(w,p.name+' · '+p.outpostReport,[p.id],from.region)
+    }
   }
 }
 
@@ -470,6 +601,7 @@ function ai(w,p,owned) {
 export function advance(w,seconds,aiCount) {
   if(!seconds) return
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
+  const colonies=w.players.filter(p=>p.outpost)
   const end=w.tick+seconds
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
@@ -492,6 +624,7 @@ export function advance(w,seconds,aiCount) {
           ai(w,p,(holdings.get(p.id)||[]).filter(n=>n.owner===p.id))
         }
       }
+      if(colonies.length) maintainOutposts(w,colonies)
     }
   }
 }
@@ -528,7 +661,7 @@ export function snapshot(w,p,scope) {
   const routes=w.routes.filter(route=>{
     const from=w.nodes[route.from-1], to=w.nodes[route.to-1]
     if(route.owner===p.id) regions[from.region].departures++
-    if(to.owner===p.id && ['raid','claim'].includes(route.type)) regions[to.region].incoming++
+    if(!route.outpost && to.owner===p.id && ['raid','claim'].includes(route.type)) regions[to.region].incoming++
     if (!scoped || from.region===region || to.region===region || route.owner===p.id || to.owner===p.id) {
       visible.add(from.id)
       visible.add(to.id)
@@ -537,7 +670,12 @@ export function snapshot(w,p,scope) {
     }
     return false
   })
-  const nodes=scoped?w.nodes.filter(n=>visible.has(n.id)):w.nodes
+  const nodes=(scoped?w.nodes.filter(n=>visible.has(n.id)):w.nodes).map(n=>{
+    if(n.owner!==p.id && !n.detour) return n
+    const {detour=newTrail(),...site}=n
+    if(n.owner===p.id) site.detour={...detour,...terms(detour),points:checkpoints}
+    return site
+  })
   for(const n of nodes) people.add(n.owner)
   const players=w.players.filter(v=>v.qualified&&(!scoped||people.has(v.id)))
     .map(({id,name,ai,records})=>{
@@ -547,6 +685,8 @@ export function snapshot(w,p,scope) {
     })
   const log=scoped?[...new Set([...p.chronicle,...w.regions[region].log])].slice(0,24):w.log
   const {records,...me}=p
+  me.outpost??=false
+  me.outpostReport??=''
   me.charters=charters.map(c=>({...c,count:0,earnedAt:null,site:null,...records?.[c.species]}))
   const honors=w.regions[region??firstHome?.region??0].honors??[]
   return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors}

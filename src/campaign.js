@@ -1,3 +1,4 @@
+import {mobilize,partyNames,returnParty} from './foray.js'
 import {departureBlock,depart,arriveSpecial} from './budding.js'
 import {recordTrace} from './tracememory.js'
 import {endingStep} from './endings.js'
@@ -127,12 +128,11 @@ export function order(w,kind,id){
     return log(w,'Six sugar traveling to '+n.name,id)
   }
   if(kind==='raid'&&n.owner==='red'&&adjacent(a.id,id)){
-    if(workers(s)<4||s.sugar<5)return 'Need four workers and five sugar'
-    if(w.trips.some(t=>t.kind==='raid'&&t.from===a.id))return 'Raid already underway'
-    const power=Math.floor(workers(s)/3)+a.defense
-    s.sugar-=5
-    send(w,a,n,'raid',22,{power})
-    return log(w,'Foragers contesting '+n.name+' · strength '+power,id)
+    if(w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id))return 'Party still away'
+    const team=mobilize(a)
+    if(team.reason)return team.reason
+    send(w,a,n,'raid',22,team)
+    return log(w,partyNames(team.party)+' contesting '+n.name+' · strength '+team.power,id)
   }
   if(kind==='split'&&a!==n&&n.owner==='us'){
     n.owner='kin';n.aid=null
@@ -174,11 +174,21 @@ function arrive(w,t){
     n.owner='red';n.defense=2;n.stores=5
     return log(w,'Red settled '+n.name+' · raid to reopen the site',n.id)
   }
-  if(t.kind==='raid'&&n.owner==='red'){
-    n.defense-=t.power
-    if(n.defense<=0){
-      n.owner='wild';n.defense=0
-      if(a.owner==='us')a.sim.sugar+=Math.min(5,n.stores)
+  if(t.kind==='return')return log(w,returnParty(n,t),n.id)
+  if(t.kind==='raid'){
+    const red=n.owner==='red'
+    if(red)n.defense=Math.max(0,n.defense-t.power)
+    const won=red&&n.defense===0
+    const spoils=won?Math.min(2,n.stores):0
+    if(t.party){
+      send(w,n,a,'return',22,{party:t.party,sourceSeed:t.sourceSeed,spoils})
+    }else if(won&&a.owner==='us'){
+      // Pre-expedition saves used a single leg with an immediate refund.
+      a.sim.sugar+=Math.min(5,n.stores)
+    }
+    if(!red)return log(w,'No rivals left at '+n.name+' · party turned back',a.id)
+    if(won){
+      n.owner='wild';n.stores=0
       return log(w,'Red withdrew from '+n.name+' · send a queen now',n.id)
     }
     return log(w,'Red held '+n.name+' · '+n.defense+' defense remains',n.id)
@@ -203,6 +213,7 @@ function raiding(w,t){
   return base.sim?.seed===t.sourceSeed&&!base.sim.over&&base.sim.ants.some(a=>a.rival&&!a.visiting)
 }
 function red(w){
+  const departures=w.trips.length
   const home=site(w,'home').sim
   const reds=w.nodes.filter(n=>n.owner==='red')
   const source=reds.find(n=>n.stores>=5)
@@ -232,7 +243,7 @@ function red(w){
       log(w,'Rivals from '+a.name+' raiding '+victim.name+' in 45s',victim.id)
     }
   }
-  w.redAt=w.time+185
+  w.redAt=w.time+(departures===w.trips.length&&target?5:185)
 }
 export function mission(w){
   const own=ours(w)

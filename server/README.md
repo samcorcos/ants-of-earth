@@ -15,6 +15,25 @@ This is a local multiplayer experiment. Keep it on loopback. It trusts the opera
 5. At an international port, try a long-distance exchange. Travel adds 180 seconds. Each end gains eight stock plus 90 seconds of faster local recruitment. Send the trade early in a pact so it arrives while the agreement is active. Outside California, the north and south have opposite five-minute blooming seasons. Bloom adds one stock per harvest for each site in the region.
 6. Leave Guard active while away for faster reinforcement, or harvest for extra stock. Your last stronghold can call two emergency teams per founding. The site must be at least two minutes old and have reached 12 guards. If an attack is repelled with fewer than five guards left, Guard spends 12 stock to restore 12 guards and lift the siege. A successful capture cannot be reversed this way. Teams also serve AI defenders. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
 
+## Set a standing order before leaving
+
+Choose **Allow automatic trips** to maintain a second nest. At each harvest a lone nest looks for a vacant neighbor, favoring rich patches with fewer rival neighbors and shorter crossings. With multiple nests, the colony can send supplies to a neighboring nest with seven or fewer guards facing a siege or incoming attack. A besieged or threatened nest never sends workers. Your other expeditions must finish first.
+
+Each trip spends five stock and five guards, leaving at least twelve stock and five guards. The colony never launches an attack under this order. If somebody settles first, your founders withdraw and the cost stays spent. Turning the order off leaves trips in flight. Extra territory provides another way to survive, but puts the emergency teams for your last stronghold on standby while you hold both sites. The order waits for you to refound if all nests fall.
+
+## Lead a scout through a siege
+
+Open one of your own sites and guide its scout along the local supply trail. You can prepare before an attack or intervene during a siege. At the stores, teach the route to the carriers. Scouting and teaching are free. A delivery spends your shared stock, so a distant garrison can consume stores you meant to use elsewhere.
+
+| Route from the nest | Stock per delivery | Guards arriving | When it helps |
+| --- | ---: | ---: | --- |
+| Fern → Moss → Bark → Stores | 3 | 3 | Two guards need three more to repel a claim. A small harvest can cover this route. |
+| Pebbles → Root → Stores | 6 | 5 | One remaining guard needs more help than Moss can bring. |
+
+When fewer than five guards remain during a siege, trained carriers deliver automatically, even while you are away. They try on a repelled attack, on teaching and after each 15-second harvest. A mature last stronghold on Guard uses its larger emergency response first when eligible. Carrier relief leaves the siege in place. The site needs 75 seconds between deliveries. Recall the scout to stop spending or teach a different route. Recall preserves the cooldown. Losing the site erases that occupation's trail. A successful capture cannot be reversed by a late delivery.
+
+The server checks each connected step, the owner and the actual payment. Your path survives a restart and remains private. Deliveries and losses appear in the shared event log. Every site currently uses the same schematic patch. The supply paths, guard costs and immediate delivery are game abstractions.
+
 ## Lineage charters
 
 Once the sanctuary is secure, choose a charter or keep playing without one. Switch freely. The server checks the active charter when an expedition arrives, including while you are away. Only events resolved in this shared world count. Progress and honors stay with your local identity across defeats, refoundings and restarts. Charters give no combat or income bonus.
@@ -101,3 +120,18 @@ One additional Linux loopback run of `node server/bench.js 2 32 128 256` on the 
 | 256 | 289 | 1,460 | 505.4 | 299 | 748 | 7.6 | 89.6 |
 
 With all colonies scripted and no database or HTTP traffic, an hour of regional simulation took 46, 58, 101 and 188 milliseconds for 32, 64, 128 and 256 AI respectively. Each regional nest uses aggregate rules. This measures a different simulation from the individual ants in a solo habitat.
+
+
+### Comparing policies across ten landings
+
+Run `node tests/frontier-balance.js` for matched 30-minute simulations across ten sites and the same seven seeds. A run ends at the first observed loss of all territory, sampled every 15 seconds. Results include the first five minutes without incoming attacks as a measure of early pressure. No human participants were involved.
+
+| Orders | Quiet first five minutes | Surviving at ten minutes | Surviving at thirty minutes | Original nest held at thirty minutes |
+| --- | ---: | ---: | ---: | ---: |
+| Guard | 54/70 | 36/70 | 13/70 | 13/70 |
+| Guard and Root detour | 54/70 | 45/70 | 20/70 | 20/70 |
+| Automatic outpost | 45/70 | 66/70 | 41/70 | 19/70 |
+| Automatic outpost and Root | 45/70 | 66/70 | 41/70 | 25/70 |
+| Full rival AI | 4/70 | 61/70 | 51/70 | 22/70 |
+
+The passive Guard lost every Fallen peach and Honeydew stand opening within ten minutes. The automatic outpost kept territory in twelve of those fourteen openings. Its main benefit was somewhere else to live after the first site fell. The rival AI drew incoming threats much sooner. Two test-only conservative policies scored 29/70 and 31/70 at thirty minutes when ranking choices without and with predicted Bloom income. Those results give little reason to add separate seasonal controls.

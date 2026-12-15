@@ -6,6 +6,8 @@
 
 - **14:59–15:06 UTC.** Started six independent assignments, launched a normal-speed opening, and confirmed a dominant play on a mature save. Contesting Red's first settlement gave the same remaining sugar, workers and deliveries as leaving it alone. Testing named expeditions, real travel costs, a second worker's live handoff, traffic, garden predators and personal relief during a shared siege. No interruption observed. Next compare immediate attack with using the same labor to accelerate a daughter colony.
 
+- **15:06–15:12 UTC.** Compared real expedition labor, recruitment, garden webs, the first worker handoff and two-client siege intervention. See [cycle evidence](PLAYTESTS.md#the-second-sister-red-and-a-blocked-supply-trail). Clean staged install passed 206 checks and both extracted launchers. Next test worker turnover and protein supply against the stagnant full colonies. Also investigate why a flooded empty pantry can satisfy the creek challenge. Active time so far roughly 13 minutes, no known interruptions.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

@@ -1,3 +1,6 @@
+import {sampleTrails,recruitSense} from './recruit.js'
+import {stepWeb} from './webs.js'
+import {prepareTraffic} from './traffic.js'
 import {gate,startShaft,finishShaft} from './entrances.js'
 import {shaftPath} from './tunnels.js'
 import {workerSeconds,sugarPerLoad} from './economy.js'
@@ -102,7 +105,7 @@ function nest(s,a,job='enter',door=gate(s,a)){
   walkNest(a,paths[job]||pantryPath,job,reasons[job]||'Entering the nest')
 }
 
-function harvest(s,a,f){
+function harvest(s,a,f,reason){
   a.source=f.id
   // A marked trail is a standing order. Rejoin at the nest so a carrier
   // never jumps sideways or cuts through a rock when assigned in the field.
@@ -114,7 +117,7 @@ function harvest(s,a,f){
     return surface(s,a,f,'forage','Following your route to '+f.name,approach.concat(f.planned.path.slice(1)))
   }
   const via=gate(s,a,f)!==s.shaft&&!a.rival&&a.auto&&dist(a,s.home)<35&&f.taught&&f.line?.length?f.line:null
-  surface(s,a,f,'forage',via?'Following the '+f.name+' trail':'Seeking '+f.kind+' at '+f.name,via)
+  surface(s,a,f,'forage',reason||(via?'Following the '+f.name+' trail':'Seeking '+f.kind+' at '+f.name),via)
 }
 
 const roles=['general','carrier','nurse','scout','guard']
@@ -432,26 +435,28 @@ function auto(s,a,c){
     return nest(s,a,'dig')
   }
   const proteinNeed=6-c.protein-carriers.protein
+  const signals=recruitSense(s,a)
   let best, score=-Infinity
   for(const f of s.foods){
-    if(!f.amount||!(a.rival?f.known:f.seen)) continue
+    const clue=signals?.get(f.id),amount=clue?.amount??f.amount
+    if(!amount||!(a.rival?f.known:f.seen)) continue
     const focus=c.focus===f.id
     if((a.rival?f.redAlarm:f.alarm)>s.time&&!focus) continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1
-    if(f.heavy&&!partner&&(available<2||crew>=f.amount)) continue
+    if(f.heavy&&!partner&&(available<2||crew>=amount)) continue
     if(f.heavy&&!partner&&c.sugar<=1&&!carriers.sugar) continue
     if(!focus){
-      if(!partner&&crew>=f.amount) continue
+      if(!partner&&crew>=amount) continue
       if(!partner&&(f.kind==='sugar'?sugarNeed:proteinNeed)<=0) continue
     }
     const need=f.kind==='sugar'?sugarNeed+(c.sugar<3?8:0):proteinNeed*2
     const heatCost=exposed(f.x,f.y)?s.heat*6:0
-    const value=-heatCost+(focus?200:0)+need-dist(f,base)/180+(!a.rival&&f.taught?5:0)
+    const value=-heatCost+(focus?200:0)+need-dist(f,base)/180+(clue?.score??(!a.rival&&f.taught?5:0))
       +(partner?22:0)-crew*2
     if(value>score){score=value;best=f}
   }
-  if(best) return harvest(s,a,best)
+  if(best) return harvest(s,a,best,signals?.get(best.id)?.why)
   if(sugarNeed<=0&&proteinNeed<=0){
     if(!a.inside) return nest(s,a)
     a.reason=c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
@@ -549,7 +554,7 @@ function travel(s,a,dt){
   if(driving&&!a.drive) return reset(a)
   const p=driving?{x:a.x+a.drive.x*100,y:a.y+a.drive.y*100}:a.path[0]
   if(!p) return arrive(s,a)
-  const speed=driving?100:a.task==='flee'?145:a.task==='escort'?110:a.load?53:a.auto?70:94
+  const speed=(driving?100:a.task==='flee'?145:a.task==='escort'?110:a.load?53:a.auto?70:94)*(a.traffic?.pace??1)
   const d=dist(a,p)
   const surfaceSpeed=exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
@@ -699,6 +704,7 @@ export function step(s,dt=1/30){
   if(s.heat<.4&&temp>=.4) notify(s,'Pavement heating up · the shaded crack stays cool')
   if(s.heat>=.4&&temp<.4) notify(s,'Pavement cooling · direct crossings are quick again')
   s.heat=temp
+  prepareTraffic(s,dt)
   for(const a of s.ants){
     const c=a.rival?s.rival:s
     if(a.inside||dist(a,gate(s,a))<70) a.health=Math.min(1,a.health+dt/25)
@@ -717,6 +723,8 @@ export function step(s,dt=1/30){
   grow(s,s.rival,dt)
   if(s.tick%6===0){
     perceive(s)
+    sampleTrails(s)
+    if(s.habitat==='garden')stepWeb(s)
     encounters(s)
   }
   if(s.tick%30===0){

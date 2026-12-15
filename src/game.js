@@ -1,3 +1,7 @@
+import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
+import {drawWeb,webHint,webHTML,webRisk} from './webs.js'
+import {beginHandoff,drawHandoff} from './handoff.js'
+import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName} from './place.js'
 import {archiveRun,archiveHTML,restoreRun} from './archive.js'
 import {traceHTML,mountTrace} from './tracememory.js'
@@ -83,6 +87,7 @@ function cycle(){
   return (hot?'Slab cools in ':'Heat arrives in ')+clock(Math.max(0,left))
 }
 function notifyBirth(e){
+  if(beginHandoff(s,e))return
   report('NEW WORKER','Worker '+String(e.number).padStart(2,'0')+' emerged','watch:'+e.id,'Follow her','ant',16000)
 }
 const player=()=>s.ants.find(a=>a.id===s.player)
@@ -294,9 +299,11 @@ function surface(){
     }
     ctx.globalAlpha=1
     drawScents(ctx,s,time)
+    drawRecruit(ctx,s,zoom)
   }
   for(const f of s.foods)if(f.seen)drawFood(ctx,f,time)
   if(s.ecology)drawHabitat(ctx,s,p=>p,1)
+  if(s.web)drawWeb(ctx,s,zoom,!!lens)
   if(a?.target && !a.auto&&!lens&&!editing){
     ctx.beginPath();ctx.moveTo(a.x,a.y)
     for(const p of a.path||[])ctx.lineTo(p.x,p.y)
@@ -318,7 +325,7 @@ function surface(){
     }else if(!lens)circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     drawAnt(ctx,ant,time)
   }
-  if(!lens&&!editing){drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(!lens&&!editing){drawTraffic(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
   drawAir(ctx,s,time)
   if(editing)drawPlan(ctx,s,editing.plan,zoom)
   else if(survey)drawTactics(ctx,s,time,world(hover),zoom)
@@ -368,6 +375,7 @@ function hit(p){
   if(ant)return {type:'inspect',id:ant.id}
   if(s.shaft&&dist(q,s.shaft)<40)return {type:'home',east:true}
   if(dist(q,s.home)<40)return {type:'home',east:false}
+  if(s.web&&dist(q,s.web)<42)return {type:'move',x:s.web.x,y:s.web.y}
   if(scents&&!a.load&&dist(a,q)>65){
     for(const f of s.foods){
       const d=dist(a,f)
@@ -395,6 +403,7 @@ canvas.onpointerdown=e=>{
     return
   }
   const c=hit(hover)
+  if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
   if(c?.type==='inspect'&&!e.button){inspectId=c.id;openPanel('inspect');return}
   if(c?.type==='food')selectFood(c.id)
   else if(c&&c.type!=='inspect')act(c.type,c)
@@ -420,6 +429,7 @@ const statusName=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
 function objective(a){
   if(s.incursion)return ['Raid · '+clock(Math.max(0,s.incursion.ends-s.time)),'Hold the glowing entrance with a field party (P) or post guards from the Atlas.']
   if(s.hungry>0)return ['The workers are hungry','Find fruit now. Workers will start dying in '+clock(120-s.hungry)+'.']
+  if(s.web)return webHint(s)
   const f=realm.finale
   if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Esc → Missions for the next challenge and your progress.']
   if(realm.qualified&&!realm.won)return ['Your final chapter','Esc → Missions to choose a challenge for your lineage.']
@@ -507,7 +517,7 @@ function openRoute(id){
 function updateRoute(){
   const {food,points}=editing
   const plan=editing.plan=planRoute(s,food,points)
-  const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.risk?' · Rival nearby':''):'Unreachable waypoint'
+  const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.risk?' · Rival nearby':'')+(webRisk(s,plan.path)?' · Crosses web':''):'Unreachable waypoint'
   html('routeTitle','<small>TRAIL PLANNING · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.</span>')
   html('routeTools',button('undo','Undo')+button('resetpath','Direct')+button('release','Let ants choose')+button('discard','Cancel')+button('apply','Set trail',null,'primary'))
 }
@@ -574,7 +584,7 @@ function openPanel(name){
       break
     case 'orders':
       title='Foraging orders'
-      body='<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+ordersHTML(s,btn)
+      body='<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+webHTML(s)+trafficHTML(s)+recruitHTML(s)+ordersHTML(s,btn)
       break
     case 'stores':
       title='Inside the nest'
@@ -655,6 +665,14 @@ function action(key){
     return
   }
   if(type==='ending'){const top=$('panel').scrollTop;toast(endingOrder(realm,arg));save();openPanel('missions');$('panel').scrollTop=top;return}
+  if(type==='recruit'){
+    const top=$('panel').scrollTop
+    toast(recruitOrder(s,arg))
+    save()
+    openPanel('orders')
+    $('panel').scrollTop=top
+    return
+  }
   if(type==='lineage'){const top=$('panel').scrollTop;toast(lineageOrder(s,arg));save();openPanel('lineages');$('panel').scrollTop=top;return}
   if(type==='intercept'){
     birthUntil=0
@@ -772,6 +790,7 @@ function frame(now){
     while(acc>=1/30&&!s.over){tick();acc-=1/30}
   }
   if(now-autosave>10000){save();autosave=now}
+  drawHandoff(s,!!(modal||editing||lens||s.over||performance.now()<birthUntil))
   if($('frontier')){requestAnimationFrame(frame);return}
   camera(dt)
   ctx.setTransform(dpr,0,0,dpr,0,0)

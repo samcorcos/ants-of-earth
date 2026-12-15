@@ -142,3 +142,5 @@
 @media(max-width:530px){
   .f-goals,.f-pages{grid-template-columns:1fr}
 }
+#frontier .f-report{color:var(--leaf)}
+#frontier [data-front^="outpost:"]+.f-brief{margin-top:10px;font-size:12px;line-height:1.5}

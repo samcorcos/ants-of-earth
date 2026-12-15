@@ -1,3 +1,4 @@
+import {muster,partyNames} from './foray.js'
 import {ancestryHTML} from './ancestry.js'
 import {specialHTML} from './budding.js'
 import {supplyRoute,supplyTime} from './supply.js'
@@ -10,7 +11,7 @@ const button=(key,text,style='',disabled=false)=>'<button data-act="'+key+'" cla
 const desc=text=>'<p class="detail">'+text+'</p>'
 const link=(id,text)=>button('site:'+id,text)
 const names={us:'Our nest',wild:'Open ground',red:'Red territory',kin:'Independent kin'}
-const tripNames={move:'Migration',found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
+const tripNames={return:'Return',move:'Migration',found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 function stock(s){
   return '<div class="counts"><b>'+workers(s)+' workers</b><span>'+s.sugar+' sugar</span><span>'+s.protein+' protein</span></div>'
@@ -27,7 +28,7 @@ function migration(a,n){
     [1,3].map(count=>{
       const reason=readiness(a,n,count)
       const left=workers(a.sim)-count
-      return button('move'+count+':'+n.id,reason||('Move '+count+' · '+left+' left here'+(left<6?' · flights stop':'')+' · raid strength '+(Math.floor(left/3)+a.defense)),'',!!reason)
+      return button('move'+count+':'+n.id,reason||('Move '+count+' · '+left+' left here'+(left<6?' · flights stop':'')+' · max raid strength '+(Math.floor(left/3)+a.defense)),'',!!reason)
     }).join('')
 }
 function choices(w,n){
@@ -50,9 +51,15 @@ function choices(w,n){
   }
   if(n.owner==='kin')return stock(n.sim)+desc('This branch governs itself. Its history lives on.')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)
   if(n.owner==='red'){
-    const power=Math.floor(workers(s)/3)+a.defense
-    return desc('Red holds '+n.defense+' defense. Each raid weakens the site by your strength. At zero, Red abandons the site and you recover up to five sugar.')+
-      (adjacent(a.id,n.id)?button('raid:'+n.id,'Contest · '+power+' strength · 5 sugar','primary')+desc('22s · One strength per three workers, plus your guard posts.'):desc('Move to a neighboring nest to launch a raid.'))
+    const {party,power,reason,cap}=muster(a)
+    const away=w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id)
+    const block=away?'Party still away':reason
+    const left=workers(s)-party.length
+    return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+
+      (adjacent(a.id,n.id)?button('raid:'+n.id,block||'Contest · '+power+' strength · 5 sugar','primary',!!block)+
+        (block?'':desc(partyNames(party)+' away for 44s · '+left+' stay'+(left<6?' · flights stop':'')+'. Arrive in 22s. A win brings back up to two sugar.')+
+        desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
+          (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.'))
   }
   const locked=blocked(w,n)
   const c=cost(n)

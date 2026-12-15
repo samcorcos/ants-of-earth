@@ -569,3 +569,220 @@ test('a full nest and an inactive charter each prevent a supply award',()=>{
     assert.equal(a.records,undefined)
   }
 })
+
+test('two colonies return to a shared scout checkpoint after restart and protect Rose gate offline',async t=>{
+  const {client,elapse,restart,backup}=await setup(t)
+  const a=client(),b=client()
+  const pa=await a.qualify(),pb=await b.qualify()
+  await a.order({type:'found',to:4})
+  await b.order({type:'found',to:3})
+  const scout=step=>({type:'scout',to:3,step})
+  const teach={type:'teach',to:3,key:'taught',guards:20,cost:0}
+  await a.order(scout(4),409)
+  await b.order(teach,409)
+  for(const step of [6,-1,{},'4',null]) await b.order(scout(step),409)
+  await b.order(scout(1))
+  await b.order(scout(0))
+  const first={...scout(4),key:'first'}
+  await Promise.all([b.order(first),b.order(first)])
+  await restart()
+  const resumed=(await b.order(first)).nodes[2].detour
+  assert.deepEqual(resumed.path,[0,4])
+  assert.equal(resumed.cost,6)
+  assert.equal(resumed.guards,5)
+  assert.equal((await a.state()).nodes[2].detour,undefined)
+  await b.order(scout(5))
+  await b.order(scout(6))
+  await b.order(scout(3),409)
+  await b.order(teach)
+  await b.order(scout(5),409)
+  assert.equal((await b.order(teach)).me.stock,12)
+  backup()
+  await restart(true)
+  elapse(60)
+  const attack={type:'claim',from:4,to:3}
+  await a.order(attack)
+  await a.order(attack)
+  elapse(30)
+  const result=await a.order(attack)
+  assert.equal(result.nodes[2].guard,7)
+  assert.equal(result.nodes[2].detour,undefined)
+  assert.equal(result.nodes[3].owner,pa.id)
+  elapse(11)
+  await restart()
+  const after=await b.order(teach)
+  assert.equal(after.nodes[2].owner,pb.id)
+  assert.equal(after.nodes[2].guard,2)
+  assert.equal(after.nodes[2].detour.uses,1)
+  assert.equal(after.nodes[2].detour.readyAt,146)
+  assert.equal(after.me.stock,12+6*3-6)
+  assert.ok(after.me.chronicle.some(e=>e.includes('Root detour brought 5 guards for 6 stock')))
+  await b.order({type:'recall',to:3})
+  for(const step of [1,2,3,6]) await b.order(scout(step))
+  const swapped=await b.order({type:'teach',to:3})
+  assert.equal(swapped.nodes[2].detour.uses,1)
+  assert.equal(swapped.nodes[2].detour.readyAt,146)
+  assert.equal(swapped.me.stock,after.me.stock)
+})
+
+test('same attack takes the unprotected nest, both detours save it, capture severs the route',()=>{
+  for(const steps of [[],[1,2,3,6],[4,5,6]]) {
+    const {w,a,b}=charterGame(null,4,3)
+    const claim=()=>apply(w,a,{type:'claim',from:4,to:3})
+    const n=w.nodes[2]
+    advance(w,60)
+    claim()
+    claim()
+    advance(w,11)
+    assert.equal(n.guard,2)
+    for(const step of steps) apply(w,b,{type:'scout',to:3,step})
+    const before=b.stock
+    if(steps.length) apply(w,b,{type:'teach',to:3})
+    assert.equal(before-b.stock,steps.length===4?3:steps.length?6:0)
+    advance(w,19)
+    claim()
+    advance(w,11)
+    if(!steps.length) {
+      assert.equal(n.owner,a.id)
+      continue
+    }
+    assert.equal(n.owner,b.id)
+    assert.equal(n.guard,steps.length===4?0:2)
+    advance(w,34)
+    claim()
+    advance(w,11)
+    assert.equal(n.owner,a.id)
+    assert.equal(n.detour,undefined)
+    assert.deepEqual(snapshot(w,a).nodes[2].detour.path,[0])
+    assert.throws(()=>apply(w,b,{type:'teach',to:3}))
+    assert.ok(b.chronicle.some(e=>e.includes('lost their detour')))
+  }
+})
+
+test('workers wait for stock during a siege and defer to the mature emergency response',()=>{
+  for(const mature of [false,true]) {
+    const {w,a,b}=charterGame(null,4,3)
+    const n=w.nodes[2]
+    for(const step of [4,5,6]) apply(w,b,{type:'scout',to:3,step})
+    apply(w,b,{type:'teach',to:3})
+    advance(w,mature?120:60)
+    if(!mature) b.stock=3
+    const initial=b.stock
+    for(let i=0;i<2;i++) apply(w,a,{type:'claim',from:4,to:3})
+    advance(w,11)
+    assert.equal(n.detour.uses,0)
+    assert.equal(n.guard,mature?12:2)
+    assert.equal(b.stock,mature?initial-12:3)
+    const restored=JSON.parse(JSON.stringify(w))
+    advance(w,4)
+    for(let i=0;i<4;i++) advance(restored,1)
+    assert.deepEqual(restored,w)
+    assert.equal(n.detour.uses,mature?0:1)
+    assert.equal(n.guard,mature?12:7)
+    if(!mature) assert.equal(b.stock,0)
+  }
+})
+
+test('the right detour changes with the garrison and available stores',()=>{
+  function defend(steps,departure,stock) {
+    const {w,a,b}=charterGame(null,4,3)
+    const n=w.nodes[2]
+    for(const step of steps) apply(w,b,{type:'scout',to:3,step})
+    apply(w,b,{type:'teach',to:3})
+    advance(w,departure)
+    if(stock!==undefined) b.stock=stock
+    const claim=()=>apply(w,a,{type:'claim',from:4,to:3})
+    claim()
+    claim()
+    advance(w,11)
+    // A fresh attacker can reach the gate before the second harvest.
+    if(stock!==undefined) {
+      const c=register(w)
+      for(const action of opening) apply(w,c,{type:'yard',action})
+      apply(w,c,{type:'found',to:2})
+      advance(w,4)
+      apply(w,c,{type:'claim',from:2,to:3})
+    } else {
+      advance(w,90-w.tick)
+      claim()
+    }
+    advance(w,11)
+    return n.owner===b.id
+  }
+  const moss=[1,2,3,6], root=[4,5,6]
+  assert.equal(defend(moss,45),false)
+  assert.equal(defend(root,45),true)
+  assert.equal(defend(moss,60,1),true)
+  assert.equal(defend(root,60,1),false)
+})
+
+test('standing satellite order survives absence and restart and withdraws before fighting a new owner',async t=>{
+  const {client,restart,elapse}=await setup(t)
+  const a=client(),b=client()
+  await a.request('join',{})
+  const toggle={key:'stand',type:'outpost',enabled:true}
+  await a.order(toggle,409)
+  const pa=await a.qualify(),pb=await b.qualify()
+  assert.equal(pa.outpost,false)
+  await a.order({...toggle,enabled:'on'},409)
+  await a.order({type:'found',to:6})
+  await a.order(toggle)
+  elapse(30)
+  const waiting=await a.state()
+  assert.equal(waiting.nodes[5].guard,9)
+  assert.match(waiting.me.outpostReport,/10 guards/)
+  await restart()
+  elapse(15)
+  const sent=await a.order(toggle)
+  const trip=sent.routes.find(r=>r.owner===pa.id)
+  assert.equal(trip.outpost,true)
+  assert.equal(trip.to,7)
+  assert.equal(sent.nodes[5].guard,6)
+  assert.equal(sent.me.stock,22)
+  const landed=await b.order({type:'found',to:7})
+  assert.equal(landed.regions[0].incoming,0)
+  await a.order({type:'outpost',enabled:false})
+  await restart()
+  elapse(11)
+  const withdrawn=await a.order(toggle)
+  assert.equal(withdrawn.me.outpost,false)
+  assert.equal(withdrawn.nodes[6].owner,pb.id)
+  assert.equal(withdrawn.nodes[6].guard,5)
+  assert.equal(withdrawn.me.stock,22)
+  assert.ok(withdrawn.me.chronicle.some(e=>e.includes('without a fight')))
+})
+
+test('the second nest supplies a besieged neighbor even with the player absent',()=>{
+  const {w,a,b}=charterGame(null,6,10)
+  apply(w,a,{type:'outpost',enabled:true})
+  advance(w,120)
+  const home=w.nodes[5], satellite=w.nodes[6]
+  assert.deepEqual(w.nodes.filter(n=>n.owner===a.id).map(n=>n.id),[6,7])
+  for(let i=0;i<2;i++) apply(w,b,{type:'claim',from:10,to:6})
+  const replay=structuredClone(w)
+  advance(w,15)
+  assert.equal(home.guard,2)
+  assert.equal(satellite.guard,7)
+  assert.equal(a.stock,71)
+  assert.equal(w.routes.length,1)
+  assert.equal(w.routes[0].type,'supply')
+  advance(w,11)
+  assert.equal(home.guard,7)
+  for(let i=0;i<26;i++) advance(replay,1)
+  assert.deepEqual(replay,w)
+})
+
+test('the standing order respects reserves, existing expeditions and inbound threats',()=>{
+  for(const reason of ['stores','incoming','outgoing']) {
+    const {w,a,b}=charterGame(null,6,10)
+    advance(w,59)
+    if(reason==='stores') a.stock=11
+    if(reason==='incoming') apply(w,b,{type:'claim',from:10,to:6})
+    if(reason==='outgoing') apply(w,a,{type:'raid',from:6,to:10})
+    apply(w,a,{type:'outpost',enabled:true})
+    advance(w,1)
+    assert.ok(!w.routes.some(r=>r.outpost))
+    if(reason==='stores') assert.equal(a.stock,16)
+    if(reason==='outgoing') assert.equal(w.nodes[5].guard,10)
+  }
+})
