@@ -15,6 +15,7 @@ with sync_playwright() as pw:
     def act(key):
         p.locator(f'[data-act="{key}"]:visible').first.tap()
     act('menu')
+    act('showAll')
     act('turns')
     for choice,outcome in [('focus','Red took 6 sugar'),('go','The slab cooled')]:
         act('tryTurn:heat')

@@ -49,8 +49,8 @@ export function firstTripHTML(s){
       f.name+' #'+(f.id+1)+' · '+reward(f)+' · ~'+time+'s</button>'
   })
   if(choice!=null)buttons.push('<button data-act="errand:-1">Cancel</button>')
-  return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · FIRST TRIP</small>'+
-    '<span class="detail">'+(tripNotice(s)||'One run before other duties. With no sugar she skips protein orders.')+'</span>'+
+  return '<div class="first-trip" style="margin-bottom:14px"><small>FIRST TRIP AFTER EMERGENCE</small>'+
+    '<span class="detail">'+(tripNotice(s)||'Lay a trail for the next hatchling. She’ll make one trip before other duties and skip protein if there’s no sugar.')+'</span>'+
     '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div></div>'
 }
 

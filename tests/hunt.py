@@ -31,6 +31,7 @@ with sync_playwright() as pw:
         p.set_default_timeout(25000)
         expect(p.locator('#pauseLabel')).to_be_visible()
         p.keyboard.press('o')
+        p.locator('#standing>summary').click()
         control=p.locator('[data-act="hunt:harvest"]')
         control.scroll_into_view_if_needed()
         expect(p.locator('#panel')).to_contain_text('set out to check')
@@ -44,6 +45,7 @@ with sync_playwright() as pw:
         expect(p.locator('#pauseLabel')).to_be_visible()
         assert p.evaluate('debugGame().hunt.strategy')=='harvest'
         p.keyboard.press('o')
+        p.locator('#standing>summary').click()
         p.locator('[data-act="hunt:circuit"]').click()
         assert p.evaluate('debugGame().hunt.strategy')=='circuit'
         p.close()

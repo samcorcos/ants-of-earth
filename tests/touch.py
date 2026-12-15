@@ -39,6 +39,7 @@ def exercise(browser, build, width, height, folder):
     assert page.locator('header').evaluate('e=>e.scrollWidth<=e.clientWidth+1'),width
     assert page.locator('#dock').evaluate('e=>e.scrollWidth<=e.clientWidth+1'),width
     tap('#clock [data-act="menu"]')
+    tap('#panel [data-act="showAll"]')
     panel('menu')
     tap('#stores [data-act="workers"]')
     panel('workers')

@@ -5,6 +5,9 @@ Extract the entire ZIP, then double-click Ants-of-Earth.html.
 Use a desktop browser with a mouse and keyboard. Everything runs locally.
 No sign-in, account, server or installation is needed for the HTML file.
 
+Dig your first chamber to see Orders. At six workers, look for Atlas.
+For the full solo menu at any time, press Esc and choose Show everything.
+
 If your browser blocks local games, you can run the optional launcher with
 Python 3.8 or newer. From the extracted folder, run python3 play.py on
 macOS or Linux, or py play.py on Windows. Keep the terminal open while
@@ -13,7 +16,9 @@ you play. Press Ctrl+C there when you're done.
 For local multiplayer, start the included frontier with Node.js 24.
 In the extracted folder run node server/index.js and open the address
 it prints in two separate browser profiles. Stop play.py first.
-Choose Esc → Shared frontier. Each player has a private qualifying yard.
+In each profile, survive the summer challenge at that address to unlock
+Esc → Shared frontier. This experiment plays at site level. Each player
+starts with a private qualifying yard.
 The shared clock runs independently of solo play.
 
 The colony saves in this browser if local storage is available. Continue

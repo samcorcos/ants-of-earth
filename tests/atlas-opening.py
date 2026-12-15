@@ -21,6 +21,9 @@ with sync_playwright() as pw:
         def snap(label):
             if a.screenshots:p.screenshot(path=a.screenshots/(str(width)+'-'+label+'.png'))
         panel=p.locator('#panel')
+        p.keyboard.press('Escape')
+        panel.locator('[data-act="showAll"]').click()
+        p.keyboard.press('Escape')
         p.keyboard.press('b')
         expect(panel).to_contain_text('CAMPAIGN TIME')
         expect(panel).to_contain_text('Find the first meal')

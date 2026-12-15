@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     def act(key):p.locator(f'[data-act="{key}"]:visible').first.click()
     def snap(n):
         if args.screenshots:p.screenshot(path=args.screenshots/(n+'.png'))
-    for key in ('menu','restart','place','chooseLand'):act(key)
+    for key in ('menu','showAll','restart','place','chooseLand'):act(key)
     land=p.locator('#land')
     box=land.bounding_box()
     def choose(x,y):
@@ -32,8 +32,8 @@ with sync_playwright() as pw:
     expect(info).to_contain_text('North rim · 27s')
     snap('choose')
     p.locator('#settleLand').click()
-    p.wait_for_timeout(1050)
-    assert p.evaluate('debugGame().seed')==1800001334
+    p.wait_for_function('debugGame().seed===1800001334')
+    expect(p.locator('#settleLand')).to_be_hidden()
     p.mouse.click(1184,400)
     expect(p.locator('#routeTitle')).to_contain_text('56s')
     act('parkWay')
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
     p.wait_for_function('debugGame().stats.delivered>0')
     p.keyboard.press('b')
     expect(p.locator('#earth')).to_be_visible()
-    p.wait_for_timeout(1300)
+    expect(p.locator('#earth[aria-label*="Fair Oaks"]')).to_be_visible()
     snap('atlas')
     p.keyboard.press('Escape')
     p.keyboard.press('Escape')

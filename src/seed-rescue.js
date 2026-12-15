@@ -13,7 +13,7 @@ export function coolSeconds(s){
 const ready=n=>dry(n)>=4
 const details=n=>dry(n)+' dry seeds · '+coolSeconds(n.sim)+'s cool · '+n.sim.ants.filter(a=>!a.rival&&!a.visiting&&a.role==='carrier').length+' Carriers'
 const goal='Floodwater reaches two stores. Carry four wet seeds out of each. Each crew must gather four fresh seeds within 120 seconds.'
-const tip='Grain comes in on cool, dry trips. Focus a fruit patch or put a Carrier on Repeat. A trained runner can bring two seeds back at once.'
+const tip='Grain comes in on cool, dry trips. Use Send colony on fruit or Shift-click Send me to repeat. A trained runner can bring two seeds back at once.'
 export function rescueChoice(w,sites){
   const anchor=sites.find(n=>n.id===w.firstStore&&ready(n))
   return '<p>'+goal+' Choose the two nests whose workers will save the stores.</p><p>'+tip+'</p>'+

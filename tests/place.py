@@ -24,6 +24,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                             ('reach','Upper Reach','crossing'), ('natoma','Lake Natoma','natoma'), ('park','Fair Oaks Park','park'), ('random',None,None)]:
         seed = page.evaluate('debugWorld().seed')
         page.keyboard.press('Escape')
+        if pin=='bend':click('showAll')
         click('restart')
         click('place')
         if pin == 'random':

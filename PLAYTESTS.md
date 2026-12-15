@@ -568,3 +568,9 @@ Idle is sampled each second while sugar remains available in the yard. A sightin
 - The wood-ant crop replay leaves at age 749 instead of 750. At 750 the flight tied Red, who left first. The player still chooses at age 750. The feeding and reserve comparisons are unchanged.
 
 Verification on the isolated candidate included 804 Node checks, both extracted packages, offline browser restore, season, tradeoff and 108 policy runs. The policy suite held summer and survived in 107 of 108. Lean Rapid on seed 42 was lost. The first browser campaign attempt exceeded its 6-second click allowance on Visit home during concurrent tests. Increasing only the click and game-state wait ceilings to 30 and 150 seconds let the same checks finish through rain, raid, rescue and reload. The separate 15-minute visit used ordinary control inputs.
+
+## Progressive controls, Orders and the summer gate · #7, #15, #6 phase one
+
+Verified on Chromium with the packaged desktop build and local server. Fresh HUD 16 visible buttons, six Esc actions, neither an Atlas button nor a multiplayer invitation. At the sixth worker, a single Atlas notice opened the map with home and two neighbors. Reload did not repeat the notice. The new nest goal stays visible underground. Show everything expanded the solo tools without opening the frontier. The first worker's optional teaching order moved to Brood so the choice is available before her sister emerges.
+
+At 1280 × 720 with ten workers the first three food rows were fully visible. Held Send me repeated a route, changed recruitment under Standing orders, checked the alarm and idle worker cost before Send colony. The summer gate passed the fresh and earned-save tests, including an explicit connection prompt. Two separate profiles resumed after a server restart and recovered from a siege. A local test cannot establish an audience or public capacity. Keyboard shortcuts and emergency aid in the restricted Atlas need the next pass.

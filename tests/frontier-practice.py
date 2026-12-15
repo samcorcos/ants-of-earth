@@ -50,11 +50,10 @@ def play(browser, tmp, standard, alternate, shots=None):
             page.screenshot(path=shots/filename)
 
     tick(0)
-    game.LAUNCH=game.LAUNCH.replace('seed:42','seed:2')
-    with game.server(tmp) as port:
+    with game.server(tmp, seed=2) as port:
         base = f'http://127.0.0.1:{port}'
         a,b,c,d = home(alternate),home(),home(),home()
-        page = frontier(a,port,errors)
+        page = frontier(a,port,errors,invite=True)
         expect(page.locator('#frontier')).to_contain_text('The living road')
         private = page.evaluate('JSON.stringify(debugWorld())')
         sent = []
@@ -106,9 +105,9 @@ def play(browser, tmp, standard, alternate, shots=None):
     for job, save in [('roads',alternate),('relay',standard)]:
         tick(300)
         copyfile(tmp/'choice.db',tmp/'region.db')
-        with game.server(tmp,port):
+        with game.server(tmp, port, seed=2):
             a=home(save,cookies)
-            page=frontier(a,port,errors)
+            page=frontier(a,port,errors,invite=True)
             expect(page.locator('#frontier')).to_contain_text('The living road' if job=='roads' else 'The last crossing')
             assert order(page,'join')['me']['id']==me
             chosen=control(page,'practice:'+job)
@@ -130,7 +129,7 @@ def play(browser, tmp, standard, alternate, shots=None):
         for near in [True,False]:
             tick(300)
             copyfile(tmp/'active.db',tmp/'region.db')
-            with game.server(tmp,port):
+            with game.server(tmp, port, seed=2):
                 assert api(a)['me']['job']['job']==job
                 if near:
                     tick(310)

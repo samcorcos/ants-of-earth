@@ -86,6 +86,8 @@
 
 - **20:14–20:30 UTC.** Issue #2 on five established worlds, 30 unattended minutes each. None lost workers or ran out of sugar. Idle share fell from 58–73% to 15–27%. Rose opened a chamber while Oak kept gathering. Chromium visit and campaign recovery passed. See PLAYTESTS.md for controller differences and one lost Lean game. Next, reduce opening overload and make the tradeoffs between orders legible.
 
+- **20:30–20:32 UTC.** Reveal colony controls as workers and rooms arrive. Two main actions per food, cost previews and three complete rows at desktop 720p. The local shared frontier requires a home summer win and explains its site-level model. 809 Node tests, both ZIPs, offline web, ladder, Orders, frontier gate and two-client siege/reconnect passed. Next verify guided founding, Red investment and hidden shortcuts.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

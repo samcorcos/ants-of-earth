@@ -34,6 +34,7 @@ def play(browser, mode, dry, intervene=False):
 
     expect(page.locator('#pauseLabel')).to_be_visible()
     press('o')
+    page.locator('#standing>summary').click()
     click('recruit:'+mode)
     expect(page.locator(f'[data-act="recruit:{mode}"]')).to_have_attribute('aria-pressed','true')
     expect(page.locator('#panel')).to_contain_text('Peach 1')

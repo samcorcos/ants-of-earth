@@ -45,7 +45,6 @@ def play(browser,tmp):
         profile=browser.new_context(viewport={'width':1366,'height':768})
         with server(tmp,port,152):
             p=frontier(profile,port,errors)
-            order(p,'join')
             for action in ['defend','defend','forage','nurse','nurse','nurse']:
                 state=order(p,'yard:'+action)
             assert state['me']['landing']['id']==148

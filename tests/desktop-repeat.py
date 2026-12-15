@@ -53,7 +53,7 @@ def run(browser,w,h):
         }return false}"""%(frames,condition))
         assert finished,condition
 
-    def click(action):
+    def click(action,shift=False):
         b=p.locator('#panel [data-act="'+action+'"]').first
         box=b.evaluate("""e=>{
            e.scrollIntoView({block:'nearest'})
@@ -62,7 +62,9 @@ def run(browser,w,h):
            return e.contains(document.elementFromPoint(x,y))?[x,y]:null
         }""")
         assert box,action+' clipped'
+        if shift:p.keyboard.down('Shift')
         p.mouse.click(*box)
+        if shift:p.keyboard.up('Shift')
         p.evaluate('frame()')
 
     def orders():
@@ -80,7 +82,7 @@ def run(browser,w,h):
 
     p=start()
     orders()
-    assert not p.locator('[data-act^="repeat:"]').count()
+    assert not p.locator('[data-repeat^="repeat:"]').count()
     shot('fresh')
     p.keyboard.press('Escape')
     food()
@@ -106,11 +108,12 @@ def run(browser,w,h):
     p=start(True)
     orders()
     shot('mature')
-    assert p.locator('[data-site="2"] [data-act^="repeat:"]').count()==0
-    click('repeat:10')
-    assert p.evaluate('debugGame().ants[0].haul?.source===10')
+    assert p.locator('[data-site="2"][data-repeat^="repeat:"]').count()==0
+    source=p.evaluate('''debugGame().foods.find(f=>f.seen&&f.amount&&!f.heavy&&!(f.alarm>debugGame().time)).id''')
+    click('go:'+str(source),shift=True)
+    assert p.evaluate('debugGame().ants[0].haul?.source')==source
     orders()
-    assert not p.locator('[data-act="repeat:10"]').count()
+    assert not p.locator(f'[data-repeat="repeat:{source}"]').count()
     shot('active')
     click('workers')
     other=p.evaluate('debugGame().ants.find(a=>!a.rival&&a.id!==0).id')
@@ -118,7 +121,7 @@ def run(browser,w,h):
     assert p.evaluate('debugGame().player')==other
     orders()
     click('watch:0')
-    assert p.evaluate('debugGame().player===0&&debugGame().ants[0].haul?.source===10')
+    assert p.evaluate('debugGame().player===0&&debugGame().ants[0].haul?.source')==source
     orders()
     click('workers')
     click('watch:'+str(other))

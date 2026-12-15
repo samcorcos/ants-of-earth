@@ -7,7 +7,6 @@ from sys import argv
 from tempfile import TemporaryDirectory
 from shutil import which
 from playwright.sync_api import expect,sync_playwright
-import frontier as game
 from frontier import server,control,order
 from frontier_landing import land
 
@@ -79,8 +78,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     late=tmp/'late'
     late.mkdir()
     (late/'clock').write_text('1000000')
-    game.LAUNCH=game.LAUNCH.replace('seed:42','seed:72')
-    with server(late) as port:
+    with server(late, seed=72) as port:
         base=f'http://127.0.0.1:{port}'
         (late/'clock').write_text(str(1000000+86400))
         for _ in range(12):
@@ -95,7 +93,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         p.on('request',lambda req:requests.append(req.url) if '/api/' in req.url else None)
         p.goto(base)
         p.locator('#brand').click()
-        p.locator('[data-act="frontier"]').click()
+        p.locator('#panel [data-act="frontier"]').click()
         expect(control(p,'manual')).to_be_visible()
         assert not requests
         before=p.evaluate('JSON.stringify(debugWorld())')

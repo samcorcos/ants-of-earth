@@ -82,7 +82,7 @@ def play(page, url, speed, screenshots):
     snap('pantry')
     click('dig')
     wait('s.rooms===1')
-    click('auto')
+    press('t')
     wait('a.auto')
     at(185)
     wait('s.history.firsts.sister && s.stats.fed > 0',120)

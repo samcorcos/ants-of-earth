@@ -22,6 +22,7 @@ with sync_playwright() as pw:
         press('Space')
     if not p.locator('#menu').is_visible() and panel.is_visible():press('Escape')
     act('menu')
+    act('showAll')
     act('turns')
     act('tryTurn:move')
     before=saved()

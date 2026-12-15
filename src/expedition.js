@@ -1,3 +1,4 @@
+import {atlasView} from './unlocks.js'
 import {recoveryHTML} from './recovery.js'
 import {missionTree,trainingAction,adaptationResult} from './mission-tree.js'
 import {adaptationAdvice} from './adaptation.js'
@@ -18,7 +19,7 @@ import {borderHTML} from "./border.js"
 import {crossingLinks} from './estrangement.js'
 import {refugeHTML} from './refuge.js'
 import {reliefHTML} from './relief.js'
-import {caretakerHTML,delegateHTML} from './caretaker.js'
+import {caretakerHTML,delegateHTML,firstRoomHTML} from './caretaker.js'
 import {scentBarrier,scentAdvice} from './scent.js'
 import {queenHTML} from './queens.js'
 import {redRegionHTML,redRaceNote} from './red-region.js'
@@ -115,13 +116,22 @@ function openingAtlas(w,n,next){
     desc(ready?'A flight takes '+cost(ready).sugar+' sugar and '+cost(ready).protein+' protein from this pantry. Which trail will you build first?':blocked(w,targets[0]))+
     targets.map(b=>button('site:'+b.id,b.name+' · '+(b.id==='garden'?'Tend aphids before rain':b.id==='house'?'Reach the jam without being seen':b.detail))).join('')+'</section>'
 }
-function choices(w,n,next){
+function choices(w,n,next,view){
   const a=site(w),s=a.sim
   if(n.owner==='us'){
     const at=n===a,route=supplyRoute(w,a.id,n.id)
     const barrier=scentBarrier(w,route)
     const early=at&&!w.unlocked&&!s.incursion&&!s.contact
     const first=at&&n.id==='home'&&ours(w).length===1&&!w.achieved.flight
+    if(!view.network){
+      const chamber=n.id!=='home'&&!n.sim.rooms
+      return (at?'':stock(n.sim)+button('visit:'+n.id,'Visit '+n.name,'primary'))+
+        (first?openingAtlas(w,n,next):'')+(at?ecologyHTML(s):'')+
+        (chamber?firstRoomHTML(n)||desc('Dig a chamber here to open supply routes and move workers between nests.'):'')+
+        (at&&w.unlocked?'<details><summary>Sugar reserve</summary>'+reserveControls(a)+'</details>':'')+
+        (at&&s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar'):'')+
+        (at&&w.unlocked?button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4):'')
+    }
     return (first?openingAtlas(w,n,next):'')+(at?'':stock(n.sim))+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guard posts · '+n.sim.stats.delivered+' deliveries')+
       (n.sim.founding&&!n.sim.founding.local?desc(foundingStatus(n.sim)):'')+
       (n.refusal?'<p>Last shipment · '+n.refusal.delivered+' '+n.refusal.kind+' received after a carrier was turned away at '+site(w,n.refusal.to).name+'.</p>':'')+
@@ -135,7 +145,7 @@ function choices(w,n,next){
         (s.buildTo>s.rooms?desc(chamberStatus(s)):'')+
         button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4)+
         desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
-        button('lineages','Traits & adaptations')+(early?'</details>':''):
+        (view.summer?button('lineages','Traits & adaptations'):'')+(early?'</details>':''):
         button('visit:'+n.id,'Visit '+n.name,'primary')+
         scentAdvice(w,barrier)+button('supply:'+n.id,route?(rushAvailable(s)?'Send 6 sugar · 1 packing':'Send 6 sugar')+(barrier?' · 4 arrive':'')+' · '+(supplyTime(route)-(rushAvailable(s)?8:0))+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):'')+crossingDeadline(w,n.id,(supplyTime(route)-(rushAvailable(s)?8:0))):'Route busy or disconnected','',!route||s.sugar<7)+
         migration(a,n)+desc('Visiting returns your current worker to colony duty.')+
@@ -171,23 +181,23 @@ function choices(w,n,next){
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
       mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s,n.id,duration(n)))
 }
-export function expeditionHTML(w,id,notice,next,flight=false){
+export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,summer:true,frontier:false}){
+  const map=atlasView(w,view)
   const n=site(w,id),a=site(w)
   const goals=mission(w),goal=goals.find(([id])=>!w.achieved[id])
   return '<div class="expedition"><div>'+
-    '<div class="mapTabs">'+button('missions',w.won?'Campaign complete':!w.unlocked?'Missions':w.qualified?(w.finale?.title||'Choose your finale'):goal?.[1]||'Campaign', 'chapter')+
-    (w.unlocked?button('lineages','Lineage'):'')+
-    (flight||w.unlocked?button(flight?'sharedFlight':'frontier','Shared frontier'):'')+'</div>'+
+    '<div class="mapTabs">'+(view.summer?button('missions',w.won?'Campaign complete':!w.unlocked?'Missions':w.qualified?(w.finale?.title||'Choose your finale'):goal?.[1]||'Campaign', 'chapter')+button('lineages','Lineage'):'')+
+    (view.frontier?button(flight?'sharedFlight':'frontier','Shared frontier'):'')+'</div>'+
     '<canvas id="earth" width="1300" height="920" aria-label="Campaign map"></canvas>'+
-    '<div class="places">'+w.nodes.map(b=>placeButton(a,b,n)).join('')+'</div>'+
+    '<div class="places">'+map.nodes.map(b=>placeButton(a,b,n)).join('')+'</div>'+
     '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
     (notice?'<p class="notice">'+notice+'</p>':'')+relayNote(w)+
     (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
       (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+
-    w.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
-    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+(n.owner==='us'?'':desc(n.detail)))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+shoreAdvice(w,n)+reclaimHTML(w,n)+choices(w,n,next)+(n.sim?.stats.delivered?button('memory','Trail memories'):'')+
-    seasonHTML(w)+
-    (!w.unlocked&&!w.log.length?'':'<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
+    map.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
+    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+(n.owner==='us'?'':desc(n.detail)))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+shoreAdvice(w,n)+reclaimHTML(w,n)+choices(w,n,next,view)+(view.network&&n.sim?.stats.delivered?button('memory','Trail memories'):'')+
+    (view.network?seasonHTML(w):'')+
+    (!view.network||!w.unlocked&&!w.log.length?'':'<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
     (w.log.length?w.log.slice(-6).reverse().map(e=>link(e.id,clock(e.time)+' · '+e.text)).join(''):desc(w.unlocked?'Send a mating flight to Rose Garden or Pantry Lane before Red arrives.':'Six workers can send a queen to another site.')))+
     '</section></div>'
 }

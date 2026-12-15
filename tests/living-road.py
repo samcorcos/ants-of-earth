@@ -54,7 +54,7 @@ with sync_playwright() as pw:
                 click('plan:'+str(food[i]))
                 page.locator('#routeTools [data-act="apply"]').click()
             press('o')
-            click('repeat:'+str(food[i]))
+            panel.locator(f'[data-act="go:{food[i]}"]').click(modifiers=['Shift'])
             assert page.evaluate('debugGame().ants.find(a=>a.id===debugGame().player).haul')
         missions()
     press('Escape')

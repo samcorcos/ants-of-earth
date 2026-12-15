@@ -28,6 +28,7 @@ with sync_playwright() as pw:
     press=page.keyboard.press
     expect(page.locator('#pauseLabel')).to_be_visible()
     press('o')
+    page.locator('#standing>summary').click()
     page.locator('#panel summary').filter(has_text='Fruit relay').click()
     pick=page.locator('#panel [data-act="satellite:3"]')
     pick.scroll_into_view_if_needed()
@@ -48,6 +49,7 @@ with sync_playwright() as pw:
     if folder:
         page.screenshot(path=folder/'working.png')
     press('o')
+    page.locator('#standing>summary').click()
     stop=page.locator('#panel [data-act="satellite:stop"]')
     stop.scroll_into_view_if_needed()
     if folder:

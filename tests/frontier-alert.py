@@ -56,6 +56,7 @@ def play(browser, tmp):
         control(a, 'leave').click()
         a.keyboard.press('Escape')
         a.bring_to_front()
+        a.keyboard.press('Space')  # Restored solo saves start paused.
         solo = a.evaluate('debugGame().time')
         a.wait_for_function('t=>debugGame().time>t', arg=solo)
         tick(60)

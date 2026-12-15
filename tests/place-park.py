@@ -29,6 +29,7 @@ with sync_playwright() as pw:
     def snap(n):
         if args.screenshots:p.screenshot(path=args.screenshots/(n+'.jpg'))
     hit('menu')
+    hit('showAll')
     hit('restart')
     hit('place')
     p.locator('label[for=place-park]').click()

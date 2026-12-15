@@ -1,0 +1,77 @@
+// Visibility only. Keep familiar shortcuts and contextual actions available.
+// Record milestones on the campaign so a death or a visit can't take tools away.
+export function unlocks(s,w){
+  const home=w.nodes.find(n=>n.id==='home')?.sim
+  const frontier=!!home?.history?.won
+  const all=w.showEverything??frontier
+  const seen=w.lessons||{}
+  const earned={
+    workers:!!(seen.workers||home?.history?.firsts.sister||s.issued>=2),
+    orders:!!(seen.orders||home?.rooms||s.rooms),
+    rival:!!(seen.rival||home?.contact||s.contact||s.sighting),
+    atlas:!!w.unlocked,
+    network:!!(seen.network||w.nodes.some(n=>n.id!=='home'&&n.owner==='us'&&n.sim?.rooms)),
+    summer:!!(seen.summer||frontier||s.history?.won),
+    frontier
+  }
+  const view={...earned,all,earned}
+  if(all)for(const key in earned)if(key!=='frontier')view[key]=true
+  return view
+}
+
+export function initLessons(s,w){
+  const {earned}=unlocks(s,w)
+  if(!w.lessons){
+    w.lessons={...earned}
+    // A returning summer winner already knows the colony tools. The experiment
+    // is new, so still offer it once, including for saves from older builds.
+    delete w.lessons.frontier
+  }
+}
+
+export const lessons={
+  atlas:['ATLAS OPEN','Six workers can support a queen’s flight to a neighboring site.','campaign','Compare sites','map'],
+  network:['SUPPLY ROUTES','A daughter dug her first chamber, so you can now move food and workers.','campaign','View routes','map'],
+  orders:['FIRST CHAMBER','Plan a trail in Orders to guide the next foragers.','orders','Plan a trail','order'],
+  frontier:['SHARED FRONTIER','Try experimental site-level play from the menu.','frontier','Explore','map']
+}
+
+// Local site pins, flight traffic and dispatch list all use the same view.
+// Never mutate the campaign or hide an occupied settlement that needs help.
+export function atlasView(w,view){
+  if(view.network)return w
+  const nodes=w.nodes.filter(n=>n.index<3||n.owner==='us'||n.owner==='kin')
+  const shown=id=>nodes.some(n=>n.id===id)
+  return {...w,localOnly:true,nodes,trips:w.trips.filter(t=>shown(t.from)&&shown(t.to))}
+}
+
+// Counters, deadlines and alternative methods stay in Habitat orders.
+export function habitatGoal(s){
+  const e=s.ecology,t=e.age%150
+  switch(s.habitat){
+    case 'garden':
+      if(e.rose?.fresh)return 'Carry the white-ringed honeydew home. A fresh drop secures the garden.'
+      if(t>=105)return 'Guard the rose before the next bloom. Your workers can keep ladybirds away from the aphids.'
+      if(e.policy)return 'Watch the rose for a white ring. Carry that fresh honeydew home to secure the garden.'
+      return 'Bring home four peach loads before rain. If time runs short, guard the rose for fresh honeydew.'
+    case 'house':
+      if(e.swept||t>=115)return 'Plan a quieter trail for the next breakfast. Busy trails draw attention.'
+      if(e.harvest>=3||e.breakfast)return 'Keep workers off exposed tiles until breakfast ends. Cleaning would wipe away the jam.'
+      return 'Bring home three jam loads before breakfast ends. Stick to the edges to avoid a cleanup.'
+    case 'creek':
+      if(e.secured)return 'Keep sugar on the high bank through the flood. Even one unit will save the pantry.'
+      if(t>=100)return 'Mark both ends of the log and deliver northward before the flood recedes. The log keeps your load dry.'
+      return 'Build a dam or assign a porter before the flood. Keep at least one sugar safe on the high bank.'
+    case 'desert':return 'Rest the workers through noon to avoid hot sand. Reach dusk with three workers and five sugar.'
+    case 'forest':return 'Clear the vent during the spore bloom. Fresh air keeps mold out of the protein stores.'
+    case 'coast':return 'Bank two beach loads before high tide. Seaweed marks the flood line.'
+  }
+}
+
+export function goalText(text){
+  const plain=text.replace(/ · /g,', ').trim()
+  if(plain.length<=140)return plain
+  const first=plain.slice(0,140)
+  const stop=first.lastIndexOf('. ')
+  return stop>30?first.slice(0,stop+1):first.slice(0,first.lastIndexOf(' ')).trimEnd()+'…'
+}

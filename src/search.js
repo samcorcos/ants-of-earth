@@ -126,11 +126,18 @@ export function searchHTML(s){
   const inherited=s.lineage?.search??'classic'
   if(s.ants.filter(a=>!a.rival).length<4&&!s.searchPolicy&&inherited==='classic')return ''
   const choices={inherit:'Inherited scouting',...names}
+  const consequences={
+    inherit:'Each family follows its inherited search pattern.',
+    classic:'Explore nearby in short loops.',
+    fan:'Spread out to cover more ground, delaying revisits.',
+    return:'Revisit successful directions, missing fresh ground.',
+    adapt:'Avoid depleted areas, even if fruit falls there again.'
+  }
   const mixed=!s.searchPolicy&&s.ants.some(a=>!a.rival&&policy(s,a)!==inherited)
   const searching=s.ants.filter(a=>!a.rival&&a.task==='scout').length
   const menu=Object.entries(choices).map(([id,label])=>{
     const active=(s.searchPolicy??'inherit')===id
-    return '<button data-act="search:'+id+'" aria-pressed="'+active+'"'+(active?' class="active"':'')+'>'+label+'</button>'
+    return '<button data-act="search:'+id+'" aria-pressed="'+active+'"'+(active?' class="active"':'')+'>'+label+'<span class="detail">'+consequences[id]+'</span></button>'
   }).join('')
   const best=Object.entries(s.searchBook?.sugar??{}).sort((a,b)=>weight(b[1],s.time)-weight(a[1],s.time))[0]
   const hint=best&&weight(best[1],s.time)>.25?'Recent fruit deliveries favor '+bearings[best[0]]+'.':'No strong fruit bearing yet.'
@@ -138,9 +145,9 @@ export function searchHTML(s){
   const guidance=policy(s)==='adapt'&&['sugar','protein'].map(k=>reportText(s,k)).filter(Boolean).join(' ')
   const description=policy(s)==='adapt'?
     '<p>'+(guidance||'No recent reports. Scouts will try fresh ground.')+'</p><p>Scouts learn from deliveries at the gate. Reports fade in three minutes. New fruit near an empty patch can be missed. Recruitment still chooses known food.</p>':
-    '<p>Roam uses local loops. Fan out spreads scouts. Retrace favors past deliveries. Adapt changes direction when carriers report empty patches.</p><p>'+hint+' Memories halve in three minutes.</p>'
+    '<p>'+hint+' Memories halve in three minutes.</p>'
   return '<details'+(policy(s)==='classic'&&!dry?'':' open')+'><summary>Search · '+(mixed?'Mixed families':names[policy(s)])+'</summary>'+
     (dry?'<p>Export trail empty. Fan out to find fresh ground or try a successful bearing.</p>':'')+
-    '<div class="row">'+menu+'</div><p>'+searching+' searching now. Changes apply to the next search. New sisters favor '+names[inherited]+'.'+(mixed?' Older sisters still follow their family’s pattern.':'')+'</p>'+
+    '<div class="policyChoices">'+menu+'</div><p>'+searching+' searching now. Changes apply to the next search. New sisters favor '+names[inherited]+'.'+(mixed?' Older sisters still follow their family’s pattern.':'')+'</p>'+
     description+'</details>'
 }

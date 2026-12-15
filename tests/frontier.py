@@ -5,6 +5,9 @@ The injected clock replaces waiting. No snapshots, orders or saves are mocked.
 """
 import argparse
 import os
+import json
+import subprocess
+from functools import cache
 from contextlib import contextmanager
 from pathlib import Path
 from shutil import which
@@ -47,17 +50,31 @@ def order(page, key):
     return state
 
 
-def frontier(context, port, errors):
+@cache
+def summer_save():
+    """Replay a real summer once per test process, without touching the server."""
+    return subprocess.check_output(['node', 'tests/mature.js'], cwd=ROOT, text=True)
+
+
+def prepare_yard(page):
+    # Keep any existing campaign, including specialist saves and returning players.
+    page.add_init_script("if (!localStorage.getItem('ants-of-earth.1')) "
+                         "localStorage.setItem('ants-of-earth.1', " + json.dumps(summer_save()) + ")")
+
+
+def frontier(context, port, errors, *, invite=False):
     page = context.new_page()
     page.on('pageerror', lambda error: errors.append(str(error)))
+    prepare_yard(page)
     page.goto(f'http://127.0.0.1:{port}/')
     page.locator('#brand').click()
-    page.locator('[data-act="frontier"]').click()
+    page.locator('#panel [data-act="frontier"]').click()
+    if not invite:
+        order(page, 'manual')
     return page
 
 
 def qualify(page, site, region=0):
-    order(page, 'join')
     expect(control(page, 'yard:nurse')).to_contain_text('Tend 1 brood')
     expect(control(page, 'yard:defend')).to_contain_text('Post 1 guard')
     for action in ['defend', 'defend', 'forage', 'nurse', 'nurse', 'nurse']:
@@ -162,7 +179,7 @@ def play(browser, tmp, screenshots):
         control(first, 'book').click()
         first.keyboard.press('Escape')
         expect(first.locator('#frontier')).to_have_count(0)
-        expect(first.locator('[data-act="frontier"]')).to_be_visible()
+        expect(first.locator('#panel [data-act="frontier"]')).to_be_visible()
         assert not errors, errors
         a.close()
         b.close()

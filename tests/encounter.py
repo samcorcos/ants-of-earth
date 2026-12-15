@@ -46,6 +46,7 @@ def play(page, url, screenshots):
 
     def restart(action):
         click('menu')
+        if action!='retry':click('showAll')
         click('restart')
         click(action)
         wait("s.mode==='crossing' && s.time>0")
@@ -72,7 +73,7 @@ def play(page, url, screenshots):
     click('pause')
     expect(page.locator('#birth')).to_contain_text('FIRST CONTACT')
     click('locate')
-    page.wait_for_timeout(350)
+    page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))')
     rival = page.evaluate('debugGame().ants.find(b=>b.rival&&b.visible&&b.load)')
     assert not page.evaluate('debugGame().rival.seen')
     snap('01-first-contact')

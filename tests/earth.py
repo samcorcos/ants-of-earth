@@ -64,6 +64,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(origin+'/Ants-of-Earth.html')
+    page.keyboard.press('Escape')
+    page.locator('#panel [data-act=showAll]').click()
+    page.keyboard.press('Escape')
     page.keyboard.press('b')
     atlas=page.locator('#earth')
     expect(atlas).to_be_visible()

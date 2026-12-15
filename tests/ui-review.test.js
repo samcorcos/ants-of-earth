@@ -44,3 +44,86 @@ test('mature Orders keeps old reports accessible while foregrounding active work
   assert.doesNotMatch(trafficHTML(s),/<details>/)
   assert.match(trafficHTML(s),/yielding now/)
 })
+
+import {createGame} from '../src/sim.js'
+import {prepareHabitat} from '../src/ecology.js'
+import {atlasView,goalText,habitatGoal,initLessons,unlocks} from '../src/unlocks.js'
+
+test('field instructions fit the card and leave the counters to Habitat orders',()=>{
+  for(const id of ['garden','house','creek','desert','forest','coast']){
+    const s=createGame(42)
+    prepareHabitat(s,id)
+    for(const age of [0,60,95,105,120])for(const watch of [false,true]){
+      Object.assign(s.ecology,{age,secured:watch,policy:watch,rose:{fresh:watch}})
+      const body=habitatGoal(s)
+      assert.ok(body.length>0&&body.length<=140,body)
+      assert.ok(body.split('·').length<=2,body)
+      assert.equal(goalText(body),body)
+    }
+  }
+  const long='Carry this load back before the rain. '+('5 aphids · 0 eaten · 1/6 drops. '.repeat(6))
+  assert.ok(goalText(long).length<=140)
+  assert.ok(!goalText(long).includes('·'))
+})
+
+test('a daughter needs a chamber to open logistics, summer gates shared play even with the shortcut',()=>{
+  const s=createGame(42),w=campaign(s)
+  initLessons(s,w)
+  const view=()=>unlocks(s,w)
+  assert.equal(view().atlas,false)
+  w.unlocked=true
+  assert.deepEqual(atlasView(w,view()).nodes.map(n=>n.id),['home','garden','house'])
+  const garden=w.nodes.find(n=>n.id==='garden')
+  garden.sim=createGame(33)
+  garden.owner='us'
+  assert.equal(view().network,false)
+  garden.sim.rooms=1
+  assert.equal(view().network,true)
+  assert.equal(atlasView(w,view()).nodes.length,7)
+  w.showEverything=true
+  assert.equal(view().summer,true)
+  assert.equal(view().frontier,false)
+  const matureWorld=campaign(structuredClone(fixture))
+  assert.equal(unlocks(matureWorld.nodes[0].sim,matureWorld).frontier,true)
+  assert.equal(unlocks(matureWorld.nodes[0].sim,matureWorld).all,true)
+})
+
+import {searchHTML} from '../src/search.js'
+import {recruitHTML} from '../src/recruit.js'
+import {standingOrders} from '../src/orders.js'
+
+test('every scouting and recruitment mode names a consequence before selection',()=>{
+  for(const [html,mode,n] of [[searchHTML(fixture),'search',5],[recruitHTML(fixture),'recruit',4]]){
+    const options=Array.from(html.matchAll(new RegExp('<button data-act="'+mode+':([^"]+)"[^>]*>[^<]+<span class="detail">([^<]+)</span></button>','g')))
+    assert.equal(options.length,n)
+    const outcomes=options.map(([,id,choice])=>{
+      assert.ok(choice.length>=20&&choice.length<75,id+' '+choice)
+      return choice
+    })
+    assert.equal(new Set(outcomes).size,n)
+  }
+})
+
+test('standing orders only offer a relay with two free haulers',()=>{
+  const s=structuredClone(fixture)
+  Object.assign(s.foods[0],{seen:true,taught:true,amount:5})
+  const workers=s.ants.filter(a=>a.id!==s.player&&!a.rival)
+  for(const a of workers)Object.assign(a,{auto:false,task:'idle',role:'general',load:null,health:1})
+  const panel=()=>standingOrders(s,()=>'',searchHTML(s))
+  assert.doesNotMatch(panel(),/Fruit relay/)
+  workers[0].auto=true
+  assert.doesNotMatch(panel(),/Fruit relay/)
+  workers[1].auto=true
+  assert.match(panel(),/Fruit relay/)
+})
+
+test('before a focus, the colony command names the alarm risk and lost work',()=>{
+  const s=structuredClone(fixture)
+  s.focus=-1
+  const before=ordersHTML(s,(key,label)=>'<button data-act="'+key+'">'+label+'</button>')
+  assert.match(before,/data-act="focus:\d+">Send colony<span>Ignores alarms/)
+  assert.match(before,/Spare workers stop scouting and escorting\. Specialists keep their roles\./)
+  assert.match(before,/Auto target 36 sugar/)
+  s.reserve=32
+  assert.match(ordersHTML(s,()=>''),/Fixed target 32 sugar/)
+})

@@ -19,6 +19,7 @@ with sync_playwright() as p:
     press = page.keyboard.press
     panel = page.locator('#panel')
     press('o')
+    page.locator('#standing>summary').click()
     assert not errors,errors
     panel.get_by_text('Move nest',exact=False).first.click(timeout=3500)
     btn=panel.locator('[data-act="resettle:2"]')

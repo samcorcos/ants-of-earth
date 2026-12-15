@@ -122,7 +122,7 @@ export function lateObjective(s) {
     const remaining=pantryTime(s,n)
     if (remaining<90) {
       const tip=s.foods.some(f=>f.seen&&f.amount&&f.kind==='sugar')
-        ? 'Focus a fruit trail in Orders.' : 'Scout for a sweet scent.'
+        ? 'Focus a fruit trail with Send colony in Orders.' : 'Scout for a sweet scent.'
       return ['Rebuild the pantry',clock(remaining)+' of sugar left at this size. '+tip]
     }
     return ['Summer survivors!', 'The slab cooled with the nest supplied. How far can your trails reach?']

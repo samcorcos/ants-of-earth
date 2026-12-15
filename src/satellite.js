@@ -170,11 +170,10 @@ export function satelliteHTML(s,button){
   const report=p&&s.time-p.at<120?'<p>'+p.text.replaceAll('<','&lt;')+' · '+p.passed+' collected · '+p.stolen+' stolen · '+p.lost+' left behind</p>':''
   if(!choices.length)return report
   const count=s.ants.filter(a=>eligible(s,a)).length
-  if(count<2&&s.ants.filter(a=>!a.rival).length<3)return report
-  return report+'<details><summary>Fruit relay · '+(count<2?'need two free haulers':'two workers for 3 min')+'</summary>'+
+  if(count<2)return report
+  return report+'<details><summary>Fruit relay · two workers for 3 min</summary>'+
     '<p>One sister picks, one hauls from a cache. Red can steal it. A long trail keeps the picker close to fruit. Reassigning either sister abandons the cache.</p>'+
-    (count>=2?'<div class="choices">'+choices.map(f=>button('satellite:'+f.id,f.name+' '+(f.id+1))).join('')+'</div>':
-      '<p>Release two healthy sisters on Auto as carriers or generalists. The selected worker stays free.</p>')+'</details>'
+    '<div class="choices">'+choices.map(f=>button('satellite:'+f.id,f.name+' '+(f.id+1))).join('')+'</div></details>'
 }
 
 export function drawSatellite(ctx,s,zoom){

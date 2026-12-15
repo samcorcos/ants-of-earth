@@ -271,8 +271,8 @@ export function nestTargets(s,w,h) {
     const seconds=Math.ceil((1-pupa.progress)*240)
     const target=targets.find(t=>t.type==='feed')
     if(s.stats.fed&&!s.larvae&&canTeachTrip(s)){
-      target.labelAction='orders'
-      target.title=tripNotice(s)?'Change trip · O':s.firstTrip?'First trip · '+s.firstTrip.name:'Teach Worker 02 · O'
+      target.labelAction='stores'
+      target.title=tripNotice(s)?'Change first trip':s.firstTrip?'First trip · '+s.firstTrip.name:'Teach first trip'
     }
     target.detail='First sister · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left'
   }

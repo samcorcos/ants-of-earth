@@ -40,7 +40,7 @@ function start(mode='oak'){
   assert.equal(nursery().type,'feed')
   command(s,nursery())
   until(()=>s.stats.fed===1)
-  assert.equal(nursery().type,'orders')
+  assert.equal(nursery().type,'stores')
   command(s,{type:'dig'})
   assert.match(firstTripHTML(s),/Peach #1 .*Moth #2/)
   return {s,a,until,gather}

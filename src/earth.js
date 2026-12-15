@@ -1157,7 +1157,7 @@ function draw(ui,pose){
   else if(ui.supply)drawNetwork(c,ui,action)
   else if(level!==2){
     for(const [from,to] of freightLinks(world)){
-      if(!sites[from]||!sites[to])continue
+      if(!sites[from]||!sites[to]||!node(from)||!node(to))continue
       const [x,y]=sites[from], [u,v]=sites[to]
       const path='M'+x+' '+y+'L'+u+' '+v
       const bright=region(selected)===from||region(selected)===to
@@ -1214,9 +1214,11 @@ function draw(ui,pose){
     if(level===0){
       const name=placeName(world.seed)
       if(name)text(c,sites.home[0]-(world.seed===parkSeed?99:0),sites.home[1]+(world.seed===parkSeed?52:69),name,cream,14)
+      if(!world.localOnly){
       plate(c,460,31,175,32,ink+'df',gold)
       text(c,547,48,'Beyond the creek',gold,15)
       action(547,47,175,36,zoom(1),'View regional sites')
+      }
     }
   }else{
     const [gx,gy]=globePoint(selected)
@@ -1261,6 +1263,10 @@ function draw(ui,pose){
   plate(c,15,406,121,42,ground?gold:ink+'ea',allowed?gold:ink)
   text(c,75,428,ground?'Back · G':'Ground · G',ground?ink:allowed?gold:'#a6a790',15)
   if(allowed)action(75,427,121,42,()=>openGround(ui),ground?'Back to atlas':'Inspect '+siteTarget(ui).name+' and follow a worker')
+  if(world.localOnly){
+    if(!ground)canvas.setAttribute('aria-label','Fair Oaks atlas. Arrows select a site. Enter to confirm. G inspects ground.')
+    return
+  }
   plate(c,146,406,358,42,ink+'ea','#fff4bf4a')
   names.forEach((name,i)=>{
     const x=210+115*i
@@ -1275,6 +1281,7 @@ function draw(ui,pose){
 }
 
 function switchScale(ui,level){
+  if(ui.world.localOnly&&level)return
   const from=viewAnchor(ui)
   ui.ocean=null
   ui.ground=null
@@ -1285,6 +1292,7 @@ function switchScale(ui,level){
 }
 
 function toggleSupply(ui){
+  if(ui.world.localOnly)return
   ui.ocean=null
   ui.supply=!!ui.ground||!ui.supply
   ui.ground=null

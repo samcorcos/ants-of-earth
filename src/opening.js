@@ -79,7 +79,7 @@ export function openingOrder(s,arg,command){
   if(arg==='hide'){
     if(!s.opening)s.opening={}
     s.opening.hidden=true
-    return 'Find short shifts in Orders'
+    return 'Open Orders → Standing orders for short shifts'
   }
   if(arg==='end'){
     if(s.opening?.active)finish(s,s.opening,'Recalled')

@@ -1,16 +1,16 @@
-import {firstTripHTML} from './first-trip.js'
+import {icon} from './icons.js'
 import {hidingJam} from './kitchen.js'
 import {strong} from './descent.js'
 import {routeReport,soloCarrier} from './haul.js'
 import {plumReport} from './border.js'
 import {harvestLink} from './harvest.js'
-import {pantryTime} from './economy.js'
+import {pantryTime,reserveTarget} from './economy.js'
 import {drawAtlas,atlasHit} from './atlas.js'
 import {planRoute} from './trail.js'
-import {searchHTML} from './resettle.js'
+import {searchHTML as relocateHTML} from './resettle.js'
 import {satelliteHTML} from './satellite.js'
 
-export function ordersHTML(s,button){
+export function ordersHTML(s,button,view={workers:true,rival:true}){
   const sites=s.foods.filter(f=>f.seen&&f.amount)
   // Keep the selected route and the last known sugar source within reach.
   // Preserve the numbering on the map and the saved patch list.
@@ -22,8 +22,13 @@ export function ordersHTML(s,button){
   const workers=s.ants.filter(a=>!a.rival)
   const fuel=pantryTime(s,workers.length)
   const current=workers.find(a=>a.id===s.player)
-  const name='Worker '+String(current.number??current.id+1).padStart(2,'0')
-  const lifting=sites.some(f=>f.heavy&&!strong(current)&&soloCarrier(s,f))
+  const hands=workers.some(a=>a.auto&&!a.haul&&(!a.role||['general','carrier'].includes(a.role)))
+  const focusCost=hands?'Ignores alarms':'Needs Auto'
+  const focused=s.focus>=0
+  const target=reserveTarget(s,workers.length)
+  const pantry=(s.reserve?'Fixed':'Auto')+' target '+target+' sugar'
+  const effect=!hands?'Assign a generalist or carrier to Auto before sending the colony.':
+    'Send colony rushes this patch, even through alarms. Spare workers stop scouting and escorting. Specialists keep their roles.'
   function site(f){
     const repeating=current.haul?.source===f.id
     const partner=f.heavy&&!strong(current)
@@ -31,30 +36,37 @@ export function ordersHTML(s,button){
     const plan=planRoute(s,f,f.planned?.points)
     const alert=f.id===0&&hidingJam(s)&&s.focus===0?' · Focus paused until 115s':f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
     const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
-    return '<div class="site list" data-site="'+f.id+'">'+number+
-      '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+(partner?' · Pair':f.heavy?' · Solo':'')+'</b> · '+f.amount+
-      '<span class="detail">'+plan.seconds+'s trip'+alert+(helper?' · #'+helper.number+' lifts alone':'')+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
-      button('go:'+f.id,'Go')+(helper?button('repeat:'+f.id+':'+helper.id,'Repeat #'+helper.number):partner||repeating?'':button('repeat:'+f.id,'Repeat'))+button('plan:'+f.id,f.planned?'Edit trail':'Trail')+
-      button('focus:'+f.id,s.focus===f.id?'Selected':'Focus',null,s.focus===f.id?'active':'')+'</div>'
+    const repeat=helper?'repeat:'+f.id+':'+helper.id:partner||repeating?'':'repeat:'+f.id
+    const edit=f.planned?'Edit trail':'Plan trail'
+    const command=f.id===s.focus?'Release focus':'Send colony'
+    const hint=helper?'Repeat #'+helper.number:repeat?'Hold to repeat':partner?'Needs help':'One trip'
+    return '<div class="site list" data-site="'+f.id+'" data-repeat="'+repeat+'">'+number+
+      '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+'</b> · '+f.amount+
+      '<span class="detail">'+plan.seconds+'s'+(partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
+      '<button class="editTrail'+(f.planned?' marked':'')+'" data-act="plan:'+f.id+'" title="'+edit+'" aria-label="'+edit+' for '+f.name+'">'+icon('map')+'</button>'+
+      button('go:'+f.id,'Send me<span>'+hint+'</span>',null,'dispatchSelf')+
+      button(f.id===s.focus?'balance':'focus:'+f.id,command+'<span>'+(f.id===s.focus?'Restore balance':focusCost)+'</span>',null,'dispatchColony'+(f.id===s.focus?' active':''))+'</div>'
   }
-  const available=sites.length?sites.map(site).join(''):'<p>Discover a patch of food to organize a trail. Follow a gold or coral scent outside the nest.</p>'
-  const advice=plum?'<b>'+plum.title+' · Last seen '+plum.marks+'</b><br>'+plum.next+
-    (plum.flight?button('site:house','Review flight'):
-      s.foods[plum.food].amount?' Red can erase marks. Go for one trip. Focus + Auto repeats it.':''):
-    sites.length?'Go once or draw a Trail. Focus directs free carriers.':''
+  const available=sites.length?sites.map(site).join(''):'<p>Follow a gold or coral scent outside the nest to find food.</p>'
+  const advice=plum?'<div class="detail"><b>'+plum.title+' · Last seen '+plum.marks+'</b><br>'+plum.next+
+    (plum.flight?button('site:house','Review flight'):'')+'</div>':''
+  const balance=focused?button('focus:-1','Restore balance','auto'):
+    '<button disabled class="balanced">Balance on</button>'
   return '<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
-    (sites.length?'<span class="detail">Select a number · Gold for fruit · Coral for prey</span>':'')+
-    '<div class="row">'+button('workers','Worker duties','workers')+button('retreat','Retreat','retreat')+'</div></div>'+
-    '<div>'+firstTripHTML(s)+'<strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
-    (advice?'<span class="detail">'+advice+'</span>':'')+
-    '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
-    (lifting?'<span class="detail">Give a large sister a beetle route with Repeat. Focus the others on a second patch.</span>':
-      sites.some(f=>!f.heavy||strong(current))?'<span class="detail"><strong>Repeat</strong> sends '+name+' until the patch empties or danger interrupts. Shift-click known food to start or stop.</span>':'')+
-    routeReport(s)+
-    harvestLink(s)+satelliteHTML(s,button)+searchHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
+    (sites.length?'<span class="detail">Hold Send me or Shift-click to repeat a solo trip. Draw trails with the map icon.</span>':'')+
+    '<div class="row">'+(view.workers?button('workers','Worker duties','workers'):'')+(view.rival?button('retreat','Retreat','retreat'):'')+'</div></div>'+
+    '<div><div class="pantryLine"><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+'m '+Math.max(0,fuel)%60+'s left<span class="detail">'+pantry+'</span></strong>'+balance+'</div>'+
+    '<div id="sites">'+available+'</div>'+
+    (sites.length?'<div class="orderCost">'+effect+'</div>':'')+
+    advice+'</div></div>'+routeReport(s)+harvestLink(s)
 }
 
-export function bindAtlas(s){
+export function standingOrders(s,button,settings,expanded){
+  const body=settings+satelliteHTML(s,button)+relocateHTML(s,button)
+  return body?'<details id="standing"'+(expanded?' open':'')+'><summary>Standing orders</summary>'+body+'</details>':''
+}
+
+export function bindAtlas(s,action){
   const canvas=document.getElementById('atlas')
   const rows=[...document.querySelectorAll('[data-site]')]
   let selected
@@ -79,6 +91,26 @@ export function bindAtlas(s){
     show(id)
     rows.find(r=>Number(r.dataset.site)===id)?.scrollIntoView({block:'nearest'})
   }
-  for(const row of rows)row.onpointerenter=()=>show(Number(row.dataset.site))
+  for(const row of rows){
+    row.onpointerenter=()=>show(Number(row.dataset.site))
+    const send=row.querySelector('.dispatchSelf'),repeat=row.dataset.repeat
+    if(!repeat)continue
+    let start
+    send.onpointerdown=e=>{if(e.button===0)start=e.timeStamp}
+    send.onpointercancel=()=>{start=null}
+    send.onclick=e=>{
+      const held=e.detail&&start!=null&&e.timeStamp-start>=450
+      start=null
+      if(!held&&!e.shiftKey)return
+      e.stopPropagation()
+      action(repeat)
+    }
+    send.onkeydown=e=>{
+      if(!e.shiftKey||!['Enter',' '].includes(e.key))return
+      e.preventDefault()
+      e.stopPropagation()
+      action(repeat)
+    }
+  }
   show(s.focus)
 }

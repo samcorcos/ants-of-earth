@@ -44,6 +44,7 @@ def measure(browser,folder):
     p.goto('http://localhost/')
     if args.phone:
         p.locator('#clock [data-act=menu]').tap()
+        p.locator('[data-act=showAll]').tap()
         p.locator('[data-act=lens]').tap()
     else:p.keyboard.press('m')
     canvas=p.locator('#field3d')

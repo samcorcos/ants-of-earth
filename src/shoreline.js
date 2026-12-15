@@ -64,7 +64,7 @@ export function shoreGoal(s,a){
   if(r||s.time>180)return
   if(s.foods[10].seen){
     if(a.load&&a.source===10)return ['Teach the crossing','Bring this peach home. Future migrants to Rose Garden can use your fastest return.']
-    if(!a.load&&s.foods[10].planned&&a.task!=='forage'&&!s.stats.delivered)return ['Collect the north peach','Orders → Go beside peach 11 sends this worker along the trail. Her return can shorten the walk to Rose Garden.']
+    if(!a.load&&s.foods[10].planned&&a.task!=='forage'&&!s.stats.delivered)return ['Collect the north peach','Use Send me beside peach 11 in Orders. Her return can shorten the walk to Rose Garden.']
     if(!a.load&&!s.foods[10].planned)return ['Mud slows a full load','Atlas → Ground → Mud crossing compares two trails. Try the east tip, then collect the north peach.']
   }else if(!s.stats.delivered&&!a.load)return ['Lake Natoma','Three peach loads to the east. To scout the far bank, open Atlas → Ground → Mud crossing.']
 }

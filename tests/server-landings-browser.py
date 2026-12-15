@@ -41,7 +41,6 @@ for(const p of people.slice(open.length)){
 
 
 def train(page):
-    order(page, 'join')
     for action in ['defend', 'defend', 'forage', 'nurse', 'nurse', 'nurse']:
         state = order(page, 'yard:'+action)
     return state

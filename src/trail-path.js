@@ -2,7 +2,7 @@
 // workers. An order, cached route or exported load alone proves nothing.
 export const paths=[
   {id:'trunk',title:'The familiar trail',ending:'relay',
-    goal:'At two nests, use Orders to mark a trail. Give one worker Repeat and let her bring two loads back along that trail.',
+    goal:'At two nests, mark a trail with the map icon in Orders. Shift-click Send me and bring back two loads on that trail.',
     reward:'For 90 seconds after a repeat pair, a hand-sent sugar convoy can leave 8 seconds ahead. It spends one extra sugar when you have eight or more.'},
   {id:'mesh',title:'Two trails, one pantry',ending:'roads',
     goal:'At two nests, mark two trails. Have different workers deliver from both within 60 seconds. Use Repeat to split the crew.',

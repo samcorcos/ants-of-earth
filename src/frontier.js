@@ -721,7 +721,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   popup.id='frontier'
   popup.setAttribute('aria-labelledby','f-heading')
   popup.innerHTML=`<div class="f-top">${icon('ant')}<div>
-    <small id="f-heading">SHARED FRONTIER</small><span id="f-who">Private yard</span>
+    <small id="f-heading">SHARED FRONTIER · SITE-LEVEL EXPERIMENT</small><span id="f-who">Private yard</span>
     </div><div id="f-connection">Connecting…</div>${button('leave',flight?'Back to yard':'Back to solo')}</div>
     <div class="f-notice" role="status"></div><main></main>`
   document.body.append(popup)

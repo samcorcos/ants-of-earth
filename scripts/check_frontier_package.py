@@ -15,6 +15,8 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tests'))
+from frontier import prepare_yard
 
 
 def package(tmp):
@@ -51,10 +53,12 @@ def serve(folder, home, port=0):
 
 def open_frontier(context, address, html):
     page = context.new_page()
+    prepare_yard(page)
     assert page.goto(address).body() == html
     expect(page.locator("#goal")).to_be_visible()
     page.keyboard.press("Escape")
-    page.locator('[data-act="frontier"]').click()
+    page.locator('#panel [data-act="frontier"]').click()
+    page.locator('[data-front="manual"]').click()
     return page
 
 
@@ -72,9 +76,8 @@ def main():
             port = urlparse(address).port
             for profile in players:
                 page = open_frontier(profile, address, html)
-                expect(page.locator('[data-front="join"]')).to_be_visible()
-                for action in ("join", "defend", "defend", "forage", "nurse", "nurse", "nurse"):
-                    button = action if action == "join" else "yard:" + action
+                for action in ("defend", "defend", "forage", "nurse", "nurse", "nurse"):
+                    button = "yard:" + action
                     with page.expect_response(lambda r: r.url.endswith(("/api/join", "/api/order"))) as response:
                         page.locator(f'[data-front="{button}"]').click()
                     assert response.value.ok, response.value.status

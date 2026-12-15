@@ -3,7 +3,7 @@ import bytes from './heat.json.gz'
 export const heat={
   id:'heat',bytes,place:'Oak Hollow',title:'Three plums before the raid',
   label:'2 minutes · foraging orders',panel:'orders',
-  story:'Red arrives in 36s. Keep 8 workers and 3 sugar until the slab cools. The plum has 3 loads left. The peach has 29 across hot pavement. Go sends you alone. Focus sends free carriers.'
+  story:'Red arrives in 36s. Keep 8 workers and 3 sugar until the slab cools. The plum has 3 loads left. The peach has 29 across hot pavement. Send me takes one trip. Send colony puts free carriers on that trail.'
 }
 
 export function heatResult(run,w){

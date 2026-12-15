@@ -52,6 +52,7 @@ def play(browser, role, folder):
         page.reload()
         expect(card).to_be_hidden()
         page.keyboard.press('o')
+        page.locator('#standing>summary').click()
         snap('orders')
         page.locator('#panel [data-act^="opening:scout-"]').click()
     else:
@@ -72,6 +73,7 @@ def play(browser, role, folder):
     page.reload()
     expect(card).to_be_hidden()
     page.keyboard.press('o')
+    page.locator('#standing>summary').click()
     expect(page.locator('#panel .short-shift')).to_contain_text('Field report')
     print(role, result, flush=True)
     assert not errors, errors

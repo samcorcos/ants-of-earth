@@ -65,3 +65,9 @@
 .sf-mates:not([hidden]){display:flex;gap:8px}
 #frontier .sf-mates button{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;padding:7px;color:var(--milk)}
 .sf-mates span{font-size:13px;color:#c1d9bf}
+/* Keep both working shifts in reach on a short desktop display. The worker
+   canvas scales proportionally and still maps clicks through its live bounds. */
+.ff-layout canvas:has(~ [data-shifts]:not(:empty)){
+  max-width:max(480px,calc((100dvh - 355px)*2.195));
+  margin-inline:auto;
+}

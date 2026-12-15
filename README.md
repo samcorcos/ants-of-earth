@@ -10,9 +10,11 @@ Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extra
 
 **Browser hosting.** Run `python3 scripts/web.py` to build the static solo game from the verified ZIP. Serve only `dist/web` over HTTPS, at a domain root or a subpath. For a local test, run `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web` and open [the game](http://127.0.0.1:4173/). After the first successful online visit, supported browsers cache the solo game for offline play. Use the same browser profile and address to keep your colony. Clearing site data removes local saves. Multiplayer requires the Node server below. Verify a new deployment bundle with `python3 tests/web.py` before hosting.
 
+**Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.
+
 **Play a short story.** Open the menu and choose **Turning points** in a modern browser. Try **A queen on foot**, choose a party and intercept her escort, then press Play. Open the menu again to rewind or return to your own colony. The five stories run from saved games on this device. They cannot affect your real colony or connect to multiplayer. Closing the tab ends the story.
 
-**Try a different route.** Menu → Restart → Fair Oaks & Lake Natoma → Fair Oaks Park. Click the peach and compare the green rim with the direct crossing as clouds pass. In the Atlas, select a nest and choose **Delegate care**. Your workers keep managing the nest during visits. Choose **Stop delegated care** to take over. To try a shared landing with the Node server running, make one delivery, then choose **Send a founder beyond the yard** in the Atlas. You can review the plan before connecting. Your safe campaign pauses while the shared world keeps running.
+**Try a different route.** Menu → Restart → Fair Oaks & Lake Natoma → Fair Oaks Park. Click the peach and compare the green rim with the direct crossing as clouds pass. In the Atlas, select a nest and choose **Delegate care**. Your workers keep managing the nest during visits. Choose **Stop delegated care** to take over. After surviving summer at home with the Node server running, choose **Shared frontier** in the Atlas. You can review the plan before connecting. Your safe campaign pauses while the shared world keeps running.
 
 **Pick a neighborhood.** In the same menu, choose **Choose on satellite map**. Select a gold dot or use the arrows. The first selection, Fair Oaks 1335, has a green northern edge. Click the peach and see how much a detour saves. The [June 2021 satellite layer](research/earth.md#a-yard-in-fair-oaks) informs simulated shade. The colonies are imagined and your location stays private.
 
@@ -24,7 +26,7 @@ Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extra
 
 **Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 
-**Play together locally** using the Node server. Open the printed address in two separate browser profiles and choose Esc → Shared frontier. Secure a private nursery, choose a region and try for a lineage charter. If your home colony survived summer, you can delegate the six nursery turns and pick its species charter in one click. The server checks each move. Your solo save stays in the browser and you choose the landing yourself.
+**Play together locally** using the Node server. Open the printed address in two browser profiles. In each profile, survive the summer challenge in your home colony at that address to unlock Esc → Shared frontier and the Atlas flight. This experiment plays at site level. Choose a landing, trade supplies and defend nests. You can delegate the six private nursery turns and charter choice or play them yourself. The server checks each move. Your solo save stays in your browser.
 
 Try **World → Vancouver Island**. Settle at Ridge or Verge and forage as a worker. Follow the ripening salmonberry as the flood shifts the fastest approach. A ripe berry can feed your colony or sail to an ally with only seconds of freshness to spare. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
 
@@ -58,7 +60,7 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | What you want to do | Controls |
 | --- | --- |
 | Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
-| Keep one worker on a route | Shift-click a known patch or press O → Repeat. Mark a trail first to choose her path. Release her from Orders. |
+| Keep one worker on a route | Shift-click a known patch or press O and hold Send me. Mark a trail first to choose her path. Release her from Orders. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
 | Find a route | V fits the whole yard. Scroll to zoom in, WASD to pan. V or F restores your zoom and follows your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |
 | Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. K digs in the nest view. |

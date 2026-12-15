@@ -28,8 +28,7 @@ def play(pw, browser, tmp):
     (tmp/'clock').write_text('1000000')
     defender = browser.new_context(viewport={'width':1440,'height':900})
     founder = browser.new_context(viewport={'width':1280,'height':800})
-    game.LAUNCH = game.LAUNCH.replace('seed:42','seed:72')
-    with game.server(tmp) as port:
+    with game.server(tmp, seed=72) as port:
         base = f'http://127.0.0.1:{port}'
         tick(0)
         people = []
@@ -41,11 +40,7 @@ def play(pw, browser, tmp):
                 client.dispose()
         assert len(set(people)) == 12
         tick(30)
-        phone = defender.new_page()
-        phone.on("pageerror", lambda error: errors.append(str(error)))
-        phone.goto(base)
-        phone.locator('#clock [data-act="menu"]').click()
-        phone.locator('[data-act="frontier"]').click()
+        phone = game.frontier(defender, port, errors)
         expect(phone.locator('.f-warning')).to_contain_text('2 claims together')
         expect(phone.locator('.f-warning')).to_contain_text('Pebbles → Root → Stores')
         game.control(phone,'field:135').click()

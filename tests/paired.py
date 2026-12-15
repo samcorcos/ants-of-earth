@@ -23,7 +23,8 @@ with sync_playwright() as pw:
         def click(selector):
             p.locator(selector).first.click()
         expect(p.locator('#pauseLabel')).to_be_visible()
-        click('#dock [data-act="orders"]')
+        p.keyboard.press('o')
+        p.locator('#standing>summary').click()
         click('#panel [data-act^="opening:scout-"]')
         click('#pause')
         lift='#opening [data-act^="joinScout:"]'

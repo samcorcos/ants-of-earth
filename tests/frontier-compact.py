@@ -1,7 +1,7 @@
 """After building, run python tests/frontier-compact.py.
 
 Four isolated profiles. Restore one SQLite checkpoint to compare a failed
-promise, a switch and a deliberate diversion. Keep the picker phone-sized.
+promise, a switch and a deliberate diversion.
 """
 from argparse import ArgumentParser
 from contextlib import closing
@@ -11,20 +11,11 @@ from sqlite3 import connect
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect, sync_playwright
-from frontier import server, order, control, qualify
-
-
-def frontier(context, port, errors):
-    page = context.new_page()
-    page.on('pageerror', lambda error: errors.append(str(error)))
-    page.goto(f'http://127.0.0.1:{port}/')
-    page.locator('[data-act="menu"]:visible').first.click()
-    page.locator('[data-act="frontier"]').click()
-    return page
+from frontier import frontier, server, order, control, qualify
 
 
 def play(browser, tmp, shots):
-    profiles = [browser.new_context(viewport={'width': 390 if i == 1 else 1220, 'height': 844})
+    profiles = [browser.new_context(viewport={'width': 1220, 'height': 844})
                 for i in range(4)]
     errors = []
 

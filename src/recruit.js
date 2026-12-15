@@ -189,14 +189,20 @@ function latest(s){
 
 export function recruitHTML(s){
   const mode=s.recruit?.mode||'classic'
+  const consequences={
+    classic:'Use known stocks to fill pantry gaps.',
+    old:'Follow strong scents, even on exhausted trails.',
+    discovery:'Test new patches before following strong trails.',
+    gate:'Wait for a returning scout or nearby scent.'
+  }
   const choice=Object.entries(names).map(([id,name])=>'<button data-act="recruit:'+id+'"'+
-    (mode===id?' class="active" aria-pressed="true"':' aria-pressed="false"')+'>'+name+'</button>').join('')
+    (mode===id?' class="active" aria-pressed="true"':' aria-pressed="false"')+'>'+name+'<span class="detail">'+consequences[id]+'</span></button>').join('')
   const detail=mode==='gate'?'Scouts return to recruit one worker or a pair for a beetle. A map pin alone sends nobody. Nearby scent can draw recruits. Reports fade after 2 min.':
-    mode==='classic'?'Colony map uses current stocks. Old trail follows scent. Discovery checks untested patches.':
+    mode==='classic'?'Free carriers respond on their next trip.':
     mode==='old'?'Sisters favor strong trails. Scent halves every 30s and can outlast food.':
     'Free carriers probe untested patches, even when another trail smells stronger.'
-  return '<details'+(active(s)?' open':'')+'><summary>Recruitment · '+names[mode]+'</summary><div class="row">'+choice+
-    '</div><p>'+detail+(active(s)?'<br>'+latest(s)+(s.focus>=0?' Focus overrides recruitment. Choose Balance to resume.':' Changes apply next trip.'):'')+'</p></details>'
+  return '<details'+(active(s)?' open':'')+'><summary>Recruitment · '+names[mode]+'</summary><div class="policyChoices">'+choice+
+    '</div><p>'+detail+(active(s)?'<br>'+latest(s)+(s.focus>=0?' Send colony overrides recruitment. Restore balance to resume.':' Changes apply next trip.'):'')+'</p></details>'
 }
 
 export function drawRecruit(ctx,s,zoom){

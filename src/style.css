@@ -97,3 +97,30 @@ progress::-webkit-progress-value{background:var(--gold)}
 button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
 #field3d{position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none}
+
+/* Keep a few consecutive patches and the route map in one sight line. */
+.ordersGrid>div{min-width:0}
+#panel .pantryLine,#panel .orderReport{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+#panel .orderReport{margin:12px 0}
+#panel .pantryLine{padding-bottom:6px;border-bottom:1px solid var(--line)}
+#panel .pantryLine button{font-size:13px;padding:6px 10px}
+#panel .balanced{color:#b8df99;opacity:1}
+#panel .site.list{gap:6px;padding-block:8px}
+#panel .site>span{min-width:0;font-size:14px;overflow-wrap:anywhere}
+#panel .site button{padding:7px 8px;display:block;font-size:14px;line-height:1.25;flex-shrink:0}
+#panel .site button span{display:block;font-size:11px;font-weight:400;color:#bfcdbd;margin-top:3px}
+#panel .site .editTrail{color:#c2ccbc;padding:7px;display:flex;background:none}
+#panel .site .editTrail:hover,#panel .site .marked{color:var(--gold)}
+#panel .site .editTrail svg{width:18px;height:18px}
+#panel .dispatchSelf{background:#ffc85920;color:var(--gold)}
+#panel .dispatchSelf:active{box-shadow:inset 0 0 0 1px var(--gold)}
+#standing{margin-top:14px;padding:12px 0;border-top:1px solid var(--line)}
+#standing summary{cursor:pointer;padding:6px 0}
+#standing>summary{color:var(--gold);font-weight:bold}
+#standing>details{margin-top:5px}
+#standing .policyChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}
+#standing .policyChoices button{text-align:left;display:block}
+#standing .policyChoices span{margin-top:5px}
+@media(max-width:520px){#panel .site.list{display:grid;grid-template-columns:22px 1fr 1fr 30px}
+#panel .site>span{grid-column:2/4}#panel .site .dispatchSelf{grid-column:2}}
+.orderCost{font-size:13px;line-height:1.4;color:#efe3be;padding:8px 0}

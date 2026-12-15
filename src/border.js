@@ -146,7 +146,7 @@ export function borderCard(s){
       const r=plumReport(s)
       if(r&&(r.flight||s.foods[b.food].amount))return '<small>Border plum · '+r.marks+'</small>'+close+
         '<p>'+r.next+'</p>'+(r.flight?'<button data-act="site:house">Review flight</button>':
-        '<button data-act="orders">Orders → Go #'+(b.food+1)+'</button>')
+        '<button data-act="orders">Orders → Send me #'+(b.food+1)+'</button>')
     }
   }
   if(b.ours?.strength===3&&s.time-b.review<(b.shown?120:75))

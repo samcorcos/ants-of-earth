@@ -38,8 +38,7 @@ def play(pw, browser, tmp):
     errors = []
     (tmp/'clock').write_text('1000000')
     grove, cotton, rival = [browser.new_context(viewport={'width':1440,'height':900}) for _ in range(3)]
-    game.LAUNCH = game.LAUNCH.replace('seed:42','seed:52')
-    with game.server(tmp) as port:
+    with game.server(tmp, seed=52) as port:
         base = f'http://127.0.0.1:{port}'
         tick(0)
         players = []
@@ -67,7 +66,7 @@ def play(pw, browser, tmp):
         a.close()
         b.close()
 
-    with game.server(tmp,port):
+    with game.server(tmp, port, seed=52):
         tick(25)
         a,b = open_view(grove), open_view(cotton)
         expect(a.locator('.f-grid')).to_contain_text('Shared aphids · Cottonwood')

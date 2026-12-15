@@ -194,15 +194,18 @@ export function caretakerHTML(w,n){
     (items?'<ul>'+items+'</ul>':'<p>Workers kept their existing duties.</p>')+'</details></section>'
 }
 
+export function firstRoomHTML(n){
+  return n.firstRoom&&!n.sim.rooms?'<p class="detail">First chamber on Auto · one idle General can dig for 1 sugar once all spaces fill, with 2 workers and 8 sugar. Focus or a severe weather warning pauses the order.</p>'+
+    '<button data-act="manualRoom:'+n.id+'">Leave the first chamber to me</button>':''
+}
+
 export function delegateHTML(w,n){
   if(!w.unlocked||n.owner!=='us'||!n.sim||n.sim.over)return ''
   const legacy=n.delegated===true
   const status=legacy?(n.id===w.active?'on standby':'while away'):n.delegated?'delegated':'your orders'
   const scope=legacy?'Older order · works only while away. Stop and delegate again for continuous care.':
-    'Care continues during visits. Focus a food source to pause new care orders. Balance resumes them.'
-  const starter=n.firstRoom&&!n.sim.rooms?'<p class="detail">First chamber on Auto · one idle General can dig for 1 sugar once all spaces fill, with 2 workers and 8 sugar. Focus or a severe weather warning pauses the order.</p>'+
-    '<button data-act="manualRoom:'+n.id+'">Leave the first chamber to me</button>':''
-  return '<section class="habitat"><small>Nest care · '+status+'</small>'+starter+
+    'Care continues during visits. Send colony pauses new care orders. Restore balance to resume them.'
+  return '<section class="habitat"><small>Nest care · '+status+'</small>'+firstRoomHTML(n)+
     '<p class="detail">'+scope+' Free workers on Auto can feed larvae, dig the first two chambers and spend food on weather protection. You direct flights and shipments.</p>'+
     '<button data-act="delegate:'+n.id+'">'+(n.delegated?'Stop delegated care':'Delegate care')+'</button></section>'
 }

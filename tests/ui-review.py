@@ -77,9 +77,15 @@ def run(browser, args, build, name, save, phone):
             expect(page.locator('#pauseLabel')).to_be_visible()
             assert page.evaluate('debugGame().tick') == json.loads(save)['s']['tick']
         snap('start')
+        if name=='fresh':
+            act('menu')
+            snap('guided-menu')
+            act('showAll')
+            close()
         if args.orders:
             act('orders')
             snap('orders')
+            if page.locator('#standing:not([open])>summary').count():click('#standing>summary')
             for marker,label in [('Assign a two-minute shift','shift'),('Traffic cleared','traffic')]:
                 detail=page.locator('#panel summary').filter(has_text=marker)
                 if detail.count():

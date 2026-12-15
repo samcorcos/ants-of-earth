@@ -15,6 +15,7 @@ export function invitation(flight,scene,button){
     <small>${flight.label} · FIRST DELIVERY AT ${flight.minute}</small>
     <h2>Beyond your yard</h2>
     <p>${branchAdvice(flight.role)||(flight.summer?'Your workers made it through the heat.':'Your workers found their way home.')} Your yard stays safe and paused here. Shared nests can fall even while you’re away.</p>
+    <p>This experiment plays at site level. Choose a landing, then manage guards and supplies between nests.</p>
     <p>Join or resume. Your crew can forage once, post two guards, nurse three times and choose the ${flight.label} charter. An established colony keeps its charter.</p>
     ${button('join','Connect and send nursery orders',true)}
     ${button('manual','Connect and choose orders myself')}

@@ -17,7 +17,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         b=pw.chromium.launch(executable_path=which('chromium'),args=['--no-sandbox'])
         context=b.new_context(storage_state=storage,viewport={'width':1280,'height':800})
         errors=[]
-        p=frontier(context,port,errors)
+        p=frontier(context,port,errors,invite=True)
         p.set_default_timeout(40000)
         commands=[]
         p.on('request',lambda req:commands.append(req.post_data_json) if req.url.endswith('/api/order') else None)

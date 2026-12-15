@@ -29,6 +29,7 @@ with sync_playwright() as pw:
         for _ in range(3):press(p.locator('#speed'))
         press(p.locator('#pause'))
     act('menu')
+    act('showAll')
     act('turns')
     act('tryTurn:rose')
     expect(p.locator('.d-age')).to_contain_text('No room')
