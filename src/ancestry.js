@@ -1,3 +1,4 @@
+import {migrationTime} from './shoreline.js'
 import {adjacent,site} from './campaign.js'
 import {cost} from './lineage.js'
 import {readiness} from './migration.js'
@@ -35,7 +36,8 @@ function comparison(a,n){
   else if(!adjacent(a.id,n.id))exchange='Adoption needs neighboring nests.'
   else{
     const one=readiness(a,n,1),three=readiness(a,n,3)
-    exchange=one||(three?'Send 1 sister · 1 sugar · 40s<br>'+three:'Send 1 or 3 sisters · 1 sugar each · 40s')
+    const duration=migrationTime(a,n)+'s'
+    exchange=one||(three?'Send 1 sister · 1 sugar · '+duration+'<br>'+three:'Send 1 or 3 sisters · 1 sugar each · '+duration)
   }
   return '<p>'+comparison+'</p><p>'+scent+'<br>'+exchange+'</p>'+
     '<div class="branch-actions">'+page('site',n.id,n.owner==='kin'?'Trade or reunite':'Atlas orders')+

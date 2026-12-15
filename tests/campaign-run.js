@@ -187,6 +187,11 @@ function finish(){
   assert.equal(w.finale?.status,'running',String(result))
   started = elapsed()
   console.log(started, 'Started', choice)
+  if(choice==='mill'){
+    endingOrder(w,'tray-home-3')
+    endingOrder(w,'tray-house-3')
+    endingOrder(w,'tray-creek-3')
+  }
   if(choice==='relay'){
     // Use the open approach for one crew. Staging the other load at the
     // creek keeps the second convoy off that busy approach.

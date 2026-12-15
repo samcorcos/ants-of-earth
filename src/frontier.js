@@ -177,6 +177,37 @@ function landingAdvice(s,selected) {
     (selected===n.id?'':button('landing:'+n.id+':'+n.region,'Inspect '+esc(n.name),true))
 }
 
+function advanceRelief(s,n) {
+  if(!s.me.recovering || n.owner)return ''
+  return '<p>Spend one relief team now to start with 12 guards and one team left. Guards need food immediately. A regular landing keeps both teams and two minutes of provisions.</p>'+
+    (s.me.policy==='guard'?button('rally','Land with relief · 20 stock',false,s.me.stock<20):
+      '<p>Switch to Guard for advance relief.</p>')
+}
+
+function elapsed(seconds){
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(v=>String(v).padStart(2,'0')).join(':')
+}
+const stamp=tick=>'Day '+(1+Math.floor(tick/86400))+' · '+elapsed(tick%86400)
+function privateHistory(s){
+  const pages=Object.values(s.me.milestones??{}).sort((a,b)=>b.tick-a.tick)
+  return '<article class="f-book"><div class="f-split"><h2>Colony record</h2>'+button('history','Back to the map')+'</div>'+
+    '<p>Private · '+stamp(s.tick)+' world time. Latest events by kind survive the rolling reports.</p>'+
+    pages.map(e=>card(stamp(e.tick),'<p>'+esc(e.text)+'</p>'+
+      (e.site?button('landing:'+e.site+':'+e.region,'Visit '+regionName(s,e)):''))).join('')+'</article>'
+}
+
+function nurseShift(s,n) {
+  const shift=s.me.duty
+  if(shift)return '<p><b>Nurses at '+esc(node(s,shift.to)?.name)+'</b> · '+elapsed(shift.until-s.tick)+' left. '+
+    2*shift.calls+' guards raised for '+(12+5*shift.calls)+' total stock. Expansion, raids and Harvest paused.</p>'+
+    button('duty:stop:'+shift.to,'Stand down')+'<p class="f-brief">Next call · '+stamp(s.me.dutyReady)+'</p>'
+  if(s.me.policy!=='guard'||!n)return ''
+  if(s.me.dutyReady>s.tick)return '<p>Nurses rest until '+stamp(s.me.dutyReady)+'.</p>'
+  const wait=Math.max(0,n.readyAt-s.tick)
+  return '<p><b>Nurse shift · '+esc(n.name)+'</b> · 8 hours, once per world day. Pauses expansion, raids and Harvest. Under siege below 9 guards, spend 5 stock per harvest for 2 guards while leaving 12 in store.</p>'+
+    button('duty:start:'+n.id,wait?'Nest matures in '+wait+'s':'Call nurses · 12 stock',false,wait>0||s.me.stock<12)
+}
+
 function plans(s,from,to){
   const own=holdings(s)
   const picked=to||from
@@ -202,14 +233,14 @@ function plans(s,from,to){
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
-    return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+landingAdvice(s,picked.id))
+    return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+advanceRelief(s,picked)+landingAdvice(s,picked.id))
   }
   if(!from||!to)return card('DEPARTURE',heading+'<p>Choose a linked destination to expand, raid or send help. Leave at least one guard behind.</p>')
   const adjacent=from.links.includes(to.id)
   const friendly=to.owner===s.me.id||ally(s,to.owner)
   const change=to.owner===s.me.id?button('source','Depart from here'):''
   const leg=adjacent?`${distance(from,to)}s from ${esc(from.name)}`:'No trail from '+esc(from.name)
-  const order=(type,label,n)=>button(type,label+' · '+n+' stock',true,from.guard<=n||labor<n)
+  const order=(type,label,n)=>button(type,label+' · '+n+' stock',true,from.guard<=n||labor<n||s.me.duty&&['claim','raid'].includes(type))
   let orders=''
   if(adjacent){
     if(!to.owner && (s.wild??s.nodes.filter(n=>!n.owner).length)===1){
@@ -252,6 +283,7 @@ function pantry(s){
   const forecast='Next harvest · '+change+' stock → '+f.nextStock
   const warning=f.shortage?' Reserves low. Large nests send spare guards to forage.':''
   const cost='Income '+f.gross+' · feeding guards costs '+f.paid+' stock.'+
+    (f.nursing?' Nurse shift costs '+f.nursing+' stock.':'')+
     (s.me.pledge?' '+s.me.pledge+' stock reserved for relief.':'')
   return '<p class="'+(f.shortage?'f-caution':'f-brief')+'"><strong>'+forecast+'</strong><br>'+cost+warning+'</p>'
 }
@@ -474,6 +506,7 @@ function lineageBook(s,current){
 function shared(s,from,to,region,global) {
   const current=regions(s).find(r=>r.id===region)
   if(global==='book')return lineageBook(s,current)
+  if(global==='history')return privateHistory(s)
   if(global)return atlas(s,current)
   const all=regions(s)
   const nearby=[...new Set([current.id,...(current.links??[]),...all.filter(r=>r.incoming||r.owned).map(r=>r.id),...all.map(r=>r.id)])]
@@ -497,16 +530,18 @@ function shared(s,from,to,region,global) {
     ${board(s,from,to,region)}
     <div class="f-logs">
       ${card('ON THE MOVE','<ul>'+(party||'<li>No groups in sight</li>')+'</ul>')}
-      ${card('COLONY HISTORY · LATEST FIRST','<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
+      ${card('COLONY HISTORY · LATEST FIRST',(s.me.milestones?button('history','Private record'):'')+'<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
     </div>
   </div><div>
+    ${!own.length&&s.me.milestones?.defeat?card('SAFE IN THE NURSERY','<p>'+esc(s.me.milestones.defeat.text)+' Your brood survived.</p>'+button('history','Review the loss')):''}
     ${s.me.corridor?relief:''}${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
     ${s.me.corridor?'':relief}
     ${card('STANDING ORDERS',`
-      <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards)}</div>
+      <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards||!!s.me.duty)}</div>
       <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
-      ${guards?'<p>Last site only · After 2 min and a full garrison, a repelled attack leaving fewer than 5 guards spends 12 stock to restore all 12 and lift the siege. <strong>Relief teams left · '+(s.me.relief??2)+'/2</strong></p>':''}
+      ${guards?'<p>Last site only · After maturity (2 min or advance relief) and a full garrison, a repelled attack leaving fewer than 5 guards spends 12 stock to restore all 12 and lift the siege. <strong>Relief teams left · '+(s.me.relief??2)+'/2</strong></p>':''}
       ${pantry(s)}
+      ${nurseShift(s,to?.owner===s.me.id?to:from)}
       <div class="f-brief">Next harvest in ${15-(s.tick%15)}s · up to 12 guards per site and 80 stock.</div>`)}
     ${outpost(s)}
     ${diplomacy(s)}
@@ -728,6 +763,8 @@ export function openFrontier(onClose,mentor=null) {
       if(!prior||request||recovered){
         if(s.me.qualified && !prior?.me.qualified && !holdings(s).length) notice.textContent='Sanctuary safe. Choose a wild site to settle.'
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
+        else if(request?.type==='duty')notice.textContent=request.action==='start'?'Nurses mobilized.':'Nurses stood down.'
+        else if(request?.type==='found'&&request.rally)notice.textContent='Landed with 12 guards. One relief team remains.'
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
         else if(['scout','teach','recall','orchard','forage'].includes(request?.type))notice.textContent=''
         else if(request?.type==='corridor')notice.textContent=s.me.chronicle[0]||''
@@ -796,13 +833,14 @@ export function openFrontier(onClose,mentor=null) {
       popup.scrollTop=0
       return render()
     }
-    if(type==='atlas'||type==='book'){
+    if(type==='atlas'||type==='book'||type==='history'){
       global=global?false:type
       popup.scrollTop=0
       return render()
     }
     if(type==='landing'){
-      if(holdings(s).length)return
+      if(global!=='history' && holdings(s).length)return
+      global=false
       target=Number(arg)
       region=Number(extra)
       popup.scrollTop=0
@@ -873,6 +911,8 @@ export function openFrontier(onClose,mentor=null) {
     if(type==='charter')order.species=arg
     if(type==='offer'||type==='accept')order.to=Number(arg)
     if(type==='found')order.to=target
+    if(type==='rally')Object.assign(order,{type:'found',to:target,rally:true})
+    if(type==='duty')Object.assign(order,{action:arg,to:Number(extra)})
     if(type==='sweep')order.to=Number(arg)
     if(['claim','supply','raid','trade','watch'].includes(type))Object.assign(order,{from:origin,to:target})
     // A background refresh must not swallow an order clicked mid-request.

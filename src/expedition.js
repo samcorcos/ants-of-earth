@@ -1,3 +1,5 @@
+import {relayNotice} from './kin-relay.js'
+import {migrationTime,shoreAdvice} from './shoreline.js'
 import {pacificHTML} from './pacific.js'
 import {ageInfo} from './cohorts.js'
 import {cost as climateCost} from './lineage.js'
@@ -40,12 +42,13 @@ export function ecologyHTML(s){
 function selectMigrant(a,n){
   if(readiness(a,n,1))return ''
   const s=a.sim
+  const seconds=migrationTime(a,n)
   const list=available(s).map(b=>{
     const {early,late}=ageInfo(s,b)
     const size=b.career?.frame?.size||0
     const upkeep=climateCost(biasOf(s,b),n.id)+22*size
     const strength=size===1?'solo beetle lifts':size===-1?'slower with food':b.role
-    const left=late<=40?'may die on the way':Math.floor(Math.max(0,early-40)/60)+'–'+Math.ceil((late-40)/60)+' min left'
+    const left=late<=seconds?'may die on the way':Math.floor(Math.max(0,early-seconds)/60)+'–'+Math.ceil((late-seconds)/60)+' min left'
     const txt='Send #'+b.number+' · '+strength+' · '+(upkeep>0?'+':'')+upkeep+'% sugar there'
     return button('chooseMigrant:'+n.id+':'+b.id,txt+'<br>'+left+' · '+(b.career?.delivered||0)+' loads here')
   })
@@ -54,7 +57,7 @@ function selectMigrant(a,n){
 function migration(a,n){
   if(!adjacent(a.id,n.id))return ''
   return '<hr><small>RELOCATE · '+freeSpaces(n.sim)+(freeSpaces(n.sim)===1?' SPACE':' SPACES')+' FREE</small>'+
-    desc('Adopt related workers permanently. Each carries her experience and eats one sugar en route. 40s to arrive.')+
+    desc('Adopt related workers permanently. Each carries her experience and eats one sugar en route. '+migrationTime(a,n)+'s to arrive.')+
     [1,3].map(count=>{
       const reason=readiness(a,n,count)
       const left=workers(a.sim)-count
@@ -104,7 +107,7 @@ function choices(w,n,next){
         pledgeHTML(w,a,n)+migration(a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+button('branch:'+n.id,'Grant independence…'))
   }
   if(n.owner==='kin')return stock(n.sim)+caretakerHTML(w,n)+
-    desc('This branch governs itself. Its history lives on.')+
+    desc('This branch governs itself. Its history lives on.')+relayNotice(w,n)+
     button('backBranch:'+n.id,'Back this branch instead…','primary')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)+queenHTML(w,n)
   if(n.owner==='red'){
     const {party,power,reason,cap}=muster(a)
@@ -142,7 +145,7 @@ export function expeditionHTML(w,id,notice,next){
     (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
       (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+
     w.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
-    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+reclaimHTML(w,n)+choices(w,n,next)+(n.sim?.stats.delivered?button('memory','Trail memories'):'')+
+    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+shoreAdvice(w,n)+reclaimHTML(w,n)+choices(w,n,next)+(n.sim?.stats.delivered?button('memory','Trail memories'):'')+
     seasonHTML(w)+
     (!w.unlocked&&!w.log.length?'':'<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
     (w.log.length?w.log.slice(-6).reverse().map(e=>link(e.id,clock(e.time)+' · '+e.text)).join(''):desc(w.unlocked?'Send a mating flight to Rose Garden or Pantry Lane before Red arrives.':'Six workers can send a queen to another site.')))+

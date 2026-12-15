@@ -1,3 +1,5 @@
+import {broodClock,sendBrood} from './brood-relief.js'
+import {migrationTime} from './shoreline.js'
 import {advancePacific} from './pacific.js'
 import {initBorder,challenge,trailPermit} from './border.js'
 import {turnedAway,introductions} from './estrangement.js'
@@ -135,6 +137,7 @@ function independent(w,n){
 export function order(w,kind,id,pick){
   const a=site(w),s=a.sim,n=site(w,id)
   if(!n)return 'Choose a site'
+  if(kind==='feedBrood')return sendBrood(w,n,pick,send,log)
   if((kind==='move1'||kind==='move3'||kind==='chooseMigrant')&&n.owner==='us'&&adjacent(a.id,n.id)){
     const named=kind==='chooseMigrant'
     const count=named?1:Number(kind.at(-1)),reason=readiness(a,n,count)
@@ -143,9 +146,10 @@ export function order(w,kind,id,pick){
     const party=relocate(a,n,count,named?pick:null)
     if(!party)return 'That worker is no longer free'
     if(named)party.named=true
-    send(w,a,n,'move',40,party)
-    if(named)return log(w,'Worker '+party.party[0].number+' leaves '+a.name+' for '+n.name+' · 40s',n.id)
-    return log(w,'Migration to '+n.name+' · '+count+' on the way',n.id)
+    const seconds=migrationTime(a,n)
+    send(w,a,n,'move',seconds,party)
+    if(named)return log(w,'Worker '+party.party[0].number+' leaves '+a.name+' for '+n.name+' · '+seconds+'s',n.id)
+    return log(w,'Migration to '+n.name+' · '+count+' on the way'+(seconds<40?' · '+seconds+'s':''),n.id)
   }
   if(kind==='reserve'){
     s.reserve=s.reserve===32?12:32
@@ -350,6 +354,7 @@ function second(w){
   seasonStep(w,log)
   recolonize(w,log)
   for(const n of w.nodes){
+    broodClock(w,n)
     successionStep(w,n,log)
     caretakerStep(w,n,log)
     if(n.owner!=='us')continue

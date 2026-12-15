@@ -52,3 +52,17 @@ python tests/pacific.py /tmp/winner-seed.json --honolulu
 ```
 
 The earned-save test advances both the mainland and island for 365 seconds per case. Twelve cases across the four completed species campaigns preserved the original port and seven-node mainland. November Hilo with no intervention lost a refuge and paid three sugar, then succeeded in June. Starting inland saved all three refuges. A separate unattended island-only hour from a seed lineage succeeded 23 of 24 times at Hilo and 24 of 24 at Honolulu. The phone check uses touch emulation at 390 × 844, reloads mid-survey and leaves the second leg running in the background. It does not measure performance on physical phone hardware.
+
+## From a mainland trail to an island worker
+
+After victory the existing Earth atlas also shows **Hawaiʻi · P** on the western edge of the Americas. The original worker remains selected while you inspect the Pacific. Press **+** or **−** to cross each scale. Click the mainland worker's name or press **G** to return. Inspecting the atlas pauses both colonies and uses the physical island worker, her cargo and the current route. During the rest period it shows the route and rainfall of the last run. Before funding you can inspect either shore and both paths, with no island worker yet. **Enter** or **Open watch** deliberately switches to the monitoring controls. The watch can then run while the mainland remains autonomous.
+
+The Earth pin is an orthographic projection of the same geographic feature used on the trail. Island group and individual island zooms anchor to the worker's inverse-projected position when she is on the surface, and to the nest when underground. The renderer shares the same offline shoreline and terrain board with the watch. It decodes the island crop separately, so looking up a worker inside Earth never needs a second rotating globe.
+
+```sh
+python tests/pacific-atlas.py /tmp/winner-guard.json --place hilo --screenshots /tmp/earth-hilo
+python tests/pacific-atlas.py /tmp/winner-guard.json --place honolulu
+python tests/pacific-atlas.py /tmp/winner-guard.json --place preview
+```
+
+The boundary test funds the watch from an earned finale and advances 66 seconds. It follows the island worker carrying sugar and checks each reverse zoom. It then repeats the trip with reduced motion, returns to the original mainland carrier by name, verifies the serialized world has stayed identical and enters play with that individual's ID. The preview test opens Honolulu without funding and checks that the same place is selected in the controls. In the guard playthrough, Monterey Worker 3 was carrying sugar and her returning ground view matched her initial view pixel for pixel.

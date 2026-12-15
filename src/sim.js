@@ -1,3 +1,4 @@
+import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
 import {marshPace} from './natoma.js'
@@ -635,12 +636,14 @@ function grow(s,c,dt){
     last=a
   }
   c.energy+=dt*(workers+(rival?0:frameCost(s.ants)))
-  if(c.energy>=workerSeconds&&c.sugar){
-    c.sugar--
+  const sprouts=!rival&&s.lineage?.economy?.tray?.ripe
+  if(c.energy>=workerSeconds&&(c.sugar||sprouts)){
+    if(sprouts)eatSprout(s)
+    else c.sugar--
     c.energy-=workerSeconds
   }
   c.energy=Math.min(workerSeconds,c.energy)
-  c.hungry=c.sugar?0:c.hungry+dt
+  c.hungry=sprouts||c.sugar?0:c.hungry+dt
   if(c.hungry===dt&&!rival) notify(s,'Out of sugar · workers weaken after two minutes','alarm')
   if(c.hungry>=120&&workers){
     lose(s,last,c,'sugar exhausted')

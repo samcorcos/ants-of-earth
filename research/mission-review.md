@@ -98,3 +98,49 @@ node --test tests/culture.test.js
 ```
 
 The new route and the garden give players reasons to revisit daughters after victory. Solo territory still stops at seven sites. The next human test is whether a player can predict the cost of a second Nurse before opening the Workers panel and whether they reconsider that assignment after the first harvest.
+
+## When is grain worth more than a full granary?
+
+Florida harvester ants can use large seeds after germination opens their coats. The game borrows this behavior for its red harvesters. For background see Tschinkel and Kwapich, *The Florida Harvester Ant, Pogonomyrmex badius, Relies on Germination to Consume Large Seeds* (PLOS ONE, 2016). Times, costs, weather and yields here are game rules.
+
+After the first grain arrives, Lineage offers an optional damp shelf. Each three seeds cost one sugar to set up. Return the unopened seeds and that sugar stays spent. A sprouted seed can replace two worker upkeep payments. Once open, the batch spoils in 60 seconds. A ripe meal cannot pay for a tunnel or join a convoy. Dry seeds remain available to mill immediately. Existing saved Three Dry Winds trials keep their three original checks.
+
+### The first decision
+
+The revised finale asks for 14 actual meals in two minutes from at most nine seeds in two or more colonies. On seed 42 the board showed Oak Hollow with ten workers, 16 dry seeds and an estimated 57 seconds to open six. Willow Creek had seven workers and could open the same amount in 48 seconds. Choosing the faster large batch left too few mouths at Creek.
+
+| Allocation | Seed 42 | Seed 73 |
+| --- | --- | --- |
+| Leave everything dry | No meals | No meals |
+| Three at Oak, six at Creek | Failed with 12 meals | Failed with 8 meals |
+| Six at Oak, three at Creek | Won at 111s | Won at 108s |
+| Three each at Oak, Creek and Pantry Lane | Won at 68s | Won at 74s |
+
+Three small batches were fastest in both trials. On seed 17 the large Oak batch with a small Creek batch missed by one meal. Spreading the cost across three nests won at 76s. These tests do not establish a reason to favor a big batch during a well-stocked finale. The stronger reason emerged later at one isolated site.
+
+### The first drought after victory
+
+I continued the winning two-site branch from the same saves, letting existing orders run through campaign minute 79. Mojave had seven workers on both seeds. Seed 42 had five sugar and eight dry seeds. Seed 73 had nine sugar and twelve seeds. Neither received a victory payout.
+
+Each run sent exactly one six-sugar convoy from Willow Creek. The common late dispatch left at 83m45s and arrived 25 seconds later. The early comparison sent that same load at minute 79. At 84m40s I counted worker losses since the split.
+
+| Order at minute 79 | Lost on 42 | Lost on 73 |
+| --- | --- | --- |
+| Keep weather reserve | 3 | 2 |
+| Mill dry grain now | 2 | 1 |
+| Start three, mill the rest | 2 | 0 |
+| Start six, mill the rest | 0 | 0 |
+| Start six, immediately return them, then mill | 2 | 1 |
+| Mill and send the convoy early | 2 | 0 |
+
+During drought the small shelf opened in 80 seconds and the large shelf in 160. On 42 the large shelf lost five of twelve portions to spoilage. Those seven payments came late enough to keep workers fed until the convoy arrived. Sending help early had left a longer final gap. On 73 a small shelf sufficed and all six portions were eaten. These observations end 30 seconds after the later arrival. Neither branch establishes indefinite survival.
+
+```sh
+npm run build
+node tests/campaign-run.js seed --seed 42 --qualified --save /tmp/grain-42.json
+node tests/campaign-run.js seed --seed 73 --qualified --save /tmp/grain-73.json
+node tests/storeroom.js /tmp/grain-42.json --drought
+node tests/storeroom.js /tmp/grain-73.json --drought
+python tests/storeroom.py /tmp/grain-42.json --screenshots /tmp/shelves
+node --test tests/storeroom.test.js
+```

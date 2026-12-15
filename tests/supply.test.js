@@ -153,3 +153,35 @@ test('standing aid and manual orders wait behind the same reserved leg without s
   assert.ok(site(w,'creek').sim.sugar<7)
   assert.equal(w.trips.length,0)
 })
+
+test('an adopted sister can guide a shipment across her independent nest until she dies',()=>{
+  const w=atlas(),creek=site(w,'creek'),forest=site(w,'forest')
+  forest.sim.seed=17
+  creek.owner='kin'
+  creek.sim.ants=[{health:1,career:{homeSeed:17,originNumber:11}}]
+  assert.equal(supplyRoute(w,'desert','coast'),null)
+  assert.equal(supplyRoute(w,'forest','creek'),null)
+  assert.equal(supplyRoute(w,'home','forest'),null)
+  const shipment=dispatch(w,'forest','desert')
+  assert.deepEqual(shipment.route,['forest','creek','desert'])
+  assert.equal(supplyRoute(w,'forest','coast'),null)
+  assert.deepEqual(supplyRoute(w,'desert','forest'),['desert','creek','forest'])
+  assert.ok(supplyArrived(structuredClone(w),shipment))
+  forest.sim.seed=18
+  assert.equal(supplyArrived(w,shipment),false)
+  forest.sim.seed=17
+  creek.sim.ants[0].health=0
+  assert.equal(supplyArrived(w,shipment),false)
+  assert.equal(supplyRoute(w,'desert','forest'),null)
+})
+
+test('a familiar guide cannot bypass a sealed trial bank or displace a managed connection',()=>{
+  const w=atlas(),creek=site(w,'creek')
+  site(w,'forest').sim.seed=21
+  creek.owner='kin'
+  creek.sim.ants=[{health:1,career:{homeSeed:21,originNumber:5}}]
+  w.finale={status:'running',relay:{closed:['creek','house']}}
+  assert.equal(supplyRoute(w,'forest','house'),null)
+  w.bypass=['forest','coast']
+  assert.deepEqual(supplyRoute(w,'forest','coast'),['forest','coast'])
+})

@@ -1,3 +1,6 @@
+import {oceanDepth,oceanView,oceanPin,shorePin} from './pacific-atlas.js'
+import {layout} from './pacific-site.js'
+import {islandReady as pacificReady} from './pacific-world.js'
 // Natural Earth and NHD are public domain. Offline data and projections
 // are documented in research/earth.md. Supply is a schematic view.
 import {americanRiver,lakeNatoma,globeRelief,stateRelief} from './geography.js'
@@ -485,6 +488,7 @@ function openGround(ui,closeUp=false){
     workers.find(a=>a.load&&!a.inside)??workers.find(a=>a.id===s.player)??workers[0]
   if(a)tracked.set(s,a)
   const point=workerSpot(s,a)
+  ui.ocean=null
   ui.ground={site:n,layer:groundLayer(s),focus:a?.id,x:point.x,y:point.y,step:closeUp?2:0}
   fly(ui,from)
 }
@@ -690,6 +694,7 @@ function groundView(ui,c,action,pose){
 // button labels with the landscape. Ground coordinates are registered only
 // at sites with source geography. Other yards converge on their site pin.
 function viewAnchor(ui){
+  if(ui.ocean)return ui.ocean
   const n=siteTarget(ui)
   const g=ui.ground,a=remembered(n)
   const spot=n?.sim&&workerSpot(n.sim,a)
@@ -730,6 +735,7 @@ function fly(ui,from){
   const first=snap()
   draw(ui)
   const to=viewAnchor(ui)
+  if(from.step&&to.level===2)Object.assign(to,oceanPin(from))
   if(from.level===to.level)return
   const last=snap(),c=ui.canvas.getContext('2d')
   const start=performance.now()
@@ -766,6 +772,67 @@ function fly(ui,from){
   frameAt(start)
 }
 
+function oceanZoom(ui,step,id=ui.ocean?.id||ui.world.pacific?.id||'hilo'){
+  if(!ui.world.won)return
+  if(!step)return switchScale(ui,2)
+  if(step>oceanDepth(ui.world))return
+  const to=oceanView(ui,id,step)
+  const from=viewAnchor(ui)
+  if(!ui.ocean&&ui.level===2&&!ui.ground&&!ui.supply)Object.assign(from,oceanPin(to))
+  if(ui.ocean?.step===1)Object.assign(from,shorePin(to))
+  ui.ocean=to
+  ui.supply=false
+  ui.ground=null
+  ui.level=2
+  fly(ui,from)
+}
+
+function oceanControls(ui,c,action){
+  const {step,id,p,worker,x,y}=ui.ocean,watch=ui.world.pacific
+  const last=oceanDepth(ui.world)
+  const name=['','Hawaiian Islands',p.region,p.name][step]??p.region+' · '+workerName(worker)
+  let detail
+  if(step===1)detail=watch?p.name:'Choose shore'
+  if(step===2)detail=p.name
+  if(step===3){
+    const plan=watch?.route==='beach'?'Strand':'Inland'
+    const preview=watch?.month===5?'June':'November'
+    detail=(watch?.route?plan:preview)+' · '+p.mm+' mm'
+    if(watch?.phase==='lost')detail='Colony lost'
+  }
+  if(step===4)detail=worker.inside?'At the nest':worker.load?'Carrying '+worker.load:'On the trail'
+  function chip(x,y,w,t,cb,bright=false){
+    plate(c,x-w/2,y-18,w,36,bright?gold:ink+'ee',gold)
+    text(c,x,y+1,t,bright?ink:gold,15)
+    if(cb)action(x,y,w,39,cb,t)
+  }
+  chip(98,29,170,name)
+  chip(550,29,166,watch?'Open watch ›':'Plan watch ›',()=>ui.onPacific?.(id))
+  const mainland=siteTarget(ui),tracked=remembered(mainland)
+  if(tracked)chip(326,29,235,mainland.name+' · '+workerName(tracked)+' ›',()=>openGround(ui,true))
+  if(step===1){
+    for(const key of watch?[id]:['hilo','honolulu']){
+      const q=layout(key,10),r=shorePin(q)
+      dot(c,r.x,r.y,7,gold,ink,2)
+      const go=()=>oceanZoom(ui,2,key)
+      chip(r.x-62,r.y-34,145,q.name+' ›',go)
+      action(r.x,r.y,50,42,go,q.name)
+    }
+  }else{
+    dot(c,x,y,step===4?56:15,null,ink,3)
+    dot(c,x,y,step===4?56:15,null,gold,1.6)
+    if(step===2)dot(c,x,y,4,gold)
+    const go=step===last?()=>ui.onPacific?.(id):()=>oceanZoom(ui,step+1)
+    action(x,y,100,85,go,'Inspect '+name)
+    chip(Math.max(101,Math.min(549,x)),y<112?y+42:y-(step===4?86:39),190,detail,go)
+  }
+  chip(64,429,98,'‹ Earth',()=>switchScale(ui,2))
+  const scales=['Islands','Coast','Trail','Worker']
+  scales.slice(0,last).forEach((t,i)=>chip(176+i*111,429,106,t,()=>oceanZoom(ui,i+1),i+1===step))
+  chip(598,429,75,step===last?'−':'＋',()=>oceanZoom(ui,step===last?step-1:step+1))
+  ui.canvas.setAttribute('aria-label','Pacific atlas. '+name+'. '+detail+'. '+(tracked?'Recall '+mainland.name+' '+workerName(tracked)+'. ':'')+'Use plus and minus to zoom. G returns to the mainland. Enter opens the watch.')
+}
+
 function draw(ui,pose){
   cancelAnimationFrame(ui.flight)
   const {canvas,level,world,selected,onSelect}=ui
@@ -778,6 +845,7 @@ function draw(ui,pose){
   function action(x,y,w,h,click,hint){
     targets.push({x,y,w,h,click,hint})
   }
+  if(ui.ocean){c.drawImage(ui.ocean.image,0,0,650,460);return oceanControls(ui,c,action)}
   const zoom=step=>()=>switchScale(ui,step)
   const names=['Fair Oaks','California','Earth']
   const sites=level===0?{...local,home:homeAnchor(world)}:regional
@@ -856,6 +924,16 @@ function draw(ui,pose){
     plate(c,34,74,150,34,ink,gold)
     text(c,109,92,'California',gold,16)
     action(109,91,160,44,zoom(1),'Zoom to California')
+    if(ui.pacificReady){
+      const point=oceanPin(layout(world.pacific?.id||'hilo',10))
+      dot(c,point.x,point.y,7,mint,ink,2)
+      line(c,'M'+point.x+' '+point.y+'L100 212',1.5,mint)
+      plate(c,16,211,160,38,ink,mint)
+      text(c,96,231,'Hawaiʻi · P',mint,16)
+      const show=()=>oceanZoom(ui,1)
+      action(96,231,160,42,show,'Explore the Hawaiian Islands')
+      action(point.x,point.y,44,44,show,'Explore the Hawaiian Islands')
+    }
     action(310,236,356,356,zoom(1),'Zoom to California')
   }
 
@@ -884,11 +962,12 @@ function draw(ui,pose){
   plate(c,513,406,119,42,showing?gold:ink+'ea',gold)
   text(c,573,428,'Supply · S',showing?ink:gold,15)
   action(573,427,119,42,()=>toggleSupply(ui),'View all seven sites and supply routes')
-  if(!ui.supply&&!ui.ground)canvas.setAttribute('aria-label',names[level]+' atlas. '+(returning?'Tracking '+destination.name+' · '+workerName(a)+'. ':'')+'Use plus or minus to zoom, arrows to select sites, Enter to confirm. G inspects ground. S shows supply routes.')
+  if(!ui.supply&&!ui.ground)canvas.setAttribute('aria-label',names[level]+' atlas. '+(returning?'Tracking '+destination.name+' · '+workerName(a)+'. ':'')+'Use plus or minus to zoom, arrows to select sites, Enter to confirm. G inspects ground. S shows supply routes.'+(ui.pacificReady?' P shows the Hawaiian Islands.':''))
 }
 
 function switchScale(ui,level){
   const from=viewAnchor(ui)
+  ui.ocean=null
   ui.ground=null
   ui.supply=false
   ui.level=level
@@ -897,13 +976,14 @@ function switchScale(ui,level){
 }
 
 function toggleSupply(ui){
+  ui.ocean=null
   ui.supply=!!ui.ground||!ui.supply
   ui.ground=null
   choice.set(ui.world,ui.supply)
   draw(ui)
 }
 
-export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
+export function drawEarth(canvas,world,selectedId,onSelect,onVisit,onPacific){
   let ui=cache.get(canvas)
   if(!ui){
     const suggest=world.nodes.filter(owned).length>=3||world.nodes.some(n=>owned(n)&&n.sim.pledge)
@@ -950,6 +1030,8 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
     canvas.onlostpointercapture=canvas.onpointercancel=()=>{ui.drag=null}
     canvas.onclick=e=>{if(!ui.moved)target(e)?.click()}
     const change=(delta,point)=>{
+      if(ui.ocean)return oceanZoom(ui,ui.ocean.step-delta)
+      if(ui.pacificReady&&!ui.ground&&!ui.supply&&ui.level===2&&delta<0&&point&&point.x<180&&point.y>146&&point.y<260)return oceanZoom(ui,1)
       if(ui.ground)return groundZoom(ui,delta,point)
       if(delta<0&&owned(siteTarget(ui))&&(ui.supply||ui.level===0||(ui.level===1&&!local[ui.selected])))return openGround(ui)
       switchScale(ui,Math.min(2,Math.max(0,ui.level+delta)))
@@ -957,13 +1039,16 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
     canvas.onwheel=e=>{
       if(e.ctrlKey||!e.deltaY)return
       const dir=Math.sign(e.deltaY)
-      if(!ui.supply&&!ui.ground&&((ui.level===0&&dir<0&&!owned(siteTarget(ui)))||(ui.level===2&&dir>0)))return
+      if(!ui.ocean&&!ui.supply&&!ui.ground&&((ui.level===0&&dir<0&&!owned(siteTarget(ui)))||(ui.level===2&&dir>0)))return
       e.preventDefault()
       if(e.timeStamp-(ui.lastZoom??-500)>200){change(dir,locate(e));ui.lastZoom=e.timeStamp}
     }
     canvas.onkeydown=e=>{
       if(e.ctrlKey||e.metaKey||e.altKey)return
-      if(e.key.toLowerCase()==='s')toggleSupply(ui)
+      if(e.key.toLowerCase()==='p'&&ui.pacificReady)oceanZoom(ui,1)
+      else if(e.key==='Enter'&&ui.ocean)ui.onPacific?.(ui.ocean.id)
+      else if(ui.ocean&&['ArrowLeft','ArrowRight'].includes(e.key))change(e.key==='ArrowRight'?-1:1)
+      else if(e.key.toLowerCase()==='s')toggleSupply(ui)
       else if(e.key.toLowerCase()==='g')openGround(ui)
       else if(ui.ground&&e.key.toLowerCase()==='r')crossing(ui)
       else if(ui.ground?.preview&&(e.key==='1'||e.key==='2'&&ui.ground.preview.bridge))inspectRoute(ui,e.key==='2')
@@ -989,11 +1074,17 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
       e.stopPropagation()
     }
     loadRelief(ui)
+    if(world.won)pacificReady().then(()=>{
+      if(!canvas.isConnected)return
+      ui.pacificReady=true
+      if(!ui.ground&&!ui.supply&&ui.level===2)draw(ui)
+    }).catch(()=>{ /* Keep the mainland usable if the image fails. */ })
   }else if(ui.selected!==selectedId||ui.world!==world){
+    ui.ocean=null
     ui.level=local[selectedId]?0:1
     ui.ground=null
   }
-  Object.assign(ui,{world,selected:selectedId,onSelect,onVisit})
+  Object.assign(ui,{world,selected:selectedId,onSelect,onVisit,onPacific})
   draw(ui)
 }
 

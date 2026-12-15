@@ -1,3 +1,5 @@
+import {relayNotice} from './kin-relay.js'
+import {shoreGoal} from './shoreline.js'
 import {openPacific} from './pacific-view.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
@@ -487,6 +489,8 @@ function objective(a){
     const view=ecologyView(s)
     if(view)return [view.title,'Atlas → Habitat orders. '+view.detail]
   }
+  const shore=shoreGoal(s,a)
+  if(shore)return shore
   if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us')){
@@ -633,14 +637,14 @@ function openPanel(name,interruption=false){
     case 'steward':{
       const from=site(realm),to=site(realm,selected)
       title='Back '+to.name+'?'
-      body='<p>Take charge of '+to.name+' and let '+from.name+' govern itself. Its workers continue foraging and choosing local successors. Its relief orders and supply lines close, including routes through it. Other managed nests stay yours.</p>'+
+      body='<p>Take charge of '+to.name+' and let '+from.name+' govern itself. Its workers continue foraging and choosing local successors. Its relief orders and supply lines close, including active routes through it. Other managed nests stay yours.</p>'+relayNotice(realm,from,true)+
         '<p>No sugar changes hands. You can later return by exchanging stewardship again or reunite the two nests for 12 sugar.</p>'+
         btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
       break
     }
     case 'branch':
       title='Release '+site(realm,selected).name+'?'
-      body='<p>This branch will manage itself. Its trails close to your convoys. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
+      body='<p>This branch will manage itself. Its standing orders and convoys end. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
       break
     case 'notes':
       title='Field notes'
@@ -706,7 +710,7 @@ function openPanel(name,interruption=false){
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
   if(name==='orders')bindAtlas(s)
-  if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id),followAt)
+  if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id))
   $('panel').querySelector('button')?.focus({preventScroll:true})
 }
 function closePanel(){
@@ -739,7 +743,7 @@ function followAt(place,id,draft){
 function action(key){
   if(s.over&&!['place','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
   const [type,arg]=key.split(':'),id=Number(arg)
-  if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over})}
+  if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over},arg)}
   if(editing){
     if(type==='undo')editing.points.pop()
     if(type==='resetpath')editing.points=[]
@@ -790,6 +794,10 @@ function action(key){
     }
     save()
     return
+  }
+  if(type==='feedBrood'){
+    notice=order(realm,type,arg,key.split(':')[2])
+    save();openPanel('distress');return
   }
   if(type==='relief'){
     notice=addRelief(realm,arg,key.split(':')[2])

@@ -1,3 +1,4 @@
+import {broodAlert} from './brood-relief.js'
 import {scentWarning} from './estrangement.js'
 import {shortage} from './shortage.js'
 // Rebuild alerts from live tasks and the time-stamped campaign log. No wall
@@ -92,6 +93,8 @@ export function distressQueue(w,full=false){
     }
   }
   for(const n of w.nodes){
+    const nursery=broodAlert(w,n,full)
+    if(nursery)items.push(nursery)
     if(!n.sim?.pledge)continue
     const risk=shortage(w,n,full)
     if(risk)items.push(risk)

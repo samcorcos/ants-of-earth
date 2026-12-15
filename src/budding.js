@@ -86,6 +86,7 @@ export function arriveSpecial(a,t,s){
       origin:migrant.origin||b.origin,originNumber:migrant.originNumber??migrant.number,
       career:{...slots[i].career,...migrant.career,born:s.time-age,frame:migrant.career?.frame,
         inherited:migrant.career?.inherited??b.family,
+        homeSeed:migrant.career?.homeSeed??b.sourceSeed,
         originNumber:migrant.career?.originNumber??migrant.originNumber??migrant.number,
         originKey:migrant.career?.originKey??b.sourceSeed+'/'+migrant.id},reason:'Budded from '+b.origin
     })

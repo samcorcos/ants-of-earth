@@ -40,6 +40,7 @@ export function relocate(a,n,count,pick){
   }
   for(const b of team){
     retainTraits(s,b)
+    b.career.homeSeed??=s.seed
     b.career.originNumber??=b.number
     b.career.originKey??=s.seed+'/'+b.id
     releaseShift(s,b,'Joined a migration')

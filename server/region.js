@@ -275,6 +275,9 @@ function nursery(w) {
     const crowded=[...count].sort((a,b)=>b[1]-a[1])[0][0]
     const spare=w.nodes.filter(n=>n.owner===crowded).sort((a,b)=>a.yield-b.yield || a.guard-b.guard)[0]
     log(w,w.players[crowded-1].name+' withdrew from '+spare.name+' as a new colony settled.',[crowded],spare.region)
+    const previous=w.players[crowded-1]
+    if(previous.duty?.to===spare.id) endDuty(w,previous,'Site released')
+    remember(w,previous,'loss',spare.name+' · Released to make room for a founder.',spare)
     closeCorridors(w,log,spare)
     breakWatch(w,spare)
     loseField(w,spare)
@@ -390,12 +393,57 @@ function scout(w,p,n,c) {
   n.detour=trail
 }
 
+// Preserve the latest event in each category independently of the noisy
+// rolling log. Only the owner's snapshot contains this record.
+function remember(w,p,topic,text,n) {
+  if(p.ai) return
+  const history=p.milestones??={}
+  history[topic]={tick:w.tick,text,...(n?{region:n.region,site:n.id}:{})}
+}
+
+function endDuty(w,p,reason) {
+  const {to,calls}=p.duty
+  const n=w.nodes[to-1]
+  remember(w,p,'duty',n.name+' · '+reason+'. Nurses raised '+(2*calls)+' guards for '+(12+calls*5)+' stock.',n)
+  delete p.duty
+}
+
+function changeDuty(w,p,n,action) {
+  requireRule(n.owner===p.id,'Choose your own nest.')
+  if(action==='stop') {
+    requireRule(p.duty?.to===n.id,'That shift has already ended.')
+    return endDuty(w,p,'Stood down')
+  }
+  requireRule(action==='start' && !p.duty,'Choose one nest for the nurse shift.')
+  requireRule(p.policy==='guard' && n.readyAt<=w.tick,'Choose Guard at a mature nest.')
+  requireRule(!(p.dutyReady>w.tick),'Nurses can mobilize once per world day.')
+  requireRule(p.stock>=12,'Mobilizing nurses costs 12 stock.')
+  p.stock-=12
+  p.dutyReady=w.tick+86400
+  p.duty={to:n.id,until:w.tick+28800,calls:0}
+  remember(w,p,'duty',n.name+' · Mobilized nurses for 12 stock.',n)
+}
+
 // Only a completed trip produces evidence. Keep aggression and cooperation
 // separately so a few cheap deliveries cannot bury a recent attack.
 function witness(w,p,n,kind,r) {
   if(!n.owner || p.id===n.owner) return
   const help=kind==='aid'||kind==='trade'
   if(!help && r.partner!==n.owner) return // a different colony settled while in flight
+  if(kind==='diversion') {
+    const c=membership(w,p.id)
+    if(c) {
+      const relay=w.nodes[c.via-1]
+      const text=p.name+' diverted relief at '+relay.name+' before it reached '+n.name+'.'
+      for(const id of [c.donor,c.relay,c.recipient]) remember(w,w.players[id-1],'diversion',text,relay)
+    }
+  }
+  if(help && n.owner!==p.id) {
+    const recipient=w.players[n.owner-1]
+    const action=kind==='trade'?'traded with':'reinforced'
+    remember(w,recipient,'received',p.name+' '+action+' your colony at '+n.name+'.',n)
+    remember(w,p,'sent','You '+action+' '+recipient.name+' at '+n.name+'.',n)
+  }
   const entries=(p.evidence??=[])
   const recent=!help && p.former?.some(d=>d.id===n.owner && d.until>w.tick)
   entries.unshift({tick:w.tick,site:n.name,region:n.region,other:w.players[n.owner-1].name,kind,help,
@@ -407,6 +455,7 @@ function witness(w,p,n,kind,r) {
 function endPact(w,d) {
   for(const [id,other] of [[d.from,d.to],[d.to,d.from]]) {
     const p=w.players[id-1]
+    remember(w,p,'pact',w.players[other-1].name+' · Pact '+(d.expires>w.tick?'broken':'expired')+'.')
     p.former=[{id:other,until:w.tick+300},...(p.former??[]).filter(e=>e.id!==other && e.until>w.tick)].slice(0,12)
   }
 }
@@ -435,6 +484,8 @@ export function apply(w,p,c) {
     return
   }
   requireRule(p.qualified,'Secure the sanctuary first.')
+  if(p.duty) requireRule(c.type!=='claim' && c.type!=='raid' &&
+    !(c.type==='policy' && c.policy==='harvest'),'Stand down the nurse shift before expanding, raiding or harvesting.')
   if(c.type==='corridor') return corridorOrder(w,p,c,requireRule,log)
   if (c.type==='outpost') {
     requireRule(typeof c.enabled==='boolean','Choose whether to maintain a satellite.')
@@ -469,6 +520,8 @@ export function apply(w,p,c) {
       requireRule(d && !d.accepted && d.to===p.id,'No offer from this colony.')
       d.accepted=true
       d.expires=w.tick+300
+      remember(w,p,'pact',other.name+' · Pact signed.')
+      remember(w,other,'pact',p.name+' · Pact signed.')
       log(w,other.name+' and '+p.name+' opened their supply lines for five minutes.',[p.id,other.id])
     }
     return
@@ -476,6 +529,7 @@ export function apply(w,p,c) {
 
   const target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
+  if(c.type==='duty') return changeDuty(w,p,target,c.action)
   if(c.type==='sweep') return sweep(w,p,target)
   if(c.type==='forage') {
     requireRule(target.owner===p.id,'Choose a nest you own.')
@@ -490,12 +544,19 @@ export function apply(w,p,c) {
     requireRule(!w.nodes.some(n=>n.owner===p.id),'Expand from your existing nest.')
     requireRule(!target.owner,'That landing is occupied.')
     requireRule(p.stock>=8,'Founding costs eight stores. Your sanctuary sends one every 15 seconds.')
-    p.stock-=8
-    p.relief=2
+    // Advance relief consumes one ordinary team and the new nest's
+    // provisions. Food demand starts immediately, including after a loss.
+    const rally=c.rally===true
+    requireRule(!rally || (p.relief!=null && p.policy==='guard' && p.stock>=20),
+      'Advance relief needs a lost foothold, Guard and 20 stock.')
+    p.stock-=rally?20:8
+    p.relief=rally?1:2
+    delete p.recovering
     target.owner=p.id
-    target.mustered=false
-    target.readyAt=w.tick+120
-    target.guard=5
+    target.mustered=rally
+    target.readyAt=w.tick+(rally?0:120)
+    target.guard=rally?12:5
+    remember(w,p,'found',target.name+(rally?' · Arrived with relief for 20 stock.':' · Founded for 8 stock.'),target)
     target.siegeUntil=0
     if(!p.ai) openRoom(w)
     if (!lastLanding(w)) nursery(w)
@@ -547,6 +608,7 @@ function besiege(w,n) {
   p.relief=(p.relief??2)-1
   n.siegeUntil=0
   n.guard=fieldLimit(w,n)
+  remember(w,p,'rally',n.name+' · Rallied for 12 stock. '+p.relief+' teams left.',n)
   log(w,p.name+' rallied at '+n.name+' · siege lifted for 12 stock. '+p.relief+' relief teams left.',[p.id],n.region)
 }
 
@@ -627,6 +689,17 @@ function arrive(w,r) {
     besiege(w,n)
     return dispatch('The defenders held. '+n.guard+(n.guard===1?' guard remains.':' guards remain.'))
   }
+  if(n.owner) {
+    const defeated=w.players[n.owner-1]
+    if(!defeated.ai) {
+      if(defeated.duty?.to===n.id) endDuty(w,defeated,'Nest fell')
+      const last=!w.nodes.some(o=>o!==n && o.owner===n.owner)
+      if(last) defeated.recovering=true
+      remember(w,defeated,last?'defeat':'loss',p.name+' took '+n.name+(last?', your last nest.':'.'),n)
+    }
+    remember(w,p,'capture','Took '+n.name+' from '+defeated.name+'.',n)
+  }
+  delete p.recovering
   if(n.detour?.taught) dispatch('The defenders lost their detour.')
   closeCorridors(w,log,n)
   breakWatch(w,n)
@@ -655,6 +728,10 @@ function settlement(p,gross,demand) {
   const nextStock=Math.min(capacity(p),p.stock+gross-paid)
   return {gross,demand,paid,net:nextStock-p.stock,nextStock,shortage:demand>0 && p.stock+gross-demand<12}
 }
+function nurseCost(p,n,tick,stock) {
+  return p.duty?.to===n.id && p.duty.until>tick && n.siegeUntil>tick &&
+    n.guard<9 && stock>=17?5:0
+}
 function income(w) {
   const gross=w.players.map(p=>Number(p.qualified))
   const demand=w.players.map(()=>0)
@@ -675,6 +752,13 @@ function income(w) {
       const short=shortages[n.owner-1] && !(n.readyAt>w.tick)
       if(short && n.guard>8) n.guard--
       else n.guard=Math.min(short?8:fieldLimit(w,n),n.guard+(p.policy==='guard'?2:1)+Number(p.bonus[n.region]>w.tick))
+    }
+    // A timed nurse shift maintains only one besieged garrison. It draws
+    // from actual food after meals, leaves 12, and never lifts the siege.
+    if(nurseCost(p,n,w.tick,p.stock)) {
+      n.guard+=2
+      p.stock-=5
+      p.duty.calls++
     }
     if(n.guard===12) n.mustered=true
   }
@@ -705,6 +789,7 @@ function maintainOutposts(w,colonies) {
     let choice
     if(pending.has(p.id)) p.outpostReport='Waiting for your expedition to finish.'
     else if(!owned.length) p.outpostReport='Found a nest to resume.'
+    else if(p.duty && owned.length===1) p.outpostReport='Expansion paused during the nurse shift.'
     else if(p.stock<17) p.outpostReport='Saving 17 stock to keep 12 in reserve.'
     else {
       let ready=false
@@ -838,9 +923,15 @@ export function advance(w,seconds,aiCount) {
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
   const colonies=w.players.filter(p=>p.outpost)
   const end=w.tick+seconds
+  const deadlines=w.players.filter(p=>p.duty && p.duty.until<=end)
+    .map(p=>({p,until:p.duty.until})).sort((a,b)=>b.until-a.until)
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
-    w.tick=Math.min(end,cycle,(w.field||w.shore)?nextField(w):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore)?nextField(w):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    while(deadlines.at(-1)?.until===w.tick) {
+      const {p}=deadlines.pop()
+      if(p.duty) endDuty(w,p,'Shift ended')
+    }
     if(w.corridors?.length) {
       for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
       closeCorridors(w,log)
@@ -1001,9 +1092,18 @@ export function snapshot(w,p,scope) {
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
   const {records,former,evidence:history,...me}=p
   if(p.qualified && !firstHome && (regions.length>locations.length || wild<16 || regions[region]?.wild===0)) me.landing=landing(w,p,wild)
+  // Legacy saves have no defeat record. A prior founding is also proven
+  // by the persisted emergency-team count, including a spent pair.
+  if(!firstHome && p.relief!=null) me.recovering=true
   if(watch) me.watch=watch
   if(corridor) me.corridor=corridor
   me.food=settlement(p,gross,demand)
+  if(p.duty) {
+    const cost=nurseCost(p,w.nodes[p.duty.to-1],nextHarvest,me.food.nextStock)
+    me.food.nursing=cost
+    me.food.nextStock-=cost
+    me.food.net-=cost
+  }
   me.outpost??=false
   me.outpostReport??=''
   me.charters=charters.map(c=>({...c,count:0,earnedAt:null,site:null,...records?.[c.species]}))

@@ -283,3 +283,21 @@ On the same build, a saved Pavement ant summer survivor offered the six nursery 
 - [Leafcutter](research/mission-review.md#does-the-same-garden-work-in-two-climates). In the isolated build, the same wet garden won after a second Nurse joined Mojave Wash. Desktop and touch reloaded, won at 90s and replanted. Biological analogies and fictional varieties are identified in the game.
 - [Two Shores](research/globe.md). The touch browser pilot paid for an island watch after victory, followed a worker, saved, reloaded, returned to the mainland and saw the Hilo result at 104.8s against 107s. These are monthly rainfall normals and actual coastline data driving fictional trails. Mainland nests kept simulating.
 - In the [late-arrival test](server/README.md), 1,035 of 1,152 late founders had adjacent expansion options and 533 gained another site. The original runs had zero of either. Two Chromium profiles joined after 254 scripted arrivals, chose adjacent Kerala sites and delivered reinforcements. The server reached 26 regions in this example. All of this was local automation.
+
+## Who keeps the crossing open?
+
+Run `node tests/queen-witness.js /tmp/empire/results/73-pledge.json forest /tmp/cohort73` and `node tests/migrant-choice.js /tmp/cohort73-mixed.json /tmp/send-73`. Then run `node tests/kin-relay.js /tmp/send-73-before.json /tmp/check-guide`. These results used the 920256b campaign plus the new guide rules. Shared code can change later trajectories.
+
+| Sister from Sierra Grove | Willow Creek independent | Automatic convoys to Mojave | Live seconds with no sugar | Outcome at +5,000s |
+| --- | --- | ---: | ---: | --- |
+| None | Closed | 0 | 360 | Fell at +2,168s |
+| Worker 9 | Through +2,624s | 8 | 1 | 29 sugar |
+| Worker 10 | Through +3,536s | 8 | 1 | 29 sugar |
+
+An earlier count included time after collapse. The corrected experiment stops at loss. A former migrant now permits two-leg transit between her birth nest and another neighbor when managed routes fail. The rule is a social abstraction. No scent barrier is waived. The [touch replay](tests/kin-client.py) grants independence, confirms the original guide is now #16, sends a convoy, reloads and confirms receipt.
+
+In the [shoreline trial](research/shoreline.md), local meals and an east-tip detour delayed the queen by 14s, yet a 25s walk instead of 40s protected two more aphids. The Pacific Atlas crossed from Worker 3 at Monterey to a Hilo worker and back. The same mainland worker still had the same sugar load. The [grain mission](research/mission-review.md) served 14 meals in 111s on both desktop and touch after a saved game. A different mix of storage worked best during a later drought.
+
+The [away experiment](server/README.md#absence-measurements) measured 954 of 1,170 eligible colonies holding sites with an eight-hour nurse shift versus 370 on ordinary Guard. At 24 hours that reversed to 201 versus 282. A controlled 72h restart in Chromium showed paid escort holding Rift Trail at +60s where ordinary settlement lost it. The permanent sanctuary and private record survived either result. These are local server and scripted client observations.
+
+In a ten-hour run with 17-pledge, climate-first replacement incurred 888 empty nest-seconds, 11,487 lifetime deliveries summed over the seven current nests and 344 deaths during observation. Including body size in replacement choices gave 209, 11,380 and 345. The death count includes old age. Under the Node CPU profiler, `tests/perf.js` on 73-pledge ran 1,200 seconds at 8× after 180 seconds of warm-up with 99 ants across seven sites. CPU cost was 9,139ms, elapsed 25,247ms on a busy machine. Rendering and saves are excluded.

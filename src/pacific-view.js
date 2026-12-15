@@ -14,7 +14,7 @@ function normals(place,month){
     '<small>'+place.rain[month]+' mm · '+monthName(month)+' normal</small>'
 }
 
-export function openPacific(w,api){
+export function openPacific(w,api,chosen){
   if(!w.won||document.getElementById('pacific'))return
   const root=document.createElement('dialog')
   root.id='pacific'
@@ -31,7 +31,8 @@ export function openPacific(w,api){
   const pause=root.querySelector('[data-sea=pause]'),speed=root.querySelector('[data-sea=speed]')
   const resume=!w.pacific&&!api.paused()
   if(resume)api.action('pause')
-  let scene='globe',angle=-134,month=10,choice='auto',preview,terrain,follow=false,drag,targets=[]
+  let scene='globe',angle=-134,month=10,choice='auto',preview,terrain,drag,targets=[]
+  let follow=!!w.pacific?.sim&&chosen===w.pacific.id
   let last='',flight=-Infinity,cache,loaded=false,paint=true,stamp,notice='',traveling=false
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   function leave(){
@@ -269,6 +270,6 @@ export function openPacific(w,api){
     }
     requestAnimationFrame(frame)
   }
-  ready().then(()=>{loaded=true;paint=true}).catch(()=>{panel.textContent='Map unavailable. Use Back to continue.'})
+  ready().then(()=>{loaded=true;paint=true;if(!w.pacific&&Object.hasOwn(habitats,chosen))issue(chosen)}).catch(()=>{panel.textContent='Map unavailable. Use Back to continue.'})
   requestAnimationFrame(frame)
 }

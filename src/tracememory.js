@@ -1,3 +1,5 @@
+import {prepareNatoma} from './natoma.js'
+import {rememberShore} from './shoreline.js'
 import {tripList} from './shipment.js'
 // Sparse, serializable return journeys. A snapshot belongs to the site, even
 // after abandonment, succession or refounding. No artist's route is invented.
@@ -41,6 +43,7 @@ function finish(node,r,w,fate){
   r.path=r.path.map(p=>({x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10}))
   // Keep the founding trip, the first trip of each new generation and first
   // losses preferentially. Repeated deliveries only replace the latest.
+  rememberShore(node,r)
   const epoch=list.filter(m=>m.generation===r.generation&&m.seed===r.seed)
   const replace=epoch.find(m=>m.fate===fate&&!m.first)
   if(replace)list.splice(list.indexOf(replace),1)
@@ -69,6 +72,7 @@ export function recordTrace(w,n){
         worker:a.number??a.id+1,prior:a.career?.delivered??0,
         name:f.name,cargo:a.load,source:{x:f.x,y:f.y},path:[]
       }
+      if(s.mode==='natoma')r.mode=s.mode
       const relay=s.satellite
       if(relay?.source===a.source){
         if(relay.outer===a.id)r.priorDrops=a.career?.relayed||0
@@ -99,12 +103,18 @@ export function recordTrace(w,n){
 function pick(w,id){
   return w.nodes.find(n=>n.id===id)??w.nodes.find(n=>n.id===w.active)
 }
+function replayList(n){
+  const list=tripList(n),pass=n.sim?.shoreCrossing
+  if(!pass)return list
+  const r=pass.trace
+  return [{...r,pass},...list.filter(t=>t.end!==r.end||t.worker!==r.worker||t.seed!==r.seed)]
+}
 export function traceHTML(w,id){
   const n=pick(w,id)
-  const list=tripList(n)
+  const list=replayList(n)
   return '<section class="trace-book"><small>'+escape(n.name)+' · '+list.length+' saved</small>'+
     (!list.length?'<p>No return journeys recorded here yet. Bring a load home or let a carrier work while you explore.</p>':
-    '<select aria-label="Saved journey">'+list.map((r,i)=>'<option value="'+i+'">'+escape(title(r))+'</option>').join('')+'</select>'+
+    '<select aria-label="Saved journey">'+list.map((r,i)=>'<option value="'+i+'">'+escape((r.pass?'Rose Garden · '+r.pass.seconds+'s · ':'')+title(r))+'</option>').join('')+'</select>'+
     '<canvas width="840" height="512" aria-label="Return path from food to final recorded position"></canvas>'+
     '<input type="range" min="0" max="1000" value="0" aria-label="Distance along the trail">'+
     '<div class="trace-controls"><button data-trace="play">Pause</button><button data-trace="zoom">Follow worker</button><output></output></div>'+
@@ -115,6 +125,7 @@ export function traceHTML(w,id){
 
 function snapshot(r){
   const s={...terrain(r.groundSeed??r.seed),...r,ants:[],time:0,heat:0}
+  if(r.mode==='natoma')prepareNatoma(s)
   const image=document.createElement('canvas')
   image.width=3200;image.height=2200
   const c=image.getContext('2d')
@@ -131,7 +142,7 @@ function snapshot(r){
 export function mountTrace(panel,w,id,interruption=false){
   const n=pick(w,id)
   const root=panel.querySelector('.trace-book')
-  const list=tripList(n)
+  const list=replayList(n)
   if(!root||!list.length)return
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d')
   const slider=root.querySelector('input'),choose=root.querySelector('select')
@@ -195,6 +206,7 @@ export function mountTrace(panel,w,id,interruption=false){
     const gate=r.shaft&&dist(r.path.at(-1),r.shaft)<70?'east shaft':'nest'
     const outcome=r.fate==='Delivered'?'Delivered via the '+gate:r.fate
     root.querySelector('.trace-fate').textContent=(r.sampled?'Sampled · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
+      (r.pass?' · Rose Garden via '+r.pass.via+' · '+r.pass.seconds+'s':'')+
       (r.destination?' · Packed for '+pick(w,r.destination).name:'')+
       (n.sim?.seed===r.seed?' · Current generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')
     ratio=0;close=false;walking=!reduced

@@ -371,3 +371,27 @@ Simultaneous arrivals still compete for the same second nests. On seed 1 with no
 After building, `python tests/server-landings-browser.py` fills 254 profiles via the local HTTP API. Profiles 255 and 256 use separate Chromium contexts to inspect the recommendation, navigate the atlas, settle neighboring Kerala sites, sign a pact and deliver reinforcements.
 
 A separate Node 24 Linux loopback run of `node tests/load-frontier.js 256 --live=4` measured p95 latencies of 495 ms for synchronized scoped polls, 306 ms for policy orders and 24 ms across 517 staggered requests over four seconds. The server peaked at 157 MiB. The first eight stale returns after two hours offline had a 430 ms p95. The following 256 valid reentries had a 375 ms p95. This is a short local load check on a shared host.
+
+## Leaving and returning
+
+Under **Standing orders**, mobilize nurses at one mature Guard nest for 12 stock. The shift lasts eight world hours. Every harvest during a siege with fewer than nine guards, the colony spends five more stock for two guards if it has at least 17 after meals. This action preserves twelve stores. A normal emergency rally can still spend those reserves. The forecast includes the expected nurse cost. Nurses cannot lift the siege or prevent capture between harvests.
+
+The entire colony pauses new claims, raids, automatic founding trips and Harvest during the shift. Existing trips continue, and supply, trade and scouting remain available. Standing down releases these restrictions. The next call is available 24 world hours after mobilization, even after cancellation or loss. The same mechanics run while a player stays connected.
+
+**Private record** keeps a dated latest event per category, including pact status, diverted relief, sent and received help, nurse costs, founding, rallies, captures, outpost loss and defeat. A noisy border cannot bury all the other events. Select a remembered location to see who holds it now. Only the owner receives these records. The separate public evidence and title rules still apply. The times refer to world days. Each single server catch-up is limited to 24 hours. A world visited by another player can advance for many days between your visits.
+
+If your last site falls, the qualified nursery stays safe. Settle a wild site for the usual eight stock and five guards, or choose **Land with relief** under Guard. The latter spends 20 total, including the usual 12 for one of your two relief teams. You start with twelve guards and one team left. Maturity and food costs begin immediately. A regular founding keeps its first two minutes of provisions and both teams. The team count also identifies returning founders from older saves.
+
+### Absence measurements
+
+- `node tests/load-away.js` pairs arrivals on seed 42, sends help where sites are linked, and enables automatic outposts for half the participants. Among 256 players with 96 successful deliveries, 166 had no site after eight hours, 187 after 24 and 217 after 72. At 72 hours the rolling reports still mentioned a pact for 161 players and a founding for 153. The private record preserved both events and nursery qualification for all 256. Only the 96 actual recipients had an aid entry.
+- `node tests/load-departure.js` compares ordinary Guard with calling nurses at two minutes on seeds 42, 1 and 2. Every eligible human uses the same policy in each fork. The counts below measure players holding a site. Shifts are finite and the later map changes with earlier losses. The 24-hour results show the risk of relying on a single shift.
+- `node tests/load-return.js` compares ordinary and advance relief at 600 simulated login times across five seeds. Each starts at Mill pond and returns after one day, with offsets every 30 seconds for an hour. Using the same suggested site, advance relief delayed loss in 249 cases, accelerated it in 113 and produced a tie in 238. Observations were 15 seconds apart and ended after ten minutes. A founding flight can change which rival attacks next.
+
+| Profiles per world | Eligible across three seeds | Guard at 8 h | Nurses at 8 h | Guard at 24 h | Nurses at 24 h |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 32 | 87 | 22 | 62 | 20 | 19 |
+| 128 | 354 | 7 | 188 | 1 | 0 |
+| 256 | 729 | 341 | 704 | 261 | 182 |
+
+Run `node --test tests/server-return.test.js` for costs, unavailable actions, deadlines, a distant outpost loss and private records. After building, run `python tests/server-return-browser.py` for two Chromium timelines with independent players and a SQLite restart. Grove 2 sends aid from Rose gate. Mill pond falls to Coral after its nurses raise 28 guards. Grove 2 keeps the world moving until the first player's return on day four. At Rift Trail, the ordinary founder loses the nest within a minute. Advance relief holds through that first minute.

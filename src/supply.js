@@ -1,3 +1,4 @@
+import {transit} from './kin-relay.js'
 import {sealed,relayArrival} from './relay.js'
 import {failedStop} from './shipment.js'
 // Shared atlas graph. Each convoy reserves its directed legs until arrival.
@@ -38,6 +39,13 @@ export function supplyRoute(w,fromId,toId){
       queue.push(route)
     }
   }
+  // If the network has split, an adopted worker can still escort a
+  // shipment between two immediate neighbors of her independent branch.
+  for(const n of w.nodes){
+    if(n.owner!=='kin'||!transit(w,n.id,fromId,toId))continue
+    const touches=id=>links.some(pair=>pair.includes(id)&&pair.includes(n.id))&&!sealed(w,n.id,id)
+    if(touches(fromId)&&touches(toId)&&!busy.has(leg(fromId,n.id))&&!busy.has(leg(n.id,toId)))return [fromId,n.id,toId]
+  }
   return null
 }
 
@@ -48,7 +56,7 @@ export function supplyArrived(w,t){
   // them. Legacy trips were direct, so they only require a live recipient.
   const path=itinerary(t)
   if(t.from===t.to||path[0]!==t.from||path.at(-1)!==t.to)return false
-  if(t.interrupted||t.route&&failedStop(w,t)||!path.slice(1).every(id=>open(w,id)))return false
+  if(t.interrupted||t.route&&failedStop(w,t)||!path.slice(1).every((id,i)=>open(w,id)||path.length===3&&i===0&&transit(w,id,t.from,t.to)))return false
   relayArrival(w,t,path)
   w.deliveries=(w.deliveries||0)+1
   w.routes??=[]

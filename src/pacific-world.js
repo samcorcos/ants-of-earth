@@ -3,20 +3,26 @@ import {globe,islands,sites} from './pacific-data.js'
 // Reproject the entire public-domain globe onto a draggable orthographic
 // disk. The latitude is fixed on the islands. Only longitude changes.
 const rad=Math.PI/180,tilt=20*rad
-let sat,world,disk,ctx,pixels,source,last,loading
+let coastReady,sat,world,disk,ctx,pixels,source,last,loading
 const size=640
 export function ready(){
   return loading??=initialize()
 }
+export function islandReady(){
+  if(!coastReady){
+    sat=new Image()
+    sat.src=islands
+    coastReady=sat.decode()
+  }
+  return coastReady
+}
 async function initialize(){
-  sat=new Image()
   world=new Image()
-  sat.src=islands
   world.src=globe
   disk=document.createElement('canvas')
   disk.width=disk.height=size
   ctx=disk.getContext('2d')
-  await Promise.all([sat.decode(),world.decode()])
+  await Promise.all([islandReady(),world.decode()])
   const tex=document.createElement('canvas')
   tex.width=world.width;tex.height=world.height
   const t=tex.getContext('2d')

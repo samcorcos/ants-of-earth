@@ -1,3 +1,4 @@
+import {rationStatus,rationOrder,rationBoard,rationChoice} from './storeroom.js'
 import {bloomChoice,plantBloom,bloomBoard,bloomStatus} from './culture.js'
 import {prepareRelay,hasRegion,relayOptions,relayStatus,relayNote,relayChoice,linkName} from './relay.js'
 // The final two minutes use the same clocks and stores as the surrounding
@@ -104,7 +105,7 @@ function reward(n,id){
       for(const a of s.ants)if(!a.rival)a.health=1
       s.sugar+=4
       break
-    case 'mill':e.reserve=Math.min(8+4*s.rooms,e.reserve+8);break
+    case 'mill':e.reserve=Math.min(8+4*s.rooms-(e.tray?.n||0),e.reserve+8);break
     case 'sow':s.sugar+=6;s.protein+=2;break
     case 'garden':s.protein+=4;break
     case 'graft':e.garden=Math.min(12,e.garden+6);s.sugar+=3;break
@@ -133,6 +134,7 @@ export function endingOrder(w,action){
   if(w.won)return 'Victory recorded · keep playing freely'
   if(!w.qualified)return 'Complete all nine chapters first'
   if(w.finale?.status==='running'){
+    if(typeof action==='string'&&action.startsWith('tray-'))return rationOrder(w,action)
     if(action==='withdraw')return fail(w,'Trial withdrawn')
     if(typeof action==='string'&&action.startsWith('cut-'))return donate(w,action.slice(4))
     return 'Finish or withdraw from the current trial first'
@@ -163,9 +165,13 @@ export function endingOrder(w,action){
     round:0,events:[],donors:[],deliveries:w.deliveries||0,
     attempt:(w.finale?.attempt||0)+1,
     baseline:sites.map(n=>({id:n.id,seed:n.sim.seed,count:tally(n,c)}))}
+  if(c.id==='mill'&&hasRegion(w)){
+    w.finale.title='The damp shelf'
+    w.finale.rations={run:w.tick+'-'+w.finale.attempt,slots:[]}
+  }
   if(relay)w.finale.relay=relay
   if(bloom)w.finale.bloom=bloom
-  return report(w,c.title+' · 120 seconds to secure the lineage')
+  return report(w,w.finale.title+' · 120 seconds to secure the lineage')
 }
 
 function checkpoint(w,c){
@@ -216,6 +222,18 @@ export function endingStep(w){
   const f=w.finale
   if(w.won||f?.status!=='running')return
   f.elapsed=Math.min(f.duration,Math.floor((w.tick-f.start)/30))
+  if(f.rations){
+    const {ready,total,rows}=rationStatus(w)
+    if(ready){
+      f.status='won'
+      w.won=true
+      f.winners=branches(w).map(n=>n.name)
+      f.record=total+' meals · '+rows.filter(r=>r.count).length+' nests · '+f.elapsed+'s'
+      return report(w,'Campaign complete · '+f.record)
+    }
+    if(f.elapsed>=f.duration)return fail(w,total+'/14 meals · try a smaller batch at a hot nest')
+    return
+  }
   if(f.bloom){
     const {rows,ready,lost}=bloomStatus(w)
     if(lost)return fail(w,lost)
@@ -253,6 +271,7 @@ const button=(id,label,style='',off=false)=>'<button class="'+style+'" data-act=
 
 function board(w,c){
   const f=w.finale
+  if(f.rations)return rationBoard(w)+button('withdraw','Withdraw and regroup')
   if(f.bloom)return bloomBoard(w)+button('withdraw','Withdraw and regroup')
   if(f.relay){
     const {wait,lost}=relayStatus(w)
@@ -316,24 +335,28 @@ export function endingsHTML(w){
   const f=w.finale,c=chapter(w)
   let body
   if(w.won&&c){
-    body='<small>VICTORY · '+f.winners.length+' SURVIVING NESTS</small>'+keepsake(f)+'<h2>'+c.title+'</h2><b>'+f.record+'</b>'+
-      (f.relay?'<p>Two trail crews found a route around Willow Creek. Each spent six sugar to open the way.</p>'+
+    body='<small>VICTORY · '+f.winners.length+' SURVIVING NESTS</small>'+keepsake(f)+'<h2>'+(f.rations?f.title:c.title)+'</h2><b>'+f.record+'</b>'+
+      (f.rations?'<p>Workers ate the open seeds before they spoiled. The granaries keep what remains.</p>'+
+        '<strong>Before drought, prepare a shelf in Lineage. In drought six seeds take 160s. A neighboring convoy takes 25s. Mill dry grain for immediate relief and let the shelf feed workers later.</strong>':
+        f.relay?'<p>Two trail crews found a route around Willow Creek. Each spent six sugar to open the way.</p>'+
         '<strong>Supply convoys can cross directly in 25 seconds. The creek bank is open again.</strong>':
         '<p>'+c.story+'</p><strong>'+c.reward+'</strong>'+(f.bloom?'<p>Founding queens carry the garden with them. Keep the extra Nurse where climates differ or replant in Lineage for two leaves.</p>':''))+'<p>'+f.winners.join(' · ')+'</p>'+
       '<p>Your nests continue to live and grow. Keep playing freely.</p>'
   }else if(w.won)return ''
   else if(f?.status==='running'){
-    body='<small>FINAL CHAPTER · '+(f.duration-f.elapsed)+'s LEFT</small><h2>'+c.title+'</h2>'+board(w,c)
+    body='<small>FINAL CHAPTER · '+(f.duration-f.elapsed)+'s LEFT</small><h2>'+(f.rations?f.title:c.title)+'</h2>'+board(w,c)
   }else{
     const failure=f?.status==='failed'?'<p class="setback"><b>'+f.title+'</b> · '+f.reason+'. You can try either path again. Supplies already used stay spent.</p>':''
     body='<small>FINAL CHAPTER · CHOOSE A PATH</small>'+failure+
       (w.species==='trail'&&hasRegion(w)?'<p>Open a supply link or earn protein on marked trails.</p>':
+        w.species==='seed'&&hasRegion(w)?'<p>Use stored seeds to feed workers or sow a new crop. Close the panel to resume play.</p>':
         w.species==='fungus'&&hasRegion(w)?'<p>Grow a shared crop or save three cuttings. Close the panel to resume play.</p>':
         '<p>Two minutes. Three checks at 40, 80 and 120 seconds. Keep at least two colonies alive. Close the panel to resume play.</p>')+
       chapters[w.species].map(choice=>choice.id==='relay'&&hasRegion(w)?
         '<article><h2>'+choice.title+'</h2>'+relayChoice(w)+'</article>':
+        choice.id==='mill'&&hasRegion(w)?'<article><h2>The damp shelf</h2>'+rationChoice(w)+'</article>':
         choice.id==='garden'&&hasRegion(w)?'<article><h2>'+choice.title+'</h2>'+bloomChoice(w)+'</article>':
-        '<article><h2>'+choice.title+'</h2><p>'+(['roads','graft'].includes(choice.id)?'Checks at 40, 80 and 120 seconds. ':'')+choice.goal+'</p>'+
+        '<article><h2>'+choice.title+'</h2><p>'+(['roads','graft','sow'].includes(choice.id)?'Checks at 40, 80 and 120 seconds. ':'')+choice.goal+'</p>'+
         '<p>'+choice.tip+'</p><strong>'+choice.reward+'</strong>'+outlook(w,choice)+
         button(choice.id,(f?.id===choice.id?'Retry':'Begin')+' · '+choice.title,'primary')+'</article>').join('')
   }

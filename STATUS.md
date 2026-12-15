@@ -30,6 +30,8 @@
 
 - **16:48–17:01 UTC.** Two active hours passed at 16:59 UTC. No interruptions observed. [From a daughter nest to the Pacific](PLAYTESTS.md#from-a-daughter-nest-to-the-pacific) covers the kitchen rescue, mixed worker families, Leafcutter garden staffing, island watch and late multiplayer arrivals. Clean build 12 passed 481 checks and build 12b passed 487 after the island phone layout and garden changes. Both passed both extracted launchers and offline Chromium. The four-season normal-speed run is still underway. A 50h accelerated world held all seven colonies, but another lost Rose Garden after roughly 21h with sugar left and hungry larvae. Next reproduce that failure, compare individual guides after independence, run the new endings and check returning frontier players. Human enjoyment and public capacity remain open.
 
+- **17:01–17:13 UTC.** About 134 minutes of active work. All eight scripted campaign endings passed on 920256b. Added the [Natoma crossing, lifetime guides, brood alarm, Pacific Atlas, grain shelves and overnight defense](PLAYTESTS.md#who-keeps-the-crossing-open). Staged builds passed 496 and 506 Node tests, both launchers and offline Chromium. The real-time client reopened the first half-hour save with matching stores, populations, clock and deliveries. Next reproduce Rose Garden's late protein collapse, repeat the eight endings and test choosing the first trail before reaching the nearer scent.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |
@@ -37,8 +39,8 @@
 | 5 min | Scripted collection, brood and first independent trip | Watch an uncoached player recognize and use the handoff. |
 | 30 min | Scripted heat survival and recovery | Find when players voluntarily leave a profitable line and what brings them back. |
 | 2 hours | Alternative campaign victories via scripted orders | Search for one dominant plan and long waits. Test viable rival responses. |
-| 10 hours | Autonomous local simulations during short campaigns | Test unattended stability, persistent threats and how a player diagnoses a distant failure. |
-| 50 hours | Compressed selection in a scripted campaign | Measure whether an offshoot can displace a parent in actual competition. |
+| 10 hours | Two queen-selection policies on an earned seven-nest world reduced empty pantry time at the cost of fewer deliveries on seed 17 | Test unattended stability, persistent threats and how a player diagnoses a distant failure. |
+| 50 hours | Accelerated seed 17 held seven sites through 50h. Seed 73 lost Rose Garden with 13 sugar and six unfed larvae around 21h | Measure whether an offshoot can displace a parent in actual competition. |
 | 200 hours | Limited branch histories and route replays | Preserve unexpected causes across sessions and seek independent campaign accounts. |
 | 1,000+ hours | Synthetic seven-day regional simulation on a local server | Persistent social and ecological change, public capacity and voluntary return remain unverified. |
 

@@ -1,3 +1,4 @@
+import {migrationTime,shoreNote} from './shoreline.js'
 // A receiver's view of migration. All constraints and transfers use the
 // ordinary expedition rules. Opening this panel never changes either worker.
 import {adjacent,site,order,workers} from './campaign.js'
@@ -85,10 +86,11 @@ export function welcomeHTML(w,notice=''){
     ${stake?'<p class="welcome-risk">'+stake+'</p>':''}
     ${danger(w,n)}${inbound(w,n)}
     ${chamber(s)}
-    ${neighbors.length?'<p>Each sister moves permanently, bringing her job and experience. The trip takes 40s. The selected worker stays behind.</p>':'<p>Connect a neighboring nest you control to bring workers here.</p>'}
+    ${neighbors.length?'<p>Each sister moves permanently, bringing her job and experience. The selected worker stays behind.</p>':'<p>Connect a neighboring nest you control to bring workers here.</p>'}
     ${neighbors.map(a=>`<section>
       <small>${a.id===n.parent?'PARENT':'NEIGHBOR'} · ${esc(a.name)}</small>
-      <b>${count(workers(a.sim))} · ${a.sim.sugar} sugar</b>
+      <b>${count(workers(a.sim))} · ${a.sim.sugar} sugar · ${migrationTime(a,n)}s away</b>
+      ${shoreNote(a,n)?'<p>'+shoreNote(a,n)+'</p>':''}
       ${danger(w,a)}
       <div class="welcome-options">${choice(a,n,1)}${choice(a,n,3)}</div>
     </section>`).join('')}

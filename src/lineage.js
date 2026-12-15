@@ -1,3 +1,4 @@
+import {shelfStep,shelfOrder,shelfHTML} from './storeroom.js'
 import {growers} from './culture.js'
 import {harvesterOrder,harvesterHTML} from './harvester.js'
 import {muddy} from './natoma.js'
@@ -187,6 +188,7 @@ function advance(s) {
 export function lineageOrder(s,action) {
   const l=s.lineage
   if(action?.startsWith('wood-'))return woodOrder(s,action)
+  if(action?.startsWith('shelf-'))return shelfOrder(s,action)
   if(action==='grain-pace')return harvesterOrder(s)
   if(action?.startsWith('bed-'))return fungusOrder(s,action)
   if(action?.startsWith('mate-'))return matingOrder(s,action)
@@ -227,7 +229,7 @@ function delivered(s,l,trip) {
   const patch=s.mode==='natoma'&&s.foods[trip.source]
   const damp=patch&&muddy(patch.x,patch.y)
   if(l.species==='seed'&&damp)e.damp=(e.damp||0)+1
-  if(l.species==='seed'&&!damp&&s.heat<.4&&e.reserve<granary(s)){
+  if(l.species==='seed'&&!damp&&s.heat<.4&&e.reserve+(e.tray?.n||0)<granary(s)){
     e.grain++
     e.reserve++
   }
@@ -271,7 +273,10 @@ export function traits(s,dt) {
   }
   const load=climateLoad(s,workers)
   if(load)s.energy=clamp(s.energy+dt*load,0,75)
-  if(l.species==='seed')drawGrain(s,e)
+  if(l.species==='seed'){
+    if(e.tray)shelfStep(s,dt)
+    drawGrain(s,e)
+  }
   if(l.species==='guard'&&e.policy==='shelter'&&guarded){
     for(const a of s.ants)if(!a.rival&&(a.inside||Math.hypot(a.x-s.home.x,a.y-s.home.y)<70))
       a.health=Math.min(1,a.health+dt*2/25)
@@ -310,7 +315,7 @@ function harvestReport(s,l) {
   switch(l.species) {
     case 'trail': return e.runs+' marked runs · '+e.bonus+' extra food. Choose Orders → Trail → Set trail, then focus the source.'
     case 'guard': return e.escorts+' escorted deliveries · '+e.bonus+' extra sugar. A Guard must reach the loaded worker before she enters the nest.'
-    case 'seed': return (s.mode==='natoma'?(e.damp||0)+' damp loads · only dry land yields grain. ':'')+e.grain+' seeds collected · '+e.reserve+'/'+granary(s)+' stored. Dig chambers for space or mill the harvest when full.'
+    case 'seed': return (s.mode==='natoma'?(e.damp||0)+' damp loads · only dry land yields grain. ':'')+e.grain+' seeds collected · '+e.reserve+(e.tray?' dry + '+e.tray.n+' on shelf':'')+'/'+granary(s)+' stored. Dig chambers for space or mill the harvest when full.'
     case 'fungus': {
       if(e.deep)return e.harvest+' crops · '+e.garden+' spare leaves. Ordinary crop paused at '+Math.floor(e.progress*100)+'%.'
       const tending=s.ants.filter(a=>!a.rival&&a.auto&&a.inside&&a.role==='nurse').length
@@ -355,7 +360,7 @@ export function lineageHTML(s) {
   return '<section class="lineage-pane">'+
     '<div class="lineage-name">'+illustration(l)+'<div><small>Generation '+l.generation+'</small><h2>'+kind.name+'</h2><i>'+model.animal+'</i></div></div>'+
     '<p>'+harvestReport(s,l)+'</p><div class="lineage-policies">'+buttons+'</div>'+
-    harvesterHTML(s)+fungusHTML(s)+
+    shelfHTML(s)+harvesterHTML(s)+fungusHTML(s)+
     woodHTML(s)+
     '<h2>Inherited climate preference</h2>'+climateBar(l.genes.climate)+
     '<p>Here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
