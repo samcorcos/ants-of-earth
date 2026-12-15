@@ -1,3 +1,4 @@
+import {nurseryOrders} from './brood-relief.js'
 import {atlasView} from './unlocks.js'
 import {recoveryHTML} from './recovery.js'
 import {missionTree,trainingAction,adaptationResult} from './mission-tree.js'
@@ -5,6 +6,7 @@ import {adaptationAdvice} from './adaptation.js'
 import {needsShipment} from './pantry.js'
 import {chamberStatus,roseDuty} from './staffing.js'
 import {rushAvailable} from './trail-path.js'
+import {washHTML} from './markers.js'
 import {studySite} from './fieldnotes.js'
 import {pathsHTML} from './paths.js'
 import {pantryTime,normalReserve} from './economy.js'
@@ -130,7 +132,7 @@ function choices(w,n,next,view){
     const first=at&&n.id==='home'&&ours(w).length===1&&!w.achieved.flight
     if(!view.network){
       const chamber=n.id!=='home'&&!n.sim.rooms
-      return (at?'':stock(n.sim)+button('visit:'+n.id,'Visit '+n.name,'primary'))+
+      return nurseryOrders(w,n)+(at?'':stock(n.sim)+button('visit:'+n.id,'Visit '+n.name,'primary'))+
         (first?openingAtlas(w,n,next):'')+
         (needsShipment(w,n)?button('pantries::'+n.id,'Review sugar aid for '+n.name,'primary'):'')+
         (chamber?firstRoomHTML(n,desc((at?'In nest view, press K':'Visit '+n.name)+' to dig for 1 sugar. A chamber opens worker migration.')):'')+
@@ -139,7 +141,7 @@ function choices(w,n,next,view){
         (at&&s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar'):'')+
         (at&&w.unlocked?button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4):'')
     }
-    return (first?openingAtlas(w,n,next):'')+(at?'':stock(n.sim))+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guard posts · '+n.sim.stats.delivered+' deliveries')+
+    return nurseryOrders(w,n)+(first?openingAtlas(w,n,next):'')+(at?'':stock(n.sim))+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guard posts · '+n.sim.stats.delivered+' deliveries')+
       (n.sim.founding&&!n.sim.founding.local?desc(foundingStatus(n.sim)):'')+
       (n.refusal?'<p>Last shipment · '+n.refusal.delivered+' '+n.refusal.kind+' received after a carrier was turned away at '+site(w,n.refusal.to).name+'.</p>':'')+
       (at?ecologyHTML(s)+pledgeHTML(w,a,n)+caretakerHTML(w,n)+
@@ -203,7 +205,7 @@ export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,
     (view.frontier?button(flight?'sharedFlight':'frontier','Shared frontier'):'')+'</div>'+
     '<canvas id="earth" width="1300" height="920" aria-label="Campaign map"></canvas>'+
     '<div class="places">'+map.nodes.map(b=>placeButton(a,b,n)).join('')+'</div>'+
-    '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
+    '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+washHTML(w,n)+
     (notice?'<p class="notice">'+notice+'</p>':'')+relayNote(w)+
     (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
       (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+
@@ -233,10 +235,11 @@ export function missionsHTML(w){
     'Send supplies or enable automatic relief. Use two different pairs of nests. Each leg takes 25s and needs an open trail through your territory.'
   ]
   const goals=mission(w)
+  const coast=site(w,'coast')
   const history=goals.map(([id,title],i)=>'<div class="milestone"><small>'+
     (w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(id==='practice'?'See your colony practice above.':hints[i])+'</div>').join('')
   return (w.won?'<h2>Your lineage spans California</h2><p>Keep playing, try another lineage, or compete on the frontier.</p>':'')+
-    (w.qualified?endingsHTML(w)+pathsHTML(w,endingTitle)+pacificHTML(w)+'<details><summary>Completed chapters</summary>'+history+'</details>':missionTree(w,goals,pathsHTML(w,endingTitle,trainingAction(w)),history))+
+    (w.qualified?endingsHTML(w)+pacificHTML(w,coast&&cost(coast))+pathsHTML(w,endingTitle)+'<details><summary>Completed chapters</summary>'+history+'</details>':missionTree(w,goals,pathsHTML(w,endingTitle,trainingAction(w)),history))+
     button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){

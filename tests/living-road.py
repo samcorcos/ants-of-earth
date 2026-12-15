@@ -43,8 +43,16 @@ with sync_playwright() as pw:
     click('ending:roads')
     if args.screenshots:
         page.screenshot(path=args.screenshots/'before.jpg')
-    for id,crew,food in [('garden',[5,7,11],[8,3,8]),('house',[5,3,11],[8,4,8])]:
+    for id,food in [('garden',[8,3,8]),('house',[8,4,8])]:
         click('visit:'+id)
+        # Use the same eligibility as trail-mastery.js teach. A sister in
+        # the original crew can already be carrying a load in this earned save.
+        crew=page.evaluate('''() => debugGame().ants.filter(
+            a=>!a.rival&&!a.haul&&!a.load&&!a.visiting&&!a.errand&&
+            a.health>=.8&&['idle','move','scout','forage'].includes(a.task)
+        ).slice(0,3).map(a=>a.id)''')
+        assert len(crew)==3,(id,crew)
+        print(id,crew,food,flush=True)
         for i,worker in enumerate(crew):
             page.locator('#stores [data-act="workers"]').click()
             click('inspect:'+str(worker))
@@ -55,7 +63,8 @@ with sync_playwright() as pw:
                 page.locator('#routeTools [data-act="apply"]').click()
             press('o')
             panel.locator(f'[data-act="go:{food[i]}"]').click(modifiers=['Shift'])
-            assert page.evaluate('debugGame().ants.find(a=>a.id===debugGame().player).haul')
+            route=page.evaluate('debugGame().ants.find(a=>a.id===debugGame().player).haul')
+            assert route and route['source']==food[i],(id,worker,food[i],route)
         missions()
     press('Escape')
     for _ in range(3):press('x')

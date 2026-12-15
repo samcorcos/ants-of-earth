@@ -1,3 +1,4 @@
+import {washHTML} from './markers.js'
 import {interruption,warningHTML,backupOffers} from './backup-aid.js'
 import {order,site,packing,convoyMin} from './campaign.js'
 import {shareMin,aidBelow,trigger,runway,reliefChoice,dedicatedReady} from './relief.js'
@@ -95,7 +96,7 @@ function actions(w,row){
       button('respond',a.respond?'Stop urgent aid':'Urgent first')+'</div>'+
       '<p class="detail">One rule per donor with '+shareMin+'+ sugar. Dedicated sends below '+aidBelow+' here. '+urgentHint+'</p>'
   }else if(!due)help='<p>Routes busy or cut off.</p>'
-  return help+'<div class="row">'+care+visit+'</div>'+
+  return washHTML(w,n,true)+help+'<div class="row">'+care+visit+'</div>'+
     '<p class="detail">'+(n.sim.care?.active?esc(n.sim.care.priority)+'. ':'')+'Care assigns free workers and spends on protection. It sends no convoys.</p>'
 }
 

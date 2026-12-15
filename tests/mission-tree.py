@@ -3,6 +3,7 @@ Optional --mixed accepts a live save with adapted wet and dry branches awaiting 
 """
 import argparse,json
 from pathlib import Path
+from earned_tools import show_all
 from shutil import which
 from subprocess import check_output
 from playwright.sync_api import sync_playwright
@@ -38,6 +39,7 @@ with sync_playwright() as pw:
         page.route(origin+'/',lambda r:r.fulfill(path=root/'dist/index.html'))
         page.goto(origin+'/')
         page.set_default_timeout(45000)
+        show_all(page)
         page.keyboard.press('Escape')
         page.locator('#panel [data-act="missions"]').first.click()
         page.locator('.m-flow').wait_for()

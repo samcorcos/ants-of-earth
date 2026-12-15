@@ -706,3 +706,18 @@ The two start times also differ in available sugar and egg timing. At 1280×720 
 **Recovery.** Lost a race to Red at Rose. After reload, View and the Atlas led to the occupied site. Contest spent exactly five sugar. Saving in a second tab prevented a stale tab from replacing newer bytes in the tested sequence. Simultaneous writes are still a risk. Also checked that restarting into a locked yard stops frontier polling.
 
 855 Node checks passed. Both extracted packages and offline restore passed. All six integrated Chromium cases passed (save, beetle, lost flight, scouting, Earth, frontier alerts). The Earth test now explicitly opens advanced tools in the second independent profile. Save v3 includes in-flight loads and investment choices. The frozen five-player kit remains at its pinned v2 URL.
+
+### 21:14 UTC · Can the last worker outlive a protein shortage?
+
+Agent and scripted desktop observations. On the earned seed 17 fixed-reserve Pledge run in research/empire.md, Mojave had hungry larvae and zero protein at campaign second 18,934. Starting from the same save with Coast active, run the three arms of `node tests/protein-cover.js <save> 19024 25999`. The ninety-second warning is a chance to intervene.
+
+- No intervention lost Mojave by 25,430 to old age with 33 sugar and six hungry larvae. Delegation cannot manufacture local prey.
+- One order to Willow Creek (six protein down to three, 25 seconds in transit) barely held. At 25,431 only one worker remained. A Moth found at 25,317 had already fed another larva and the replacement emerged at 25,585. Two survived to 25,999.
+- Repeated aid sent at 19,024 and 22,397 only. By 25,950 six workers were alive with 28 sugar and one larva. Repeat needs explicit consent, a donor with six, and an open route. Old saves keep one-time orders. No evidence yet that the donor can afford this indefinitely.
+- If the player waits until 25,300, the last worker has 126–202 seconds left and rearing a new adult takes at least 271 seconds. In the desktop replay, dig a chamber, reopen Alerts, move Worker 36 and arrange protein from Willow Creek. The new worker arrived while the elder was alive. The feeding alone would have been too late.
+
+A second test challenged marker value. From the same Pledge run at 6,890, watch the next 630 seconds after the wash. With zero markers, four trips, 108 seconds empty and 171 below four sugar both before and after. With one, the new vacancy check increased trips from four to five and reduced empty time from 74 to 50 seconds. With two, trips rose from five to six and empty time fell from 12 to zero. Both workers left at 6,919. Follow the chosen marker to see whether its remaining life covers the trip. A recalled marker stays recalled.
+
+In Oak at second 182, Worker 01 at the beetle and 02 approaching used to be unable to pull. Order the joint haul there and three portions reach storage by 210. Separate cuts yield two by 199. The early Pacific link also opened the watch 202 seconds after winning with 16 sugar and three protein at Creek, versus 433 on the slower route. Biology notes cover how search tendency and transport simplify the evidence.
+
+Desktop regression changes preserve outcomes. Groups, Intercept, Mission tree and Living road now use the visible controls after the unlock changes. Frontier field distinguishes worker 1 from 11. Beetle client initially failed by requiring v3 after migration. It now checks the current schema while still loading the original v2 fixture.

@@ -87,3 +87,19 @@ test('An inherited tendency is overridden by orders and carries no memory of pat
   searchOrder(next,'inherit')
   assert.deepEqual(searchTarget(next,a),target)
 })
+
+test('closing the corridor returns an unused scouting reservation exactly once',()=>{
+  const s=site(parent()).sim
+  chooseSire(s,'strong',2)
+  chooseSire(s,'scout',2)
+  assert.equal(s.protein,2)
+  assert.match(lineageOrder(s,'close'),/2 protein returned/)
+  assert.equal(s.lineage.investment,undefined)
+  lineageOrder(s,'close')
+  assert.equal(s.protein,4)
+  lineageOrder(s,'open')
+  chooseSire(s,'strong',2)
+  lineageOrder(s,'close')
+  assert.equal(s.protein,2)
+  assert.equal(s.lineage.investment,'strong')
+})

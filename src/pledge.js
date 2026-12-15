@@ -1,4 +1,4 @@
-import {markerHTML,stopMarkers,waitForTrail} from './markers.js'
+import {washLabel,markerHTML,stopMarkers,waitForTrail} from './markers.js'
 import {rememberPacker,lineBreak,lineReport} from './shipment.js'
 // A standing shipment is assembled at the pantry from actual returning loads.
 // Goods in the basket cannot be spent locally or pledged a second time.
@@ -119,14 +119,14 @@ export function pledgeHTML(w,a,n){
   let html=lineReport(w,a)
   if(p){
     const f=s.foods[p.source]
-    html+='<hr><small>SUPPLY LINE · '+node(w,p.to).name+'</small><p>'+named(f)+' · '+describe(p)+
+    html+='<hr><small>SUPPLY LINE · '+node(w,p.to).name+'</small><p>'+named(f)+' · '+(washLabel(w,p)||describe(p))+
       '<br>'+p.packed+'/'+p.needed+' '+p.kind+' packed · '+p.sent+' sent'+
       (p.last?'<br>Last load by Worker '+p.last.number:'')+'</p><button data-act="pledge:stop">Stop · unpack '+p.packed+'</button>'+followLine(a)+markerHTML(w,a)
   }
   if(a===n){
     for(const donor of w.nodes.filter(d=>open(d)&&d.sim.pledge?.to===a.id)){
       const line=donor.sim.pledge
-      html+='<button data-act="visit:'+donor.id+'">Visit '+donor.name+' · '+line.kind+' · '+describe(line)+'</button>'+followLine(donor)
+      html+='<button data-act="visit:'+donor.id+'">Visit '+donor.name+' · '+line.kind+' · '+(washLabel(w,line)||describe(line))+'</button>'+followLine(donor)
     }
     return html
   }

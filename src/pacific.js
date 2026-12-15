@@ -10,21 +10,39 @@ export const duration=45
 const port=w=>w.nodes.find(n=>n.id==='coast')
 const controlled=n=>n?.owner==='us'&&n.sim&&!n.sim.over
 export const target=(id,m)=>id==='honolulu'?78:m===5?90:107
-export function portReason(w){
+// Settlement and supply checks are the same before and after the finale.
+// The player can win inland. Opening the watch is always optional.
+export function portStep(w,price){
   const n=port(w)
-  if(!w.won||w.finale?.status!=='won')return 'Win a species finale first.'
-  if(w.pacific)return 'This watch is already underway.'
-  if(!controlled(n))return 'Reclaim Monterey Dunes.'
-  if(!n.sim.ecology?.success)return 'Master the Monterey beach first.'
-  if(n.sim.sugar<8||n.sim.protein<1)return 'Reserve 8 sugar and 1 protein at Monterey Dunes.'
+  if(!controlled(n)){
+    if(w.trips?.some(t=>t.kind==='found'&&t.to==='coast'))return 'A queen is on her way to Monterey Dunes.'
+    if(n?.owner==='red'&&!n.sim)return 'Contest Monterey Dunes from Willow Creek before sending a queen.'
+    if(n?.owner==='wild'){
+      if(w.trips?.some(t=>t.kind==='kin'&&t.to==='coast'))return 'An independent queen is already flying to Monterey Dunes.'
+      const action=n.sim||w.ledger?.some(e=>e.id==='coast')?'Reclaim':'Settle'
+      return action+' Monterey Dunes from Willow Creek.'+(price?' Flight · '+price.sugar+' sugar and '+price.protein+' protein.':'')
+    }
+    return 'Reclaim Monterey Dunes.'
+  }
+  if(!n.sim.ecology?.success)return 'Master the Monterey beach first. Bank two beach loads in one tide cycle.'
+  if(n.sim.sugar<8||n.sim.protein<1)return 'Reserve 8 sugar and 1 protein at Monterey Dunes. Port stores · '+n.sim.sugar+' sugar and '+n.sim.protein+' protein.'
   return ''
 }
-export function pacificHTML(w){
+export function portReason(w,price){
+  if(!w.won||w.finale?.status!=='won')return 'Win a species finale first.'
+  if(w.pacific)return 'This watch is already underway.'
+  return portStep(w,price)
+}
+export function pacificHTML(w,price){
   if(!w.won)return ''
   const p=w.pacific
+  const blocked=!p&&portReason(w,price)
   const detail=p?habitats[p.id].name+' · '+(p.phase==='voyage'?'Cargo at sea':p.phase==='lost'?'Colony lost':p.residents+'/3 refuges intact'):
-    portReason(w)||'Trace an accidental arrival from Monterey. Two shores, different rains.'
-  return '<div class="habitat"><small>AFTER VICTORY · PACIFIC</small><h2>Two Shores</h2><p>'+detail+'</p><button data-act="pacific">'+(p?'Inspect island watch':'Explore the globe')+'</button></div>'
+    blocked||'Trace an accidental arrival from Monterey. Fund the watch with 8 sugar and 1 protein from the port.'
+  const link=blocked&&price&&port(w)?
+    '<button data-act="site:coast">Open Monterey Dunes →</button>':''
+  return '<div class="habitat"><small>AFTER VICTORY · PACIFIC</small><h2>Two Shores</h2><p>'+detail+'</p>'+link+
+    '<button data-act="pacific">'+(p?'Inspect island watch':'Explore the globe')+'</button></div>'
 }
 export function watchPort(w){
   const n=port(w)

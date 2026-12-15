@@ -24,7 +24,7 @@ export function mateHTML(s,flightCost){
   }).join('')
   const title=key==='scout'?offer.label:names[key]+(paid||offer.closed?'':' · Size & scouting')
   return '<details class="sire"><summary>'+title+' · '+choice.large+'% large · '+choice.small+'% small</summary>'+
-    '<p class="detail">The queen and sire set size odds for new workers. Large sisters lift beetles alone (+22% sugar). Small sisters save 22% but carry more slowly. Variable loci in this model · '+choice.before+'/4 → '+choice.loci+'/4.</p>'+
+    '<p class="detail">The queen and sire set size odds for new workers. Large sisters lift beetles alone (+22% sugar use). Small sisters save 22% but carry more slowly. Variable loci in this model · '+choice.before+'/4 → '+choice.loci+'/4.</p>'+
     (paid?'Paid · switch freely before takeoff':available?'Choose for 2 protein now · launch costs extra':'Need '+(flightCost+2)+' protein including the flight')+options+
     '<button data-act="mates:scout" '+(!available||offer.closed||paid==='scout'?'disabled':'')+'><span><b>'+offer.label+'</b><br>'+offer.detail+'</span></button>'+
     '<p class="detail">'+scoutNote+'</p>'+

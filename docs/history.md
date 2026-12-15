@@ -102,6 +102,8 @@ These notes record builds at the time of each check. See [current status](../STA
 
 - **20:59–21:04 UTC.** Two sisters can move a shared piece and recover it. A new scout tendency changes how a daughter searches. The Atlas lets a player respond after losing a flight. Six desktop cases and 855 Node checks passed. A Mojave colony with abundant sugar lost its last worker after failing to feed replacements. Long campaigns remain under review.
 
+- **21:04–21:15 UTC.** About 371 active minutes. Mojave lost its last adult without help, barely held with one protein shipment and held six workers after two. The player can follow a marker and authorize repeat nursery aid. Verified 875 Node tests, package and offline checks, nine targeted desktop cases including the corrected save assertion.
+
 ## Evidence by time horizon
 
 | Horizon | Best current evidence | Weakness and experiment |

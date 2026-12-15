@@ -6,7 +6,7 @@ const choices={
   light:['Light sires','Favor lower upkeep'],
   strong:['Heavy sires','Favor solo lifts'],
   many:['Three sires','Keep more variation'],
-  scout:['Scouting sire','Favor a different search pattern']
+  scout:['Search tendency','Favor a different search pattern']
 }
 function draw(seed){
   let x=seed|0

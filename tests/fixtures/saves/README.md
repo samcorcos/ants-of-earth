@@ -1,6 +1,6 @@
 # Solo saves
 
-These snapshots predate the version field and must load as version 1. They are synthetic gameplay, with no profile cookies or user data. Keep the original bytes when adding later fixtures.
+The original four snapshots predate the version field and must load as version 1. They are synthetic gameplay, with no profile cookies or user data. Keep the original bytes when adding later fixtures.
 
 - `fresh.json` contains a seed 42 worker in the initial campaign, before the first tick.
 - `established.json` is the result of `node tests/campaign-run.js trail --at 0 --save established.json`.
@@ -14,3 +14,5 @@ For a late-game timing sample, run `node tests/campaign-run.js trail --save /tmp
 The v2 beetle fixture is the 4:30 Oak opening earned with tests/portion-choice.js before introducing a shared load. Both workers are free. No grip is in progress.
 
 The v2 reserved fixture is earned on Oak 42 before the first flight, with two protein already spent on a strong sire. The reservation must survive upgrades.
+
+The v3 Rose Garden shortage is the seven-nest turn from `src/turns/rose.json.gz`, passed through load and dump in v3. No donor agreement existed at the time. Migration must leave every pantry under the same orders.

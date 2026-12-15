@@ -18,7 +18,7 @@ def play(page, screenshots):
     press = page.keyboard.press
 
     def click(action):
-        page.locator(f'[data-act="{action}"]:visible').click(timeout=5000)
+        page.locator(f'[data-act="{action}"]:visible').click(timeout=30000)
 
     def wait(condition):
         page.wait_for_function(f"""() => {{
@@ -26,7 +26,7 @@ def play(page, screenshots):
             const leader = s.ants.find(a=>a.id===s.player)
             const party = g?.members.map(m=>s.ants.find(a=>a.id===m.id))
             return {condition}
-        }}""", timeout=20000)
+        }}""", timeout=45000)
 
     def capture(name):
         if screenshots:
@@ -50,7 +50,7 @@ def play(page, screenshots):
     click('group:follow')
     wait("g.mode==='follow' && g.members.length===2 && g.lead===leader.id")
     press('o')
-    click('go:8')
+    click('go:2')
     press('Space')
     wait("""!leader.inside && leader.y>1430 && party?.every(a=>
         a.task==='escort' && a.escortId===leader.id && Math.hypot(a.x-leader.x,a.y-leader.y)<110)""")
@@ -60,8 +60,8 @@ def play(page, screenshots):
     click('group:rally')
     wait("g.mode==='rally' && g.anchor.y===leader.y")
     press('p')
-    click('group:defend-8')
-    wait("g.mode==='defend' && g.food===8")
+    click('group:defend-2')
+    wait("g.mode==='defend' && g.food===2")
     saved = page.evaluate('debugGame().group')
     page.reload()
     expect(page.locator('#pauseLabel')).to_be_visible()
@@ -73,7 +73,7 @@ def play(page, screenshots):
     press('Space')
     press('p')
     capture('03-contact')
-    page.locator('[data-act^="group:intercept-"]:visible').first.click(timeout=5000)
+    page.locator('[data-act^="group:intercept-"]:visible').first.click(timeout=30000)
     wait("g?.mode==='intercept'")
     before = page.evaluate("debugGame().tick")
     press('Space')

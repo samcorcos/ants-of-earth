@@ -108,6 +108,7 @@ export function handoffMessage(s,a,record){
   if(a.task==='waiting')return 'She needs another worker to lift this beetle.'
   if(a.task==='forage'){
     const f=s.foods[a.source]
+    if(f?.seen&&f.heavy)return player?.task==='waiting'&&player.source===f.id?'She’s coming to meet you at the beetle.':'She’s heading for the beetle. It takes two to lift.'
     if(f?.seen&&errand?.source===f.id)return 'She’s following your '+f.name.toLowerCase()+' trail. Follow her or keep exploring.'
     if(f?.seen)return (f.taught?'She’s using the ':'She’s heading for the ')+f.name.toLowerCase()+(f.taught?' trail.':'.')+' You’re free to scout.'
   }

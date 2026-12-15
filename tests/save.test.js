@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,15 +11,17 @@ import {advance,site} from '../src/campaign.js'
 
 const fixture=name=>readFileSync(new URL('./fixtures/saves/'+name+'.json',import.meta.url),'utf8')
 
-for(const name of ['fresh','established','two-nests','beetle','reserved']){
+for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v3']){
   const isV2=['beetle','reserved'].includes(name)
-  test((isV2?'v2 ':'v1 ')+name+' migrates, simulates a minute and round-trips',()=>{
-    const raw=fixture(name)
-    assert.equal(JSON.parse(raw).version,isV2?2:undefined)
+  const schema=name==='rose-v3'?3:isV2?2:1
+  test('v'+schema+' '+name+' migrates, simulates a minute and round-trips',()=>{
+    const raw=schema===3?gunzipSync(readFileSync(new URL('./fixtures/saves/rose-v3.json.gz',import.meta.url))).toString():fixture(name)
+    assert.equal(JSON.parse(raw).version,schema===1?undefined:schema)
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)
-    assert.equal(w.nodes.filter(n=>n.owner==='us').length,name==='two-nests'?2:1)
+    assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3?7:name==='two-nests'?2:1)
     if(name==='reserved')assert.equal(d.s.lineage.investment,'strong')
+    assert.ok([d.s,...w.nodes.map(n=>n.sim)].every(s=>!s?.nurseryAid))
     const initial=w.tick
     site(w).sim=d.s
     for(let i=0;i<1800;i++){

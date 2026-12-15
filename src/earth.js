@@ -1,3 +1,4 @@
+import {washLabel} from './markers.js'
 import * as paths from './data/atlas-paths.js'
 import {isWindow} from './cover.js'
 import {localRelief} from './landsat.js'
@@ -226,7 +227,7 @@ function report(n,w){
   if(n.id==='creek'&&e?.phase==='Water rising'&&!e.secured)return reason('Rising water','Move stores to the high bank before the flood.',6)
   if(n.id==='coast'&&e?.phase==='High tide'&&!e.secured)return reason('High tide','Recall foragers to keep beach loads safe.',4)
   if(p){
-    const tag={full:'Recipient full',reserve:'Holding reserve',busy:'Route busy',transit:'On the move',packing:'Packing '+p.packed+'/'+p.needed}
+    const tag={full:'Recipient full',reserve:'Holding reserve',busy:'Route busy',transit:'On the move',packing:washLabel(w,p)||'Packing '+p.packed+'/'+p.needed}
     return reason(tag[p.state]||'Packing',p.state==='reserve'?'Gather more locally before sending food.':'A standing promise draws on this nest’s foraging trail.',p.state==='busy'?3:1)
   }
   const inbound=t.find(t=>t.kind==='supply'||t.kinEndpoint)
@@ -394,7 +395,7 @@ function drawNetwork(c,ui,action){
   }else if(plan){
     const p=node(plan.from).sim.pledge
     const pledge=p?.to===plan.to
-    const stage=pledge?({dry:'Source empty',reserve:'Local reserve',packing:p.packed+'/'+p.needed+' packed',busy:'Route busy',full:'Recipient full',blocked:'Route cut'})[p.state]:'Auto relief'
+    const stage=pledge?({dry:'Source empty',reserve:'Local reserve',packing:p.packed+'/'+p.needed+' packed'+(p.washout?' · '+washLabel(w,p):''),busy:'Route busy',full:'Recipient full',blocked:'Route cut'})[p.state]:'Auto relief'
     note=(stage||'Planned')+' · '+plan.kind+' · '+name(plan.from)+' → '+name(plan.to)
     if(!plan.path&&stage!=='Route cut'&&stage!=='Route busy')note+=' · unavailable'
   }

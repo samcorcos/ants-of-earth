@@ -8,13 +8,34 @@ function wideBoard(s){
   return paths.get(s.obstacles)
 }
 const living=(s,id)=>s.ants.find(a=>!a.rival&&!a.visiting&&a.id===id)
-const candidate=(s,a)=>!a.rival&&!a.visiting&&a.auto&&!a.haul&&!a.errand&&!a.load&&!a.nextJob&&!a.afterDrop&&!a.inspecting&&
+// A beetle order can include its own arrivals. A worker waiting at another
+// patch, on a first assigned trip, or committed to a specialist job stays put.
+const approaching=(a,id)=>a.source===id&&(a.task==='waiting'||a.task==='forage'||a.task==='tunnel'&&a.outbound?.job==='forage')
+const promised=(s,a)=>!a.rival&&!a.visiting&&a.number===2&&s.firstTrip&&!s.firstTrip.blocked&&!a.career?.delivered&&approaching(a,s.firstTrip.source)
+const candidate=(s,a,id=null)=>!a.rival&&!a.visiting&&!a.marker&&
+  (a.auto||id!=null&&a.id===s.player&&(a.task==='idle'||approaching(a,id)))&&
+  !promised(s,a)&&!a.haul&&!a.errand&&!a.load&&!a.nextJob&&!a.afterDrop&&!a.inspecting&&
   a.health>=.8&&a.cooldown<=s.time&&['general','carrier'].includes(a.role)&&
-  ['idle','scout','forage'].includes(a.task)&&!(a.task==='forage'&&s.foods[a.source]?.heavy)&&
+  (id!=null&&approaching(a,id)||['idle','scout','forage'].includes(a.task)&&!(a.task==='forage'&&s.foods[a.source]?.heavy))&&
   !s.group?.members.some(m=>m.id===a.id)&&s.satellite?.inner!==a.id&&s.satellite?.outer!==a.id&&
   !(s.opening?.active&&s.opening.id===a.id)
 const enabled=s=>!s.over&&s.habitat==='home'&&s.mode==='oak'&&s.lineage?.species==='trail'
-const free=s=>s.ants.filter(a=>candidate(s,a))
+function volunteers(s,f){
+  const rank=a=>approaching(a,f.id)?(a.id===s.player?0:1):a.auto?2:3
+  const team=s.ants.filter(a=>candidate(s,a,f.id))
+    .sort((a,b)=>rank(a)-rank(b)||dist(a.inside?s.home:a,f)-dist(b.inside?s.home:b,f)||a.id-b.id).slice(0,2)
+  if(team[1]?.id===s.player&&!team[1].auto)team.reverse()
+  return team
+}
+function unavailable(s){
+  return s.ants.some(a=>promised(s,a))?'Worker 02 is on her first trip. Try after delivery.':
+    'Needs two free workers. Use General or Carrier on Auto, or join them at the beetle.'
+}
+export function teamReady(s,a){
+  const f=s.foods[a.source]
+  return enabled(s)&&!s.searchNest&&!s.drag&&!s.scrap&&!s.fragment&&f?.seen&&f.heavy&&f.amount>=3&&
+    candidate(s,a,f.id)&&s.ants.some(b=>b!==a&&candidate(s,b,f.id))&&!!build(s,f)
+}
 const bearing=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
 function grip(h,i){
   const side=i?radius:-radius
@@ -72,11 +93,11 @@ export function dragOrder(s,key,surface,harvest){
   const cut=String(key).startsWith('cut-')
   const f=rescue?s.fragment:s.foods[cut?key.slice(4):key]
   if(!rescue&&(!f?.seen||!f.heavy||f.amount<3))return 'Find a beetle with three portions'
-  const team=free(s).sort((a,b)=>dist(a.inside?s.home:a,f)-dist(b.inside?s.home:b,f)||a.id-b.id).slice(0,2)
-  if(team.length<2)return 'Need two free sisters on Auto'
+  const team=volunteers(s,f)
+  if(team.length<2)return unavailable(s)
   if(cut){
     delete s.lastDrag
-    for(const a of team)harvest(s,a,f,'Cutting a portion with a sister')
+    for(const a of team)if(!approaching(a,f.id))harvest(s,a,f,'Cutting a portion with a sister')
     return 'Workers '+team.map(a=>a.number).join(' and ')+' heading out for separate portions'
   }
   const h=rescue?{...f,step:'meet',recover:true,start:s.time}:build(s,f)
@@ -177,7 +198,10 @@ export function pullHTML(s,button){
   if(s.scrap)return '<p>Third portion at the main entrance · needs a free carrier on Auto within '+Math.ceil(s.scrap.until-s.time)+'s.</p>'
   if(s.fragment)return '<div class="list"><span><b>Recover the beetle</b><span class="detail">Both grips needed in '+Math.ceil(s.fragment.until-s.time)+'s.</span></span>'+button('drag:rescue','Send two')+'</div>'
   if(s.searchNest||s.ants.filter(a=>!a.rival&&!a.visiting).length<2)return ''
-  const options=s.foods.filter(f=>f.seen&&f.heavy&&f.amount>=3).map(f=>{
+  const lead=living(s,s.player)
+  const here=lead&&s.foods[lead.source]?.heavy&&approaching(lead,lead.source)
+  const options=s.foods.filter(f=>f.seen&&f.heavy&&f.amount>=3)
+    .sort((a,b)=>Number(b.id===lead?.source)-Number(a.id===lead?.source)).map(f=>{
     const h=build(s,f)
     if(!h)return ''
     let seconds=3,p=h,hot=false
@@ -190,14 +214,18 @@ export function pullHTML(s,button){
       }
       p=q
     }
-    return '<div class="list"><span><b>Beetle #'+(f.id+1)+'</b> · '+f.amount+' left<span class="detail">~'+Math.ceil(seconds)+'s back to main gate'+(hot?' · hot':'')+'</span></span>'+
-      (free(s).length>=2?button('drag:cut-'+f.id,'Cut two')+button('drag:'+f.id,'Pull three'):'Need two free sisters on Auto')+'</div>'
+    const team=volunteers(s,f)
+    const note=team.length<2?'':team.some(a=>!a.auto)?'You + #'+Number(team[1].number)+' · Pull returns both to Auto':
+      'Workers '+team.map(a=>Number(a.number)).join(' + ')
+    return '<div class="list"><span><b>Beetle #'+(f.id+1)+'</b> · '+f.amount+' left<span class="detail">~'+Math.ceil(seconds)+'s back to main gate'+(hot?' · hot':'')+
+      '<br>'+(note||unavailable(s))+'</span></span>'+
+      (note?button('drag:cut-'+f.id,'Cut two')+button('drag:'+f.id,'Pull three'):'')+'</div>'
   }).join('')
   const last=!s.scrap&&s.lastDrag&&s.time-s.lastDrag.at<90?'<p>'+String(s.lastDrag.text).replaceAll('&','&amp;').replaceAll('<','&lt;')+'</p>':''
   if(!options)return last
-  return last+'<details id="beetle"><summary>Carry a beetle together · '+s.larvae+' larvae · '+s.protein+' protein</summary>'+
+  return last+'<details id="beetle"'+(here?' open':'')+'><summary>Carry a beetle together · '+s.larvae+' larvae · '+s.protein+' protein</summary>'+
     options+'<p>Cut two for a quick meal. Pull three to save a trip if another larva needs food. A team ignores marked trails and needs a wide path.</p>'+
-    '<span class="detail">The team divides the piece at the door. One more trip inside collects the third portion. A lost grip leaves 45s to recover it.</span></details>'
+    '<span class="detail">Longhorn crazy ants can fit through gaps their load cannot. Here the team divides the piece at the door. A lost grip leaves 45s to recover it.</span></details>'
 }
 
 export function drawPiece(c,s,z){

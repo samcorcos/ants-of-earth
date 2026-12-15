@@ -72,6 +72,7 @@ test('a stranded piece can be recovered after a reload without taking a second p
   assert.ok(s.fragment&&!s.drag)
   send(s,'rescue')
   assert.ok(s.drag?.recover)
+  s=reload(s)
   wait(s,()=>s.scrap)
   assert.equal(s.foods[2].amount,left)
   assert.ok(!s.fragment)
@@ -103,4 +104,40 @@ test('leaving for a daughter while watching the pair does not release either gri
   assert.ok(visit(w,'garden'))
   wait(s,()=>s.scrap)
   assert.ok(!s.fragment)
+})
+
+test('partial team, broken source and malformed gate notes cannot become active saves',()=>{
+  const s=yard()
+  send(s)
+  wait(s,()=>s.drag?.step==='pull')
+  function invalid(change){
+    const copy=structuredClone(s)
+    change(copy)
+    assert.throws(()=>reload(copy),/Incomplete colony save/)
+  }
+  invalid(copy=>delete crew(copy)[0].grip)
+  invalid(copy=>{delete copy.drag;for(const a of crew(copy))delete a.grip})
+  invalid(copy=>copy.drag.ids[0]='missing')
+  invalid(copy=>delete copy.foods[copy.drag.source].amount)
+  invalid(copy=>copy.foods[copy.drag.source].id='unknown')
+  wait(s,()=>s.scrap)
+  invalid(copy=>copy.lastDrag='note')
+  invalid(copy=>copy.scrap.worker=-1)
+})
+
+test('a worker lost at the end of a tick leaves a recoverable interrupted pull',()=>{
+  let s=yard()
+  send(s)
+  wait(s,()=>s.drag?.step==='pull')
+  const lost=crew(s).find(a=>a.id===s.player)
+  lost.career.life=1
+  wait(s,()=>!s.ants.includes(lost),2)
+  assert.equal(s.drag.step,'pull')
+  assert.equal(crew(s).length,1)
+  const left=s.foods[2].amount
+  s=reload(s)
+  step(s)
+  assert.ok(!s.drag&&s.fragment)
+  assert.equal(crew(s).length,0)
+  assert.equal(s.foods[2].amount,left)
 })

@@ -6,6 +6,7 @@ authentication, observation and recovery all use the shipped browser client.
 """
 import argparse
 import json
+import re
 import sqlite3
 from subprocess import run
 from time import monotonic
@@ -82,7 +83,8 @@ def test_field(browser, tmp, out):
         return order(page,'claim')
 
     def wait_guards(page,count):
-        expect(control(page,'site:3').locator('span')).to_contain_text(str(count),timeout=12000)
+        # A siege marker may prefix the guard count. Never accept 11 as 1.
+        expect(control(page,'site:3').locator('span')).to_have_text(re.compile(rf'^!?{count}$'),timeout=12000)
 
     tick(0)
     with server(tmp) as port:
@@ -94,6 +96,7 @@ def test_field(browser, tmp, out):
         take_site(attacker)
         state=take_site(attacker)
         assert sum(r['to']==3 and r['type']=='claim' for r in state['routes'])==2
+        wait_guards(defender,11)
         tick(56)
         wait_guards(defender,1)
         capture(defender,'01-siege')
@@ -149,6 +152,8 @@ def test_field(browser, tmp, out):
             tick(101)
             held=branch=='root'
             expected=two['name'] if held else 'Yours'
+            # Holding the nest leaves its owner unchanged. Wait for combat too.
+            wait_guards(attacker,4 if branch=='unattended' else 1)
             expect(control(attacker,'site:3')).to_contain_text(expected,timeout=12000)
             capture(attacker,branch+'-result')
             attacker.close()

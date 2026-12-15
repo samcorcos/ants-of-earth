@@ -60,7 +60,7 @@ test('a large sister can repeat on heavy prey while the player keeps control and
   const {s,a,b,f}=crew()
   assert.ok(repeatBlock(s,a,f))
   assert.equal(soloCarrier(s,f),b)
-  assert.match(ordersHTML(s,(key,label)=>label),/Repeat #2/)
+  assert.match(ordersHTML(s,(key,label)=>label),/Hold: Worker 02 solo/)
   command(s,{type:'repeat',id:f.id,helper:b.id})
   assert.match(explain(s,b),/alone/)
   s.foods[0].seen=true
@@ -75,6 +75,17 @@ test('a large sister can repeat on heavy prey while the player keeps control and
   assert.ok(!a.haul)
   command(s,{type:'releaseHaul',id:b.id})
   assert.ok(!b.haul)
+})
+
+test('a heavy patch distinguishes the player’s pair from the sister assigned by holding Send me',()=>{
+  const {s,b,f}=crew()
+  const menu=()=>ordersHTML(s,(key,label)=>label)
+  const row=menu()
+  assert.ok(row.includes('data-repeat="repeat:'+f.id+':'+b.id+'"'))
+  assert.match(row,/Pair for you.*Send me<span>Hold: Worker 02 solo/)
+  command(s,{type:'switch',id:b.id})
+  assert.match(menu(),/ · Solo.*Send me<span>Hold to repeat/)
+  assert.doesNotMatch(menu(),/Pair for you|Worker 02 solo/)
 })
 
 test('a named assignment never commandeers another worker or a protected job',()=>{

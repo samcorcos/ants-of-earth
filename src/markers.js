@@ -1,5 +1,7 @@
 // Rain breaks exposed scent lines. The two forks and timing are a game
 // abstraction. A marker must actually reach dry ground and renew the trail.
+import {supplyRoute,supplyTime} from './supply.js'
+import {runway} from './relief.js'
 import {dist,passable} from './terrain.js'
 const forks=[{x:1575,y:925},{x:1650,y:1160}]
 const delay=75,hold=18
@@ -23,7 +25,7 @@ export function markerOrder(w,id,size){
   const n=lookup(w,id)
   if(!w.won||!sugar(n)||!Number.isInteger(size)||size<0||size>2)return 'Choose a sugar pledge after victory'
   n.sim.pledge.markers=size
-  return n.name+(size?' · up to '+size+' markers from the next flooded run. One sugar each.':' · no markers on future runs')
+  return n.name+(size?' · up to '+size+' markers on open forks. One sugar each.':' · no new markers')
 }
 
 const ready=(s,a)=>local(a)&&a.auto&&!a.errand&&!a.load&&!a.haul&&!a.afterDrop&&
@@ -31,9 +33,18 @@ const ready=(s,a)=>local(a)&&a.auto&&!a.errand&&!a.load&&!a.haul&&!a.afterDrop&&
   !s.group?.members.some(m=>m.id===a.id)&&s.satellite?.outer!==a.id&&(a.inside||dist(a,s.home)<75)
 
 function markRun(w,from,to,p,walk,log){
-  const s=from.sim,free=s.ants.filter(a=>ready(s,a))
-  const size=Math.floor(Math.max(0,Math.min(2,p.markers||0,free.length,s.sugar-8,s.ants.filter(local).length-3)))
-  const run=p.washout={workers:[],saved:0}
+  const first=!p.washout
+  const run=p.washout??={workers:[],saved:0}
+  const assigned=run.workers.length
+  const s=from.sim
+  // A carrier unloading tomorrow's shipment may be busy when the first
+  // load arrives. Recheck unfilled forks while marking can still pay off.
+  // Never reassign a worker the player recalled or spend twice on a fork.
+  const slots=Math.min(2,p.markers||0)-assigned
+  if(!first&&(slots<=0||run.start!=null&&remaining(w,run)<=38))return
+  const free=slots>0?s.ants.filter(a=>ready(s,a)):[]
+  const size=Math.floor(Math.max(0,Math.min(slots,free.length,s.sugar-8,s.ants.filter(local).length-3-assigned)))
+  if(!first&&!size)return
   for(const a of free.slice(0,size)){
     const target=passable(s,forks[run.workers.length])
     run.workers.push({id:a.id,number:a.number,target})
@@ -61,7 +72,7 @@ export function waitForTrail(w,from,to,p,route,walk,log){
     stopMarkers(s)
     return false
   }
-  if(!p.washout&&route&&p.packed)markRun(w,from,to,p,walk,log)
+  if(route&&p.packed)markRun(w,from,to,p,walk,log)
   const run=p.washout
   if(!run)return false
   if(p.packed<p.needed)return false
@@ -104,18 +115,65 @@ export function walkMarkers(w,run,s,walk){
   }
 }
 
+// Marking can overlap packing. Show the later hold separately from the
+// current route time. A bridge can go busy before the convoy departs.
+export function washLabel(w,p){
+  const run=p?.washout
+  if(!run||p.state!=='packing')return ''
+  return run.start==null?'Rain · packing':remaining(w,run)?'Rain · ≤'+remaining(w,run)+'s':'Rain · clear'
+}
+
+export function activeMarker(w,n,id){
+  const p=n?.sim?.pledge,run=p?.washout
+  if(!w.won||!run||!sugar(n)||!alive(lookup(w,p.to)))return
+  const m=run.workers.find(m=>m.id===id)
+  if(!m||m.done||m.back)return
+  const a=n.sim.ants.find(a=>local(a)&&a.id===id&&a.number===m.number)
+  if(a?.errand==='marker'&&a.auto&&!a.load&&!a.haul&&['idle','move','tunnel'].includes(a.task))return m
+}
+const report=(w,n,m)=>m.back?'marked':activeMarker(w,n,m.id)?phase(w,m):'interrupted'
+const phase=(w,m)=>m.until==null?'walking':Math.max(0,Math.ceil(m.until-w.time))+'s left'
+
+export function markerGoal(w,a){
+  const n=lookup(w,w.active),m=activeMarker(w,n,a.id)
+  if(m)return ['Marking · '+phase(w,m),'Stay on Auto to reopen the sugar trail to '+lookup(w,n.sim.pledge.to).name+'. Taking control interrupts this fork.']
+}
+
+export function washHTML(w,n,recipientOnly=false){
+  if(!w.won||!alive(n))return ''
+  return w.nodes.filter(d=>sugar(d)&&d.sim.pledge.washout&&
+    (d.sim.pledge.to===n.id||!recipientOnly&&d===n)).map(d=>{
+    const p=d.sim.pledge,r=p.washout,to=lookup(w,p.to)
+    if(!alive(to))return ''
+    const route=supplyRoute(w,d.id,p.to),left=runway(to)
+    const hold=r.start==null?'hold starts when full':'up to '+remaining(w,r)+'s hold'
+    const haul=route?supplyTime(route):null
+    const status=hold+(haul?' + '+haul+'s travel':' · no open route')
+    const crew=r.workers.map(m=>{
+      const live=activeMarker(w,d,m.id)
+      return live?'<button data-act="watchMarker:'+d.id+':'+m.id+'">Follow #'+m.number+' · '+phase(w,m)+'</button>':
+        '<span>#'+m.number+' '+report(w,d,m)+'</span>'
+    }).join('')
+    return '<section class="wash"><b>Washed out · '+d.name+' → '+to.name+'</b>'+
+      '<p>'+p.packed+'/'+p.needed+' sugar packed · '+status+'.<br>'+
+      to.name+' · ~'+left+'s of sugar.'+(haul&&left<=haul?' Even immediate departure may be late.':'')+'</p>'+
+      (crew?'<div class="row">'+crew+'</div>':'<p>No markers out.</p>')+
+      (recipientOnly?'':'<button data-act="markerSettings:'+d.id+'">Review markers · '+(p.markers||0)+' pledged</button>')+'</section>'
+  }).join('')
+}
+
 export function markerHTML(w,n,forecast=false){
   if(!w.won||!sugar(n)||(!forecast&&warned(w,lookup(w,n.sim.pledge.to))))return ''
   const p=n.sim.pledge,run=p.washout
   const status=run?'<p>Flood detour · '+run.saved+'s saved · '+
     (run.start==null?'packing':remaining(w,run)+'s to clear')+
-    (run.workers.length?' · '+run.workers.map(m=>'#'+m.number).join(' & '):' · unmarked')+'</p>':
+    (run.workers.length?' · '+run.workers.map(m=>'#'+m.number+' '+report(w,n,m)).join(' & '):' · unmarked')+'</p>':
     p.lastRain?'<p>Last flood run · '+p.lastRain.wait+'s extra wait · '+p.lastRain.saved+'s saved</p>':''
   const controls=['None','One','Two'].map((name,i)=>'<button data-act="markers:'+n.id+':'+i+'"'+
     (i===(p.markers||0)?' class="active" aria-pressed="true"':'')+'>'+name+'</button>').join('')
-  return '<p><b>'+n.name+' · flood markers</b> · '+(p.markers||0)+' pledged<br>'+
-    'On future trips of 2+ legs into peak rain, send idle Auto generalists or carriers to mark dry forks for 18s. '+
-    'Each costs 1 sugar and saves up to 38s. Keep 8 sugar and 3 other workers in reserve.</p>'+controls+status
+  return '<p id="flood-'+n.id+'"><b>'+n.name+' · flood markers</b> · '+(p.markers||0)+' pledged<br>'+
+    'Idle Auto generalists and carriers near home mark dry forks for 18s. Each costs 1 sugar and saves up to 38s. Keep 8 sugar and 3 other workers in reserve.</p>'+
+    '<p>This limit applies to future trips and open forks now, while packing or with more than 38s left. Assigned workers stay. Taking control interrupts their work.</p>'+controls+status
 }
 
 export function floodHTML(w,n){

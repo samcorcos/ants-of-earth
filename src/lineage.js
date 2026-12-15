@@ -225,6 +225,13 @@ export function lineageOrder(s,action) {
   if(l&&(action==='open'||action==='close')){
     if(l.speciated)return 'Flight seasons no longer overlap'
     l.corridor=action==='open'
+    // A reserved outside mate cannot join an isolated population. Return
+    // the reserved protein before any local family is sampled.
+    if(!l.corridor&&l.investment==='scout'){
+      delete l.investment
+      s.protein+=2
+      return 'Isolated · scouting choice canceled · 2 protein returned'
+    }
     return l.corridor?'Ancestral males can arrive':'Breeding in isolation'
   }
   const option=l&&ecology[l.species]?.policy.find(([id])=>id===action)

@@ -41,3 +41,8 @@ body:has(#distress:not([hidden])) #trip{display:none}
 .aid-warning{border-left:3px solid #dfaa59;background:#dfaa5910;padding:10px 14px;margin-bottom:16px;font-size:14px;line-height:1.45}
 .aid-warning small{color:var(--gold)}
 #panel .aid-warning button{display:block;margin-top:9px}
+
+#panel .d-queue .d-brood>div:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#panel .d-queue .d-brood>div:last-child p{grid-column:1/-1;margin:2px 0}
+#panel .d-queue .d-brood button{padding:8px;font-size:13px}
+#distress .d-age b,.d-queue .d-age b{color:#ffb492}

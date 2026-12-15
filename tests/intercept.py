@@ -8,11 +8,12 @@ from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 # Build an earned parent and daughter, stage a threat at the garden, and
-# leave the camera on the daughter. Red chooses its own target and tactic.
+# leave the camera on the daughter. A staffed Red party leaves its nest and chooses its approach.
 fixture = subprocess.check_output(['node','--input-type=module','-e',"""
 import {campaign,site,advance,launch,visit} from './src/campaign.js'
 import {mature} from './src/mature.js'
-import {step} from './src/sim.js'
+import {settleRed,redDeparture} from './src/red-region.js'
+import {step,worker} from './src/sim.js'
 const w=campaign(mature().s)
 function run(seconds){
   for(let i=0;i<seconds*30;i++){
@@ -23,9 +24,15 @@ function run(seconds){
 launch(w,'house',2)
 run(36)
 visit(w,'house')
-Object.assign(site(w,'garden'),{owner:'red',defense:2,stores:0})
-w.redAt=w.time
-run(25)
+const garden=site(w,'garden')
+Object.assign(garden,{owner:'red',defense:3,stores:12})
+const red=settleRed(w,garden)
+for(let i=0;i<5;i++)worker(red,true)
+const team=redDeparture(garden,'home',w.time)
+if(!team)throw Error('Raid did not leave')
+w.trips.push({...team,from:'garden',to:'home',duration:45,start:w.time,
+  field:true,kind:'theft',progress:0,destSeed:site(w,'home').sim.seed})
+run(26)
 const s=site(w).sim
 delete site(w).sim
 console.log(JSON.stringify({realm:w,s,muted:true,scents:true}))

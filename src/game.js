@@ -1,10 +1,10 @@
-import {drawPiece} from './drag.js'
+import {drawPiece,teamReady} from './drag.js'
 import {study,studyHTML,studyControl} from './playtest.js'
 import {leadFlight} from './campaign.js'
 import {leaveJourney,clutchHint} from './founding.js'
 import {journeyView} from './founder-view.js'
 import {lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
-import {drawMarkers,markerOrder} from './markers.js'
+import {activeMarker,markerGoal,drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
 import {activeViews,mechanicKey,mechanicHint,terrainView,habitatView,atlasLink} from './mechanics/view.js'
@@ -796,6 +796,10 @@ function objective(a){
   const clash=clashHint(s,a)
   if(clash)return clash
   if(s.hungry>0)return ['The workers are hungry',(inboundSugar(s)||'Find fruit now. ')+'Workers will start dying in '+clock(120-s.hungry)+'.']
+  if(a.errand==='marker'){
+    const progress=markerGoal(realm,a)
+    if(progress)return progress
+  }
   if(s.searchNest){
     const h=s.searchNest
     if(h.step==='escort')return ['Moving to '+h.goal.name,'Queen outside · taking over an escort ends the move. Redraw trails once settled.']
@@ -816,6 +820,9 @@ function objective(a){
   if(realm.qualified&&!realm.won)return ['Your final chapter','Menu → Missions to choose a challenge for your lineage.']
   if(a.task==='waiting'){
     const hint=liftHint(s,a)
+    if(teamReady(s,a)&&unlocks(s,realm).orders)return hint?
+      ['A sister is coming',hint+' O to pull three portions instead.','orders']:
+      ['A heavy find','C calls a sister for two quick portions. Open Orders (O) to pull three together.','orders']
     if(hint)return ['A sister is coming',hint]
     const crew=sisters()
     const helper=crew.length===2&&crew.find(b=>b!==a&&b.auto&&!b.haul&&b.load)
@@ -958,10 +965,10 @@ function hud(){
     html('goal',link.card(icon))
   }else{
     if(goalAction)$('goal').dataset.act=goalAction
-    const label=goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
+    const label=goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
-  const task=a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
+  const task=a.errand==='marker'&&a.auto&&a.task==='idle'?'Renewing trail':a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
   const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
@@ -1327,6 +1334,12 @@ function action(key){
     save()
     return
   }
+  if(type==='backNursery'){
+    notice=order(realm,type,arg,key.split(':')[2])
+    save()
+    openPanel(modal==='campaign'?'campaign':'distress')
+    return
+  }
   if(type==='feedBrood'||type==='sweepBrood'){
     notice=order(realm,type,arg,key.split(':')[2])
     save();openPanel('distress');return
@@ -1473,6 +1486,17 @@ function action(key){
     return
   }
   if(type==='replayBreak'){selected=arg;openPanel('memory',true);return}
+  if(type==='watchMarker'){
+    const worker=Number(key.split(':')[2])
+    if(activeMarker(realm,site(realm,arg),worker))followAt(arg,worker)
+    return
+  }
+  if(type==='markerSettings'&&modal==='campaign'){
+    const row=$('flood-'+arg)
+    row?.scrollIntoView({block:'center'})
+    $('panel').querySelector('[data-act="markers:'+arg+':0"]')?.focus({preventScroll:true})
+    return
+  }
   if(type==='packer'){followAt(arg,Number(key.split(':')[2]));return}
   if(type==='markers'){notice=markerOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
   if(type==='pledge'){notice=pledgeOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}

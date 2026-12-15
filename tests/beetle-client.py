@@ -44,7 +44,7 @@ def exercise(browser,mode):
         p.reload()
         p.locator('#pauseLabel:visible').wait_for()
         assert state()==before,(state(),before)
-        assert p.evaluate('k=>JSON.parse(localStorage.getItem(k)).version',active)==3
+        assert p.evaluate('k=>JSON.parse(localStorage.getItem(k)).version',active)==int((root/'src/save.js').read_text().split('export const version=')[1].splitlines()[0])
     try:
         p.locator('#pauseLabel:visible').wait_for()
         before=state()

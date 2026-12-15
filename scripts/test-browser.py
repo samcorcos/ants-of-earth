@@ -18,7 +18,7 @@ from browser_server import static_server
 # Slow scenarios first. Each worker starts the next case when a browser exits.
 SMOKE = 'opening campaign encounter desktop-repeat client navigation steering desktop-motion desktop-species yard-keys'.split()
 DESKTOP = """
-played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip founder-loss beetle-client
+played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip founder-loss beetle-client nursery-aid
 archive bend desktop-orders biology-turns border caretaker earth-lock earth field-sound
 field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
 frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
@@ -44,7 +44,7 @@ GENERATED = {
 # Deliberately separate from regressions. These are either not desktop
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
-    'saved game': '''backup-aid crossing endings family-track founding-plan frontier-practice
+    'saved game': '''watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
         hopper hunt kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),
     'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter

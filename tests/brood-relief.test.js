@@ -81,3 +81,55 @@ test('remote scouting changes the next search only at the hungry nest',()=>{
   assert.match(order(w,'sweepBrood','garden'),/Check the nursery/)
   assert.equal(rose.sim.searchPolicy,undefined)
 })
+
+test('only an explicit repeat order can draw again, with six on hand and no other aid inbound',()=>{
+  const {w,home,rose}=setup()
+  w.time=90
+  w.tick=2700
+  assert.match(broodAlert(w,rose,true).actions,/backNursery:garden:home/)
+  order(w,'backNursery','garden','home')
+  assert.equal(home.sim.protein,3)
+  assert.equal(w.trips[0].cargo,'protein')
+  const restored=structuredClone(w)
+  const nursery=site(restored,'garden').sim,donor=site(restored).sim
+  assert.equal(nursery.nurseryAid.from,'home')
+  function tick(){
+    for(let i=0;i<30;i++){step(donor);advance(restored,1/30)}
+  }
+  donor.protein=7
+  tick()
+  assert.equal(restored.trips.length,1)
+  // Simulate an interrupted convoy while testing the donor floor.
+  restored.trips.length=0
+  donor.protein=5
+  tick()
+  assert.equal(restored.trips.length,0)
+  donor.protein=6
+  tick()
+  assert.equal(restored.trips.length,1)
+  assert.equal(donor.protein,3)
+  order(restored,'backNursery','garden','stop')
+  assert.equal(nursery.nurseryAid,undefined)
+  assert.equal(restored.trips.length,1)
+  restored.trips.length=0
+  donor.protein=6
+  tick()
+  assert.equal(restored.trips.length,0)
+})
+
+test('a replacement colony cannot be charged under the previous donor agreement',()=>{
+  const {w,home,rose}=setup()
+  w.time=90
+  w.tick=2700
+  home.sim.protein=5
+  order(w,'backNursery','garden','home')
+  assert.equal(rose.sim.nurseryAid,undefined)
+  home.sim.protein=6
+  order(w,'backNursery','garden','home')
+  w.trips=[]
+  home.sim=campaign(createGame(456)).nodes[0].sim
+  home.sim.protein=9
+  for(let i=0;i<30;i++){step(home.sim);advance(w,1/30)}
+  assert.equal(rose.sim.nurseryAid,undefined)
+  assert.equal(home.sim.protein,9)
+})

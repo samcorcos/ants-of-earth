@@ -40,10 +40,10 @@ export function ordersHTML(s,button,view={workers:true,rival:true}){
     const repeat=helper?'repeat:'+f.id+':'+helper.id:partner||repeating?'':'repeat:'+f.id
     const edit=f.planned?'Edit trail':'Plan trail'
     const command=f.id===s.focus?'Release focus':'Send colony'
-    const hint=helper?'Repeat #'+helper.number:repeat?'Hold to repeat':partner?'Needs help':'One trip'
+    const hint=helper?'Hold: Worker '+String(Number(helper.number)).padStart(2,'0')+' solo':repeat?'Hold to repeat':partner?'Needs help':'One trip'
     return '<div class="site list" data-site="'+f.id+'" data-repeat="'+repeat+'">'+number+
       '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+'</b> · '+f.amount+
-      '<span class="detail">'+plan.seconds+'s'+(partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
+      '<span class="detail">'+plan.seconds+'s'+(helper?' · Pair for you':partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
       '<button class="editTrail'+(f.planned?' marked':'')+'" data-act="plan:'+f.id+'" title="'+edit+'" aria-label="'+edit+' for '+f.name+'">'+icon('map')+'</button>'+
       button('go:'+f.id,'Send me<span>'+hint+'</span>',null,'dispatchSelf')+
       button(f.id===s.focus?'balance':'focus:'+f.id,command+'<span>'+(f.id===s.focus?'Restore balance':focusCost)+'</span>',null,'dispatchColony'+(f.id===s.focus?' active':''))+'</div>'

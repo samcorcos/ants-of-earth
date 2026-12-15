@@ -123,3 +123,57 @@ test('a held basket leaves the lanes free for aid and can be unpacked once',()=>
   pledgeOrder(w,'stop')
   assert.equal(s.sugar,left+6)
 })
+
+test('a pledged marker can finish unloading before taking an open fork, including after reload',()=>{
+  let w=world()
+  time(w,6000)
+  markerOrder(w,'home',2)
+  time(w,6900)
+  const n=site(w),to=site(w,'coast'),route=['home','house','creek','coast']
+  const team=n.sim.ants.filter(a=>!a.rival)
+  for(const a of team)a.load='sugar'
+  const sugar=n.sim.sugar
+  assert.ok(waitForTrail(w,n,to,n.sim.pledge,route,()=>assert.fail(),()=>{}))
+  assert.equal(n.sim.pledge.washout.workers.length,0)
+  assert.equal(n.sim.sugar,sugar)
+  w=JSON.parse(JSON.stringify(w))
+  const from=site(w),s=from.sim,p=s.pledge
+  const free=s.ants.filter(a=>!a.rival)
+  const sent=[]
+  const check=()=>waitForTrail(w,from,site(w,'coast'),p,route,(_,a)=>sent.push(a.id),()=>{})
+  w.time+=10
+  free[0].load=null
+  check()
+  check()
+  assert.deepEqual(sent,[free[0].id])
+  assert.equal(s.sugar,sugar-1)
+  free[1].load=null
+  check()
+  assert.deepEqual(sent,[free[0].id,free[1].id])
+  assert.equal(s.sugar,sugar-2)
+  assert.equal(p.washout.start,w.time-10)
+})
+
+test('late requests respect the time left, local reserve and three remaining workers',()=>{
+  const w=world()
+  time(w,6000)
+  time(w,6900)
+  const n=site(w),s=n.sim,p=s.pledge
+  const sent=[]
+  const check=()=>waitForTrail(w,n,site(w,'coast'),p,['home','house','creek','coast'],(_,a)=>sent.push(a.id),()=>{})
+  check()
+  markerOrder(w,'home',2)
+  s.sugar=8
+  check()
+  assert.deepEqual(sent,[])
+  s.sugar=12
+  s.ants=s.ants.filter(a=>!a.rival).slice(0,4)
+  check()
+  check()
+  assert.equal(sent.length,1)
+  worker(s)
+  w.time+=37
+  check()
+  assert.equal(sent.length,1)
+  assert.equal(s.sugar,11)
+})

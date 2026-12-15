@@ -7,7 +7,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=3
+export const version=4
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -35,6 +35,11 @@ const migrations=[
       for(const key of ['drag','scrap','fragment','lastDrag'])delete s[key]
       for(const a of s.ants??[])if(record(a))delete a.grip
     }
+  },
+  d=>{
+    // A one-off protein shipment was never permission to keep sending.
+    for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)])
+      if(record(s))delete s.nurseryAid
   }
 ]
 function check(ok){
@@ -68,28 +73,39 @@ function validChamber(s,n,w){
 }
 function validHaul(s){
   const h=s.drag, loose=s.fragment, scrap=s.scrap
-  const grips=s.ants.filter(a=>a.grip)
-  if(!h&&!loose&&!scrap)return !grips.length
+  const assigned=id=>Number.isSafeInteger(id)&&id>=0&&id<s.next
+  if(s.lastDrag!=null&&(!record(s.lastDrag)||!Number.isFinite(s.lastDrag.at)||typeof s.lastDrag.text!=='string'))return false
+  if(!h&&s.ants.some(a=>a.grip||a.task==='drag'))return false
+  if(!h&&!loose&&!scrap)return true
   const item=h||loose||scrap
   if(!Number.isInteger(item.source)||!s.foods[item.source]?.heavy)return false
-  if(scrap)return !loose&&!h&&!grips.length&&Number.isFinite(scrap.until)
+  if(scrap)return !loose&&!h&&Number.isFinite(scrap.until)&&
+    (scrap.worker==null||assigned(scrap.worker))
   for(const piece of [h,loose].filter(Boolean)){
     if(!point(piece)||!Number.isFinite(piece.angle)||!Array.isArray(piece.path)||!piece.path.every(point))return false
   }
-  if(loose&&(!Number.isFinite(loose.until)||h&&(!h.recover||h.source!==loose.source)))return false
-  if(!h)return !grips.length
-  return Array.isArray(h.ids)&&h.ids.length===2&&new Set(h.ids).size===2&&
-    grips.every(a=>!a.rival&&h.ids.includes(a.id))&&Number.isFinite(h.start)&&
+  if(loose&&(!Number.isFinite(loose.until)||h&&h.source!==loose.source))return false
+  if(!h)return true
+  // A rescue shares the grounded piece only while walking to its grips.
+  if(h.recover!==undefined&&typeof h.recover!=='boolean')return false
+  if(!!loose!==(h.step==='meet'&&h.recover===true))return false
+  // Combat and old age run after dragStep. A lost sister can be absent
+  // until the next tick releases the survivor. A living partner must grip.
+  return Array.isArray(h.ids)&&h.ids.length===2&&h.ids.every(assigned)&&new Set(h.ids).size===2&&
+    s.ants.every(a=>h.ids.includes(a.id)?a.grip===true&&!a.rival&&!a.visiting:!a.grip&&a.task!=='drag')&&
+    Number.isFinite(h.start)&&
     (h.step==='cut'?Number.isFinite(h.at):h.step==='meet'||h.step==='pull'&&h.path.length>0)
 }
 function validBody(s){
   return s && point(s.home) && point(s.rival) && record(s.stats) &&
     [s.tick,s.time,s.sugar,s.protein,s.seed,s.rooms].every(Number.isFinite) &&
     [s.ants,s.brood,s.events,s.trails,s.foods,s.obstacles,s.rival.brood].every(list) &&
-    s.ants.every(a=>point(a)&&list(a.path)) && s.foods.length>0 && s.foods.every(point) && validHaul(s)
+    s.ants.every(a=>point(a)&&list(a.path)) && s.foods.length>0 && s.foods.every((f,i)=>
+      point(f)&&(!f.heavy||f.id===i&&Number.isFinite(f.amount))) && validHaul(s)
 }
 function validNest(s,n,w){
   return validBody(s) &&
+    (s.nurseryAid==null||sites.includes(s.nurseryAid.from)&&Number.isInteger(s.nurseryAid.seed)) &&
     (s.incubation===undefined
       ? s.over||s.ants.some(a=>a.id===s.player&&!a.rival)
       : validChamber(s,n,w)) &&

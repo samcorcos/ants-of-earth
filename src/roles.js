@@ -45,6 +45,7 @@ function history(a) {
 }
 
 function activity(a) {
+  if(a.errand==='marker'&&a.auto)return a.reason==='Trail renewed · returning'?'Trail renewed · returning':a.task==='idle'?'Renewing trail':'Walking to dry fork'
   if (a.auto && a.task === 'idle') {
     if (a.role === 'guard') return 'Awaiting a forager'
     if (a.role === 'nurse') return 'On nursery duty'
@@ -110,6 +111,7 @@ export function inspectorHTML(s, a, button, row) {
     ${a.career?.nurses?'<div class="worker-history">'+fedBy(a.career)+' in her birth nest.</div>':''}
     <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
+      ${a.errand==='marker'&&a.auto&&a.reason!=='Trail renewed · returning'?'<span>Taking control interrupts this fork.</span>':''}
       ${button('take:'+a.id,'Take control','ant','primary')}
       ${button('watch:'+a.id,'Follow','eye')}
       ${button('workers','All workers','workers')}

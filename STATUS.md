@@ -10,7 +10,7 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 
 ## Latest checkpoint
 
-- **20:59–21:04 UTC.** Two sisters can move a shared piece and recover it. A new scout tendency changes how a daughter searches. The Atlas lets a player respond after losing a flight. Six desktop cases and 855 Node checks passed. A Mojave colony with abundant sugar lost its last worker after failing to feed replacements. Long campaigns remain under review.
+- **21:04–21:15 UTC.** About 371 active minutes. Mojave lost its last adult without help, barely held with one protein shipment and held six workers after two. The player can follow a marker and authorize repeat nursery aid. Verified 875 Node tests, package and offline checks, nine targeted desktop cases including the corrected save assertion.
 
 [Playtest evidence](PLAYTESTS.md) · [Work log and earlier milestones](docs/history.md) · [Build and test commands](README.md#development)
 
@@ -18,6 +18,16 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 
 Human play and retention remain unverified. The [time horizon comparisons](docs/history.md#evidence-by-time-horizon) use simulations, scripts and agent observations. The frontier has no public deployment. Geography and biology are simplified for play.
 
+## Completion challenges
+
+| Question | Reproduce and observe | Evidence and unresolved risk |
+| --- | --- | --- |
+| Can an empire run without us? | [Pledge runs](research/empire.md) hold multiple nests through succession. Try fixed reserves at Mojave. | Scripted. A single unfed cohort can still end a colony with sugar in store. Long runs have high idle shares. |
+| Does a local decision change distant outcomes? | [Mojave and the wash](PLAYTESTS.md) compare adult transfers, repeat nursery aid and zero to two markers. | Client and simulation. Late protein alone misses the last worker. Longer donor costs need testing. |
+| Does place or inheritance change what works? | Run the scouting inheritance and Monterey step tests. Compare daughter search and the first Pacific link. | Scripted. Limited maps, simplified inheritance, no independent human biology review. |
+| Can rivals change shared history? | Run the frontier package check and frontier-field desktop scenario with qualified profiles. | Local two-player interaction and restart. Public scale and long absences remain unproven. |
+| Is the game worth returning to? | [Facilitator sheet](docs/playtest.md) and [time horizons](docs/history.md#evidence-by-time-horizon). | No human sessions reported. Scripted endurance cannot measure fun or retention. |
+
 ## Next experiment
 
-Try the beetle choice with a worker already at the source. Follow a washed-out shipment to a marker. Compare a late protein shortage at Mojave with one-time aid, repeated aid and no intervention.
+Test whether following Red in person before Auto unlocks creates an interesting alternative to the safe opening. Replay a dropped beetle in the Atlas and verify the actual path. Check whether launching a slow queen cancels a faster rival.

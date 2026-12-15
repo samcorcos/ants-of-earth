@@ -11,7 +11,7 @@ import {reliefOrigin} from './last-shift.js'
 import {sharedStep} from './harvest.js'
 import {kinFlightStep} from './kin-flight.js'
 import {recordFieldNotes} from './fieldnotes.js'
-import {broodClock,sendBrood,sweepBrood} from './brood-relief.js'
+import {backNursery,repeatBrood,broodClock,sendBrood,sweepBrood} from './brood-relief.js'
 import {migrationTime} from './shoreline.js'
 import {advancePacific} from './pacific.js'
 import {initBorder,challenge,trailPermit} from './border.js'
@@ -178,6 +178,7 @@ export function order(w,kind,id,pick){
   const a=site(w),s=a.sim,n=site(w,id)
   if(!n)return 'Choose a site'
   if(kind==='sweepBrood')return sweepBrood(w,n,log)
+  if(kind==='backNursery')return backNursery(w,n,pick,send,log)
   if(kind==='feedBrood')return sendBrood(w,n,pick,send,log)
   if(['move1','move3','chooseMigrant','lastShift'].includes(kind)&&n.owner==='us'){
     const a=kind==='lastShift'?reliefOrigin(w,n,pick):site(w)
@@ -481,7 +482,9 @@ function second(w){
       if(n.id!==w.active)log(w,n.name+' has run out of sugar',n.id)
     }else if(s.sugar>=4)n.warned=false
   }
+  // Dedicated shipments and emergency sugar relief take priority.
   reliefStep(w,send)
+  for(const n of w.nodes)if(n.sim?.nurseryAid)repeatBrood(w,n,send,log)
   refugeStep(w,send,log)
   introductions(w,send,log)
   if(w.unlocked||site(w,'home').sim.rival.seen)red(w,shortcut)

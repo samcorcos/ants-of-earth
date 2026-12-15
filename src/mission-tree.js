@@ -1,6 +1,7 @@
-import {site,ours,workers,blocked,adjacent} from './campaign.js'
+import {site,ours,workers,blocked,adjacent,cost} from './campaign.js'
 import {branches,emergence} from './adaptation.js'
 import {species} from './lineage.js'
+import {portStep} from './pacific.js'
 import {icon} from './icons.js'
 
 // Missions can be banked in any order. Lines show the connections between
@@ -83,6 +84,10 @@ export function missionTree(w,goals,training,history){
     (visit?' Your current worker returns to Auto.':'')+'</span><button data-act="'+family.action+'">'+(visit?'Visit ':'')+daughter.name+' · Lineage →</button></div>':''
   const primary=nodes.find(x=>isNext(x.id))
   const [action,text]=primary?[primary.action,primary.hint]:trainingAction(w)
+  const coast=site(w,'coast')
+  const step=isNext('regions')&&coast&&portStep(w,cost(coast))
+  const opportunity=step?'<div class="m-select"><span class="detail">Master any two. A living, mastered port at Monterey unlocks the Pacific watch after victory. '+step+'</span>'+
+    (primary.action==='site:coast'?'':'<button data-act="site:coast">Open Monterey Dunes →</button>')+'</div>':''
   const legacy=goals.find(([id])=>id==='legacy')
   const guide=legacy?'<div class="m-legacy"><small>STANDARD GOAL'+(w.achieved.legacy?' · ✓ COMPLETE':'')+'</small><b>'+legacy[1]+'</b></div>':''
   return '<section class="mission-tree">'+
@@ -92,7 +97,7 @@ export function missionTree(w,goals,training,history){
       '</svg>'+nodes.map(milestone).join('')+'</div>'+
       (family&&primary===family?'':'<div class="m-next"><span><small>NEXT STEP</small><b>'+(next?.[1]||'Review the Atlas')+'</b></span>'+
       '<button class="primary" data-act="'+action+'">'+text+' →</button></div>')+
-      (focus||'<span class="detail">Select a goal to open its controls. Progress counts in any order.</span>')+'</div>'+
+      (opportunity+focus||'<span class="detail">Select a goal to open its controls. Progress counts in any order.</span>')+'</div>'+
     '<div class="m-fork">'+guide+training+'</div></section>'+
     '<details class="m-history"><summary>All nine chapters · goals and progress</summary>'+history+'</details>'
 }

@@ -38,3 +38,11 @@ Further leads cited by Gelblum et al. include Czaczkes and Ratnieks' 2013 review
 ## Suggested field note
 
 > In experiments, longhorn crazy ants could walk through a gap that blocked their shared load. Weaver ant groups stopped more often inside a corridor than beyond it. Here our pavement ants can drag one big piece or take smaller portions. Check the narrowest turn before committing both workers.
+
+## What the player sees in Pull three
+
+15 December 2026 · AI source review of [the implementation](../src/drag.js).
+
+**Keep the lesson about width.** [Gelblum et al.](https://doi.org/10.7554/eLife.55195) describe gaps between cubes which individual longhorn crazy ants could cross while a shared load could not. In the game two pavement workers wait for both grips and follow a path with extra clearance. The pathfinder knows the obstacles in advance. A real team can get trapped, back up and receive directional information from newcomers. [Ron et al.](https://doi.org/10.1371/journal.pcbi.1006068) explicitly model this information arriving with new carriers. Ignoring a player's marked path is a control rule. It would be misleading to teach that real teams ignore trails.
+
+**Count what reaches the pantry.** At the gate two portions go in with their carriers. A free worker must collect the third before it spoils. Losing a grip out in the yard leaves one piece to recover. Pair size, clearance, timing and cutting at the entrance are game rules. These studies cannot establish a fixed team or processing ritual in *Tetramorium immigrans*.
