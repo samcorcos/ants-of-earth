@@ -13,7 +13,7 @@ import {parkLight} from './park.js'
 import {muddy,shore} from './natoma.js'
 import {drawYard} from './yard.js'
 import {drawBiome} from './biomes.js'
-import {drawHabitat} from './ecology.js'
+import {drawHabitat} from './habitat-view.js'
 import {beach,drawSea,drawRiver,riverWet,rim} from './locality.js'
 import {drawShaft} from './entrances.js'
 

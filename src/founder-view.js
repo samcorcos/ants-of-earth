@@ -1,5 +1,5 @@
 import {drawYard} from './yard.js'
-import {drawHabitat} from './ecology.js'
+import {drawHabitat} from './habitat-view.js'
 import {drawBiome} from './biomes.js'
 import {drawAnt,drawFood} from './art.js'
 import {drawNest} from './nest.js'
