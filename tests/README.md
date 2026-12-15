@@ -34,4 +34,4 @@ These programs are separate because they measure speed, compare policies, requir
 
 ## GitHub Actions
 
-[Desktop checks](../docs/desktop-checks.yml) is an inactive workflow template. When enabled as `.github/workflows/desktop-checks.yml`, pushes and pull requests run the ten-case smoke suite. Manual dispatch runs the full desktop suite. It grants read access to repository contents and keeps failure logs for five days. A local failure-injection check does not establish that a hosted workflow ran.
+[Desktop checks](../.github/workflows/desktop-checks.yml) runs in GitHub Actions. Pushes and pull requests run the ten-case smoke suite. Manual dispatch runs the full desktop suite. It grants read access to repository contents and keeps failure logs for five days. A local failure-injection check does not establish that a hosted workflow ran.
