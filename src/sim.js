@@ -1,13 +1,12 @@
 import {pioneerReceipt,layClutch,clutchTime} from './founding.js'
 import {cropReceipt,cropPause} from './crop.js'
 import {searchStep,interruptSearch} from './resettle.js'
-import {hidingJam} from './kitchen.js'
 import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
 import {releaseRoute,startRoute,haulStep,soloCarrier} from './haul.js'
-import {handler,stepMechanics} from './mechanics/index.js'
+import {handler,stepMechanics,habitatRule} from './mechanics/index.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {huntReceipt,huntTarget,restPrey,scouting} from './prey.js'
@@ -589,12 +588,14 @@ function auto(s,a,c){
   }
   const proteinNeed=6-c.protein-carriers.protein
   const paused=!a.rival&&s.crop&&cropPause(s,a)
+  const priority=a.rival?undefined:habitatRule(s)?.foodPriority
   const signals=a.rival?rivalSense(s,a):recruitSense(s,a)
   let best, score=-Infinity
   for(const f of s.foods){
     const clue=signals?.get(f.id),amount=clue?.amount??(a.rival?0:f.amount)
     if(!amount||(a.rival?!clue:!f.seen))continue
-    if(!a.rival&&f.id===0&&c.focus===0&&hidingJam(s))continue
+    const choice=priority?.(s,f,routes)
+    if(choice==='avoid')continue
     const thinRose=!a.rival&&s.habitat==='garden'&&c.focus<0&&c.ecology?.rose?.thin&&
       f.id===3&&f.amount>=4&&!routes.get(f.id)&&!(f.alarm>s.time)
     const collect=!a.rival&&f.perennial&&s.mesquite?.thin&&c.focus<0&&f.amount>=4&&

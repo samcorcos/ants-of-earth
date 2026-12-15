@@ -1,12 +1,22 @@
 import hopper from '../hopper.js'
 import litter from '../litter.js'
+import kitchen from '../kitchen.js'
 
 // Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper,litter]
+export const rules=[hopper,litter,kitchen]
+
+// A habitat owns a single one-second clock. Resolve that rule once per
+// worker decision, never for each candidate food or for a rival worker.
+const habitats=new Map()
+export const habitatRule=s=>habitats.get(s.habitat)
 
 const commands=new Map()
 const steps=[]
 for(const rule of rules){
+  if(rule.habitat){
+    if(habitats.has(rule.habitat))throw Error('Duplicate habitat '+rule.habitat)
+    habitats.set(rule.habitat,rule)
+  }
   for(const [name,run] of Object.entries(rule.commands??{})){
     if(commands.has(name))throw Error('Duplicate mechanic command '+name)
     commands.set(name,{rule,run})

@@ -4,7 +4,7 @@ import {pullStep,dropLeaf,vent} from './litter.js'
 import {watchStep} from './mesquite.js'
 import {pacificWatch} from './pacific-pace.js'
 import {biasOf} from './worker-traits.js'
-import {kitchenStep,kitchenExposure,kitchenOrders,kitchenOrder} from './kitchen.js'
+import {habitatRule} from './mechanics/index.js'
 import {roseStatus,roseStep,roseCommunity,tendRose} from './rose.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
@@ -149,7 +149,7 @@ export function ecologyOrder(s,action){
   const e=s.ecology
   if(!valid(s.habitat)||!e||s.over)return false
   const id=typeof action==='string'?action:action?.id
-  if(s.habitat==='house'&&kitchenOrder(s,id,report))return true
+  if(habitatRule(s)?.order(s,id,report))return true
   if(s.habitat==='garden'&&id==='thin'){
     const r=roseCommunity(e)
     r.thin=!r.thin
@@ -180,12 +180,6 @@ export function ecologyOrder(s,action){
     e.secured=true
     release(s)
     report(s,'Earth dam raised for the next flood')
-    return true
-  }
-  if(id==='hide'&&s.habitat==='house'&&!e.swept&&s.sugar>=2&&e.exposure>0){
-    s.sugar-=2
-    e.exposure=0
-    report(s,'Kitchen scent masked')
     return true
   }
   return false
@@ -247,42 +241,6 @@ function garden(s,e,ants,delivered,t){
   e.harvest+=delivered.filter(id=>id===fruit.id).length
   if(r.banked)achieve(s,'Fresh honeydew reached the nest from a guarded rose')
   if(e.harvest>=4&&t<105) achieve(s,'Four fruit loads secured before the rain')
-}
-
-function kitchen(s,e,ants,delivered,t){
-  const jam=s.foods[0]
-  const active=t>=65&&t<115
-  if(t===0){
-    e.exposure=0
-    e.swept=false
-    e.harvest=0
-    e.breakfast=0
-    replenish(jam,36)
-  }
-  kitchenStep(s,ants,t,report)
-  if(e.swept)jam.amount=0
-  if(active&&e.policy)warn(s,jam)
-  if(active&&!e.swept){
-    e.exposure=Math.min(100,e.exposure+kitchenExposure(s,ants))
-    if(e.exposure>=100){
-      e.swept=true
-      jam.amount=0
-      if(s.focus===jam.id)s.focus=-1
-      s.trails=[]
-      e.loss++
-      report(s,'Footsteps! The jam was wiped away until the next quiet spell.','alarm')
-    }
-  }
-  const loads=delivered.filter(id=>id===jam.id).length
-  if(loads&&!e.swept){
-    // Condensed sugar is worth an extra unit, even outside breakfast.
-    s.sugar+=loads
-    e.harvest+=loads
-    if(active)e.breakfast+=loads
-  }
-  if(t===115&&!e.swept&&(e.harvest>=3||e.breakfast>0)){
-    achieve(s,'A safe jam trail survived breakfast')
-  }
 }
 
 // Assess the line a worker would follow from the nest. A player can keep
@@ -404,6 +362,7 @@ function coast(s,e,ants,delivered,t){
   }
 }
 
+const effects={warn,report,replenish,achieve}
 function advance(s){
   const e=s.ecology, t=++e.age%cycle
   const ants=group(s)
@@ -420,9 +379,10 @@ function advance(s){
   const delivered=receipts(e,ants)
   if(s.mesquite)watchStep(s,delivered,report)
   e.phase=phase(s,t)
+  const rule=habitatRule(s)
+  if(rule)return rule.second(s,e,ants,delivered,t,effects)
   switch(s.habitat){
     case 'garden':return garden(s,e,ants,delivered,t)
-    case 'house':return kitchen(s,e,ants,delivered,t)
     case 'creek':return creek(s,e,ants,t)
     case 'desert':return desert(s,e,ants,t)
     case 'forest':return forest(s,e,ants,t)
@@ -472,8 +432,8 @@ export function ecologyView(s){
   if(!valid(s.habitat)||!s.ecology)return null
   const e=s.ecology,t=e.age%cycle
   const actions=[{id:'policy',label:policies[s.habitat][Number(e.policy)]}]
-  let detail
-  switch(s.habitat){
+  let detail=habitatRule(s)?.orders(s,actions)
+  if(detail===undefined)switch(s.habitat){
     case 'garden':
       actions.push({id:'thin',label:e.rose?.thin?'Stop extra harvesting':'Collect at 4 drops'})
       detail=roseStatus(e)+' · '+s.foods[3].amount+'/6 drops. '+
@@ -485,10 +445,6 @@ export function ecologyView(s){
             t>=105?'Wait for bloom. ':'Guard the stem until a drop gains a ring. '))+
         (e.rose?.thin?(s.focus>=0?'Food focus overrides extra collecting.':'Free haulers collect at 4 drops.'):
           e.rose?.beetle?.pair?'An extra hand can save the aphids.':'A full stem attracts more ladybirds.')
-      break
-    case 'house':
-      detail=kitchenOrders(s,actions)
-      actions.push({id:'hide',label:'Mask scent · 2 sugar',disabled:e.swept||s.sugar<2||!e.exposure})
       break
     case 'creek':
       detail=t<100?(e.secured?'High bank ready. ':'Use a porter or dam to save half your sugar. ')+

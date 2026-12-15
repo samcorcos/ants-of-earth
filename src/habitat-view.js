@@ -3,7 +3,7 @@ import {drawSunrise} from './sunrise.js'
 import {vent as bank} from './litter.js'
 import {drawLitter} from './mechanics/litter.view.js'
 import {drawWatch} from './mesquite.js'
-import {drawKitchen} from './kitchen.js'
+import {drawKitchen} from './mechanics/kitchen.view.js'
 import {drawRose} from './rose.js'
 import {drawTide,drawRiver} from './locality.js'
 
