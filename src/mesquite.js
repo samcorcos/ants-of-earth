@@ -1,7 +1,7 @@
 // A hypothetical wood-ant outpost in a dry wash. Reuse the rose's aphids,
 // ladybirds and physical guard radius. The dry stem gets no rain reprieve.
 import {dist} from './terrain.js'
-import {roseStep,drawRose} from './rose.js'
+import {roseStep} from './rose.js'
 
 const site=w=>w.nodes.find(n=>n.id==='desert')
 export function wash(w){
@@ -100,12 +100,6 @@ export function watchStep(s,delivered,report){
   if(observer)m.report={at:m.age,witness:label(observer),aphids:r.aphids,guards:r.guards,
     rival:near.some(a=>a.rival&&a.visible),
     hunters:r.beetle&&!r.beetle.retreat?(r.beetle.pair?2:1):0}
-}
-
-export function drawWatch(c,s){
-  const m=s.mesquite
-  if(!m?.report||m.report.at!==m.age)return
-  drawRose(c,{time:s.time,ecology:m,foods:{3:s.foods[m.id]}})
 }
 
 export function watchStatus(w){

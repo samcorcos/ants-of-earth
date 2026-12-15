@@ -2,9 +2,9 @@ import {habitatCycle as cycle,hasHabitat as valid} from './ecology.js'
 import {drawSunrise} from './sunrise.js'
 import {vent as bank} from './litter.js'
 import {drawLitter} from './mechanics/litter.view.js'
-import {drawWatch} from './mesquite.js'
+import {drawWatch} from './mechanics/mesquite.view.js'
 import {drawKitchen} from './mechanics/kitchen.view.js'
-import {drawRose} from './rose.js'
+import {drawRose} from './mechanics/rose.view.js'
 import {drawTide,drawRiver} from './locality.js'
 
 // Called over terrain and food, before ants and labels.
