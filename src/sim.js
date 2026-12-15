@@ -27,7 +27,6 @@ import {nutrition,meal,rememberMeal} from './brood.js'
 import {hatchFrame,strong,frameLoad,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense,gateScout} from './recruit.js'
-import {stepWeb} from './webs.js'
 import {prepareTraffic} from './traffic.js'
 import {gate,startShaft,finishShaft} from './entrances.js'
 import {shaftPath} from './tunnels.js'
@@ -655,12 +654,7 @@ function pick(s,a,f,partner){
   a.load=f.kind
   a.source=f.id
   f.amount--
-  // Take protected droplets first. Red can consume one too. A fresh
-  // drop grown after this pickup can never qualify this load.
-  if(s.habitat==='garden'&&f.id===3&&s.ecology?.rose?.fresh){
-    s.ecology.rose.fresh--
-    if(!a.rival)a.roseDrop=true
-  }
+  habitatRule(s)?.pickup?.(s,a,f)
   if(!f.amount&&s.focus===f.id) s.focus=-1
   if(!a.rival){
     pickedFruit(s,a,f)
@@ -1003,7 +997,7 @@ export function step(s,dt=1/30){
     migrationSense(s,surface,notify)
     if(s.border)witness(s)
     sampleTrails(s)
-    if(s.habitat==='garden')stepWeb(s)
+    habitatRule(s)?.afterSample?.(s)
     if(anyRival)encounters(s)
     advanceContact(s,command)
   }

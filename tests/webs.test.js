@@ -4,7 +4,10 @@ import {createGame,command,step,worker} from '../src/sim.js'
 import {prepareHabitat,tickHabitat} from '../src/ecology.js'
 import {planRoute} from '../src/trail.js'
 import {dist,point} from '../src/terrain.js'
-import {stepWeb,webRisk,webHint,webHTML} from '../src/webs.js'
+import {stepWeb,webRisk} from '../src/webs.js'
+import {webHint,webHTML} from '../src/mechanics/webs.view.js'
+import {habitatView,mechanicHint} from '../src/mechanics/view.js'
+import {createHash} from 'node:crypto'
 
 function garden(){
   const s=createGame(42)
@@ -31,6 +34,19 @@ function busy(){
   assert.equal(s.web.source,0)
   return s
 }
+
+test('registered web matches the original saved route, warning and lost load',()=>{
+  const s=JSON.parse(JSON.stringify(busy()))
+  const view=habitatView(s)
+  assert.equal(view.hideFood(s.foods[3]),true)
+  assert.deepEqual(view.hit(s,s.web),{type:'move',x:s.web.x,y:s.web.y})
+  assert.match(view.routeWarning(s,[s.web]),/Crosses web/)
+  assert.deepEqual(mechanicHint(s,s.ants[0],'hazard'),webHint(s))
+  play(s,30)
+  assert.equal(s.spider.lost,1)
+  assert.equal(createHash('sha256').update(JSON.stringify(s)).digest('hex'),
+    '209dba4057fcfbf30e9f477c43a285097fb87658b54492239689fa815803fc38')
+})
 
 test('empty ground and one laden worker lingering on the line never attract a spider',()=>{
   const outside=createGame()

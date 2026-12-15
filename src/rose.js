@@ -3,6 +3,7 @@
 // for the cues an aphid aggregation leaves on a plant.
 import {holdPair,repelPair} from './wood-path.js'
 import {dist} from './terrain.js'
+import {stepWeb} from './webs.js'
 const capacity=6
 export function roseCommunity(e){
   return e.rose??={aphids:4,growth:0,cues:0,lost:0,repelled:0,visits:0,rest:0}
@@ -182,6 +183,16 @@ function garden(s,e,ants,delivered,t,{staff,report,phase,replenish,warn,achieve}
 
 export default {
   id:'rose',habitat:'garden',second:garden,tend:tendRose,
+  applies:s=>s.habitat==='garden',
+  afterSample:stepWeb,
+  pickup(s,a,f){
+    // Take protected droplets first. Red can consume one too. A fresh
+    // drop grown after this pickup can never qualify this load.
+    if(f.id===3&&s.ecology?.rose?.fresh){
+      s.ecology.rose.fresh--
+      if(!a.rival)a.roseDrop=true
+    }
+  },
   foodPriority(s,f,routes){
     if(s.focus<0&&s.ecology?.rose?.thin&&f.id===3&&f.amount>=4&&
       !routes.get(f.id)&&!(f.alarm>s.time))return 'focus'

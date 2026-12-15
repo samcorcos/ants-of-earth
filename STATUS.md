@@ -96,6 +96,8 @@
 
 - **20:40–20:46 UTC.** Worker 01 can now teach a personally steered, successful detour. Three seconds changed whether Worker 02 benefited. Added the consent-based local playtest recorder and observed a scripted dry run. 835 tests passed. Hold the participant build for the archive quota fix.
 
+- **20:46–20:49 UTC.** Preserved route teaching through the site registry and checked a shoreline guard and two Sunrise path outcomes. Verified 841 Node tests and packages. Continuing with the remaining physical site hooks, the first-trip handoff and quota handling.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

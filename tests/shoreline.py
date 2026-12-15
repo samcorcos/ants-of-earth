@@ -1,5 +1,6 @@
 """Replay the learned crossing and invite a sister to a real young garden."""
 from pathlib import Path
+from earned_tools import show_all
 import re
 import subprocess
 from shutil import which
@@ -22,6 +23,8 @@ with sync_playwright() as pw:
     p.goto(origin + '/')
     p.set_default_timeout(30000)
     press = p.keyboard.press
+    # This earned crossing predates the daughter chamber that unlocks memories.
+    show_all(p)
 
     def click(key, area=''):
         p.locator(f'{area} [data-act="{key}"]:visible').first.click()

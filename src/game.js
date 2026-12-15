@@ -6,7 +6,7 @@ import {lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} f
 import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
-import {activeViews,mechanicKey,mechanicHint,terrainView,atlasLink} from './mechanics/view.js'
+import {activeViews,mechanicKey,mechanicHint,terrainView,habitatView,atlasLink} from './mechanics/view.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace,rememberBend,taughtReturn,forgetBend,drawComparison} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
@@ -37,7 +37,6 @@ import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distre
 import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
-import {drawWeb,webHint,webHTML,webRisk} from './webs.js'
 import {chooseTrip,canTeachTrip,tripNotice,firstTripHTML} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
@@ -525,16 +524,15 @@ function surface(){
     drawScents(ctx,s,time)
     drawRecruit(ctx,s,zoom)
   }
-  const views=activeViews(s)
-  for(const f of s.foods)if(f.seen&&!(s.habitat==='garden'&&f.id===3)){
+  const views=activeViews(s),hideFood=habitatView(s)?.hideFood
+  for(const f of s.foods)if(f.seen&&!hideFood?.(f)){
     let draw
     for(const v of views)if((draw=v.food?.(f)))break
     ;(draw||drawFood)(ctx,f,time)
   }
   if(!lens&&!editing)markRing(ctx,s,zoom)
   if(s.ecology)drawHabitat(ctx,s,p=>p,1)
-  for(const v of views)v.draw?.(ctx,s)
-  if(s.web)drawWeb(ctx,s,zoom,!!lens)
+  for(const v of views)v.draw?.(ctx,s,zoom,!!lens)
   if(a?.target && !a.auto&&!lens&&!editing){
     ctx.beginPath();ctx.moveTo(a.x,a.y)
     for(const p of a.path||[])ctx.lineTo(p.x,p.y)
@@ -620,7 +618,8 @@ function hit(p,repeat=false){
   if(ant)return {type:'inspect',id:ant.id}
   if(s.shaft&&dist(q,s.shaft)<40)return {type:'home',east:true}
   if(dist(q,s.home)<40)return {type:'home',east:false}
-  if(s.web&&dist(q,s.web)<42)return {type:'move',x:s.web.x,y:s.web.y}
+  const siteAction=habitatView(s)?.hit?.(s,q)
+  if(siteAction)return siteAction
   if(scents&&!a.load&&dist(a,q)>65){
     for(const f of s.foods){
       const d=dist(a,f)
@@ -695,7 +694,10 @@ canvas.onpointerdown=e=>{
   }
   const c=hit(hover,e.button===0&&e.shiftKey)
   if(c?.raid&&player().load)return toast('Choose an empty worker to raid the stores')
-  if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
+  if(c?.type==='move'&&player().load){
+    const reminder=habitatView(s)?.loadedMove?.(s)
+    if(reminder){toast(reminder);act('home');return}
+  }
   if(!e.button&&['orders','stores'].includes(c?.type))return openPanel(c.type)
   if(c?.type==='pass')return action('pass')
   if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
@@ -765,7 +767,8 @@ function objective(a){
     if(h.step==='return')return ['Three scouts agreed','They’re coming back for queen and brood. Recall in Orders before they spend 8 sugar.']
     return [h.goal.name+' · '+h.atSite+'/3 inspectors',h.atSite===3?'Four seconds together triggers the move.':'Three sisters must meet at the shelter. Press O to recall them.']
   }
-  if(s.web)return webHint(s)
+  const hazard=mechanicHint(s,a,'hazard')
+  if(hazard)return hazard
   const f=realm.finale
   if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Menu → Missions for the next challenge and your progress.']
   if(realm.qualified&&!realm.won)return ['Your final chapter','Menu → Missions to choose a challenge for your lineage.']
@@ -938,7 +941,7 @@ function openRoute(id,points,gather=false,draft){
 function updateRoute(){
   const {food,points}=editing
   const plan=editing.plan=planRoute(s,food,points)
-  const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.mud?' · Slow mud':'')+(plan.risk?' · Rival nearby':'')+(webRisk(s,plan.path)?' · Crosses web':''):'Unreachable waypoint'
+  const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.mud?' · Slow mud':'')+(plan.risk?' · Rival nearby':'')+(habitatView(s)?.routeWarning?.(s,plan.path)||''):'Unreachable waypoint'
   const alt=editing.alternative
   const title=alt?.title??'TRAIL PLANNING'
   const tip=alt?.tip??'Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.'
@@ -1054,7 +1057,7 @@ function openPanel(name,interruption=false){
       body=(d?row(d.title,btn('detour','Teach this detour','order')):'')+ordersHTML(s,btn,view)+
         '<div class="orderReport"><strong>'+cycle()+'</strong>'+forecastText+
         (view.rival?btn('groupPanel','Field party · P','workers'):'')+'</div>'+
-        webHTML(s)+trafficHTML(s)+standing
+        (habitatView(s)?.orders?.(s)||'')+trafficHTML(s)+standing
       break
     }
     case 'stores':

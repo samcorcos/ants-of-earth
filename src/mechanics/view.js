@@ -1,6 +1,7 @@
-import {rules,terrainRule} from './index.js'
+import {rules,terrainRule,habitatRule} from './index.js'
 import {descendNatoma,returnSunrise} from '../earth.js'
 import hopper from './hopper.view.js'
+import web from './webs.view.js'
 import litter from './litter.view.js'
 import park from './park.view.js'
 import sunrise from './sunrise.view.js'
@@ -8,7 +9,8 @@ import shoreline from './shoreline.view.js'
 
 // Only the browser loads this list. Reuse the simulation's applicability
 // predicate so stale prompts can never activate a different habitat's keys.
-const visuals={hopper,litter,natoma:{arrive:descendNatoma},park,sunrise:{...sunrise,enter:returnSunrise},shoreline}
+const visuals={hopper,litter,rose:{...web,hideFood:f=>f.id===3},natoma:{arrive:descendNatoma},park,sunrise:{...sunrise,enter:returnSunrise},shoreline}
+export const habitatView=s=>visuals[habitatRule(s)?.id]
 export const terrainView=s=>visuals[terrainRule(s.mode)?.id]
 const views=rules.filter(rule=>visuals[rule.id]).map(rule=>({rule,...visuals[rule.id]}))
 // A ground-to-Atlas action changes camera context. Keep these keys ahead
