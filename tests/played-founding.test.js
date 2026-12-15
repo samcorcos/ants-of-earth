@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {mature} from './mature.js'
 import {advance,campaign,site,launch,leadFlight} from '../src/campaign.js'
 import {command,step} from '../src/sim.js'
+import {expeditionHTML} from '../src/expedition.js'
+import {unlocks} from '../src/unlocks.js'
 import {leaveJourney} from '../src/founding.js'
 
 const base=campaign(mature().s)
@@ -43,7 +45,16 @@ test('occupied land cuts the scene without refunding the losing flight',()=>{
   assert.equal(w.active,'home')
   assert.equal(rose(w).owner,'red')
   assert.ok(!rose(w).sim)
-  assert.ok(w.log.some(e=>e.text.startsWith('Flight failed')))
+  const notice=w.log.find(e=>e.text.startsWith('Flight failed'))
+  assert.equal(notice.id,'garden')
+  assert.match(notice.text,/Red holds Rose Garden/)
+  const s=site(w).sim
+  const panel=()=>expeditionHTML(w,'garden','','',false,unlocks(s,w))
+  s.sugar=3
+  assert.match(panel(),/Fruit trails at Oak Hollow/)
+  assert.match(panel(),/Need five sugar/)
+  s.sugar=15
+  assert.doesNotMatch(panel(),/Fruit trails at Oak Hollow/)
 })
 
 test('a scout choice survives chamber save, background hatching returns to Auto',()=>{
@@ -87,4 +98,27 @@ function firstFive(feed){
 test('same garden, peach and chamber. Fetching moth and feeding before laying grows the five-minute brood',()=>{
   assert.deepEqual(firstFive(true),[3,4,4])
   assert.deepEqual(firstFive(false),[1,3,2])
+})
+
+
+test('delegated flights distinguish a kin destination and a lost independent queen',()=>{
+  // Normally kin avoid an incoming queen. Isolate the occupancy change on
+  // approach so the report never suggests attacking an independent branch.
+  const w=fly()
+  leaveJourney(w)
+  run(w,()=>w.trips[0].progress>.998)
+  const relative=fly()
+  run(relative,()=>relative.active==='garden')
+  Object.assign(rose(w),rose(relative),{owner:'kin'})
+  const independent=structuredClone(w)
+  run(w,()=>!w.trips.length,1)
+  const notice=w.log.find(e=>e.text.startsWith('Flight failed'))
+  assert.equal(notice.id,'garden')
+  assert.match(notice.text,/Independent kin/)
+  assert.doesNotMatch(notice.text,/contest/i)
+  assert.equal(rose(w).owner,'kin')
+  independent.trips[0].kind='kin'
+  rose(independent).owner='us'
+  run(independent,()=>!independent.trips.length,1)
+  assert.ok(independent.log.some(e=>e.text.startsWith('Independent flight failed')&&e.id==='garden'))
 })

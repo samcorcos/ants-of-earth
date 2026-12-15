@@ -651,6 +651,11 @@ function shared(s,from,to,region,global,role) {
 // Only monitor a world that the player opened in this page. No requests
 // during ordinary solo play or after the authenticated session changes.
 let stopMonitor, jump
+export function disconnectFrontier(){
+  stopMonitor?.()
+  stopMonitor=null
+  jump=null
+}
 function monitor(id){
   const panel=document.createElement('aside')
   panel.id='frontierAlarm'

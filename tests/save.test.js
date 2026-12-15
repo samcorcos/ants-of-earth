@@ -10,13 +10,15 @@ import {advance,site} from '../src/campaign.js'
 
 const fixture=name=>readFileSync(new URL('./fixtures/saves/'+name+'.json',import.meta.url),'utf8')
 
-for(const name of ['fresh','established','two-nests']){
-  test('v1 '+name+' migrates, simulates a minute and round-trips',()=>{
+for(const name of ['fresh','established','two-nests','beetle','reserved']){
+  const isV2=['beetle','reserved'].includes(name)
+  test((isV2?'v2 ':'v1 ')+name+' migrates, simulates a minute and round-trips',()=>{
     const raw=fixture(name)
-    assert.equal(JSON.parse(raw).version,undefined)
+    assert.equal(JSON.parse(raw).version,isV2?2:undefined)
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)
     assert.equal(w.nodes.filter(n=>n.owner==='us').length,name==='two-nests'?2:1)
+    if(name==='reserved')assert.equal(d.s.lineage.investment,'strong')
     const initial=w.tick
     site(w).sim=d.s
     for(let i=0;i<1800;i++){

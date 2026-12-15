@@ -30,7 +30,7 @@ export function shelters(s){
     return {...p,id,near:f.id,cost:Math.ceil(leg(s,s.home,p)/70)}
   }).filter(Boolean)
 }
-const disabled=s=>s.incursion?'Defend the nest first':s.satellite?'Close the fruit relay first':
+const disabled=s=>s.drag||s.scrap||s.fragment?'Finish the beetle haul first':s.incursion?'Defend the nest first':s.satellite?'Close the fruit relay first':
   s.shaft||workers(s).some(a=>a.task==='shaft'||a.job==='shaft'&&['home','tunnel'].includes(a.task))?'The second shaft anchors this nest':
   s.sugar<8?'Store eight sugar':s.brood.length>2?'Wait until at most two young need carrying':
   s.pledge?.washout?'Finish marking the freight route':''

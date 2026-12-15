@@ -7,7 +7,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=2
+export const version=3
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -25,6 +25,15 @@ const migrations=[
     if(d.realm){
       d.realm.ledger??=[]
       d.realm.achieved??={}
+    }
+  },
+  d=>{
+    // v2 could split a beetle at the source but never held a shared load.
+    // Do not disturb old pairedAt records on separate return trips.
+    for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)]){
+      if(!record(s))continue
+      for(const key of ['drag','scrap','fragment','lastDrag'])delete s[key]
+      for(const a of s.ants??[])if(record(a))delete a.grip
     }
   }
 ]
@@ -57,11 +66,27 @@ function validChamber(s,n,w){
     s.firstClutch?.sugar===false&&s.firstClutch.protein===false&&s.pupae>0&&
     pupa?.stage==='pupa'&&pupa.atLanding&&Number.isFinite(pupa.progress)&&pupa.progress>=.95&&pupa.progress<=1
 }
+function validHaul(s){
+  const h=s.drag, loose=s.fragment, scrap=s.scrap
+  const grips=s.ants.filter(a=>a.grip)
+  if(!h&&!loose&&!scrap)return !grips.length
+  const item=h||loose||scrap
+  if(!Number.isInteger(item.source)||!s.foods[item.source]?.heavy)return false
+  if(scrap)return !loose&&!h&&!grips.length&&Number.isFinite(scrap.until)
+  for(const piece of [h,loose].filter(Boolean)){
+    if(!point(piece)||!Number.isFinite(piece.angle)||!Array.isArray(piece.path)||!piece.path.every(point))return false
+  }
+  if(loose&&(!Number.isFinite(loose.until)||h&&(!h.recover||h.source!==loose.source)))return false
+  if(!h)return !grips.length
+  return Array.isArray(h.ids)&&h.ids.length===2&&new Set(h.ids).size===2&&
+    grips.every(a=>!a.rival&&h.ids.includes(a.id))&&Number.isFinite(h.start)&&
+    (h.step==='cut'?Number.isFinite(h.at):h.step==='meet'||h.step==='pull'&&h.path.length>0)
+}
 function validBody(s){
   return s && point(s.home) && point(s.rival) && record(s.stats) &&
     [s.tick,s.time,s.sugar,s.protein,s.seed,s.rooms].every(Number.isFinite) &&
     [s.ants,s.brood,s.events,s.trails,s.foods,s.obstacles,s.rival.brood].every(list) &&
-    s.ants.every(a=>point(a)&&list(a.path)) && s.foods.length>0 && s.foods.every(point)
+    s.ants.every(a=>point(a)&&list(a.path)) && s.foods.length>0 && s.foods.every(point) && validHaul(s)
 }
 function validNest(s,n,w){
   return validBody(s) &&
@@ -133,7 +158,7 @@ export function readActive(storage){
     raw=storage.getItem(activeKey)
   }catch{return {unreadable:true}}
   if(raw===null)return {}
-  try{return {data:load(raw)}}catch(error){
+  try{return {data:load(raw),raw}}catch(error){
     let backup
     try{
       for(let i=0;i<=storage.length;i++){
@@ -172,6 +197,22 @@ export function recoveryDialog({raw,backup,newer},begin){
     dialog.remove()
     begin()
   }
+  document.body.append(dialog)
+  dialog.showModal()
+}
+
+export function staleDialog(){
+  const dialog=document.createElement('dialog')
+  dialog.id='recover'
+  dialog.setAttribute('aria-labelledby','recover-title')
+  dialog.innerHTML='<h2 id="recover-title">This save changed in another tab</h2>'+
+    '<p>Saving here has stopped to protect the other colony. Reloading replaces your progress in this tab with the latest save.</p>'+
+    '<button>Reload saved colony</button><button>Continue without saving</button>'
+  dialog.onkeydown=e=>e.stopPropagation()
+  dialog.onclose=()=>dialog.remove()
+  const [reload,stay]=dialog.querySelectorAll('button')
+  reload.onclick=()=>location.reload()
+  stay.onclick=()=>dialog.close()
   document.body.append(dialog)
   dialog.showModal()
 }

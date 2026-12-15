@@ -1,4 +1,5 @@
 import {pioneerReceipt,layClutch,clutchTime} from './founding.js'
+import {dragOrder,dragStep,scrapStep,takeScrap,dropGrip} from './drag.js'
 import {cropReceipt,cropPause} from './crop.js'
 import {searchStep,interruptSearch} from './resettle.js'
 import {firstDeparture,firstReceipt} from './first-trip.js'
@@ -134,7 +135,7 @@ function nest(s,a,job='enter',door=gate(s,a)){
   walkNest(a,paths[job]||pantryPath,job,reasons[job]||'Entering the nest')
 }
 
-function harvest(s,a,f,reason){
+export function harvest(s,a,f,reason){
   a.source=f.id
   // A marked trail is a standing order. Rejoin at the nest so a carrier
   // never jumps sideways or cuts through a rock when assigned in the field.
@@ -231,9 +232,18 @@ export function command(s,c){
     if(b.haul)releaseShift(s,b,'Assigned a route')
     return
   }
+  if(c.type==='drag'&&!s.over){
+    const result=dragOrder(s,c.key,surface,harvest)
+    notify(s,result)
+    return !!s.drag||result.startsWith('Workers ')
+  }
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
+  if(s.drag){
+    const target=c.type==='switch'||c.type==='role'?s.ants.find(v=>v.id===c.id):a
+    if(target?.grip&&!['assign','trail','nutrition','help','follow','releaseHaul'].includes(c.type))notify(s,dropGrip(s))
+  }
   if(s.searchNest){
     const target=c.type==='switch'?s.ants.find(v=>v.id===c.id):a
     if(target?.inspecting&&!['assign','trail','nutrition','role','help','follow','releaseHaul'].includes(c.type))
@@ -311,7 +321,7 @@ export function command(s,c){
     case 'switch': {
       const b=s.ants.find(v=>!v.rival&&v.id===c.id)
       if(!b) return
-      if(a!==b&&!a.inspecting){
+      if(a!==b&&!a.inspecting&&!a.grip){
         a.auto=true
         a.afterDrop=null
         if(a.nextJob)delete a.nextJob
@@ -531,6 +541,7 @@ function travelTunnel(s,a,dt){
 // can send every worker outward while a hungry larva waits at the entrance.
 function auto(s,a,c){
   if(a.load) return nest(s,a)
+  if(s.scrap&&takeScrap(s,a,nest,surface))return
   if(!a.rival&&s.searchNest?.step==='escort'&&a.role==='nurse'){
     if(a.inside)return surface(s,a,s.searchNest.goal,'move','Accompanying the brood')
     a.wait=.5
@@ -957,6 +968,9 @@ export function step(s,dt=1/30){
   if(s.heat<.4&&temp>=.4) notify(s,'Pavement heating up · the shaded crack stays cool')
   if(s.heat>=.4&&temp<.4) notify(s,'Pavement cooling · direct crossings are quick again')
   s.heat=temp
+  if(s.fragment&&s.time>=s.fragment.until)delete s.fragment
+  if(s.drag)dragStep(s,dt,nest,notify)
+  if(s.scrap)scrapStep(s)
   if(s.searchNest)searchStep(s,surface,notify)
   if(s.satellite)advanceSatellite(s,nest,notify)
   prepareTraffic(s,dt)
@@ -981,7 +995,8 @@ export function step(s,dt=1/30){
     a.wait-=dt
     if(a.task==='idle'){
       if(a.auto&&a.wait<=0) auto(s,a,c)
-    }else if(a.task==='tunnel') travelTunnel(s,a,dt)
+    }else if(a.task==='drag')a.moving=s.drag?.step==='pull'
+    else if(a.task==='tunnel') travelTunnel(s,a,dt)
     else if(a.task==='shadow')trackShadow(s,a,dt)
     else if(a.task==='feed'||a.task==='dig'||a.task==='shaft'||a.task==='deposit') work(s,a,c,dt)
     else if(a.task==='guard'){

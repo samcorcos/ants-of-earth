@@ -5,7 +5,8 @@ const copyCount=Array.from({length:16},(_,i)=>i.toString(2).replaceAll('0','').l
 const choices={
   light:['Light sires','Favor lower upkeep'],
   strong:['Heavy sires','Favor solo lifts'],
-  many:['Three sires','Keep more variation']
+  many:['Three sires','Keep more variation'],
+  scout:['Scouting sire','Favor a different search pattern']
 }
 function draw(seed){
   let x=seed|0
@@ -31,11 +32,36 @@ export function nextFamilySeed(s){
   return (Math.imul(s.seed+1,0x27d4eb2d)+Math.imul((s.queensSent||0)+1,0x9e3779b9))>>>0
 }
 
+// Scouting is a modeled family tendency independent of the four size loci.
+// The same queen always meets the same alternative. No route data is copied.
+const scouting={
+  classic:['Roam','Short loops can miss distant food.'],
+  fan:['Fan out','Seek fresh ground. Revisit old patches later.'],
+  return:['Retrace','Revisit productive directions. New patches may go unseen.']
+}
+function alternative(parent,seed){
+  if(parent.speciated||parent.corridor===false)return
+  const family=parent.search||'classic'
+  return Object.keys(scouting).filter(id=>id!==family)[(seed>>>8)&1]
+}
+export function scoutOffer(s){
+  const key=alternative(s.lineage,nextFamilySeed(s))
+  const from=(scouting[s.lineage.search]||scouting.classic)[0]
+  return key?{label:from+' → '+scouting[key][0],detail:scouting[key][1]}:
+    {label:'Isolated · '+from,detail:'Local mates only. Choose another investment.',closed:true}
+}
+export const scoutNote='Choose scouting instead of targeting size. One sire keeps the free size odds. This model lets you select a tendency that real mating can’t guarantee. Sisters learn food locations locally. Orders override their preference.'
+
 export function foundFamily(parent,child,seed){
   const origin=parent.family??ancestral
   const rng=draw(seed^0xb187ec07)
   const queen=daughter(origin,rng)
-  const choice=parent.investment
+  let choice=parent.investment
+  if(choice==='scout'){
+    const tendency=alternative(parent,seed)
+    if(tendency)child.search=tendency
+    else choice='single'
+  }
   const local=parent.speciated||parent.corridor===false
   // Same flight, same queen and candidate pool regardless of investment.
   // In isolation, males draw only from variants still present in the branch.
@@ -96,13 +122,14 @@ export function frameCost(workers=[]){
 export function matingOrder(s,action){
   const key=action.slice(5),l=s.lineage
   if(!l||s.over||!Object.hasOwn(choices,key))return 'Choose a mating flight'
+  if(key==='scout'&&scoutOffer(s).closed)return 'Isolated · only local mates'
   if(!l.investment){
     if(s.ants.filter(a=>!a.rival).length<6)return 'Raise six workers before investing'
     if(s.protein<2)return 'Stock two protein for the flight'
     s.protein-=2
   }
   l.investment=key
-  return choices[key][0]+' · next flight funded'
+  return (key==='scout'?scoutOffer(s).label:choices[key][0])+' · next flight funded'
 }
 
 const code=h=>h.toString(2).padStart(4,'0')
@@ -117,15 +144,21 @@ export function familyHTML(s){
   if(!f&&!paid&&workers.length<6)return ''
   const list=size=>workers.filter(a=>a.career?.frame?.size===size).map(a=>'#'+a.number).join(', ')||'none'
   const samples=workers.filter(a=>a.career?.frame?.genes).map(a=>'#'+a.number+' · '+a.career.frame.genes.map(code).join(' / ')).join('<br>')
-  const buttons=Object.entries(choices).map(([id,[title,detail]])=>
-    '<button data-act="lineage:mate-'+id+'" aria-pressed="'+(id===paid)+'" '+(!paid&&(workers.length<6||s.protein<2)?'disabled':'')+'><b>'+title+'</b><span>'+detail+'</span></button>')
+  const offer=scoutOffer(s)
+  const buttons=Object.entries(choices).map(([id,[title,detail]])=>{
+    const scout=id==='scout'
+    const disabled=(scout&&offer.closed)||(!paid&&(workers.length<6||s.protein<2))
+    return '<button data-act="lineage:mate-'+id+'" aria-pressed="'+(id===paid)+'" '+(disabled?'disabled':'')+'>'+
+      '<b>'+(scout?offer.label:title)+'</b><span>'+(scout?offer.detail:detail)+'</span></button>'
+  })
   const history=l.history.filter(h=>h.family).map(h=>'<li>Model Gen '+h.generation+' · '+flightNote(h.family)+
     '<span>Queen '+h.family.queen.map(code).join(' / ')+' · sires '+h.family.sires.map(code).join(' + ')+'</span></li>').join('')
   return '<h2>Next mating flight</h2>'+
     (f?'<p>'+flightNote(f)+'<br>Small sisters '+list(-1)+'<br>Large sisters '+list(1)+'</p>':'')+
     '<p>Small sisters need 22% less sugar and walk 22% slower with a load. Large sisters need 22% more sugar and lift beetles alone. Other workers keep ordinary rates.</p>'+
-    '<p>'+(paid?'Paid · '+choices[paid][0]+'. Change freely until launch.':
+    '<p>'+(paid?'Paid · '+(paid==='scout'?offer.label:choices[paid][0])+'. Change freely until launch.':
       'One random sire is free. Spend 2 protein now to widen the search for the next flight. Launch costs still apply. Traits depend on both parents.')+'</p>'+
+    '<p>'+scoutNote+'</p>'+
     '<div class="lineage-policies">'+buttons.join('')+'</div>'+
     '<details><summary>Family record · how size passes down</summary>'+
     '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation from the ancestral population limits founding flights to local mates. A neighbor with overlapping flights can still contribute a male at succession if both nests allow it. This model omits mutation. If the whole family has the same variant at one locus, only incoming genes can restore variation there.</p>'+

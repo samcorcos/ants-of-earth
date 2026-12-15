@@ -1,3 +1,4 @@
+import {drawPiece} from './drag.js'
 import {study,studyHTML,studyControl} from './playtest.js'
 import {leadFlight} from './campaign.js'
 import {leaveJourney,clutchHint} from './founding.js'
@@ -40,7 +41,7 @@ import {chooseTrip,canTeachTrip,firstTripGoal,firstTripHTML} from './first-trip.
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName,placeDescription} from './place.js'
-import {activeKey,dump,readActive,recoveryDialog} from './save.js'
+import {activeKey,dump,readActive,recoveryDialog,staleDialog} from './save.js'
 import {archiveRun,archiveHTML,restoreRun} from './archive.js'
 import {traceHTML,mountTrace,replayList} from './tracememory.js'
 import {endingOrder} from './endings.js'
@@ -62,7 +63,7 @@ import {nurseryHTML,eggWindow,foundingGoal} from './brood.js'
 import {chooseSire} from './mate-choice.js'
 import {strong,frameLabel} from './descent.js'
 import {lineageOrder} from './lineage.js'
-import {openFrontier} from './frontier.js'
+import {openFrontier,disconnectFrontier} from './frontier.js'
 import {mature} from './mature.js'
 import {forecast,pantryTime} from './economy.js'
 import {seasonsHTML} from './seasons.js'
@@ -215,14 +216,44 @@ function returnHome(){
   toast('Your colony · paused')
 }
 let storageUnreadable=false,saveFailed=false
-function save(){
+let lastSave=null,normalized,stale=false,notified=false
+// Read before writing, including pagehide. A storage event alone can arrive
+// after a pending autosave. Once superseded this tab stays read-only.
+function canWrite(){
+  if(storageUnreadable||recovering||trial)return false
+  if(!stale){
+    try{
+      const current=localStorage.getItem(activeKey)
+      // Either tab may have upgraded the same legacy save without playing.
+      stale=current!==lastSave&&current!==normalized
+    }catch{return false}
+  }
+  if(stale&&!notified&&!document.hidden){
+    notified=true
+    paused=true
+    keys.clear()
+    staleDialog()
+  }
+  return !stale
+}
+function backgroundSave(){save(true)}
+function save(background=false){
   if(trial)return false
   if(!s||recovering)return false
   // A failed read is different from an empty slot. Don't let a transient
   // failure turn the new yard's first autosave into an overwrite.
   if(storageUnreadable)return false
   try{
-    localStorage.setItem(activeKey,dump(snapshot()))
+    const next=dump(snapshot())
+    // Opening another tab must not take over the slot just by loading it.
+    if(background&&next===normalized)return true
+    if(!canWrite()){
+      if(stale)return false
+      throw Error('Cannot read save')
+    }
+    localStorage.setItem(activeKey,next)
+    lastSave=next
+    normalized=undefined
     if(saveFailed)toast('Saving resumed · Colony saved')
     saveFailed=false
     return true
@@ -234,10 +265,11 @@ function save(){
 }
 function start(seed=42,restore=false,mode='oak',established=false,incoming){
   if(lens)toggleLens()
-  if(s&&!restore&&!s.over&&!trial)archiveRun(snapshot())
+  if(s&&!restore&&!s.over&&canWrite())archiveRun(snapshot())
   let loaded=incoming
   if(restore&&!incoming){
-    const {data,problem,unreadable}=readActive()
+    const {data,raw,problem,unreadable}=readActive()
+    lastSave=raw??problem?.raw??null
     storageUnreadable=!!unreadable
     loaded=data
     if(problem){
@@ -260,6 +292,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   $('brand').querySelector('small').textContent=site(realm).name.toUpperCase()+' · CA'
   study?.run(s,restore?'restore':'restart')
   initHistory(s);initLessons(s,realm);tripUntil=birthUntil=0
+  if(trial||!unlocks(s,realm).frontier)disconnectFrontier()
   muted=loaded?.muted??muted; scents=loaded?.scents??scents
   if(muted)sound('mute')
   lastEvent=s.events.at(-1);pendingFood=loaded?.pendingFood??null
@@ -269,6 +302,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   overview=null
   zoom=clamp(Math.min(w/940,h/570),.65,2)
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
+  if(!incoming)normalized=loaded?dump(snapshot()):undefined
   if(s.over){openPanel('end');return}
   if(recovering){paused=true;return}
   if(storageUnreadable){toast('Cannot read saved colony · Saving disabled until reload');return}
@@ -296,7 +330,7 @@ function toast(t){$('toast').textContent=t; toastEnd=performance.now()+3400}
 function send(type,opts={}){
   if(type!=='drive')sound('order')
   study?.command(s,type,opts)
-  command(s,{type,...opts})
+  return command(s,{type,...opts})
 }
 function act(type,opts={}){
   if(lens?.marker&&!['help','assign'].includes(type)){lens.marker=null;lens.still=null}
@@ -436,7 +470,7 @@ function tick(){
     trial.result=turningResult(trial,realm)
     if(trial.result)report(trial.title,trial.result,'menu','Replay or return','journal',30000)
   }
-  if(s.over){if(!trial)archiveRun(snapshot());openPanel('end');save();return}
+  if(s.over){if(canWrite())archiveRun(snapshot());openPanel('end');save();return}
   if(follow)changeScene(!!player()?.inside,exiting&&a.id===s.player&&!a.inside)
 }
 let wheel,grab
@@ -542,6 +576,7 @@ function surface(){
     circle(a.target,9,gold,2/zoom)
   }
   if(!lens&&mark&&time-mark.t<1)circle(mark,10+(time-mark.t)*22,gold,1.5/zoom)
+  if(s.drag||s.fragment||s.scrap)drawPiece(ctx,s,zoom)
   for(const ant of s.ants){
     if(ant.inside||(ant.rival&&!ant.visible))continue
     const spot=ant.inspecting?drawEscort(ctx,s,ant,drawAnt,atFrame(ant)):atFrame(ant)
@@ -641,6 +676,7 @@ function bendHome(p){
 function fieldOrder(e){
   const a=player(),q=fieldHit($('field3d'),s,hover)
   if(!q)return toast('Choose ground closer to your worker')
+  if(a.grip)return toast('Shared load · take over to let go')
   if(a.inspecting)return toast('Inspecting a shelter · Take over to end the search')
   if(e.button===2){
     if(!canBend(s,a))return toast('Right-click with a load to guide the return')
@@ -766,6 +802,13 @@ function objective(a){
     if(h.step==='return')return ['Three scouts agreed','They’re coming back for queen and brood. Recall in Orders before they spend 8 sugar.']
     return [h.goal.name+' · '+h.atSite+'/3 inspectors',h.atSite===3?'Four seconds together triggers the move.':'Three sisters must meet at the shelter. Press O to recall them.']
   }
+  if(s.drag&&a.grip)return ['Beetle #'+(s.drag.source+1)+' · team of two',
+    s.drag.step==='meet'?'Meeting at opposite grips. Let go recalls both sisters.':
+    s.drag.step==='pull'?'Carrying three portions to the main gate. Both grips must hold.':'Cutting the piece at the gate. Leave one sister on Auto for the last portion.']
+  if(s.fragment)return ['Grip lost · '+Math.ceil(s.fragment.until-s.time)+'s','Open Orders and send two sisters to recover the piece before it spoils.']
+  if(s.scrap)return ['Third portion at the entrance','Keep a carrier on Auto to collect it within '+Math.ceil(s.scrap.until-s.time)+' seconds. The team is already bringing protein inside.']
+  if(s.lastDrag&&s.time-s.lastDrag.at<60&&a.load==='protein'&&a.source===s.lastDrag.source)
+    return ['Protein on the way','Let your worker finish unloading. Check Brood to see which larva needs a meal.']
   const hazard=mechanicHint(s,a,'hazard')
   if(hazard)return hazard
   const f=realm.finale
@@ -795,9 +838,9 @@ function objective(a){
   const stock=cacheHint(s)
   if(stock)return stock
   if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
+  // A retreat report can wait if the pantry will run out soon.
+  if((s.history.won||s.history.holding)&&pantryTime(s,sisters().length)<90)return lateObjective(s)
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
-  // Rebuild the pantry before recommending a new queen.
-  if(s.history.won&&pantryTime(s,sisters().length)<90)return lateObjective(s)
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us')){
     const flight=realm.trips.find(t=>t.kind==='found')
     if(flight)return ['Queen in flight','Keep food coming while she travels to '+site(realm,flight.to).name+'.']
@@ -919,12 +962,12 @@ function hud(){
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
   const task=a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
-  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
+  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   const visibleActions=actions.filter(([action])=>{
     if(action==='orders')return view.orders
-    if(action==='auto')return view.workers||a.auto||a.inspecting
+    if(action==='auto')return a.grip||view.workers||a.auto||a.inspecting
     if(action==='help')return soloLift(a)||view.workers&&sisters().length>1
     return true
   })
@@ -1100,7 +1143,7 @@ function openPanel(name,interruption=false){
         (view.summer?btn('missions','Missions')+btn('lineages','Lineage')+btn('archive','Lineage archives'):'')+
         (view.frontier?btn('frontier','Shared frontier'):'')+btn('journal','Journal','journal')+
         (view.workers?btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye'):'')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
-        '<footer>'+btn('showAll',view.all?'Show earned tools only':'Show everything')+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'+
+        '<footer>'+btn('showAll',view.all?'Show earned tools only':'Show everything')+(stale?btn('reload','Reload saved colony'):btn('save','Save here'))+btn('restart','Restart…')+'</footer><p class="detail">'+(stale?'Another tab changed this save. Saving here is disabled.':'Auto-saves locally when browser storage is available.')+' Seed '+s.seed+'</p>'+
         studyHTML(btn)+
         '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Bring a detour home to compare it in Orders and teach it both ways. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
@@ -1314,7 +1357,7 @@ function action(key){
     return
   }
   if(type==='restore'){
-    if(restoreRun(arg,snapshot()))start(42,true)
+    if(canWrite()&&restoreRun(arg,snapshot()))start(42,true)
     else toast('Could not restore · current colony unchanged')
     return
   }
@@ -1358,6 +1401,16 @@ function action(key){
     const top=$('panel').scrollTop
     toast(queenOrder(realm,arg))
     save();openPanel('lineages');$('panel').scrollTop=top
+    return
+  }
+  if(type==='drag'){
+    const old=s.drag
+    const started=send('drag',{key:arg})
+    if(started){
+      closePanel()
+      if(!old&&s.drag)act('follow',{id:s.drag.ids[0]})
+    }else openPanel('orders')
+    save()
     return
   }
   if(type==='resettle'){
@@ -1511,7 +1564,8 @@ function action(key){
     case 'close':return
     case 'retry':chosen=realm.species;return start(realm.seed,false,site(realm,'home').sim.mode)
     case 'season':return start(Math.floor(Math.random()*100000),false,arg)
-    case 'save':toast(save()?'Saved on this device':'Browser storage unavailable · keep this tab open');return
+    case 'reload':if(stale)location.reload();return
+    case 'save':toast(save()?'Saved on this device':stale?'Save changed · Reload this tab':'Browser storage unavailable · keep this tab open');return
     case 'plus':return magnify(1.25)
     case 'minus':return magnify(.8)
     case 'help':
@@ -1574,7 +1628,7 @@ function action(key){
     case 'watch':birthUntil=0;return act('follow',{id})
     case 'role':return send('role',{id,role:key.split(':')[2]})
     case 'take':return act('switch',{id})
-    case 'auto':return player()?.auto?act('switch',{id:s.player}):act('auto')
+    case 'auto':return player()?.grip?act('drag',{key:'cancel'}):player()?.auto?act('switch',{id:s.player}):act('auto')
     case 'exit':
       if(!player()?.inside){action('follow');return}
       return act(type)
@@ -1652,8 +1706,8 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>keys.clear())
 window.addEventListener('resize',size)
-window.addEventListener('pagehide',()=>{study?.save(s);save()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden){study?.save(s);save();paused=true;sound('pause');keys.clear()}})
+window.addEventListener('pagehide',()=>{study?.save(s);backgroundSave()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){study?.save(s);backgroundSave();paused=true;sound('pause');keys.clear()}})
 let prev,acc=0,autosave=0,nextBackdropPaint=0
 function frame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
@@ -1668,8 +1722,8 @@ function frame(now){
     // Save the whole economy at one tick. A stale remote nest could duplicate
     // a shipment. Explicit saves and pagehide still write synchronously.
     autosave=now
-    if(window.requestIdleCallback)window.requestIdleCallback(save,{timeout:1500})
-    else save()
+    if(window.requestIdleCallback)window.requestIdleCallback(backgroundSave,{timeout:1500})
+    else backgroundSave()
   }
   if($('pacific')){requestAnimationFrame(frame);return}
   if(realm.journey)ctx.setTransform(dpr,0,0,dpr,0,0)

@@ -111,12 +111,14 @@ function openingAtlas(w,n,next){
       (workers(s)>1?button('workers','Choose a sister’s job'):'')+'</section>'
   }
   if(w.trips.some(t=>t.kind==='found'))return desc('The queen is away. Keep her sisters supplied until she lands.')
-  const targets=w.nodes.filter(b=>b.owner==='wild'&&adjacent(n.id,b.id))
-  if(!targets.length)return desc('Red occupies the neighboring sites. Select one to see what it would take to contest it.')
+  const nearby=w.nodes.filter(b=>adjacent(n.id,b.id))
+  const targets=nearby.filter(b=>b.owner==='wild')
+  const contested=nearby.filter(b=>b.owner==='red').map(b=>button('site:'+b.id,b.name+' · Review contest')).join('')
+  if(!targets.length)return desc('No open neighboring sites. Select a nest to review your options.')+contested
   const ready=targets.find(b=>!blocked(w,b))
   return '<section class="habitat"><small>FIRST FLIGHT</small><h2>'+(ready?'Choose a daughter nest':'Prepare a queen')+'</h2>'+
     desc(ready?'A flight takes '+cost(ready).sugar+' sugar and '+cost(ready).protein+' protein from this pantry. Which trail will you build first?':blocked(w,targets[0]))+
-    targets.map(b=>button('site:'+b.id,b.name+' · '+(b.id==='garden'?'Tend aphids before rain':b.id==='house'?'Reach the jam without being seen':b.detail))).join('')+'</section>'
+    targets.map(b=>button('site:'+b.id,b.name+' · '+(b.id==='garden'?'Tend aphids before rain':b.id==='house'?'Reach the jam without being seen':b.detail))).join('')+contested+'</section>'
 }
 function choices(w,n,next,view){
   const a=site(w),s=a.sim
@@ -166,11 +168,16 @@ function choices(w,n,next,view){
     const away=w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id)
     const block=away?'Party still away':reason
     const left=workers(s)-party.length
+    const low=!away&&(s.sugar<5||s.sugar===5&&!reason)
+    const refuel=low&&adjacent(a.id,n.id)?desc((s.sugar===5?'Contesting now empties the pantry. ':'')+
+      'Bring fruit home to '+a.name+' before committing workers.')+
+      (view.orders&&s.foods.some(f=>f.seen&&f.kind==='sugar'&&f.amount)?
+        button('orders','Fruit trails at '+a.name):''):''
     return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+redRegionHTML(n)+
       (adjacent(a.id,n.id)?button('raid:'+n.id,block||'Contest · '+power+' strength · 5 sugar','primary',!!block)+
         (block?'':desc(partyNames(party)+' away for 44s · '+left+' stay'+(left<6?' · flights stop':'')+'. Arrive in 22s. A win brings back up to two sugar.')+
         desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
-          (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.'))
+          (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.'))+refuel
   }
   const locked=blocked(w,n)
   const c=cost(n)

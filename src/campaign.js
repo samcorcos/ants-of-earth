@@ -82,7 +82,7 @@ export function visit(w,id){
   const s=site(w).sim
   if(s&&!s.over){
     const a=s.ants.find(a=>a.id===s.player)
-    if(a)a.auto=true
+    if(a&&!a.grip)a.auto=true
   }
   // Boolean saves delegated only while away. A standing order survives visits.
   if(site(w,id).delegated!=='standing')endCaretaking(site(w,id))
@@ -167,7 +167,7 @@ function independent(w,n){
   delete n.respond
   // Don't leave a worker waiting forever for direct controls in an
   // independent nest. Her existing path and any cargo remain intact.
-  for(const a of n.sim.ants)if(!a.rival)a.auto=true
+  for(const a of n.sim.ants)if(!a.rival&&!a.grip)a.auto=true
 }
 export const convoyMin=7
 export function packing(s,route){
@@ -278,8 +278,15 @@ function arrive(w,t){
   if(t.kinEndpoint)return kinArrival(w,t,n,log)
   if(t.kind==='move')return log(w,settle(a,n,t),n.id)
   if(t.kind==='found'||t.kind==='kin'){
-    if(t.guided&&n.owner!=='wild')delete w.journey
-    if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.'+arriveSpecial(a,t,null),a.id)
+    if(n.owner!=='wild'){
+      if(t.guided)delete w.journey
+      // View should open the actual site, even if a different nest is active.
+      const who=t.kind==='kin'?'Independent flight failed':'Flight failed'
+      const outcome=n.owner==='red'?'Red holds '+n.name+'. Review contest costs or try another site.':
+        n.owner==='kin'?'Independent kin hold '+n.name+'. Review the branch or try another site.':
+        'Our colony already holds '+n.name+'.'
+      return log(w,who+' · '+outcome+arriveSpecial(a,t,null),n.id)
+    }
     n.groundSeed??=t.seed
     const s=createGame(t.seed,'oak',n.groundSeed)
     s.habitat=n.id;s.lineage=t.lineage

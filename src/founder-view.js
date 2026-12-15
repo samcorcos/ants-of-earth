@@ -88,7 +88,8 @@ export function journeyView(c,w,h,realm,paused,speed){
   ui.hidden=false
   document.body.classList.add('riding')
   const source=realm.nodes.find(n=>n.id===j.from),dest=realm.nodes.find(n=>n.id===j.to)
-  const child=dest.sim?.incubation&&dest.sim
+  const child=dest.sim?.incubation&&dest.sim.seed===j.seed&&dest.sim
+  const occupied=!child&&dest.owner!=='wild'
   const s=child||source.sim
   const age=child?(realm.tick-child.incubation.at)/30:realm.time-j.start
   const survey=child?s.foods[child.incubation.scout]:null
@@ -103,6 +104,10 @@ export function journeyView(c,w,h,realm,paused,speed){
     drawFounder(c,p,s.lineage.species,time)
     title='Queen bound for '+dest.name
     hint='Mark a patch from above for your first worker. '+(stem?'The peach is close. Aphids renew their honeydew.':'The far patch costs a longer walk.')
+    if(occupied){
+      title=dest.owner==='red'?'Red landed first':dest.owner==='kin'?'Independent kin landed first':'Our colony landed first'
+      hint='If '+dest.name+' stays occupied, this flight will fail. You can return home to plan your next move.'
+    }
   }else if(age<8){
     const approach=route(survey,s.home,ease((age-1.2)/3.5))
     const dig=ease((age-4.7)/2.8)
@@ -133,11 +138,11 @@ export function journeyView(c,w,h,realm,paused,speed){
   label(words[0],(paused?'Paused · ':'')+source.name+' → '+dest.name+' · '+Math.ceil((child?12:j.duration)-age)+'s')
   label(words[1],title);label(words[2],hint)
   for(const [k,id] of [[0,0],[1,3]]){
-    label(buttons[k],child?'':id===0?dest.id==='house'?'Fly over jam':'Fly over peach':stem?'Fly over the rose':'Fly over plum')
+    label(buttons[k],child||occupied?'':id===0?dest.id==='house'?'Fly over jam':'Fly over peach':stem?'Fly over the rose':'Fly over plum')
     buttons[k].classList.toggle('active',j.scout===id)
   }
   label(buttons[2],paused?'Play':'Pause')
   label(buttons[3],speed+'×')
-  label(buttons[4],child?'Return to '+source.name:'Delegate founding')
+  label(buttons[4],child||occupied?'Return to '+source.name:'Delegate founding')
   return true
 }

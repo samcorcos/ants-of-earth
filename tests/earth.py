@@ -5,6 +5,7 @@ opposite shipments and a pledge. This isolates the atlas from random hunger.
 """
 import argparse
 from browser_server import game_origin
+from earned_tools import show_all
 import json
 import re
 from pathlib import Path
@@ -59,9 +60,7 @@ with game_origin(args.dist) as origin, sync_playwright() as pw:
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(origin+'/Ants-of-Earth.html')
-    page.keyboard.press('Escape')
-    page.locator('#panel [data-act=showAll]').click()
-    page.keyboard.press('Escape')
+    show_all(page)
     page.keyboard.press('b')
     atlas=page.locator('#earth')
     expect(atlas).to_be_visible()
@@ -159,6 +158,7 @@ with game_origin(args.dist) as origin, sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1024,'height':640},storage_state=state)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(origin+'/Ants-of-Earth.html')
+    show_all(page)
     page.keyboard.press('b')
     atlas=page.locator('#earth')
     expect(atlas).to_be_visible()

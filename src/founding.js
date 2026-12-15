@@ -50,7 +50,7 @@ export function chamberStep(w,n,forced=false){
   if(control){
     const source=w.nodes.find(b=>b.id===w.active)?.sim
     const worker=source?.ants.find(a=>a.id===source.player)
-    if(worker)worker.auto=true
+    if(worker&&!worker.grip)worker.auto=true
     w.active=n.id
     delete w.journey
   }

@@ -1,3 +1,4 @@
+import {pullHTML} from './drag.js'
 import {icon} from './icons.js'
 import {hidingJam} from './kitchen.js'
 import {strong} from './descent.js'
@@ -58,7 +59,7 @@ export function ordersHTML(s,button,view={workers:true,rival:true}){
     '<div><div class="pantryLine"><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+'m '+Math.max(0,fuel)%60+'s left<span class="detail">'+pantry+'</span></strong>'+balance+'</div>'+
     '<div id="sites">'+available+'</div>'+
     (sites.length?'<div class="orderCost">'+effect+'</div>':'')+
-    advice+'</div></div>'+routeReport(s)+harvestLink(s)
+    advice+'</div></div>'+pullHTML(s,button)+routeReport(s)+harvestLink(s)
 }
 
 export function standingOrders(s,button,settings,expanded){
@@ -67,6 +68,10 @@ export function standingOrders(s,button,settings,expanded){
 }
 
 export function bindAtlas(s,action){
+  const beetle=document.getElementById('beetle')
+  beetle?.addEventListener('toggle',()=>{
+    if(beetle.open)beetle.scrollIntoView({block:'nearest'})
+  })
   const canvas=document.getElementById('atlas')
   const rows=[...document.querySelectorAll('[data-site]')]
   let selected

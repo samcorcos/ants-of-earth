@@ -18,7 +18,7 @@ from browser_server import static_server
 # Slow scenarios first. Each worker starts the next case when a browser exits.
 SMOKE = 'opening campaign encounter desktop-repeat client navigation steering desktop-motion desktop-species yard-keys'.split()
 DESKTOP = """
-played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip
+played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip founder-loss beetle-client
 archive bend desktop-orders biology-turns border caretaker earth-lock earth field-sound
 field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
 frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
@@ -34,6 +34,7 @@ sunrise ui-ladder web welcome wood-path wood
 # These cases need a campaign in a particular state. Their own controllers
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
+    'scouting-sire': (['scouting-sire-run.js', '{tmp}'], '.'),
     'delegate': (['delegation-diff.js', '--fixture', '{tmp}/landing.json'], 'landing.json'),
     'founding': (['founding-run.js', '42', '{tmp}'], '.'),
     'frontier-flight': (['campaign-run.js', 'trail', '--at', '0', '--save', '{tmp}/oak.json'], 'oak.json'),

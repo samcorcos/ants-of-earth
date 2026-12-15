@@ -480,7 +480,7 @@ function visible(r,x,y,z,radius){
 // while slowing down or turning. A large turn, missed step or unreachable
 // foothold starts a new contact instead of stretching the limb.
 const segmentLengths=[[12.1,13.1],[8.2,10.1],[9.7,11.9]]
-export function legPose(P,h,pair,side,gait,effort,last,top,scale=1){
+export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0){
   const phase=(gait+(side*(pair===0?-1:1)>0 ? .5 : 0))%1
   const swing=clamp((phase-.6)/.4,0,1)
   const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*phase)
@@ -488,7 +488,10 @@ export function legPose(P,h,pair,side,gait,effort,last,top,scale=1){
   const hip=P(2.25+2.53*pair,h-1.24,side*1.16)
   const coxa=P(2.45+3.5*pair,h-2.58,side*4.25)
   const femur=segmentLengths[pair+1][0]*scale,tibia=segmentLengths[pair+1][1]*scale
-  const x=pair*14.52+stride,z=side*(15-1.75*pair-2.11*lift)
+  // Dragging workers face one another, so their gait is sideways.
+  // Shorten the step across the body to keep each foot in reach.
+  const x=pair*14.52+(lateral?0:stride)
+  const z=side*(15-1.75*pair-2.11*lift)+lateral*stride*.5
   let foot=P(x,.62+3.55*lift,z)
   let claw=P(x+(pair||-.7)*3.2,.26+3.66*lift,z+side*2.33)
   if(top){
@@ -618,16 +621,18 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const dT=spot.time-(old?.time??0)
   const live=old&&dT>=0&&dT<.7
   const travel=live?Math.hypot(spot.x-old.x,spot.y-old.y):0
-  const angle=poseBearing(old,a,spot.time)
+  const grip=a.grip&&a.task==='drag'?s.drag:null
+  const lateral=grip?Math.sign(Math.sin(grip.angle-a.angle)):0
+  const angle=grip?a.angle:poseBearing(old,a,spot.time)
   const yaw=new Quaternion().setFromAxisAngle(up,-angle)
   const queen=!!a.queen
   const scale=queen?1.23:frameScale(a)
-  const gait=((live?old.gait:a.inspecting ? .29*(a.id%3) : 0)+travel/(18*scale))%1
+  const gait=((live?old.gait:a.inspecting ? .29*(a.id%3) : 0)+travel/((lateral?9:18)*scale))%1
   const effort=live?old.effort+(Number(!!a.moving)-old.effort)*Math.min(1,dT*17):0
   const feet=[]
   r.poses.set(a,{x:spot.x,y:spot.y,time:spot.time,angle,gait,effort,feet})
   const lift=Math.cos(gait*turn*2)*effort*.48
-  const braced=a.task==='waiting'
+  const braced=a.task==='waiting'||grip?.step==='cut'
   const pull=braced?Math.max(0,Math.sin(spot.time*4.4))**2:0
   const scoop=a.pairedAt!=null&&a.load==='protein'?clamp(1-(s.tick-a.pairedAt)/15,0,1)**2:0
   const h=7.7+lift-(a.load ? .6 : 0)+.45*pull
@@ -706,13 +711,13 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     // Anchor the elbow on a fixed-length scape. The distal segment sweeps
     // wider in front of the animal, dipping toward the soil when unloaded.
     const t=spot.time*(4.6+.6*side)+side*1.86+a.id*3
-    const probe=a.load||spot.brood?0:Math.max(0,Math.cos(t*.68))**2
+    const probe=a.load||spot.brood||grip?0:Math.max(0,Math.cos(t*.68))**2
     const root=P(15.3,headY+1.33,side*2.46*width)
     const ray=(angle,pitch)=>v(Math.cos(angle)*Math.cos(pitch),Math.sin(pitch),
       side*Math.sin(angle)*Math.cos(pitch)).applyQuaternion(yaw)
     const scape=ray(.95+.19*Math.cos(t),.45+.15*Math.sin(t*.6)-probe*.34)
     const elbow=root.clone().addScaledVector(scape,8.65*scale)
-    const sweep=.19+.47*Math.sin(t)
+    const sweep=grip ? .73+.21*Math.sin(t):.19+.47*Math.sin(t)
     const down=ray(sweep,-.56+.22*Math.sin(t+.2)-probe*.27)
     const tip=elbow.clone().addScaledVector(down,8.16*scale)
     const club=elbow.clone().addScaledVector(down,10.85*scale)
@@ -732,7 +737,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       // forefoot adjustments while working the loose portion with the jaws.
       const reach=braced&&j===1
       const pose=legPose(P,h,j,side,reach?spot.time*4.4/turn:gait,
-        reach ? .22 : effort,live&&old.feet[feet.length],r.contacts.top,scale)
+        reach ? .22 : effort,live&&old.feet[feet.length],r.contacts.top,scale,lateral)
       feet.push(pose)
       const {hip,coxa,knee,foot,claw}=pose
       limb(hip,coxa,1.13,thorax)
@@ -791,7 +796,52 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   }
 }
 
-function food(r,f,a,still){
+// The two jaws grip opposite sides of one piece. The world center and
+// bearing come from the shared path even when the camera follows a third
+// worker. One portion remains at the gate after the other two go inside.
+function fragment(r,s,a){
+  const h=s.fragment||s.drag
+  const shared=s.fragment||h&&h.step!=='meet'
+  if(!shared&&!s.scrap)return
+  const p=shared?h:s.home
+  if(Math.hypot(p.x-a.x,p.y-a.y)>460||!visible(r,p.x,5,p.y,19))return
+  const yaw=new Quaternion().setFromAxisAngle(up,shared?-h.angle:0)
+  const P=(x,y,z)=>v(x,y,z).applyQuaternion(yaw).add(v(p.x,0,p.y))
+  const lump=(x,y,z,w,height,d,c)=>r.shell.add(P(x,y,z),w,height,d,c,yaw)
+  if(!shared){
+    shadowAt(r,p.x,p.y,11,9)
+    lump(0,1.99,0,5,2.34,4.36,0x254a38)
+    lump(.36,3.7,0,4.37,2.61,4.34,0xdc7645)
+    lump(-.93,5.08,.63,2.71,1.77,2.92,0xffcb84)
+    return
+  }
+  const cut=h.step==='cut'?clamp((s.time-h.at)/3,0,1):0
+  const lower=s.fragment?2.05:0
+  shadowAt(r,p.x+1.25,p.y-1.1,25,18,yaw)
+  // A piece of shell spans both grips. The three lobes stay attached until
+  // the cut, even as the pair changes direction or rests on hot pavement.
+  lump(0,3.14-lower,0,16.8,2.25,11.8,0x1d5747)
+  lump(0,4.57-lower,0,16.3,1.89,11.49,0x762d25)
+  for(let i=-1;i<=1;i++){
+    const x=i*(8.6+1.47*cut),z=i*1.22,top=6.61-.59*i*i-lower
+    r.far.add(P(x,5.14-lower,z),6.45,2.23,10.64-2.58*i*i,0xc95232,yaw)
+    r.far.add(P(x+.32,top,z-.38),5.25-.54*i,2.2+.41*i,8.9-1.9*i*i,0xe99951,yaw)
+    for(let j=0;j<3;j++){
+      const dx=Math.sin(i*7+j*2)*.68
+      const from=P(x-3+dx,top+1,z-4+.53*j)
+      const to=P(x-1.18+j*1.88,top+2.1-dx*.45,z+.43+j*1.16)
+      stick(r.limbs,from,to,.46,j===1?0xffcd86:0xefaf68)
+    }
+  }
+  if(s.fragment){
+    for(let i=0;i<15;i++){
+      const t=i*turn/15
+      r.shadow.add(v(p.x+24*Math.cos(t),.32,p.y+24*Math.sin(t)),4.41,1,4.41,0xffcf68)
+    }
+  }
+}
+
+function food(r,f,a,still,drag){
   const portion=f.amount/f.max
   const x=f.x,z=f.y
   const near=clamp((Math.hypot(a.x-x,a.y-z)-13)/45,.23,1)
@@ -845,7 +895,10 @@ function food(r,f,a,still){
     }
   }else if(Object.hasOwn(r.prey,f.name)){
     const p=catchSite(f)
-    const d=Math.hypot(a.x-p.x,a.y-p.z)
+    // The second grip can cross the tall shell when leaving the patch.
+    // Lower that shell as we do for an ant walking through the peach.
+    const clearance=drag?.source===f.id?Math.hypot(drag.x-f.x,drag.y-f.y)*.57+9:Infinity
+    const d=Math.min(clearance,Math.hypot(a.x-p.x,a.y-p.z))
     const height=p.scale*clamp((d-9)/16,.24,1)
     const models=r.low&&!still?r.smallPrey:r.prey
     models[f.name].add(v(p.x,0,p.z),p.scale,height,p.scale,0xffffff)
@@ -988,7 +1041,7 @@ function landscape(r,s,a){
   const house=s.habitat==='house'
   for(const o of s.obstacles){
     if(Math.hypot(x-o.x,z-o.y)>o.r+510||!visible(r,o.x,0,o.y,o.r*1.58))continue
-    const height=o.r*(house ? .23 : .56)*clamp((across(o.x,o.y)+Math.max(0,ahead(o.x,o.y))-o.r*.56-(a.inspecting?22:0))/(o.r*.49),.12,1)
+    const height=o.r*(house ? .23 : .56)*clamp((across(o.x,o.y)+Math.max(0,ahead(o.x,o.y))-o.r*.56-(a.inspecting||a.grip?22:0))/(o.r*.49),.12,1)
     r.stone.add(v(o.x,-height*.22,o.y),o.r,height,o.r,house?0xab8551:0x887660)
     shadowAt(r,o.x+o.r*.13,o.y-o.r*.14,o.r*1.38,o.r*1.23)
   }
@@ -1034,7 +1087,7 @@ function landscape(r,s,a){
       if(house||(X>1820&&X<2280)||gravel<.82||
          (s.habitat==='coast'&&beach({x:X,y:Z}))||
          (s.habitat==='creek'&&riverWet({x:X,y:Z})))continue
-      const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-(a.inspecting?73:48))/82,0,1)
+      const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-(a.inspecting||a.grip?73:48))/82,0,1)
       if(tall<.07||!visible(r,X,34,Z,67)||
         s.obstacles.some(o=>(X-o.x)**2+(Z-o.y)**2<(o.r+3)**2))continue
       if(finds.some(p=>(p.x-X)**2+(p.z-Z)**2<41*41))continue
@@ -1270,7 +1323,10 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
   // Lead short movements and bound drift through reversals or accelerated travel.
   // Steering always restores a fixed north-up camera.
   const old=r.poses.get(a)
-  const at=trackMotion(r.motion,a,s.time,dt,still)
+  // Both grippers and the fragment must come from the same tick. A
+  // single interpolated pose here would break contact in every turn.
+  const haul=a.grip&&a.task==='drag'?s.drag:null
+  const at=trackMotion(r.motion,a,s.time,dt,still||!!haul)
   const aim=v(at.x,7,at.y)
   if(old&&at.time>old.time){
     const direction=v(at.x-old.x,0,at.y-old.y)
@@ -1286,22 +1342,22 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
   const partner=liftingPair(s,a)
   const hold=a.pairedAt!=null&&a.load?clamp((66-s.tick+a.pairedAt)/29,0,1):1
   const approach=partner&&!partner.inside?hold*clamp((162-Math.hypot(a.x-partner.x,a.y-partner.y))/74,0,1):0
-  const widen=escort?1.54:group?1.31:1+.69*approach
+  const widen=haul?1.31:escort?1.54:group?1.31:1+.69*approach
   const pace=still||!old?1:1-Math.exp(-dt*7)
   r.wide=old?r.wide+(widen-r.wide)*pace:widen
   const distance=r.wide*clamp(1/aspect,1,1.85)*(lens?.reach??1)
-  r.bearing=trail&&!driving?trailBearing(a,still&&old?.time!==s.time?null:r.bearing,dt):null
+  r.bearing=trail&&!driving?trailBearing(haul||a,still&&old?.time!==s.time?null:r.bearing,dt):null
   // Leave room for the upcoming trail in a narrow portrait frustum.
   const heading=r.bearing==null?0:r.bearing-.57*Math.min(1,aspect)
   if(lens)lens.heading=heading
   r.fx=Math.sin(heading)
   r.fz=-Math.cos(heading)
   const offset=r.bearing==null?100:104
-  const focus=group||approach?r.track.clone():r.track
-  if(approach)focus.lerp(v(partner.x,7,partner.y),.42*approach)
+  const focus=haul?v(haul.x,7,haul.y):group||approach?r.track.clone():r.track
+  if(approach&&!haul)focus.lerp(v(partner.x,7,partner.y),.42*approach)
   const facing=group?poseBearing(old,a,at.time):a.angle
   if(group)focus.addScaledVector(v(Math.cos(facing),0,Math.sin(facing)),escort?-25:-11)
-  r.camera.position.copy(focus).add(v(-r.fx*offset*distance,(group?78:(trail?59:48)+approach*19)*distance,-r.fz*offset*distance))
+  r.camera.position.copy(focus).add(v(-r.fx*offset*distance,(haul?88:group?78:(trail?59:48)+approach*19)*distance,-r.fz*offset*distance))
   r.camera.lookAt(focus)
   r.camera.updateMatrixWorld()
   r.frustum.setFromProjectionMatrix(r.projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse))
@@ -1318,11 +1374,13 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
     q.scale.setScalar(14-6*(mark.until-s.time))
     q.material.opacity=clamp(mark.until-s.time,0,.95)
   }else if(r.guide)r.guide.visible=false
+  if(s.drag||s.scrap||s.fragment)fragment(r,s,a)
   if(s.searchNest)shelter(r,s)
   worker(r,s,a,false,convoySpot(s,a,at,facing))
   for(const b of s.ants){
     if(b===a||b.inside||(b.rival&&!b.visible)||Math.hypot(a.x-b.x,a.y-b.y)>460)continue
-    const spot=b.inspecting?convoySpot(s,b,{x:b.x,y:b.y,time:s.time},poseBearing(r.poses.get(b),b,s.time)):passingSpot(r.lanes,a,b,s.time)
+    const spot=b.grip&&b.task==='drag'?{x:b.x,y:b.y,time:s.time}:
+      b.inspecting?convoySpot(s,b,{x:b.x,y:b.y,time:s.time},poseBearing(r.poses.get(b),b,s.time)):passingSpot(r.lanes,a,b,s.time)
     if(!visible(r,spot.x,7,spot.y,37))continue
     // At software resolution a flanking scout is ~70 pixels long. Use
     // the lighter meshes in motion and resolve every joint on pause.
@@ -1343,7 +1401,7 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
     }
   }
   for(const f of s.foods){
-    if(f.seen&&f.amount&&Math.hypot(f.x-a.x,f.y-a.y)<460&&visible(r,f.x,8,f.y,62))food(r,f,a,still)
+    if(f.seen&&f.amount&&Math.hypot(f.x-a.x,f.y-a.y)<460&&visible(r,f.x,8,f.y,62))food(r,f,a,still,s.drag)
   }
   if(s.mode==='natoma')margin(r,s,a)
   for(const g of r.groups)g.finish()

@@ -87,6 +87,45 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     p.keyboard.press('Escape')
     p.locator('#panel [data-act="save"]').click()
     assert p.evaluate('k=>JSON.parse(localStorage.getItem(k)).version', ACTIVE) >= 2
+    p.close()
+
+    # The sleeping tab must not undo a save on idle, manual save or reload.
+    ctx = browser.new_context(viewport={'width':1280,'height':720})
+    ctx.route(ORIGIN+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    ctx.on('weberror', lambda error: errors.append(str(error.error)))
+    writer, sleeping = ctx.new_page(), ctx.new_page()
+    writer.goto(ORIGIN)
+    def pause_and_save():
+        writer.keyboard.press('Space')
+        writer.keyboard.press('Escape')
+        writer.locator('#panel [data-act="save"]').click()
+        return writer.evaluate('debugGame().time')
+
+    def advance(t):
+        writer.keyboard.press('Space')
+        writer.wait_for_function('t=>debugGame().time>t+0.2',arg=t)
+        return pause_and_save()
+
+    initial = pause_and_save()
+    sleeping.goto(ORIGIN)
+    expect(sleeping.locator('#pauseLabel')).to_be_visible()
+    assert sleeping.evaluate('debugGame().time') == initial
+    latest = advance(initial)
+    sleeping.reload()
+    expect(sleeping.locator('#pauseLabel')).to_be_visible()
+    assert sleeping.evaluate('debugGame().time') == latest
+    newer = advance(latest)
+    dialog = sleeping.locator('#recover')
+    if not dialog.is_visible():
+        sleeping.keyboard.press('Escape')
+        if not dialog.is_visible():
+            sleeping.locator('#panel [data-act="save"]').click()
+    expect(dialog).to_contain_text('another tab')
+    assert sleeping.evaluate('k=>JSON.parse(localStorage.getItem(k)).s.time', ACTIVE) == newer
+    with sleeping.expect_navigation():
+        dialog.get_by_role('button',name='Reload saved colony').click()
+    assert sleeping.evaluate('debugGame().time') == newer
+    ctx.close()
     browser.close()
     assert not errors, errors
-    print('PASS corrupt and future saves, reload, download, restart and restore')
+    print('PASS corrupt and future saves, reload, download, restart, restore and two-tab saves')

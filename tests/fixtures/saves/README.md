@@ -10,3 +10,7 @@ These snapshots predate the version field and must load as version 1. They are s
 Run `node --test tests/save.test.js tests/archive.test.js` and, after a browser build, `python3 tests/save.py` and `python3 tests/archive.py`.
 
 For a late-game timing sample, run `node tests/campaign-run.js trail --save /tmp/late.json` followed by `node tests/save-cost.js /tmp/late.json`. The benchmark times serialization only. Browser storage, rendering and the operating system can add latency.
+
+The v2 beetle fixture is the 4:30 Oak opening earned with tests/portion-choice.js before introducing a shared load. Both workers are free. No grip is in progress.
+
+The v2 reserved fixture is earned on Oak 42 before the first flight, with two protein already spent on a strong sire. The reservation must survive upgrades.

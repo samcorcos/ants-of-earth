@@ -29,7 +29,7 @@ Afterward ask “What were you trying to do when you left the nest?” and “Wh
 
 ### First five fresh players · human observations only
 
-Pending. Use the [one-page facilitator sheet](docs/playtest.md) and the same frozen build throughout. Record the commit and build hash here when the first session starts. **Pass mark: three of five choose a second attempt before an offer.** Keep invited retries and forced restarts separate. Note whether leaving the peach line within about two minutes of Worker 02’s first solo departure was an intentional choice.
+Pending. Use the [one-page facilitator sheet](docs/playtest.md) and the same frozen build throughout. Use [the frozen ZIP from d90e877](https://raw.githubusercontent.com/samcorcos/ants-of-earth/d90e8770a9b0ff35e9613438983007426f296d70/play/Ants-of-Earth.zip) with a new profile per person. Verified downloaded SHA-256 `15051d9d81857baee5b3476ed1f6ad37ac14b727e92f2ecb30b5d86bea6c6de7`. Keep this v2 build separate from profiles using newer saves. **Pass mark: three of five choose a second attempt before an offer.** Keep invited retries and forced restarts separate. Note whether leaving the peach line within about two minutes of Worker 02’s first solo departure was an intentional choice.
 
 | Seat | First meal / Worker 02 noticed | Solo departure / off line within ~2 min | Surprise or stall | Restart before offer | After offer | Coaching / interruption |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -687,3 +687,22 @@ Replayed Lake Natoma, Park, Sunrise, shoreline, mesquite, windfalls and web cros
 - Filled Chromium storage to within 100 characters of quota. When a switch failed, both the 6,823-character active record and 36,178-character archive were unchanged. After freeing space the same archived run resumed at 27:18. A separate stale-tab problem needs its own test.
 - 844 Node tests, both package checks and offline reload passed. The first frontier package check mistook a pending join response for an order. The revised test waits for join and each order separately, and passed with two qualifying profiles and a cold restart. Four independent desktop cases (assignment, detour, archive, Orders) passed simultaneously. All ten smoke cases passed with two workers. The longer suite on an earlier snapshot identified failures involving an unearned second-profile Atlas and matching one guard against eleven. Follow-up checks are still running. No hosted CI run has been verified.
 - The site registry now covers border cargo and kitchen invitations. A visual mechanic needs a registration on each side to keep drawing out of headless tests. The one-line extension target in #8 remains open.
+
+### Checkpoint 48 · carrying together, a search tendency and losing the race (automated)
+
+**Cut two or pull three.** Run `node tests/portion-choice.js`. Oak 42, two different earned moments in the opening, then a paired comparison at each. Counts are larvae at dispatch and time is seconds since the order.
+
+| Dispatch | Hungry | Method | First two meals | Third meal | Worker 05 |
+| --- | ---: | --- | --- | ---: | ---: |
+| 3:00 | 2 | Cut | 25.8, 27.2 | 88.9 | 328.8 |
+| 3:00 | 2 | Pull | 34.3, 40.3 | 102.1 | 342.1 |
+| 4:30 | 3 | Cut | 25.8, 27.2 | 56.8 | 296.7 |
+| 4:30 | 3 | Pull | 34.2, 40.1 | 40.2 | 280.2 |
+
+The two start times also differ in available sugar and egg timing. At 1280×720 two free sisters could recall, change jobs, carry the same rigid piece through a reload, let go via the 3D view, dock and Orders, and retrieve exactly three portions. An independent fresh player simulation found a gap when one worker was already waiting for the other at the beetle. Address that next.
+
+**Flight.** With an earned Oak 42 queen, keeping ordinary size odds and investing two protein in a search tendency got Pantry Lane its first protein at 91.9s versus 300.7s for the free choice. At ten minutes Fan out had five workers and two patches versus four workers and five patches for Roam. Rose had eight loads versus ten after five minutes. Same initial family and habitat draws. This models a tendency. The new workers still have to find local food.
+
+**Recovery.** Lost a race to Red at Rose. After reload, View and the Atlas led to the occupied site. Contest spent exactly five sugar. Saving in a second tab prevented a stale tab from replacing newer bytes in the tested sequence. Simultaneous writes are still a risk. Also checked that restarting into a locked yard stops frontier polling.
+
+855 Node checks passed. Both extracted packages and offline restore passed. All six integrated Chromium cases passed (save, beetle, lost flight, scouting, Earth, frontier alerts). The Earth test now explicitly opens advanced tools in the second independent profile. Save v3 includes in-flight loads and investment choices. The frozen five-player kit remains at its pinned v2 URL.

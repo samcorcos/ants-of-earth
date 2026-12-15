@@ -119,8 +119,16 @@ function caption(s,a,lens,paused,action){
   const partner=liftingPair(s,a)
   const shared=partner&&(lifting?'Worker '+partner.number+(partner.inside||dist(partner,a)>150?' is coming':' is close'):
     'Carrying protein · one portion each')
-  write(ui.status,shared||status||a.task)
-  const choose=!a.inspecting&&!a.load&&!lifting&&!['feed','dig','deposit','tunnel','forage','flee','home','drive'].includes(a.task)
+  let joint
+  if(a.grip&&s.drag){
+    const h=s.drag
+    joint=h.step==='cut'?'Cutting three portions':h.step==='pull'?'Two grips · three portions':
+      h.recover?'Recovering the piece':'Meeting at the beetle'
+  }else if(s.fragment&&dist(s.fragment,a)<185){
+    joint='Recover in Orders · '+Math.ceil(s.fragment.until-s.time)+'s'
+  }else if(s.scrap&&dist(s.home,a)<95&&!a.inside)joint='Gate portion · '+Math.ceil(s.scrap.until-s.time)+'s'
+  write(ui.status,joint||shared||status||a.task)
+  const choose=!a.grip&&!a.inspecting&&!a.load&&!lifting&&!['feed','dig','deposit','tunnel','forage','flee','home','drive'].includes(a.task)
   for(const kind of ['sugar','protein']){
     const f=choose&&cue(s,a,kind)
     const title=f?.seen?f.name+(f.heavy?strong(a)?' · Solo':' · Pair':''):kind==='sugar'?'Sweet scent':'Savory scent'
@@ -129,8 +137,8 @@ function caption(s,a,lens,paused,action){
   const solo=lifting&&team.length===1
   write(ui.help,lifting&&!partner?(solo?'Backtrack':'Call sister'):'','help')
   if(lifting)ui.help.title=solo?'Leave the heavy beetle and return to the entrance':'Call a sister for this beetle'
-  write(ui.auto,a.haul?'End repeat':a.auto?'Take over':'Auto',a.haul?'releaseHaul:'+a.id:'auto')
-  ui.auto.title=a.haul?'Release after this trip':'Change control of this worker'
+  write(ui.auto,a.grip?'Release grip':a.haul?'End repeat':a.auto?'Take over':'Auto',a.haul?'releaseHaul:'+a.id:'auto')
+  ui.auto.title=a.grip?'Release the team. A dropped piece must be recovered.':a.haul?'Release after this trip':'Change control of this worker'
   write(ui.next,next!==a?'Follow '+String(next.number).padStart(2,'0'):'','watch:'+next.id)
   write(ui.pause,paused?'Play':'Pause','pause')
   write(ui.trail,lens.side&&!a.inside&&!lens.failed&&!lens.opening?(lens.trail?'Lock north':'Trail cam'):'')
@@ -176,7 +184,7 @@ export function filmHover(canvas,s,p){
   let label=''
   if(q?.food){
     const a=s.ants.find(a=>a.id===s.player)
-    const hint=a.inspecting?'Take over to stop inspecting':a.haul?.source===q.food.id?
+    const hint=a.grip?'Release grip first':a.inspecting?'Take over to stop inspecting':a.haul?.source===q.food.id?
       'Shift-click to end repeat':repeatBlock(s,a,q.food)||'Shift-click to repeat'
     label=q.food.name+' · '+q.food.amount+' · '+hint
   }

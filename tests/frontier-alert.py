@@ -104,6 +104,17 @@ def play(browser, tmp):
         expect(a.locator('.sf-record')).to_contain_text('8 stock')
         expect(a.locator('.sf-orders')).to_contain_text('1 recall')
         expect(a.locator('[data-duty]')).to_have_attribute('aria-pressed', 'true')
+        control(a, 'leave').click()
+        expect(a.locator('#frontierAlarm')).to_have_count(1)
+        a.locator('#panel [data-act="restart"]').click()
+        a.locator('#panel [data-act="season:crossing"]').click()
+        expect(a.locator('#frontierAlarm')).to_have_count(0)
+        # An unlocked save was replaced by a fresh yard. No background polls
+        # or dead Defend button should follow it into the new game.
+        requests = []
+        a.on('request', lambda r: requests.append(r.url) if '/api/state' in r.url else None)
+        a.wait_for_timeout(2600)
+        assert not requests, requests
         assert not errors, errors
         for c in profiles:
             c.close()

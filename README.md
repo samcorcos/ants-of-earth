@@ -53,6 +53,10 @@ Select a site and choose **Trail memories** to follow a saved journey, including
 | [Red harvester](research/seed-path.md) | Staff the damp shelf to prepare meals sooner | Move a veteran carrier to another nest to gather extra grain |
 | [Leafcutter](research/fungus-path.md) | Weed a deep bed with two nurses | Carry a living culture to the next garden |
 
+**How many larvae are hungry?** In Oak Hollow, find a beetle and leave two free workers on Auto. In Orders, open **Carry a beetle together**. Cut two portions for faster meals or pull three home together. A wide load takes a slower path. If a worker lets go, send a pair for the dropped piece within 45 seconds.
+
+**Choose a search tendency.** Before a flight, compare the offered scouting pattern with a size investment. Spending two protein on scouting keeps the ordinary size odds. Daughters can inherit a tendency to search differently. They still have to learn the local food locations. Orders can override it.
+
 **Watch a family change.** Compare new queens in Esc → Lineage. A queen who suits the local climate may also raise large daughters that eat more but haul beetles alone. Inspect older workers after succession. If a neighboring nest has space, select it in Atlas and open **Choose which sister to send**. A migrant keeps her history under a new local number.
 
 **After victory**, master the beach at Monterey Dunes, then open Missions → Two Shores. Follow a fictional accidental introduction across the Pacific. In Hilo, compare an inland detour with a rain-soaked shoreline. In Honolulu the same forecast can favor a different trip. The mainland keeps running. [Map, rainfall and ecological assumptions](research/globe.md)
