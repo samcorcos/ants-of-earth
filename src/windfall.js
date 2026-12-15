@@ -22,7 +22,7 @@ export function windfall(s) {
   // Alternate sides, rotating through fall sites before reusing one.
   // Stable patch IDs let a saved game resume without changing map geometry.
   // An inbound carrier can still teach the old route on delivery.
-  const empty = s.foods.filter(f => !f.perennial && f.kind === 'sugar' && !f.amount &&
+  const empty = s.foods.filter(f => !f.perennial && f.name!=='Honeydew' && f.kind === 'sugar' && !f.amount &&
     !(s.satellite?.source===f.id&&s.satellite.loads.length) &&
     !s.ants.some(a => a.source === f.id && (a.load || a.task === 'forage' || a.outbound?.job === 'forage')))
   const east = index % 2 === 1

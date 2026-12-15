@@ -60,6 +60,7 @@ function snag(s,p,w,a){
   // her load. Returning empty cannot count as a delivery or teach a route.
   const load=a.load
   a.load=null
+  if(a.roseDrop)delete a.roseDrop
   if(a.task==='home')a.job='enter'
   a.afterDrop=null
   a.health=Math.max(.01,a.health-.15)

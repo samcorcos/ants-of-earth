@@ -1,3 +1,4 @@
+import {canTeachTrip} from './first-trip.js'
 import {fungalMeals} from './tips.js'
 import {young, observe} from './metamorphosis.js'
 import {eggWindow} from './brood.js'
@@ -223,7 +224,8 @@ export function nestTargets(s,w,h) {
   const player=workers.find(a=>a.id===s.player)
   const compact=k<.85
   const growing=s.brood.find(b=>b.stage==='growing')
-  const needProtein=s.larvae>0&&!s.protein
+  const incoming=player?.load==='protein'&&s.larvae>0
+  const needProtein=s.larvae>0&&!s.protein&&!incoming
   const hint=!s.sugar?'Find a sweet scent':needProtein?'Scout for protein':'Explore the yard'
   add('exit',entrance,396,12,'↑  Surface  ·  E',hint,40)
   add(player?.load?'drop':'home',pantry,546,221,player?.load?'Deliver '+player.load:'Pantry',
@@ -234,7 +236,7 @@ export function nestTargets(s,w,h) {
     count(s.brood.filter(b=>b.stage==='egg').length,'egg','eggs')+'  ·  '+
     count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae')
   add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
-       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
+       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
@@ -254,6 +256,10 @@ export function nestTargets(s,w,h) {
   if(pupa) {
     const seconds=Math.ceil((1-pupa.progress)*240)
     const target=targets.find(t=>t.type==='feed')
+    if(s.stats.fed&&!s.larvae&&canTeachTrip(s)){
+      target.labelAction='orders'
+      target.title=s.firstTrip?'First trip · '+s.firstTrip.name:'Teach Worker 02 · O'
+    }
     target.detail='First sister · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left'
   }
   if(needProtein&&!sitter)targets.find(t=>t.type==='feed').labelAction='exit'

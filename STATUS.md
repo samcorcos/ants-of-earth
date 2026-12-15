@@ -70,6 +70,8 @@
 
 - **19:25–19:26 UTC.** Integrated backup relief, paid route marking during storms, desktop worker distinctions and an optional scouted landing. Ran 743 checks, launcher and offline tests, desktop cache and motion checks and two SQLite arrival branches. Recovery at seven sites depends on a donor with spare capacity. The 25s route underperformed a 50s route in a matched drought. Next compare a real scouting decision against keeping the original gate.
 
+- **19:26–19:35 UTC.** Worker 02 can learn a first errand. Guarded honeydew must survive the trip to earn credit. New 3D cargo and field explanations distinguish energy points from actual crops. Independent AI reviews cover liquid transport, aphid defense and quorum thresholds. 751 Node checks, both packaged launches, offline web and Garden controls passed. Inviting help early lost four aphids versus six after waiting. Next, test what a move costs, and whether independent nests can frustrate a reunion.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

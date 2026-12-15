@@ -76,12 +76,21 @@ function film(ctx,s,a){
 
 export function handoffMessage(s,a,record){
   if(!a)return 'Your sister died before she could return.'
+  const errand=s.firstTrip
+  if(a.career?.firstTrip){
+    const r=a.career.firstTrip
+    const why=errand?.blocked?'First trail unavailable. ':errand&&errand.source!==r.source?'Changed trails. ':''
+    const actor=r.manual?'You ':'She '
+    const food=(r.packed?'packed ':'stored ')+r.units+' '+r.load+' from the '+r.patch
+    return why+actor+food+(a.career.fed?' and fed a larva.':'.')
+  }
   if(a.career?.delivered){
     const haul=record.load==='sugar'?sugarPerLoad+' sugar':record.load==='protein'?'1 protein':'her first load'
     const source=record.patch?' from the '+record.patch:''
     if(a.career.fed)return 'She stored '+haul+source+' and fed a larva.'
     return 'She stored '+haul+source+'.'
   }
+  if(errand?.blocked)return errand.name+' · '+errand.blocked+'. She’s following colony priorities.'
   if(a.task==='flee')return 'She’s retreating. Scout a safer trail while she recovers.'
   const player=s.ants.find(b=>b.id===s.player)
   const digging=player?.task==='dig'||player?.task==='tunnel'&&player.job==='dig'
@@ -97,6 +106,7 @@ export function handoffMessage(s,a,record){
   if(a.task==='waiting')return 'She needs another worker to lift this beetle.'
   if(a.task==='forage'){
     const f=s.foods[a.source]
+    if(f?.seen&&errand?.source===f.id)return 'She’s following your '+f.name.toLowerCase()+' trail. Follow her or keep exploring.'
     if(f?.seen)return (f.taught?'She’s using the ':'She’s heading for the ')+f.name.toLowerCase()+(f.taught?' trail.':'.')+' You’re free to scout.'
   }
   if(a.career?.fed)return 'She fed a larva. Now she’s looking for the next job.'
@@ -129,7 +139,7 @@ export function drawHandoff(s,hidden=false){
   const watching=a?.id===s.player
   const now=performance.now()
   if(done&&!ui.end)ui.end=now+13000
-  if((ui.end&&now>ui.end)||(!done&&s.time-record.start>100)||a&&!a.auto){
+  if((ui.end&&now>ui.end)||(!done&&s.time-record.start>100)){
     record.dismissed=true
     ui.card.remove()
     return

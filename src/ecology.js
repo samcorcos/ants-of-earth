@@ -215,12 +215,26 @@ function garden(s,e,ants,delivered,t){
     replenish(stem,Math.min(2,r.aphids))
     e.harvest=0
   }
+  // Aphids feed on plant sap, with or without ants. Unattended dew
+  // dries quickly here. A guard keeps more aphids alive and the ants
+  // can gather a larger store. These collection rates are game rules.
+  r.fresh=Math.min(stem.amount,r.fresh||0)
+  if(!e.guarded&&r.aphids&&t<105&&!stem.amount){
+    r.exposed=(r.exposed||0)+r.aphids
+    if(r.exposed>=180){
+      stem.amount=1
+      r.exposed=0
+    }
+  }else r.exposed=0
   if(e.guarded&&r.aphids&&t<105){
     const adapted=!['seed','fungus'].includes(s.lineage?.species)
     if((e.dues+=r.aphids)>=(adapted?60:120)){
       e.dues=0
-      e.dew=true
-      replenish(stem,Math.min(6,stem.amount+1))
+      if(stem.amount<6){
+        e.dew=true
+        r.fresh++
+        stem.amount++
+      }
     }
   }
   r.lastDrops=stem.amount
@@ -231,7 +245,7 @@ function garden(s,e,ants,delivered,t){
   }
   if(t>=105){fruit.amount=0;warn(s,fruit)}
   e.harvest+=delivered.filter(id=>id===fruit.id).length
-  if(e.dew&&delivered.includes(stem.id)) achieve(s,'The aphids renewed a supply line')
+  if(r.banked)achieve(s,'Fresh honeydew reached the nest from a guarded rose')
   if(e.harvest>=4&&t<105) achieve(s,'Four fruit loads secured before the rain')
 }
 
@@ -450,7 +464,12 @@ export function ecologyView(s){
     case 'garden':
       actions.push({id:'thin',label:e.rose?.thin?'Stop extra harvesting':'Collect at 4 drops'})
       detail=roseStatus(e)+' · '+s.foods[3].amount+'/6 drops. '+
-        (e.success?'':'Bank 4 peach loads before 105s ('+e.harvest+'/4) or tend and deliver honeydew. ')+
+        (e.success?'':'Bank 4 peach loads before 105s ('+e.harvest+'/4) or deliver fresh honeydew from the guarded stem. '+
+          (s.ants.some(a=>a.roseDrop&&a.load)?'Fresh drop on the way. ':
+            s.satellite?.loads.some(d=>d.roseDrop)?'Fresh drop at relay. ':
+            e.rose?.fresh?'Fresh drop ready. Look for a white ring. ':
+            s.foods[3].amount===6?'Take one to make room for fresh dew. ':
+            t>=105?'Wait for bloom. ':'Guard the stem until a drop gains a ring. '))+
         (e.rose?.thin?(s.focus>=0?'Food focus overrides extra collecting.':'Free haulers collect at 4 drops.'):
           e.rose?.beetle?.pair?'An extra hand can save the aphids.':'A full stem attracts more ladybirds.')
       break

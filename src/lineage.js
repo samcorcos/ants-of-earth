@@ -40,19 +40,19 @@ const ecology = {
   },
   seed:{
     animal:'Pogonomyrmex barbatus',color:'#f9ce76',
-    note:'Red harvesters forage for seeds. Colonies differ in how workers divide their labor. Here, cool harvests include incidental seeds and the granary converts grain to stored energy.',
+    note:'Red harvesters collect seeds. Here sugar measures energy, including grain from the granary. Cool trips can bring a bonus seed from dry ground.',
     source:'https://github.com/dasbillu/02_bead_data',reference:'Harvester ant task allocation',
     policy:[
-      ['reserve','Weather reserve','Each cool trip gathers one seed. During heat, release seeds one by one whenever sugar drops below six.'],
+      ['reserve','Weather reserve','Cool trips on dry ground add a seed until the granary fills. During heat, release seeds when sugar drops below six.'],
       ['mill','Mill now','Crack seeds to restore up to twelve sugar immediately. Future seeds fill the same reserve even in cool weather.']
     ]
   },
   fungus:{
     animal:'Atta cephalotes',color:'#b7df9f',
-    note:'Leafcutter larvae depend on a fungus grown on vegetation. The queen brings the living cultivar. You start with four servings. As a game shortcut, a worker collecting sugar from a peach or other fruit also brings a leaf clipping for the garden. Protein represents other nursery supplies in the game. Real Atta do not need to hunt prey for their larvae.',
+    note:'Leafcutter larvae depend on fungus. The queen brings the living cultivar. You start with four servings. Here sugar measures energy. As a game shortcut, every sugar trip brings a clipping, even from jam or honeydew. Protein counts extra nursery supplies. Real Atta do not need to hunt prey for their larvae.',
     source:'https://github.com/fernandoGarcia21/Atta-Realized-Niche-Breadth',reference:'Leafcutter habitat study',
     policy:[
-      ['brood','Brood crop','Fruit brings leaves. A Nurse grows two fungal servings and up to two protein per leaf.'],
+      ['brood','Brood crop','A Nurse grows two fungal servings and up to two protein per leaf.'],
       ['energy','Adult crop','Each leaf yields three sugar for workers and one fungal serving for brood. Restock protein separately.']
     ]
   }

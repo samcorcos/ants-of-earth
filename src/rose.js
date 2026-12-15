@@ -234,6 +234,10 @@ export function drawRose(c,s){
     }
     if(i<stem.amount){
       const size=4.7+Math.sin(t*2+i)*.5
+      if(i<r?.fresh){
+        c.beginPath();c.arc(-15,0,size+2.5,0,Math.PI*2)
+        c.lineWidth=1.55;c.strokeStyle='#fffad0';c.stroke()
+      }
       oval(-15,1,size+1,size+1,'#512d1270')
       oval(-15,0,size,size,'#eaa127')
       oval(-16,-1,size*.76,size*.8,'#ffe775')

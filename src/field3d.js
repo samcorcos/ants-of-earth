@@ -310,6 +310,81 @@ export function footholds(geometry){
   }
 }
 
+// A cupped clipping, tapered and notched along the cut edge. The two
+// sides share their silhouette but have opposite normals. Each side of
+// the folded midrib catches a different amount of light as it turns.
+function leafMesh(){
+  const outline=[[0,.15,.15],[1.9,.31,.33],[3.2,2.87,1.92],[5.2,4.31,3.44],
+    [7.9,5.04,4.17],[9,4.16,4.4],[9.73,5.26,4.26],[12.2,5.37,3.77],
+    [14,4.61,2.86],[15.1,4.02,1.51],[15.65,3.68,2.26],[17.2,2.48,1.74],
+    [18.41,1.53,.69],[19.67,.07,.08]]
+  const pos=[],idx=[],colors=[]
+  const cols=[-1,-.48,-.03,0,.03,.48,1],stride=cols.length
+  for(const side of [1,-1])for(let i=0;i<outline.length;i++){
+    const [y,left,right]=outline[i]
+    for(let j=0;j<stride;j++){
+      const u=cols[j],x=u*(u<0?left:right)
+      pos.push(x+.54*Math.sin(y*.36),y,.25*Math.abs(x)+y*y*.007)
+      const vein=Math.abs(u)<.04,edge=Math.abs(u)===1
+      const color=vein?[.58,.73,.16]:edge?[.16,.26,.018]:[.28,.44,.035]
+      const k=side===1?1:.84
+      colors.push(color[0]*k,color[1]*k,color[2]*k)
+      if(!i||!j)continue
+      const t=pos.length/3-1,b=t-stride
+      if(side===1)idx.push(b-1,b,t,b-1,t,t-1)
+      else idx.push(b-1,t,b,b-1,t-1,t)
+    }
+  }
+  // Thin veins follow the folded surface on both sides of the clipping.
+  for(const side of [1,-1])for(const dir of [1,-1])for(const row of [3,5,7,9]){
+    const start=outline[row][0]+(dir===1 ? .39 : -.21)
+    const [end,left,right]=outline[row+2]
+    const reach=dir*(dir===1?right:left)*.82
+    const base=pos.length/3
+    for(const [x,y] of [[0,start],[0,start+.28],[reach,end+.1],[reach,end]]){
+      pos.push(x+.54*Math.sin(y*.36),y,.25*Math.abs(x)+y*y*.007+.13*side)
+      colors.push(.53,.68,.18)
+    }
+    if(side===dir)idx.push(base,base+3,base+2,base,base+2,base+1)
+    else idx.push(base,base+1,base+2,base,base+2,base+3)
+  }
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(pos,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
+  geometry.setIndex(idx)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// An asymmetric peel under a few exposed facets of flesh. The narrow
+// end sits in the jaws and follows the angle of the worker's head.
+function fruitBite(plum){
+  const pos=[],idx=[],colors=[]
+  const outline=[[-3.6,.02],[-2.83,.53],[-1.13,.91],[.45,1],[1.98,.8],[3.3,.54],[4.1,.02]]
+  const rind=new Color(plum?0x5e1842:0xc03b19)
+  const flesh=new Color(plum?0xffbd58:0xffa52d)
+  const edge=new Color(plum?0xa3284f:0xe66524)
+  const steps=14
+  for(let i=0;i<outline.length;i++)for(let j=0;j<steps;j++){
+    const [x,r]=outline[i],angle=j*turn/steps
+    const h=Math.cos(angle),z=Math.sin(angle)
+    const rough=.15*Math.sin(i*23+j*8)
+    pos.push(x+rough,r*((h>0?1.7:3.07)*h+rough)+.55*r*r,r*(3.45*z+rough))
+    const tint=h<-.38?rind:h<0?edge:flesh
+    const k=.85+rough
+    colors.push(tint.r*k,tint.g*k,tint.b*k)
+    if(!i)continue
+    const u=i*steps+j,b=i*steps+(j+1)%steps
+    idx.push(u-steps,b-steps,u,b-steps,b,u)
+  }
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(pos,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
+  geometry.setIndex(idx)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 function start(canvas,reduced){
   const context=canvas.getContext('webgl2',{antialias:!reduced,alpha:false})
   if(!context)return null
@@ -361,6 +436,8 @@ function start(canvas,reduced){
   const far=part(new SphereGeometry(1,7,5),chitin,1200)
   const limbs=part(new CylinderGeometry(.75,1,1,6),chitin,1500)
   const points=part(new ConeGeometry(1,1,7),chitin,400)
+  const leaf=part(leafMesh(),plates,50)
+  const peach=part(fruitBite(false),plates,50),plum=part(fruitBite(true),plates,50)
   const rock=new DodecahedronGeometry(1,0)
   const contacts=footholds(rock)
   const stone=assemble(scene,rock,mineral(new MeshLambertMaterial(),grit,true),1200)
@@ -374,8 +451,8 @@ function start(canvas,reduced){
   const shadow=assemble(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
   return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,points,
-    far,abdomen,middle,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
-    groups:packed?[shell,stone,blade,shadow]:[shell,limbs,stone,blade,shadow,far,abdomen,points,middle],poses:new WeakMap(),track:new Vector3()}
+    far,abdomen,middle,leaf,peach,plum,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
+    groups:packed?[shell,stone,blade,shadow]:[shell,limbs,stone,blade,shadow,far,abdomen,points,middle,leaf,peach,plum],poses:new WeakMap(),track:new Vector3()}
 }
 
 function shadowAt(r,x,z,w,d,yaw){
@@ -449,6 +526,17 @@ const profiles={
 export function fieldMarks(s,a){
   const species=s.lineage?.species
   return a.rival?profiles.rival:Object.hasOwn(profiles,species)?profiles[species]:profiles.trail
+}
+
+// Sugar is shown outside the jaws as a game token. Keep its gold center,
+// plus a trace of the source, without revealing an undiscovered patch.
+// The leafcutter bonus is credited only if this trip makes it home.
+export function fieldSugar(s,a,form=fieldMarks(s,a)){
+  if(a.load!=='sugar')return null
+  const source=s.foods[a.source]
+  const fruit=source?.seen?source.name:null
+  const clipping=!!form.lobes&&a.source>=0&&a.tripRecord?.kind==='sugar'
+  return {fruit,clipping}
 }
 
 function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
@@ -568,10 +656,36 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       shadowAt(r,knee.x+1,knee.z-2,6.5*scale,3.65*scale,yaw)
     }
   }
-  if(a.load){
-    const cargo=a.load==='sugar'?0xffaa23:0xe67146
-    r.stone.add(P(22,h-1.8,0),4.15*scale,3.71*scale,3.8*scale,cargo,yaw)
+  if(!a.load)return
+  const bite=P(22,h-1.8,0)
+  shadowAt(r,bite.x+1,bite.z,5.4*scale,4.4*scale,yaw)
+  if(a.load!=='sugar'){
+    r.stone.add(bite,4.15*scale,3.71*scale,3.8*scale,0xe67146,yaw)
     ball(22,h+.7,0,2.4,1.32,2.3,0xffdb9e)
+    return
+  }
+  const {fruit,clipping}=fieldSugar(s,a,form)
+  if(fruit==='Plum'||fruit==='Peach'){
+    const size=clipping ? .77 : 1
+    const mesh=fruit==='Plum'?r.plum:r.peach
+    const q=yaw.clone().multiply(new Quaternion().setFromAxisAngle(v(0,0,1),-.13))
+    mesh.add(P(19.34+size*3.35,headY-2.42,0),size*scale,size*scale,size*scale,0xffffff,q)
+  }else{
+    const dew=fruit==='Honeydew',jam=fruit==='Jam'
+    ball(22,h-1.92,0,3.77,3.21,3.46,dew?0xadc734:jam?0xa8261f:0xe25b19)
+    ball(22.24,h-.66,0,3.2,2.38,2.98,dew?0xe5ee78:jam?0xff7536:0xffb433)
+    if(!distant)ball(23.47,h+.77,1.17,.88,.48,.67,0xffefad)
+  }
+  if(!clipping)return
+  // Pivot on the jaws. Sway follows actual steps and stops with the ant.
+  const wave=effort*Math.cos(gait*turn)
+  const q=yaw.clone().multiply(new Quaternion().setFromAxisAngle(v(0,0,1),-.49+wave*.068))
+    .multiply(new Quaternion().setFromAxisAngle(up,.43+wave*.094))
+  const root=P(19.54,headY-2.52,0)
+  r.leaf.add(root,scale,scale,scale,0xffffff,q)
+  if(!distant){
+    const center=root.clone().addScaledVector(v(0,11,1.14).applyQuaternion(q),scale)
+    shadowAt(r,center.x+center.y*.55,center.z-center.y*.32,12*scale,5*scale,yaw)
   }
 }
 
@@ -581,6 +695,17 @@ function food(r,f,a){
   const near=clamp((Math.hypot(a.x-x,a.y-z)-13)/45,.23,1)
   const scale=(.64+.36*portion)*near
   if(f.kind==='sugar'){
+    if(f.name==='Jam'){
+      // Preserve the walking surface of the kitchen counter.
+      shadowAt(r,x,z,29*scale,20*scale)
+      r.shell.add(v(x,.84*scale,z),24*scale,1.78*scale,15*scale,0x8e1816)
+      for(let j=0;j<7;j++){
+        const X=x+Math.sin(4*j)*16*scale,Z=z+Math.cos(6.5*j)*11*scale
+        r.shell.add(v(X,1.1*scale,Z),9*scale,1.47*scale,6.48*scale,0xb22d15)
+        r.far.add(v(X,2.65*scale,Z),1.26*scale,.55*scale,.84*scale,0xffb047)
+      }
+      return
+    }
     if(f.name==='Honeydew'){
       shadowAt(r,x,z,11*scale,7*scale)
       r.shell.add(v(x,2*scale,z),8*scale,4*scale,7*scale,0xdbe768)

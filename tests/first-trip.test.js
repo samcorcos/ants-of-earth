@@ -1,0 +1,102 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,command,step} from '../src/sim.js'
+import {initHistory,recordHistory} from '../src/history.js'
+import {campaign,advance} from '../src/campaign.js'
+import {chooseTrip,firstTripHTML} from '../src/first-trip.js'
+import {nestTargets,nestClick} from '../src/nest.js'
+import {handoffMessage} from '../src/handoff.js'
+
+function start(mode='oak'){
+  const s=createGame(42,mode)
+  initHistory(s)
+  const w=campaign(s,'trail')
+  const a=s.ants.find(v=>v.id===s.player)
+  function until(condition){
+    while(!condition()){
+      assert.ok(s.time<405,'Timed out in '+a.task)
+      step(s)
+      recordHistory(s)
+      advance(w,1/30)
+    }
+  }
+  function gather(id){
+    const f=s.foods[id]
+    command(s,{type:'move',x:f.x,y:f.y})
+    until(()=>f.seen)
+    command(s,{type:'food',id})
+  }
+  function nursery(){
+    const target=nestTargets(s,1280,720).find(t=>t.type==='feed')
+    return nestClick(s,target.x,target.y,1280,720)
+  }
+  assert.equal(firstTripHTML(s),'')
+  gather(0)
+  until(()=>s.stats.delivered===1)
+  command(s,{type:'exit'})
+  until(()=>!a.inside)
+  gather(1)
+  until(()=>a.inside&&a.load)
+  assert.equal(nursery().type,'feed')
+  command(s,nursery())
+  until(()=>s.stats.fed===1)
+  assert.equal(nursery().type,'orders')
+  command(s,{type:'dig'})
+  assert.match(firstTripHTML(s),/Peach #1 .*Moth #2/)
+  return {s,a,until,gather}
+}
+
+test('the first worker can teach while digging, then follow, retake and feed',()=>{
+  const {s,a,until}=start()
+  chooseTrip(s,0)
+  assert.equal(s.firstTrip.source,0)
+  chooseTrip(s,-1)
+  assert.equal(s.firstTrip,undefined)
+  chooseTrip(s,1)
+  assert.equal(s.firstTrip.source,1)
+  assert.notEqual(a.task,'idle')
+  until(()=>s.issued===2)
+  assert.equal(firstTripHTML(s),'')
+  const b=s.ants.find(v=>!v.rival&&v.number===2)
+  assert.equal(b.source,1)
+  assert.equal(b.load,null)
+  assert.match(handoffMessage(s,b,{}),/your moth trail/)
+  command(s,{type:'follow',id:b.id})
+  until(()=>b.load)
+  assert.equal(b.auto,true)
+  command(s,{type:'auto'})
+  command(s,{type:'feed'})
+  until(()=>b.career.fed===1)
+  assert.equal(b.auto,false)
+  assert.match(handoffMessage(s,b,{}),/You stored 1 protein from the moth and fed a larva/)
+})
+
+test('no sugar on emergence releases a protein assignment to ordinary priorities',()=>{
+  const {s,until}=start('lean')
+  chooseTrip(s,1)
+  until(()=>s.rooms===1)
+  command(s,{type:'dig'})
+  until(()=>s.issued===2)
+  assert.equal(s.firstTrip.blocked,'no sugar left')
+  const b=s.ants.find(v=>!v.rival&&v.number===2)
+  until(()=>b.career.delivered===1)
+  assert.equal(b.career.firstTrip.load,'sugar')
+  assert.match(handoffMessage(s,b,{}),/First trail unavailable.*2 sugar/)
+})
+
+test('teaching a moth run brings forward nursing at the cost of depleted sugar in Lean',()=>{
+  function play(id){
+    const {s,until}=start('lean')
+    chooseTrip(s,id)
+    let emptyTicks=0,meal
+    until(()=>{
+      if(!s.sugar)emptyTicks++
+      if(!meal&&s.stats.fed>1)meal=s.time
+      return s.time>=400
+    })
+    return {meal,empty:emptyTicks/30}
+  }
+  const peach=play(0),moth=play(1)
+  assert.ok(peach.meal-moth.meal>15)
+  assert.ok(moth.empty-peach.empty>20)
+})

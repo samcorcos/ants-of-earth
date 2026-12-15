@@ -26,12 +26,15 @@ function plate(name, art) {
   </svg>`
 }
 
-function meal() {
-  return plate('Fruit, a foraging worker and a curled larva',
-    sketch('M36 32Q11 54 47 81Q83 91 90 48Q84 21 59 30Q52 37 36 32Z',rust,1.6,'#e1af69')+
+function meal(seed=false) {
+  const food=seed
+    ? sketch('M33 70 Q18 43 66 28 L91 19 Q97 38 78 62 Q51 87 33 70Z',ink,1.6,'#e1af69')+
+      sketch('M36 66 Q71 62 90 21 M29 58 Q54 31 88 23 M31 60 Q50 59 65 44 M48 75 Q79 60 90 28',rust,1.2)
+    : sketch('M36 32Q11 54 47 81Q83 91 90 48Q84 21 59 30Q52 37 36 32Z',rust,1.6,'#e1af69')+
     sketch('M54 38Q56 23 44 15M58 29Q62 9 88 12Q77 29 58 29ZM58 28L79 16',fern,1.8)+
-    repeat(13,i=>sketch('M'+(40+i*3.5)+' '+(70+7*Math.sin(i/4))+' l6 -10',rust,.7))+
-    ant(154,55,1.65,-166)+
+    repeat(13,i=>sketch('M'+(40+i*3.5)+' '+(70+7*Math.sin(i/4))+' l6 -10',rust,.7))
+  return plate((seed?'A seed':'Fruit')+', a foraging worker and a curled larva',
+    food+ant(154,55,1.65,-166)+
     sketch('M276 21Q310 25 301 58Q295 87 254 82Q232 70 242 50Q250 42 259 55Q277 65 270 44Q245 36 264 22Z',ink,1.6,'#fff3d5')+
     sketch('M262 22Q275 30 263 41M273 23Q286 39 270 44M282 25Q298 42 271 48M291 30Q303 51 272 52M298 42Q299 56 272 55M301 55Q295 66 269 57M298 65Q285 72 265 58M293 72Q275 80 262 58M277 80Q260 79 258 55M261 81Q246 76 251 52M247 76Q239 67 245 55',rust,1.1))
 }
@@ -77,11 +80,13 @@ function observations(s) {
   const born = s.ants.filter(a=>!a.rival).length + s.stats.lost > 1
   return [
     s.lineage?.species==='fungus'
-      ? [true,meal,'Who feeds the garden?', 'Leafcutters harvest plant fragments for their fungus. Their larvae depend on food from this living crop.', 'Fruit trips bring clippings here. Keep a Nurse underground to grow more servings. Protein stands for extra nursery supplies. Real leafcutters can raise brood without hunting.']
-      : [true,meal,'Who eats the peach?', 'Fruit sugars fuel working adults. Growing larvae need protein, abundant in insect tissue. A well-fed forager can come home to a hungry nursery.', 'Real meals contain mixtures. Here the icons show the main nutrient. Watch which store empties first.'],
-    [s.stats.delivered>0,trail,'A message on the ground', 'Fruit gives off an odor. A returning worker can leave a different signal, a pheromone trail. In many species, repeated trips refresh a promising route.', 'Colored scent leads to food. Pale green dots trace returning carriers. The colony remembers a delivered route for longer than its dots last.'],
+      ? [true,meal,'Who feeds the garden?', 'Leafcutters harvest plant fragments for their fungus. Their larvae depend on food from this living crop.', 'Sugar tracks energy here. Each sugar trip also brings a clipping. A Nurse grows fungal servings. Protein counts extra nursery supplies. Real leafcutters can raise brood without hunting.']
+      : s.lineage?.species==='seed'
+      ? [true,()=>meal(true),'What is inside a seed?', 'Red harvesters collect seeds. Seeds can supply both energy and protein. Growing larvae need protein to build new tissue.', 'Sugar tracks energy here. Stored seeds fuel workers. Bring an insect portion to feed a larva. Watch the reserve on cool trips.']
+      : [true,meal,'Who eats the peach?', 'Fruit sugars fuel working adults. Growing larvae need protein, abundant in insect tissue. A well-fed forager can come home to a hungry nursery.', 'Real meals mix nutrients. Many ants carry liquid inside a storage organ called the crop. The colored load shows what your worker found. Watch which store empties first.'],
+    [s.stats.delivered>0,trail,'A message on the ground', 'Fruit gives off an odor. A returning worker can leave a different signal, a pheromone trail. In many species, repeated trips refresh a promising route.', 'Colored scents lead to food. Pale green dots mark loaded trips. Your map keeps discoveries after dots fade. Choose Old trail in Orders to see fresh scent draw recruits.'],
     [s.stats.fed>0,brood,'The last meal before change', 'An ant passes through egg, larva and pupa before adulthood. Only the larva eats during these immature stages. A pupa can finish developing while a younger sibling waits for food.', 'A typical larva here pupates after one meal. Real larvae feed repeatedly. We compress development so you can watch a brood mature in minutes.'],
-    [born,labor,'A sister at work', 'A worker can switch jobs during her lifetime. A forager helping lift prey still has the same body and belongs to the same caste.', 'Try calling a sister to a beetle. Every extra pair of mandibles here means one less worker elsewhere. Two ordinary workers can move a beetle. A large sister can lift it alone in this game.'],
+    [born,labor,'A sister at work', 'A worker can switch jobs during her lifetime. A forager helping lift prey still has the same body and belongs to the same caste.', 'Call a sister to a beetle. Two ordinary workers meet to open it. Each can carry a portion home while supplies last. A large sister can take one alone.'],
     [s.heat>=.4 || s.time>=480,hot,'A road through the shade', 'A sunlit slab can be much hotter than the air above it. Some ants change their foraging times or paths as surfaces heat up.', 'Heat slows crossings here. Compare the shaded crack at peak heat with a straight crossing once the slab cools. Our heat cycle is illustrative.'],
     [s.contact||s.rival.seen,frontier,'Whose trail is this?', 'Ants often use chemical signatures on the body to recognize nestmates. Two colonies of the same species can compete over a single fruit.', 'Red marks another colony. Keep some distance and follow a returning carrier to learn where the trail ends.']
   ]
@@ -168,7 +173,7 @@ function silkPlate(){
 }
 const discoveries={
   aphids:['A trade in droplets',honeydewPlate,
-    'Aphids tap plant sap and excrete sugar-rich honeydew. Some ants defend them from predators in return. Both partners can benefit. Ecologists call this mutualism.',
+    'Aphids tap plant sap and excrete sugar-rich honeydew. Some ants defend aphids in exchange. This mutualism can benefit both. Here all four species can guard the stem. Watch for a fresh drop before sending a carrier.',
     r=>r.count+' aphids were on the stem during a ladybird visit. One tender can chase a single beetle here. Watch for a pair when honeydew sits uncollected.'],
   silk:['Where the carriers converge',silkPlate,
     'Some spiders attach sticky silk to the ground. An ant can blunder into it even without walking into a visible sheet of webbing.',

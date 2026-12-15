@@ -33,6 +33,7 @@ import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
 import {drawWeb,webHint,webHTML,webRisk} from './webs.js'
+import {chooseTrip,canTeachTrip} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName} from './place.js'
@@ -571,6 +572,7 @@ canvas.onpointerdown=e=>{
   if(e.button===2&&!inside&&canBend(s,player()))return bendHome(world(hover))
   const c=hit(hover,e.button===0&&e.shiftKey)
   if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
+  if(c?.type==='orders'&&!e.button)return openPanel('orders')
   if(c?.type==='pass')return action('pass')
   if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
   if(c?.type==='inspect'&&!e.button){inspectId=c.id;openPanel('inspect');return}
@@ -664,6 +666,8 @@ function objective(a){
     if(a.source===s.border.food)return ['Your first plum','Your sisters learn this trail when you return. Three marks can open an early queen flight.']
     if(a.source===0)return ['A quick meal','Return to teach this trail. A savory scent northwest of home leads to food for the brood.']
   }
+  if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
+    return ['A meal for the larva',a.afterDrop?.type==='feed'?'Feeding after delivery. The older pupa needs no food.':'Press N to feed the larva after delivery. The older pupa needs no food.']
   if(!a.auto&&canBend(s,a))return ['Carry it home','Right-click a detour or press Shift + WASD to skirt Red. H goes straight home.']
   if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
@@ -688,6 +692,8 @@ function objective(a){
   const goal=lateObjective(s)
   if(goal)return goal
   if(s.rooms<4){const room=eggWindow(s);if(room.full)return [room.working?'Making room':'Make room',room.tip]}
+  if(s.stats.fed&&canTeachTrip(s))
+    return ['Teach your first sister',s.firstTrip?'Worker 02 will try the '+s.firstTrip.name+' trail first. Change it in Orders.':'Orders · O to choose one trip for Worker 02. She can follow a trail you supplied.']
   if(sisters().length<2)return ['The first sister',s.rooms?'You made room for brood. Scout for a second fruit trail while the first pupa develops.':'A pupa is developing. Scout new food or start digging while you wait.']
   if(!s.contact)return ['Beyond the stones','Your sisters can keep a trail working. Explore the eastern slab or call help at a beetle.']
   if(s.rooms<4)return ['A foothold','Expand the nursery and defend access to food. Try a different trail if a rival interferes.']
@@ -1218,6 +1224,13 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
+  if(type==='errand'){
+    const result=chooseTrip(s,id)
+    save()
+    closePanel()
+    toast(result)
+    return
+  }
   if(type==='mates'){
     const n=site(realm,selected)
     if(!n||blocked(realm,n))return

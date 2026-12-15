@@ -1,3 +1,4 @@
+import {firstTripHTML} from './first-trip.js'
 import {hidingJam} from './kitchen.js'
 import {strong} from './descent.js'
 import {routeReport,soloCarrier} from './haul.js'
@@ -43,7 +44,7 @@ export function ordersHTML(s,button){
   return '<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
     (sites.length?'<span class="detail">Select a number · Gold for fruit · Coral for prey</span>':'')+
     '<div class="row">'+button('workers','Worker duties','workers')+button('retreat','Retreat','retreat')+'</div></div>'+
-    '<div><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
+    '<div>'+firstTripHTML(s)+'<strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
     (advice?'<span class="detail">'+advice+'</span>':'')+
     '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
     (lifting?'<span class="detail">Give a large sister a beetle route with Repeat. Focus the others on a second patch.</span>':

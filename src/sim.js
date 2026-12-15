@@ -1,4 +1,5 @@
 import {hidingJam} from './kitchen.js'
+import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
@@ -298,6 +299,7 @@ export function command(s,c){
       if(f?.heavy&&!s.ants.some(v=>!v.rival&&v.auto&&!v.haul&&hauler(v)&&strong(v))&&s.ants.filter(v=>!v.rival&&v.auto&&!v.haul&&hauler(v)).length<2){
         return notify(s,'Beetles take two · pair a worker or lead the harvest')
       }
+      if(f&&s.issued===1&&!a.auto)return notify(s,'Focus set · waiting for a worker on Auto')
       return notify(s,f?'Free workers will collect '+f.name:'Workers will balance stores')
     case 'follow':
     case 'switch': {
@@ -421,11 +423,16 @@ function work(s,a,c,dt){
     if(s.border&&a.crossed)recount(s,a)
     if(a.rival){redReceipt(s,a);proposeMove(s,a)}
     if(!a.rival){
+      if(a.roseDrop){
+        if(a.source===3&&s.ecology?.rose)s.ecology.rose.banked=true
+        delete a.roseDrop
+      }
       if(s.pulse)homecoming(s,a)
       recordSearch(s,a)
       if(a.sharedPick)weighFruit(s,a,units)
       const packed=packDeposit(s,a,units)
       const f=s.foods[a.source]
+      firstReceipt(s,a,f,units,packed)
       const solo=f?.heavy&&strong(a)&&a.pairedAt==null
       if(solo)credit(a,'solo')
       notify(s,packed?'Packed '+packed+' '+a.load+' for export':solo?'Worker '+a.number+' lifted '+f.name+' alone · +1 protein':'Stored '+units+' '+a.load,'delivery')
@@ -598,11 +605,17 @@ function pick(s,a,f,partner){
   a.load=f.kind
   a.source=f.id
   f.amount--
+  // Take protected droplets first. Red can consume one too. A fresh
+  // drop grown after this pickup can never qualify this load.
+  if(s.habitat==='garden'&&f.id===3&&s.ecology?.rose?.fresh){
+    s.ecology.rose.fresh--
+    if(!a.rival)a.roseDrop=true
+  }
   if(!f.amount&&s.focus===f.id) s.focus=-1
   if(!a.rival){
     pickedFruit(s,a,f)
     if(s.searchPolicy==='adapt'||a.searchSample)observeHarvest(s,a,f)
-    notify(s,'Collected '+f.kind+' · returning home','pickup')
+    notify(s,'Collected '+(a.roseDrop?'fresh honeydew':f.kind)+' · returning home','pickup')
     if(!a.markedTrip&&a.crumbs.length>1&&(!a.auto||!f.line)){
       const first=a.crumbs[0]
       const approach=dist(s.home,first)>20?route(s,s.home,first):[]
@@ -761,6 +774,7 @@ function grow(s,c,dt,workers,last,size=0){
       if(!rival){rememberMeal(born,b);recordCohort(s,b,born)}
       succeedWorker(s,born)
       if(!rival){
+        firstDeparture(s,born,harvest)
         notify(s,'Worker '+born.number+' emerges','birth')
         Object.assign(s.events.at(-1),{id:born.id,number:born.number})
       }
@@ -851,6 +865,7 @@ function repel(s,a,tie=false){
     if(a.id===s.player)s.events.at(-1).clash=true
   }
   if(a.rival)rivalRepelled(s,a)
+  if(a.roseDrop)delete a.roseDrop
   if(a.searchSample)a.searchSample=null
   if(a.afterDrop)a.afterDrop=null
   a.load=null

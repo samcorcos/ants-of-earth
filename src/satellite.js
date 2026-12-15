@@ -88,6 +88,7 @@ export function shuttle(s,a,surface){
   }else{
     if(!r.loads.length)return wait(a,'Waiting at the fruit relay')
     const load=r.loads.shift()
+    if(load.roseDrop)a.roseDrop=true
     if(load.crossed)a.crossed=load.crossed
     else delete a.crossed
     a.load='sugar'
@@ -118,6 +119,7 @@ export function cacheDrop(s,a,reset){
   const r=s.satellite
   if(a.id!==r.outer||!a.load||a.source!==r.source||dist(a,r.cache)>=1||r.loads.length>=2)return false
   r.loads.push({crossed:a.crossed,sample:a.searchSample||null,note:s.recruit?.memory[a.id]?.[a.source]||null})
+  if(a.roseDrop){r.loads.at(-1).roseDrop=true;delete a.roseDrop}
   a.load=null
   a.searchSample=null
   delete a.crossed

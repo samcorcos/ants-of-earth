@@ -1,0 +1,53 @@
+// The player can mark one personally provisioned patch before Worker 02
+// emerges. Her first run uses the ordinary outbound and return path.
+import {sugarPerLoad} from './economy.js'
+import {planRoute} from './trail.js'
+
+const available=s=>s.habitat==='home'&&!s.over&&s.issued===1&&s.brood.some(b=>b.stage==='pupa')
+const safe=(s,f)=>f?.seen&&f.taught&&!f.heavy&&f.amount&&!(f.alarm>s.time)
+const reward=f=>f.kind==='sugar'?sugarPerLoad+' sugar':'1 protein'
+
+export function canTeachTrip(s){
+  return available(s)&&(!!s.firstTrip||s.foods.some(f=>safe(s,f)))
+}
+
+export function chooseTrip(s,id){
+  if(!available(s))return 'Worker 02 is unavailable'
+  if(id===-1){
+    delete s.firstTrip
+    return 'Worker 02 will follow colony priorities'
+  }
+  const f=s.foods[id]
+  if(!safe(s,f))return 'Pick an active trail you have already supplied'
+  s.firstTrip={source:id,name:f.name}
+  return 'Worker 02 · '+f.name+' once, then colony duties'
+}
+
+export function firstTripHTML(s){
+  if(!available(s))return ''
+  const options=s.foods.filter(f=>safe(s,f))
+  if(!options.length&&!s.firstTrip)return ''
+  const choice=s.firstTrip?.source
+  const buttons=options.map(f=>{
+    const time=planRoute(s,f,f.planned?.points).seconds
+    return '<button data-act="errand:'+f.id+'" class="'+(choice===f.id?'active':'')+'">'+
+      f.name+' #'+(f.id+1)+' · '+reward(f)+' · ~'+time+'s</button>'
+  })
+  if(choice!=null)buttons.push('<button data-act="errand:-1">Cancel</button>')
+  return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · FIRST TRIP</small>'+
+    '<span class="detail">One run before other duties. With no sugar she skips protein orders.</span>'+
+    '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div></div>'
+}
+
+export function firstDeparture(s,a,harvest){
+  if(a.number!==2||a.rival||!s.firstTrip)return
+  const r=s.firstTrip,f=s.foods[r.source]
+  if(!safe(s,f))r.blocked=!f?.amount?'empty':f.alarm>s.time?'alarmed':'faded'
+  else if(!s.sugar&&f.kind!=='sugar')r.blocked='no sugar left'
+  else harvest(s,a,f,'First trip · following your '+f.name+' trail')
+}
+
+export function firstReceipt(s,a,f,units,packed){
+  if(a.number!==2||s.habitat!=='home'||a.career?.delivered!==1||!f)return
+  a.career.firstTrip={source:f.id,patch:f.name.toLowerCase(),load:a.load,units,packed:!!packed,manual:!a.auto}
+}
