@@ -1172,7 +1172,42 @@ export function trailBearing(a,previous,dt){
   return previous+clamp(delta*(1-Math.exp(-dt*6)),-cap,cap)
 }
 
-function render(r,canvas,s,a,dt,keys,still,trail){
+// Cast through the displayed frame, including its actual yaw and lead.
+export function groundHit(camera,x,y,s,a){
+  const eye=camera.position
+  const ray=v(x,y,.5).unproject(camera).sub(eye)
+  if(ray.y>=0)return null
+  const dx=ray.x/-ray.y,dz=ray.z/-ray.y
+  const X=eye.x+eye.y*dx,Z=eye.z+eye.y*dz
+  const aim={x:X,y:Z}
+  let best=Infinity
+  // Aiming at the top of the peach projects far past it on the ground.
+  // Test a raised slice through each visible food model as well.
+  for(const f of s.foods){
+    if(!f.seen||!f.amount||Math.hypot(a.x-f.x,a.y-f.y)>=460)continue
+    const fruit=f.name==='Peach'||f.name==='Plum'
+    const radius=fruit?(f.name==='Plum'?21:27)*(.66+.34*f.amount/f.max):f.name==='Honeydew'?9:f.heavy?25:18
+    const z=f.y-(fruit?radius*.86:0)
+    const height=fruit?radius*.44:f.kind==='sugar'?2:5
+    const near=Math.hypot(X-f.x,Z-f.y)/Math.min(12,radius)
+    const slice=Math.hypot(X-dx*height-f.x,Z-dz*height-z)/radius
+    const d=Math.min(near,slice)
+    if(d<1&&d<best){best=d;aim.food=f}
+  }
+  if(aim.food)return aim
+  if(X<0||X>3200||Z<0||Z>2200||Math.hypot(X-a.x,Z-a.y)>460)return null
+  if(Math.hypot(X-s.home.x,Z-s.home.y)<30)aim.gate='home'
+  else if(s.shaft&&Math.hypot(X-s.shaft.x,Z-s.shaft.y)<24)aim.gate='shaft'
+  return aim
+}
+
+export function fieldHit(canvas,s,p){
+  const r=cameras.get(canvas)
+  if(!r||r.world!==s||r.follow.id!==s.player)return null
+  return groundHit(r.camera,p.x*2/innerWidth-1,1-p.y*2/innerHeight,s,r.follow)
+}
+
+function render(r,canvas,s,a,dt,keys,still,trail,lens){
   quality(r,dt)
   const aspect=(canvas.clientWidth||960)/(canvas.clientHeight||540)
   // Spend a single high-resolution frame when pausing to study the animal.
@@ -1216,7 +1251,7 @@ function render(r,canvas,s,a,dt,keys,still,trail){
   const widen=escort?1.54:group?1.31:1
   const pace=still||!old?1:1-Math.exp(-dt*7)
   r.wide=old?r.wide+(widen-r.wide)*pace:widen
-  const distance=r.wide*clamp(1/aspect,1,1.85)
+  const distance=r.wide*clamp(1/aspect,1,1.85)*(lens?.reach??1)
   r.bearing=trail&&!driving?trailBearing(a,still&&old?.time!==s.time?null:r.bearing,dt):null
   // Leave room for the upcoming trail in a narrow portrait frustum.
   const heading=r.bearing==null?0:r.bearing-.57*Math.min(1,aspect)
@@ -1233,6 +1268,16 @@ function render(r,canvas,s,a,dt,keys,still,trail){
   for(const g of r.groups)g.begin()
   r.contacts.reset()
   landscape(r,s,a)
+  const mark=lens?.marker
+  if(mark?.until>s.time){
+    const q=r.guide??=new Mesh(new RingGeometry(.80,1,32),
+      new MeshBasicMaterial({color:0xffdf82,transparent:true,depthWrite:false}))
+    if(!q.parent){q.rotation.x=-Math.PI/2;q.renderOrder=3;r.scene.add(q)}
+    q.visible=true
+    q.position.set(mark.x,.53,mark.y)
+    q.scale.setScalar(14-6*(mark.until-s.time))
+    q.material.opacity=clamp(mark.until-s.time,0,.95)
+  }else if(r.guide)r.guide.visible=false
   if(s.searchNest)shelter(r,s)
   worker(r,s,a,false,convoySpot(s,a,at,facing))
   for(const b of s.ants){
@@ -1265,14 +1310,14 @@ function render(r,canvas,s,a,dt,keys,still,trail){
   r.renderer.render(r.scene,r.camera)
 }
 
-export function field3D(canvas,s,dt,keys,reduced=false,still=false,trail=false){
+export function field3D(canvas,s,dt,keys,reduced=false,still=false,trail=false,lens=null){
   const a=s.ants.find(p=>p.id===s.player)
   if(!a||a.inside||!canvas)return false
   try{
     if(!cameras.has(canvas))cameras.set(canvas,start(canvas,reduced))
     const r=cameras.get(canvas)
     if(!r||r.renderer.getContext().isContextLost())return false
-    render(r,canvas,s,a,dt,keys,still,trail)
+    render(r,canvas,s,a,dt,keys,still,trail,lens)
     return true
   }catch(error){
     console.warn('3D unavailable, using overhead view',error)

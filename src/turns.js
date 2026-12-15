@@ -1,6 +1,8 @@
 import {heat,heatResult} from './turns/heat.js'
 // Saved campaigns produced by ordinary simulation and player commands.
 // No user-provided data is interpolated. Each visit inflates a fresh copy.
+import move from './turns/move.json.gz'
+import crop from './turns/crop.json.gz'
 import nursery from './turns/nursery.json.gz'
 import queen from './turns/queen.json.gz'
 import creek from './turns/creek.json.gz'
@@ -9,6 +11,10 @@ import rose from './turns/rose.json.gz'
 export const turns=[
   {id:'queen',bytes:queen,place:'Oak Hollow',title:'A queen on foot',label:'40 seconds · field party',panel:'groupPanel',
     story:'A hungry rival is moving her nest to the peach. Send sisters to turn the escort back, or leave them at work and let Red abandon the old gate.'},
+  {id:'move',bytes:move,place:'Oak Hollow',title:'Three scouts and a queen',label:'90 seconds · nest choice',panel:'orders',
+    story:'Five workers, two young and twelve sugar. Open Move nest to inspect Stone lip, or stay here. Can three scouts meet and bring the family closer to the plums before the pantry runs dry?'},
+  {id:'crop',bytes:crop,place:'Pantry Lane',title:'A pantry full of jam',label:'150 seconds · wood ants',panel:'lineages',
+    story:'A flight took the last protein. An egg will hatch in under a minute. Stay focused on jam, or open Full crops to let returning sisters change jobs. How soon can they feed the larva?'},
   heat,
   {id:'creek',bytes:creek,place:'Willow Creek',title:'The race for the creek',label:'95 seconds · expansion',panel:'distress',
     story:'Pantry Lane has exactly enough food for one flight. Take the crossing and risk an empty pantry, or let Rose Garden raise an independent colony.'},
@@ -29,6 +35,18 @@ export function turnsHTML(){
 export function turningResult(run,w){
   const by=id=>w.nodes.find(n=>n.id===id)
   const dt=w.time-run.start
+  if(run.id==='move'||run.id==='crop'){
+    const s=by(run.id==='move'?'home':'house').sim
+    if(!s||s.over)return 'The nest fell. Rewind to try another plan.'
+    if(run.id==='move'){
+      if(dt<90)return
+      const where=s.relocated?s.relocated.goal.name:s.lastSearch?'Scouts recalled':'Stayed under the oak'
+      return where+' · '+(s.stats.delivered-run.loads)+' deliveries · '+s.sugar+' sugar left. Check how much fruit is still on the trail.'
+    }
+    if(s.stats.fed>run.meals)run.mealAt??=Math.ceil(dt-1e-6)
+    if(dt<150)return
+    return (run.mealAt?'Fed at '+run.mealAt+'s':'Still no meal')+' · '+s.sugar+' sugar saved · '+(s.crop?.contacts||0)+' pauses after pantry encounters.'
+  }
   if(run.id==='heat')return heatResult(run,w)
   if(run.id==='queen'){
     const r=by('home').sim.rival

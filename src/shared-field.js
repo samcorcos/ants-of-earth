@@ -509,6 +509,10 @@ export function sharedField(content,s,id,v,esc,send) {
   const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
   garden.hidden=!n.ground&&!worker?.scatter
   garden.querySelector('p').textContent=soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'
+  const grant=s.me.returnSite
+  if(grant?.site===id&&grant.until>s.tick)garden.querySelector('p').textContent=grant.seeded?
+    'Seed delivered. Truce with '+grant.partner+' for '+Math.ceil((grant.until-s.tick)/60)+' more minutes.':
+    grant.partner+' may reclaim this site. Scatter a seed within '+(grant.until-s.tick)+'s to secure your truce.'
   scatter.textContent=worker?.scatter?'Stop scattering':(f.cover==='scrub'?'Scatter cache seeds · forgo 1 stock':'Scatter seeds · forgo 1 stock')
   scatter.setAttribute('aria-pressed',String(!!worker?.scatter))
   const attacks=s.routes.filter(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) &&

@@ -179,6 +179,17 @@ function workerStatus(s,n){
   return fruit+'<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
 }
 
+function returnTerms(s){
+  const g=s.me.returnSite
+  if(g?.until>s.tick)return card('TRUCE · '+esc(g.partner)+' · '+elapsed(g.until-s.tick),
+    g.seeded?'Seed delivered. Look for aid during a siege. Other rivals can still attack.':
+    'Scatter seed at '+esc(node(s,g.site).name)+' before time runs out or your sponsor may reclaim it.')
+  const offers=s.me.grants
+  if(!offers?.length)return ''
+  const line=o=>button('landing:'+o.id+':'+o.region,regionName(s,o)+' · '+esc(o.name)+' · '+o.rivals+' rival trails')
+  return card('RECOVERY OFFERS','<p>A large neighbor offers damaged ground. Choose where to rebuild.</p>'+
+    '<details class="f-list"><summary>Inspect '+offers.length+' sites</summary><div>'+offers.map(line).join('')+'</div></details>')
+}
 function landingAdvice(s,selected) {
   const n=s.me.landing
   if(!n) return ''
@@ -242,6 +253,7 @@ function plans(s,from,to){
   const orchard=picked.orchard&&node(s,picked.orchard.peer)?.orchard
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
   const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+
+    (picked.truce?'<p class="f-brief">Truce with '+esc(picked.truce.partner)+' · '+elapsed(picked.truce.until-s.tick)+'</p>':'')+
     (picked.footing?'<p class="f-brief">'+conditions(picked)+'</p>':'')+
     (soilReport(picked,s.tick)?'<p class="f-brief">'+soilReport(picked,s.tick)+'</p>':'')+
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
@@ -252,6 +264,12 @@ function plans(s,from,to){
     bedReport(s,picked,esc)+(picked===from?aphidAdvice(s,from):'')+siege+(picked.owner===s.me.id && workerField(s,picked.id)?
       button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+planScout(s,picked)+orchard+gates
   if(!own.length){
+    const g=s.me.grants?.find(o=>o.id===picked.id)
+    if(g)return card('REBUILD FOR '+esc(g.partner),heading+
+      '<p>Pay 8 stock to found and 12 to your sponsor. Start with five guards. One transfer per 24h.</p>'+
+      '<p>Carry home a seed with scattering on in 5 minutes. Earn a 24h truce from founding and up to three relief teams if available. Neither side can attack the other. Other rivals can attack at any time.</p>'+
+      '<p class="f-caution">Miss the deadline and your sponsor may take the nest back.</p>'+
+      button('resettle:'+g.id+':'+g.host+'-'+g.tenure,'Rebuild and lead worker · 20 stock',true,labor<20))
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
     return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+scoutOption(s,picked)+advanceRelief(s,picked)+landingAdvice(s,picked.id))
@@ -289,6 +307,8 @@ function plans(s,from,to){
           '<p>Send 5 guards to scatter seeds. Here, rain restores one layer of forage. The trip fails if access or ownership changes or another party scatters first.</p>'+order('reseed','Send seed party',5)
       }
       orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
+    }else if(s.me.returnSite?.host===to.owner&&s.me.returnSite.until>s.tick){
+      orders='<p>Your recovery truce prevents attacks on this sponsor.</p>'
     }else if(s.me.harvest?.signed!=null&&s.me.harvest.people.includes(to.owner)){
       orders='<p>Stand down from your harvest watch before attacking another member.</p>'
     }else{
@@ -611,6 +631,7 @@ function shared(s,from,to,region,global,role) {
     </div>
   </div><div>
     ${!own.length&&s.me.milestones?.defeat?card('SAFE IN THE NURSERY','<p>'+esc(s.me.milestones.defeat.text)+' Your brood survived.</p>'+button('history','Review the loss')):''}
+    ${returnTerms(s)}
     ${s.me.harvest?watch:''}
     ${s.me.corridor?relief:''}${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
     ${compactPanel(s,from,to,{card,button,node,esc,record,distance})}
@@ -895,6 +916,13 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       if(prior && earned?.earnedAt!=null && !charters(prior).some(c=>c.species===earned.species && c.earnedAt!=null)){
         notice.textContent='Title earned · '+earned.title+' at '+earned.site+' · Recorded in local honors'
       }
+      if(request?.type==='resettle'&&node(s,request.to)?.owner===s.me.id){
+        origin=fieldId=request.to
+        target=field=null
+        global='forage'
+        popup.scrollTop=0
+        notice.textContent='Truce for five minutes. Switch on scattering and fetch a seed.'
+      }
       if(s.me.qualified&&(request?.type==='found'||request?.type==='claim'))target=null
       if(join && flight && !manual && !s.me.qualified){
         queued=nextLesson(flight,s.me,s.me.home.turn)
@@ -1071,6 +1099,10 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(type==='charter')order.species=arg
     if(type==='offer'||type==='accept')order.to=Number(arg)
     if(type==='settle')Object.assign(order,{type:'found',to:Number(arg)})
+    if(type==='resettle'){
+      const [host,tenure]=extra.split('-').map(Number)
+      Object.assign(order,{to:Number(arg),host,tenure})
+    }
     if(type==='found')order.to=target
     if(type==='scouted')Object.assign(order,{type:'found',to:target,scouted:true})
     if(type==='rally')Object.assign(order,{type:'found',to:target,rally:true})

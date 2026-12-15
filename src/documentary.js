@@ -1,8 +1,9 @@
+import {repeatBlock} from './haul.js'
 import {strong} from './descent.js'
 import {ledge} from './sunrise.js'
 import {parkPace,green} from './park.js'
 import {marshPace} from './natoma.js'
-import {field3D} from './field3d.js'
+import {field3D,fieldHit} from './field3d.js'
 import {dist,exposed} from './terrain.js'
 import {beach,riverWet} from './locality.js'
 
@@ -52,7 +53,10 @@ function create(){
     bar.append(b)
     nodes[id]=b
   }
-  document.getElementById('shade').before(bar)
+  nodes.tip=document.createElement('span')
+  nodes.tip.id='fieldTip'
+  nodes.tip.hidden=true
+  document.getElementById('shade').before(nodes.tip,bar)
   return nodes
 }
 function write(el,label,action){
@@ -103,20 +107,24 @@ function caption(s,a,lens,paused,action){
   ui.act=action;ui.session=lens
   const team=s.ants.filter(b=>!b.rival)
   const next=team[(team.indexOf(a)+1)%team.length]
-  const subject='Worker '+String(a.number).padStart(2,'0')
+  const subject='Worker '+String(a.number).padStart(2,'0')+(a.haul?' · Repeat '+a.haul.loads+' stored':'')
   const location=terrain(s,a)
   write(ui.title,(paused?'Paused · ':'')+subject+(location?' · '+location:''))
-  const status=a.load?'Carrying '+a.load:a.task==='idle'&&!a.auto?'Choose a scent or release to Auto':a.reason
+  const field=lens.side&&!a.inside
+  const detour=field&&a.task==='home'&&!a.errand&&s.satellite?.outer!==a.id
+  const status=a.load?'Carrying '+a.load+(detour?' · Right-click to bend':''):
+    a.task==='idle'&&!a.auto?(field?'Click to walk · Wheel to zoom':'Choose a scent or release to Auto'):a.reason
   write(ui.status,status||a.task)
   const lifting=a.task==='waiting'
-  const choose=!a.load&&!lifting&&!['feed','dig','deposit','tunnel','forage','flee','home','drive'].includes(a.task)
+  const choose=!a.inspecting&&!a.load&&!lifting&&!['feed','dig','deposit','tunnel','forage','flee','home','drive'].includes(a.task)
   for(const kind of ['sugar','protein']){
     const f=choose&&cue(s,a,kind)
     const title=f?.seen?f.name+(f.heavy?strong(a)?' · Solo':' · Pair':''):kind==='sugar'?'Sweet scent':'Savory scent'
     write(ui[kind],f?title:'',f?'go:'+f.id:'')
   }
   write(ui.help,lifting?'Call sister':'','help')
-  write(ui.auto,a.auto?'Take over':'Auto','auto')
+  write(ui.auto,a.haul?'End repeat':a.auto?'Take over':'Auto',a.haul?'releaseHaul:'+a.id:'auto')
+  ui.auto.title=a.haul?'Release after this trip':'Change control of this worker'
   write(ui.next,next!==a?'Follow '+String(next.number).padStart(2,'0'):'','watch:'+next.id)
   write(ui.pause,paused?'Play':'Pause','pause')
   write(ui.trail,lens.side&&!a.inside&&!lens.failed&&!lens.opening?(lens.trail?'Lock north':'Trail cam'):'')
@@ -140,8 +148,8 @@ export function documentary(canvas,s,dt,keys,lens,paused,action){
     // A paused frame already lives on the canvas. Leave it alone unless
     // viewport, worker or camera changes while planning the next order.
     if(lens.trail&&['w','a','s','d'].some(k=>keys.has(k)))lens.trail=false
-    const stamp=paused?[s.player,s.tick,innerWidth,innerHeight,lens.trail].join('/'):null
-    shown=!!stamp&&lens.still===stamp||field3D(canvas,s,dt,keys,!default3D,paused,lens.trail)
+    const stamp=paused?[s.player,s.tick,innerWidth,innerHeight,lens.trail,lens.reach].join('/'):null
+    shown=!!stamp&&lens.still===stamp||field3D(canvas,s,dt,keys,!default3D,paused,lens.trail,lens)
     lens.still=stamp
     if(!shown){lens.failed=true;lens.side=false}
     else if(!lens.manual){
@@ -152,4 +160,26 @@ export function documentary(canvas,s,dt,keys,lens,paused,action){
   }
   caption(s,a,lens,paused,action)
   return shown
+}
+
+// The hint follows a stationary pointer while the camera moves beneath it.
+export function filmHover(canvas,s,p){
+  if(!controls)return 'crosshair'
+  const tip=controls.tip
+  const q=!canvas.hidden&&p.x>=0&&fieldHit(canvas,s,p)
+  let label=''
+  if(q?.food){
+    const a=s.ants.find(a=>a.id===s.player)
+    const hint=a.inspecting?'Take over to stop inspecting':a.haul?.source===q.food.id?
+      'Shift-click to end repeat':repeatBlock(s,a,q.food)||'Shift-click to repeat'
+    label=q.food.name+' · '+q.food.amount+' · '+hint
+  }
+  else if(q?.gate)label=q.gate==='shaft'?'East shaft':'Home'
+  write(tip,label)
+  if(label){
+    tip.style.left=Math.max(170,Math.min(innerWidth-170,p.x))+'px'
+    tip.style.top=(p.y<108?p.y+32:p.y-32)+'px'
+    return 'pointer'
+  }
+  return canvas.hidden?'zoom-out':q?'crosshair':'not-allowed'
 }

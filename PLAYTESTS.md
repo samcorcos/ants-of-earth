@@ -516,3 +516,13 @@ On the local server, three separate desktop profiles taught a seed trail each, m
 On the established start, run `node tests/relocation-run.js - 1500`. Staying delivered 77 loads with 90 seconds of empty pantry. Stone lip delivered 86 with 45 seconds empty. Plum hollow delivered 48 with 541 seconds empty and six losses. Travel estimates describe currently known food. Choosing the nearest fruit alone cannot predict these results.
 
 The desktop projection test kept veteran traits through the simulated era. [New workers](research/evolution-review.md) require space for an egg. In wood ants, [responding to full crops](research/biology-cargo.md) after a flight fed a larva at +63s versus +93s with uninterrupted jam Focus. In exchange it left 77 sugar versus 128 at +150s. Biology review is AI-assisted. Cross-species analogies and timing are described in the notes.
+
+### Two playable comparisons and a second chance · 19:45–19:53 UTC
+
+Esc → Turning points now includes Three scouts and a queen, earned via `node tests/first-move.js stone both --save=/tmp/first-move.json`, and A pantry full of jam from `node tests/crop-run.js /tmp/first-crop.json`. Compress with `gzip -n -9 -c` to the corresponding move or crop file in src/turns. The first desktop replay timed out after the speed key wrapped to 1×. Accounting for the pre-Atlas 4× limit restored the comparison. Stone lip delivered eight loads and had twelve sugar after 90 seconds. Jam Focus fed at 93 seconds and left 128 sugar. Enabling Full crops fed at 63 seconds and left 77. Local storage matched before and after.
+
+At ground level in the 3D lens a mouse click on the peach used to dismiss the view. The same worker now responds and can repeat. Verified the full return, detour, unloading and release. Matched software frames measured 99.3 vs 100.85 ms on a loaded host. The targeting volume can miss edge clicks. Hardware frame rate remains unmeasured.
+
+All eight endings remained reachable after limiting passive forest prey recovery and offering leafcutters a clipping. After eight simulated hours from the same saved Sierra nest, old salvage grew 22 protein to 147 and revised salvage used the surplus down to six. Both had zero seconds with larvae waiting on protein. These are single-seed results.
+
+Three recovery choices on a local persistent server produced different outcomes. In two profiles, eating a seed lost the sponsored site and scattering the seed retained it after a cold restart. Over 14 days in a broader scripted workload, ordinary settlement retained 25 of 112 observations, sponsored planting 18 and skipping the seed none. See [the server notes](server/README.md) for limitations.

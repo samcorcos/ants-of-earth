@@ -1,3 +1,4 @@
+import {createLineage} from '../src/lineage.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,step,worker,command} from '../src/sim.js'
@@ -95,5 +96,37 @@ test('kin react to observed spoilage after growing. Delegated and explicit order
     if(mode!=='no loss')s.ecology.loss=3
     caretakerStep(w,n,()=>{})
     assert.equal(s.ecology.policy,mode==='spoiled',mode)
+  }
+})
+
+test('a clearing can protect any pantry without forcing more prey into full stores',()=>{
+  const s=bloom()
+  command(s,{type:'litter'})
+  run(s,54)
+  assert.equal(s.ecology.vented,10)
+  for(const [start,expected] of [[0,1],[5,6],[6,6],[876,876]]){
+    const game=structuredClone(s)
+    game.protein=start
+    run(game,1)
+    assert.equal(game.protein,expected)
+    assert.ok(game.ecology.success)
+    assert.equal(game.ecology.loss,0)
+    assert.match(game.ecology.salvage,start>=6?/escaped/:/stored/)
+  }
+})
+
+test('a leafcutter can divert a clipping to a bed, never eat a vent reward directly',()=>{
+  const s=bloom()
+  command(s,{type:'litter'})
+  run(s,54)
+  for(const garden of [0,11,12]){
+    const game=structuredClone(s)
+    game.lineage=createLineage('fungus')
+    game.lineage.economy.garden=garden
+    run(game,1)
+    assert.equal(game.protein,2)
+    assert.equal(game.lineage.economy.garden,Math.min(12,garden+1))
+    assert.match(game.ecology.salvage,garden===12?/full/:/bed/)
+    assert.ok(game.ecology.success)
   }
 })

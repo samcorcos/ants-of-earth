@@ -353,6 +353,14 @@ function arrive(w,f,a,log,remember) {
       }
       const planted=a.scatter && a.load>1 && sow(w,n)
       if(planted)remember(w,p,'seed',n.name+' · A worker left a viable seed. Visit the site to see who benefits at germination.',n)
+      const grant=p.returnSite
+      if(planted&&grant?.site===n.id&&!grant.seeded&&grant.until>w.tick){
+        grant.seeded=w.tick
+        grant.until=p.returnAfter
+        const text=p.name+' planted for '+grant.partner+' at '+n.name+'. Recovery truce lasts 24 hours from founding.'
+        remember(w,p,'lease',text,n)
+        log(w,text,[p.id,grant.host],n.region)
+      }
       const available=reserved||packed||spoiled||planted?0:food.value-(a.sipped??0)
       const share=available&&a.auto&&w.harvests?.length&&!threatened(w,n)?fundTeam(w,n,{log,remember}):0
       const amount=Math.min(available-share,capacity(p)-p.stock)

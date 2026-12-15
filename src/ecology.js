@@ -346,6 +346,7 @@ function forest(s,e,ants,t){
     e.secured=false
     e.fed=s.stats.fed
     e.vented=0
+    delete e.salvage
     delete e.leaf
     delete e.hand
   }
@@ -358,8 +359,20 @@ function forest(s,e,ants,t){
     release(s)
     if(e.pull!=null)dropLeaf(s)
     if(e.vented>=ventTime&&(e.policy||e.hand)){
-      s.protein+=s.lineage?.species==='fungus'?2:1
-      achieve(s,'Clean litter sheltered prey · protein secured')
+      // Ventilation protects the existing pantry at every stock level.
+      // Passive salvage uses the usual Auto target. It cannot reduce a
+      // saved surplus, cancel a delivery or limit deliberate foraging.
+      const l=s.lineage
+      if(l?.species==='fungus'){
+        const space=l.economy.garden<12
+        if(space)l.economy.garden++
+        e.salvage=space?'One clipping for the fungus bed':'Leaf stores full · clipping left behind'
+      }else{
+        const needed=s.protein<6
+        if(needed)s.protein++
+        e.salvage=needed?'One prey meal stored':'Six meals covered · prey escaped'
+      }
+      achieve(s,'Mold avoided · '+e.salvage)
     }else if(s.protein) spill(s,'protein',Math.ceil(s.protein/2),'Mold spoiled the stores')
     else if(s.stats.fed-e.fed>=2)achieve(s,'Brood fed before mold could spoil the stores')
   }
@@ -492,7 +505,10 @@ export function ecologyView(s){
     case 'forest':
       detail='Vent work '+Math.floor(e.vented||0)+'/'+ventTime+'s. '+
         (e.practice?'Taught shift · workers head out at 40s, even alone with 5 sugar. ':'During bloom (50–105s), pull the leaf yourself or send a spare worker. ')+
-        'Clear the vent to protect protein and uncover prey. Or feed 2 larvae and empty the stores before mold strikes.'
+        (e.salvage?'Mold avoided · '+e.salvage+'.':
+          'Clear the vent to protect protein. '+(s.lineage?.species==='fungus'?
+            'Save a clipping if there’s room for one. ':'Keep a prey meal if fewer than six remain. ')+
+          'Or feed 2 larvae and empty the stores before mold strikes.')
       break
     case 'coast':
       detail=(e.secured?'Shells protect this tide. ':'Carry loads above the seaweed before high tide at 90s. ')+'Bank 2 beach loads ('+e.harvest+'/2) for 1 extra sugar each.'+(e.secured?'':' Recall diverts new trips inland at 60s.')

@@ -295,6 +295,89 @@ function lastLanding(w) {
 }
 const allied=(w,a,b)=>w.deals.some(d=>d.accepted && pair(d,a,b))
 const pair=(d,a,b)=>(d.from===a&&d.to===b)||(d.to===a&&d.from===b)
+// Large AI colonies relinquish one poorly producing border site for a
+// provisioning payment. An arriving worker can secure the remaining day.
+const frontierDay=86400
+function grants(w,p){
+  if(p.ai||p.relief==null||p.returnAfter>w.tick)return []
+  const size=new Map(),options=new Map()
+  for(const n of w.nodes)if(n.owner)size.set(n.owner,(size.get(n.owner)??0)+1)
+  for(const n of w.nodes){
+    if(!n.owner||size.get(n.owner)<5||!bare(n)||n.yield>2||n.ground.sown||n.ground.until<w.tick+300)continue
+    const host=w.players[n.owner-1]
+    if(!host.ai||host.returnAfter>w.tick)continue
+    const next=n.links.map(id=>w.nodes[id-1])
+    const rivals=next.filter(m=>m.owner&&m.owner!==host.id).length
+    if(!next.some(m=>m.owner===host.id))continue
+    const previous=options.get(n.owner)
+    if(previous&&previous.rivals<=rivals)continue
+    options.set(n.owner,{id:n.id,name:n.name,host:host.id,partner:host.name,region:n.region,rivals,tenure:n.occupation??0})
+  }
+  return [...options.values()].sort((a,b)=>a.rivals-b.rivals||a.id-b.id)
+}
+function truceWith(w,p,other){
+  const g=p.returnSite
+  return !!(g&&g.host===other&&g.until>w.tick)
+}
+function resettle(w,p,c,n){
+  requireRule(!w.nodes.some(a=>a.owner===p.id),'Expand from your existing nest.')
+  requireRule(p.stock>=20,'Bring 20 stock to resettle.')
+  const g=grants(w,p).find(a=>a.id===n.id&&a.host===c.host&&a.tenure===c.tenure)
+  requireRule(g,'That transfer is no longer available.')
+  const host=w.players[g.host-1]
+  closeCorridors(w,log,n)
+  breakWatch(w,n)
+  loseField(w,n)
+  loseOrchard(w,n)
+  delete n.detour
+  host.border={to:n.id,guest:p.id}
+  host.returnAfter=p.returnAfter=w.tick+frontierDay
+  p.stock-=20
+  credit(host,12)
+  delete p.recovering
+  p.relief=2
+  n.owner=p.id
+  n.guard=5
+  n.mustered=false
+  n.readyAt=w.tick+120
+  n.siegeUntil=0
+  p.returnSite={host:g.host,partner:g.partner,site:n.id,until:w.tick+300}
+  const text=host.name+' transferred '+n.name+' to '+p.name+' for 12 stock. Five-minute truce.'
+  remember(w,p,'lease',text,n)
+  log(w,text,[p.id,host.id],n.region)
+}
+function sponsor(w,host,target){
+  const g=w.players[target.owner-1]?.returnSite
+  return !!(g?.host===host.id&&g.site===target.id&&g.seeded&&g.until>w.tick)
+}
+// An adjacent sponsor can observe the siege, never a remote pantry or route.
+function supportBorder(w,p,owned,incoming){
+  const n=w.nodes[p.border.to-1]
+  const owner=w.players[p.border.guest-1]
+  const deed=owner.returnSite
+  if(n.owner!==owner.id||deed?.host!==p.id||deed.site!==n.id||p.returnAfter<=w.tick){
+    delete p.border
+    return
+  }
+  if(incoming?.has(n.id))return
+  const home=owned.filter(b=>b.links.includes(n.id)&&b.guard>=10&&!(b.siegeUntil>w.tick))
+  if(!home.length)return
+  if(deed.seeded){
+    if(n.guard>7||!(n.siegeUntil>w.tick)||p.stock<17||p.border.sent>=3)return
+    apply(w,p,{type:'supply',from:home[0].id,to:n.id})
+    p.border.sent=(p.border.sent??0)+1
+    log(w,p.name+' sent guards to the restored border at '+n.name+'.',[p.id,n.owner],n.region)
+    return true
+  }
+  if(w.tick<deed.until||w.tick>=deed.until+900||p.stock<10)return
+  let left=Math.floor(n.guard/5)+1
+  for(const from of home)while(left&&from.guard>5&&p.stock>=5){
+    apply(w,p,{type:'claim',from:from.id,to:n.id})
+    left--
+  }
+  return true
+}
+
 const watchApi={log,remember,witness,progress,endPact,taught,fieldLimit}
 const credit=(p,amount)=>{p.stock=Math.min(capacity(p),p.stock+amount)}
 
@@ -570,6 +653,8 @@ function clearBed(w,n){
 }
 
 function breakWatch(w,n) {
+  const p=w.players[n.owner-1]
+  if(p?.returnSite?.site===n.id)delete p.returnSite
   endHarvest(w,watchApi,n)
   delete n.family
   n.occupation=(n.occupation??0)+1
@@ -758,6 +843,7 @@ export function apply(w,p,c) {
 
   let target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
+  if(c.type==='resettle')return resettle(w,p,c,target)
   if(c.type==='rear')return rear(w,p,target,c)
   if(c.type==='duty') return changeDuty(w,p,target,c.action)
   if(c.type==='sweep') return sweep(w,p,target)
@@ -814,8 +900,9 @@ export function apply(w,p,c) {
     requireRule(target.ground && !target.ground.sown,'Choose damaged ground that needs seeds.')
     requireRule(!w.routes.some(r=>r.type==='reseed'&&r.to===target.id&&r.owner===p.id),'Your seed party is on the way.')
   }
-  else if (c.type==='supply') requireRule(friendly,'Supply your own nest or a treaty partner.')
+  else if (c.type==='supply') requireRule(friendly||sponsor(w,p,target),'Supply your own nest or a treaty partner.')
   else {
+    requireRule(!truceWith(w,p,target.owner)&&(!target.owner||!truceWith(w,w.players[target.owner-1],p.id)),'The recovery truce is still active.')
     defendWatch(w,p,target,requireRule)
     requireRule(!friendly,'This route leads to a friendly nest.')
     if (c.type==='raid') requireRule(target.owner,'There are no stores to raid here.')
@@ -862,8 +949,10 @@ function arrive(w,r) {
   if(r.type==='relay') return arriveCorridor(w,r,{log,witness,fieldLimit,endPact})
   if(r.type==='orchard') return deliverCrop(w,r,log)
   const p=w.players[r.owner-1], n=w.nodes[r.to-1]
-  const friendly=n.owner===p.id||allied(w,p.id,n.owner)
+  const friendly=n.owner===p.id||allied(w,p.id,n.owner)||(r.type==='supply'&&sponsor(w,p,n))
   const dispatch=text=>log(w,p.name+' at '+n.name+' · '+text,[r.owner,n.owner],n.region)
+  if((r.type==='claim'||r.type==='raid')&&(truceWith(w,p,n.owner)||n.owner&&truceWith(w,w.players[n.owner-1],p.id)))
+    return dispatch('The truce held. The expedition withdrew.')
   if(r.type==='watch') {
     if(r.cut || w.nodes[r.from-1].owner!==p.id) return dispatch('The scout lost the trail home.')
     if(friendly) return dispatch('Friendly territory. The scout turned back.')
@@ -1124,6 +1213,7 @@ function ai(w,p,owned,incoming) {
     if (p.stock>=8) apply(w,p,{type:'found',to:w.nodes.find(n=>!n.owner).id})
     return
   }
+  if(p.border&&supportBorder(w,p,owned,incoming))return
   // A colony responds only to scouts at its own occupied entrances.
   if(p.stock>1 && w.watches?.length) {
     const alerted=owned.find(n=>n.guard>=8 && w.watches.some(a=>a.to===n.id && a.owner!==p.id))
@@ -1150,6 +1240,7 @@ function ai(w,p,owned,incoming) {
   const candidates=new Map()
   for(const from of owned) if(from.guard>5) for(const id of from.links) {
     const to=w.nodes[id-1]
+    if(to.owner&&truceWith(w,w.players[to.owner-1],p.id))continue
     if(to.owner && rationing && to.yield<3)continue
     if(to.owner && bare(to) && (p.stock<28 || to.yield===1 && (p.id%4 || p.stock<65)))continue
     if (to.owner===p.id || incoming?.has(id)) continue
@@ -1355,6 +1446,8 @@ export function snapshot(w,p,scope) {
       // Allow-list geography. Never spread future private site fields.
       const {id,name,x,y,owner,links,region}=n
       const site={id,name,x,y,owner,links,region,yield:n.yield}
+      const truce=w.players[owner-1]?.returnSite
+      if(truce?.site===id&&truce.until>w.tick)site.truce={partner:truce.partner,until:truce.until}
       if(n.bed)site.bed=n.bed
       if(n.ground)site.ground={base:n.ground.base,until:n.ground.until,sown:!!n.ground.sown,pending:!!n.ground.pending}
       if(n.disturbed>w.tick)site.disturbed=n.disturbed
@@ -1393,11 +1486,12 @@ export function snapshot(w,p,scope) {
   // Historical free text can contain exact defense counts, shipments,
   // reserves or a scout's instructions. Only publish changes of tenure.
   const news=(scoped?w.regions[region].log:w.log).filter(line=>
-    / founded at | earned |Captured from |A new outpost took root| opened their supply lines | withdrew from /.test(line))
+    / founded at | earned |Captured from |A new outpost took root| opened their supply lines | transferred | planted for | withdrew from /.test(line))
   const log=[...new Set([...p.chronicle,...news])].slice(0,24)
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
   const {records,former,evidence:history,...me}=p
   privateShifts(w,p,me)
+  if(p.qualified&&!firstHome&&p.relief!=null)me.grants=grants(w,p)
   if(p.qualified && !firstHome && (regions.length>locations.length || wild<16 || regions[region]?.wild===0)) me.landing=landing(w,p,wild)
   // Legacy saves have no defeat record. A prior founding is also proven
   // by the persisted emergency-team count, including a spent pair.

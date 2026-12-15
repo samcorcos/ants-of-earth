@@ -533,3 +533,22 @@ Run `node --test tests/server-harvest.test.js` with seed 42 to reproduce a defen
 | Two claims reach Boulder together | Lost before help arrives | One guard holds |
 
 The same test fills the 160 original open sites beside 32 AI colonies. A watch at 21–22–23 assembles, responds to AI pressure and reassembles without another player order. It expires after one world day. This is one surviving example. Loss of any member's pledged site can end a watch much earlier. After building, run `python3 tests/frontier-harvest.py` for three independent Chromium profiles, two server restarts, a seizure and the public record.
+
+### A way back after all the wild sites fill
+
+A recovering player can still found at the last wild site for eight stock. **Recovery offers** also lists colonies willing to relinquish one damaged nest. Inspect a site to see its sponsor and how many neighboring trails open to third parties. A low count today can change tomorrow. The host must be an AI with at least five sites, including an adjacent foothold. It offers one unsown site with yield at most two and at least five minutes before natural recovery. The offer may disappear as borders move. No human holdings are sold.
+
+Founding costs eight stock plus twelve paid to the host, subject to its pantry limit. The old garrison disperses. You get five guards, the usual two emergency teams and a five-minute mutual truce. Once signed, both parties have spent their one transfer for the next 24 world hours. The truce grants neither scouting rights nor trade access.
+
+Switch on scattering and bring home a side seed before five minutes elapse. A real worker must scatter the seed here. The site's ordinary regrowth applies. The truce now lasts 24 hours from founding. An adjacent sponsor can send up to three five-guard relief parties to a besieged site. Each costs the sponsor five guards and five stock. It must have ten guards at a safe departure and seventeen stock. Other rivals can attack throughout. Loss ends the truce and the sponsor cannot recover the site for you. Skip the seed and the sponsor will try ordinary claims to retake the site for 15 minutes after the deadline. Both sides may attack once the truce ends.
+
+Reproduce the choice with `node --test tests/server-rebuild.test.js` and, after building, `python3 tests/frontier-rebuild.py`. Two profiles begin at West hedge and Bluff on seed 42. An hour later the same displaced player has several options.
+
+| Return from the same loss | Result |
+| --- | --- |
+| Choose the last wild site | Held at one hour, lost by four hours |
+| Pay Rain for Vancouver Pool and feed the seed to the nest | Retaken by Rain within ten minutes |
+| Pay Rain and scatter the same seed | Held at four hours |
+| Pay for exposed Alder and scatter | Lost to Silt within an hour |
+
+**Two weeks of daily visits.** Run `node tests/frontier-weeks.js 42 8 14 ordinary`, then replace `ordinary` with `passive` and `plant`. Eight clients share a local SQLite world with 32 AI. Each new day begins with a server restart. The count is occupied player footholds at daily check-in across 112 observations, including the first night before any return. Ordinary founding retained 25. Taking the first eligible sponsorship without planting retained zero. Trying one seed trip after accepting retained 18. The automated strategies fall back to ordinary founding if no offer is available. These are divergent histories from one seed. A sponsored landing gives a choice of geography and a short-term purpose. It does not reliably improve overnight survival. The AI-only offers model a territorial bargain, not ant behavior in the wild.

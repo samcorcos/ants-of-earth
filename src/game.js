@@ -43,7 +43,8 @@ import {traceHTML,mountTrace,replayList} from './tracememory.js'
 import {endingOrder} from './endings.js'
 import {drawIncursion} from './incursion.js'
 import {drawContact} from './contact.js'
-import {documentary} from './documentary.js'
+import {documentary,filmHover} from './documentary.js'
+import {fieldHit} from './field3d.js'
 import {moveHint,drawExodus} from './exodus.js'
 import {groupHTML,groupOrder,drawGroup} from './groups.js'
 import {gate,drawShaft} from './entrances.js'
@@ -106,7 +107,7 @@ function toggleLens(){
     changeScene(!!player()?.inside)
     zoom=clamp(Math.min(w/320,h/190),2,5)
     document.body.classList.add('lens')
-    toast(matchMedia('(pointer:coarse)').matches?'Macro view · Tap Back to return':'Macro view · Press M to return')
+    toast(matchMedia('(pointer:coarse)').matches?'Macro view · Tap Back to return':'Macro view · M to return')
   }
   keys.clear()
 }
@@ -169,7 +170,7 @@ async function tryTurn(id){
     save()
     homeGame={data:snapshot(),speed,acc,inside,zoom,cam,follow,survey}
   }
-  trial={...turn,start:data.realm.time,fed:data.realm.active==='garden'?data.s.stats.fed:data.realm.nodes.find(n=>n.id==='garden').sim?.stats.fed}
+  trial={...turn,start:data.realm.time,loads:data.s.stats.delivered,meals:data.s.stats.fed,fed:data.realm.active==='garden'?data.s.stats.fed:data.realm.nodes.find(n=>n.id==='garden').sim?.stats.fed}
   data.muted=muted
   start(42,true,'oak',false,data)
   acc=0
@@ -236,6 +237,7 @@ function send(type,opts={}){
   command(s,{type,...opts})
 }
 function act(type,opts={}){
+  if(lens?.marker&&!['help','assign'].includes(type)){lens.marker=null;lens.still=null}
   // A deliberate pickup or move takes priority over still-held direction
   // keys. A fresh WASD press always restores direct control.
   if(type!=='drive'&&type!=='help'&&type!=='assign')keys.clear()
@@ -544,6 +546,23 @@ function bendHome(p){
   act('bend',p)
   mark={...p,t:s.time}
 }
+function fieldOrder(e){
+  const a=player(),q=fieldHit($('field3d'),s,hover)
+  if(!q)return toast('Choose ground closer to your worker')
+  if(a.inspecting)return toast('Inspecting a shelter · Take over to end the search')
+  if(e.button===2){
+    if(!canBend(s,a))return toast('Right-click with a load to guide the return')
+    bendHome({x:q.x,y:q.y})
+  }else if(q.food){
+    if(e.shiftKey)act('repeat',{id:q.food.id})
+    else selectFood(q.food.id)
+    return
+  }else if(q.gate)return act('home',{east:q.gate==='shaft'})
+  else if(a.load)return toast('Right-click to bend the return · H for home')
+  else act('move',{x:q.x,y:q.y})
+  lens.marker={x:q.x,y:q.y,until:s.time+1.15}
+  lens.still=null
+}
 canvas.onpointermove=e=>{
   hover={x:e.clientX,y:e.clientY}
   if(grab?.id!==e.pointerId||grab.cam!==cam||modal||lens||!survey)return
@@ -551,6 +570,7 @@ canvas.onpointermove=e=>{
   cam.y-=(hover.y-grab.y)/zoom
   grab.x=hover.x;grab.y=hover.y
 }
+canvas.onpointerleave=()=>{if(lens)hover={x:-1,y:-1}}
 canvas.onlostpointercapture=e=>{if(grab?.id===e.pointerId)grab=null}
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
@@ -564,6 +584,7 @@ canvas.onpointerdown=e=>{
     wheel=null;survey=true;follow=false
     return
   }
+  if(lens&&e.pointerType==='mouse'&&!inside&&!$('field3d').hidden)return fieldOrder(e)
   if(lens){toggleLens();return}
   if(editing){
     if(e.button===2)editing.points.pop()
@@ -591,6 +612,10 @@ canvas.onwheel=e=>{
   if(modal||inside&&!editing||grab||e.ctrlKey)return
   e.preventDefault()
   const factor=Math.exp(-e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?h:1)*.0012)
+  if(lens&&!$('field3d').hidden){
+    lens.reach=clamp((lens.reach??1)/factor,.81,1.65)
+    return
+  }
   if(lens)return magnify(factor)
   const base=wheel?.cam===cam?wheel.target:zoom
   wheel={cam,target:clamp(base*factor,Math.max(w/3200,h/2200),3.5),x:e.clientX,y:e.clientY}
@@ -1367,7 +1392,7 @@ document.addEventListener('keydown',e=>{
   if(k==='b'){action('campaign');return}
   if(k===' '||k==='tab')e.preventDefault()
   if(k==='tab'){if(lens)toggleLens();action('scene');return}
-  if(lens&&!['w','a','s','d','x',' ','z','t'].includes(k))toggleLens()
+  if(lens&&!['w','a','s','d','x',' ','z','t','e','h','r','c','shift'].includes(k))toggleLens()
   if(e.shiftKey&&!inside&&!survey&&!lens&&['w','a','s','d'].includes(k)&&canBend(s,player())){
     const a=player()
     return bendHome({x:a.x+(k==='d'?280:k==='a'?-280:0),y:a.y+(k==='s'?280:k==='w'?-280:0)})
@@ -1422,7 +1447,7 @@ function frame(now){
   if(lens)macro.hidden=!documentary(macro,s,dt,keys,lens,paused,action)
   if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover,!!lens)
   else if(macro.hidden)surface()
-  canvas.style.cursor=grab?'grabbing':lens?'zoom-out':!editing&&hit(hover)?'pointer':'crosshair'
+  canvas.style.cursor=grab?'grabbing':lens?filmHover(macro,s,hover):!editing&&hit(hover)?'pointer':'crosshair'
   hud()
   requestAnimationFrame(frame)
 }

@@ -76,6 +76,8 @@
 
 - **19:41–19:45 UTC.** Nest relocation, brood transport, queued nursery jobs, wood ant response to crop fullness and inherited climate projections. [Five predictions](research/biology-review.md) connect play to the source review. 772 Node checks, both packages, offline web, saved relocation, projection and the four-choice crop replay passed. The short commute won in an established nest but failed at first heat in a young colony without scouting, changed reserves or earlier digging. Next, test restrained salvage at Sierra and direct control in the 3D lens.
 
+- **19:45–19:53 UTC.** Play two biology stories without affecting a save. Mouse commands in the 3D lens, optional sponsored landings after losing a site, limited passive Sierra salvage. 778 Node checks, both packaged launchers, offline web, both story replays, mouse round trip and paired SQLite recovery passed. Next, check if delayed scout reports and different founder climates change the best response.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

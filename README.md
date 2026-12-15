@@ -16,9 +16,11 @@ Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extra
 
 **Pick a neighborhood.** In the same menu, choose **Choose on satellite map**. Select a gold dot or use the arrows. The first selection, Fair Oaks 1335, has a green northern edge. Click the peach and see how much a detour saves. The [June 2021 satellite layer](research/earth.md#a-yard-in-fair-oaks) informs simulated shade. The colonies are imagined and your location stays private.
 
-**Try a field experiment.** With five pavement ants under the oak and no east shaft, open Orders → Move nest. Compare the remaining loads with the new travel times. A short path can run dry. Try giving a worker Scout duty after settling. See the [escort](research/field3d-escort.jpg) and [biology review](research/biology-review.md) for other predictions to test.
+**Try a field experiment.** Open Esc → Turning points → Three scouts and a queen for a 90-second move. Or try A pantry full of jam, leave the workers on their current orders, then rewind and enable Full crops. Compare the feeding time with the sugar left. These stories keep your main save intact.
 
-**Spot the species.** Press M outdoors and choose 3D. Compare the [five workers](research/worker-comparison.jpg) and the [anatomy review](research/biology-anatomy.md). Check the nursery after starting a wood ant bud at Rose Garden. Can you get a first local egg without neglecting the aphids?
+**In your own colony.** With five pavement ants under the oak and no east shaft, open Orders → Move nest. Compare the remaining loads with the new travel times. A short path can run dry. Try giving a worker Scout duty after settling. See the [escort](research/field3d-escort.jpg) and [biology review](research/biology-review.md) for other predictions to test.
+
+**Spot the species.** Press M outdoors and choose 3D. Click the ground to walk or a patch to forage. Shift-click to Repeat. Right-click with a load to bend the return trip. Scroll to zoom. Compare the [five workers](research/worker-comparison.jpg) and the [anatomy review](research/biology-anatomy.md). Check the nursery after starting a wood ant bud at Rose Garden. Can you get a first local egg without neglecting the aphids?
 
 **Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 

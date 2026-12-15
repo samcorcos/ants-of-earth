@@ -25,3 +25,10 @@ body.lens #toast{top:18px;bottom:auto}
 
 body.lens #pauseLabel{display:none}
 #documentary button:disabled{opacity:.68;cursor:default}
+
+#fieldTip{display:none}
+body.lens #fieldTip:not([hidden]){
+  display:block;pointer-events:none;position:fixed;transform:translate(-50%,-50%);
+  padding:6px 11px;border-radius:10px;background:#131b15ed;border:1px solid var(--line);
+  color:var(--milk);box-shadow:0 3px 12px #0003;font-size:13px;white-space:nowrap
+}
