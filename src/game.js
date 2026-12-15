@@ -6,7 +6,7 @@ import {lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} f
 import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
-import {activeViews,mechanicKey,mechanicHint,terrainView} from './mechanics/view.js'
+import {activeViews,mechanicKey,mechanicHint,terrainView,atlasLink} from './mechanics/view.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace,rememberBend,taughtReturn,forgetBend,drawComparison} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
@@ -58,8 +58,7 @@ import {drawBiome} from './biomes.js'
 import {campaign,site,advance,visit,order,launch,blocked,adjacent,cost} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
 import {startMapHTML,bindLand} from './start-map.js'
-import {sunriseBerry} from './sunrise.js'
-import {drawEarth,returnSunrise} from './earth.js'
+import {drawEarth} from './earth.js'
 import {ecologyOrder,ecologyView} from './ecology.js'
 import {drawHabitat} from './habitat-view.js'
 import {nurseryHTML,eggWindow,foundingGoal} from './brood.js'
@@ -855,11 +854,6 @@ function objective(a){
   if(s.rooms<4)return ['A foothold','Expand the nursery and defend access to food. Try a different trail if a rival interferes.']
   return ['Under the oak','Can this colony feed itself? Give your workers autonomy and watch the trails change.']
 }
-function atSunrise(a){
-  if(!s.sunrise||inside||!a||a.inside||a.load||a.auto||s.incursion||s.hungry)return false
-  const f=s.foods[12]
-  return f?.seen&&f.amount&&!f.planned&&f.x===sunriseBerry.x&&f.y===sunriseBerry.y&&dist(f,a)<220
-}
 function hud(){
   const a=player()
   if(!a)return
@@ -888,9 +882,9 @@ function hud(){
   $('radar').hidden=inside
   $('goal').hidden=false
   $('goal').classList.toggle('underground',inside)
-  const crossing=atSunrise(a)
+  const link=atlasLink(s,a,inside)
   const habitat=!!(s.ecology&&!s.ecology.success&&view.atlas)
-  $('goal').dataset.act=crossing?'sunrise':s.searchNest?'orders':habitat?'campaign':'journal'
+  $('goal').dataset.act=link?link.action:s.searchNest?'orders':habitat?'campaign':'journal'
   html('scene',icon(inside?'map':'eye')+'<span>'+(inside?'View yard':'View nest')+'</span>')
   $('status').title=a.reason+(view.workers?' · Click to inspect':'')
   $('mapTools').children[1].classList.toggle('active',follow)
@@ -912,8 +906,8 @@ function hud(){
   hint=goalText(hint)
   // The nursery already labels this pupa's countdown. Leave space for Visit queen.
   const readout=inside&&eta?'':eta+danger+(view.workers?'<div class="eta">'+cycle()+'</div>':'')
-  if(crossing){
-    html('goal','<small>SOUTH BANK · PEACH FOUND '+icon('map')+'</small><b>Return to Sunrise</b><span>Choose a trail home. The ledge protects your load when the river floods.</span><div class="eta">Plan crossing · U</div>')
+  if(link){
+    html('goal',link.card(icon))
   }else{
     const label=s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
@@ -1191,10 +1185,11 @@ function action(key){
     return openPanel(modal)
   }
   if(!$('birth').hidden&&$('birth').querySelector('button')?.dataset.act===key)birthUntil=0
-  if(key==='sunrise'&&atSunrise(player())){
+  const link=s&&atlasLink(s,player(),inside)
+  if(link&&key===link.action){
     selected=realm.active
     openPanel('campaign')
-    return returnSunrise($('earth'),player())
+    return link.enter($('earth'),player())
   }
   if(key==='returnHome')return returnHome()
   if(key==='turns'&&supported())return openPanel('turns')
@@ -1619,7 +1614,8 @@ document.addEventListener('keydown',e=>{
   if(k==='escape'){modal?closePanel():openPanel('menu');return}
   if(k==='b'&&modal==='campaign'){closePanel();return}
   if(modal)return
-  if(k==='u'&&!lens&&atSunrise(player()))return action('sunrise')
+  const link=!lens&&s&&atlasLink(s,player(),inside)
+  if(link&&k===link.key)return action(link.action)
   if(k==='b')return shortcut('campaign')
   if(k===' '||k==='tab')e.preventDefault()
   if(k==='tab'){if(lens)toggleLens();action('scene');return}

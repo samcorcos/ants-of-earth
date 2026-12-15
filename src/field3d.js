@@ -1,6 +1,7 @@
 import {specimen,catchSite,liftingPair} from './carrion.js'
 import {frameScale} from './descent.js'
-import {ledge,drawSunrise} from './sunrise.js'
+import {ledge} from './sunrise.js'
+import {drawSunrise} from './mechanics/sunrise.view.js'
 // The camera observes the same authoritative worker positions as the plan view.
 // All animated poses, geometry and lights are transient, outside saved state.
 import {

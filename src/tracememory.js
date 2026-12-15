@@ -1,5 +1,5 @@
 import {drawRiver} from './locality.js'
-import {drawSunrise} from './sunrise.js'
+import {drawSunrise} from './mechanics/sunrise.view.js'
 import {retrace} from './old-trail.js'
 import {preparePark} from './park.js'
 import {prepareNatoma} from './natoma.js'

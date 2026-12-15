@@ -1,6 +1,7 @@
 import {river} from './locality.js'
 import {bridgePoint,cover} from './sunrise-data.js'
-import {drawSunrise,deck} from './sunrise.js'
+import {deck} from './sunrise.js'
+import {drawSunrise} from './mechanics/sunrise.view.js'
 import {parkAnchor} from './park.js'
 const span=90/.3048006096*.195
 const [px,py]=parkAnchor()
