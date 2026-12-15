@@ -4,7 +4,7 @@
 
 ## Play the opening
 
-**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
+**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [28-second gameplay clip](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
 
 Extract the ZIP and open **Ants-of-Earth.html** on a computer with a keyboard and mouse. Everything runs locally. If your browser blocks local files, run the included `python3 play.py` or `py play.py` with Python 3.8+. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
 
@@ -15,9 +15,9 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | What you want to do | Controls |
 | --- | --- |
 | Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
-| Watch another worker | Click her or open Workers. I inspects, T switches between manual and automatic control. |
-| Find a route | V surveys the yard. WASD pans in survey. Scroll to zoom. F returns to your worker. M opens macro view. |
-| Visit the nest | Tab switches views. H sends your worker home. N feeds a larva. D digs while underground. |
+| Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
+| Find a route | V surveys the yard. WASD pans in survey. Scroll to zoom outdoors. F returns to your worker. M toggles macro view. |
+| Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. D digs while underground. |
 | Change plans | O opens Orders. C calls a helper. Z cancels an order. R retreats. |
 | Take your time | Space pauses. X cycles 1×, 2× and 4×. J opens the journal. Esc opens the guide, sound, save and restart options. |
 
@@ -42,12 +42,15 @@ Open the address on port 5173 printed by the local server. Alternatively, run `n
 | Staffing tradeoff at the first emergence | `node tests/tradeoff.js` |
 | Five ways to play the summer | `npm run season` |
 | Six strategies × three openings × six seeds | `node tests/policies.js` |
+| Recovery during the next heat wave | `node tests/policies.js --recovery` |
 | Speed, memory and order latency | `npm run bench` and `node --expose-gc tests/scale.js` |
 
-For optional client tests, install Python Playwright and Chromium, then run the following after a build. The tests use the system `chromium` on PATH or Playwright's Chromium. Each starts a local server.
+For optional client tests, install Python Playwright and Chromium, then run the following after a build. The tests use the system `chromium` on PATH or Playwright's Chromium. The tests serve or intercept local requests.
 
 ```sh
 python3 tests/client.py
+python3 tests/steering.py
+python3 tests/render.py
 python3 tests/navigation.py
 python3 tests/encounter.py
 python3 tests/playthrough.py --speed 4 --screenshots /tmp/ants

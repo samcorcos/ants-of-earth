@@ -1,4 +1,5 @@
 // node tests/policies.js [--quick] [--details]
+// node tests/policies.js --recovery [--quick] [--details] continues Crossing to minute 45.
 // Each opening runs for 30 simulated minutes or until extinction. A win is
 // the game's actual heat challenge. Never infer player enjoyment from this.
 import assert from 'node:assert/strict'
@@ -94,7 +95,38 @@ function controller(s, policy) {
   }
 }
 
-function play(mode, seed, policy) {
+// The journal permanently records the first win. Independently observe the
+// third heat cycle to see whether a winning colony can repeat the feat.
+function recovery(s, decide, first) {
+  let emptyTicks = 0, falls = 0, lowest = Infinity
+  let restock = s.sugar >= 3 ? 0 : null
+  let began = false, cooled = false, held = true
+  for (let tick = 30 * 1800; tick < 30 * 2700 && !s.over; tick++) {
+    if (tick % 30 === 0) decide(tick / 30)
+    const previousFall = s.lastFall
+    step(s, 1/30)
+    recordHistory(s)
+    if (s.lastFall !== previousFall) falls++
+    if (!s.sugar) emptyTicks++
+    if (s.sugar >= 3) restock ??= Math.round(s.time - 1800)
+    if (s.history.wasHot) began = true
+    if (began && !cooled) {
+      lowest = Math.min(lowest, s.sugar)
+      if (s.sugar < 3 || s.ants.filter(a => !a.rival).length < 8) held = false
+      cooled = !s.history.wasHot
+    }
+  }
+  assert.ok(s.over || (s.tick === 81000 && began && cooled))
+  return {
+    policy:first.policy, seed:first.seed, won30:first.won, won45:s.history.won,
+    workers30:first.workers, workers45:s.ants.filter(a => !a.rival).length,
+    sugar30:first.sugar, sugar45:s.sugar, restock, falls,
+    lowHot:began ? lowest : null, held:cooled && held,
+    secondsEmpty:Math.round(emptyTicks / 30), lost:s.stats.lost-first.losses, survived:!s.over,
+  }
+}
+
+function play(mode, seed, policy, extend = false) {
   const s = createGame(seed, mode)
   assert.equal(s.mode, mode)
   initHistory(s)
@@ -107,12 +139,13 @@ function play(mode, seed, policy) {
     if (!s.sugar) emptyTicks++
   }
   assert.ok(s.over || s.tick === 54000)
-  return {
+  const first = {
     mode, seed, policy, won: s.history.won, survived: !s.over,
     workers: s.ants.filter(a => !a.rival).length, losses: s.stats.lost,
     sugar: s.sugar, secondsEmpty: Math.round(emptyTicks/30),
     firstMeal: Math.round(s.history.firsts.store?.time) || null,
   }
+  return extend ? recovery(s, decide, first) : first
 }
 
 function summary(group) {
@@ -125,8 +158,24 @@ function summary(group) {
   }
 }
 
-// One independent worker per map. Print results in the same order every run.
-if (isMainThread) {
+if (process.argv.includes('--recovery')) {
+  const results = ['rapid', 'early'].map(policy =>
+    seeds.map(seed => play('crossing', seed, policy, true)))
+  console.log('Crossing · minutes 30–45 · same policies continue through the next heat')
+  console.log('Restock is seconds from minute 30 to at least 3 sugar. Held requires 8 workers and 3 sugar throughout heat.')
+  console.log('Wins, held, survivors and losses are counts. Sugar levels and empty seconds are averages.')
+  if (process.argv.includes('--details')) console.table(results.flat())
+  console.table(results.map(group => {
+    const total = key => group.reduce((sum,v) => sum + v[key], 0)
+    const average = key => Number((total(key) / group.length).toFixed(1))
+    return {
+      policy:group[0].policy, games:group.length, won30:total('won30'), won45:total('won45'),
+      sugar30:average('sugar30'), sugar45:average('sugar45'),
+      held:total('held'), secondsEmpty:average('secondsEmpty'), lost:total('lost'), survived:total('survived')
+    }
+  }))
+} else if (isMainThread) {
+  // One independent worker per map. Print results in the same order every run.
   const groups = await Promise.all(modes.map(mode => new Promise((resolve,reject) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: mode, argv: process.argv.slice(2) })
     worker.once('message', resolve)

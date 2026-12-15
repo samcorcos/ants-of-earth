@@ -14,6 +14,14 @@ The [design review](https://github.com/samcorcos/ants-of-earth/issues/1) is the 
 | The same species competes at a crossing. | [AntWiki's species account](https://antwiki.org/wiki/Tetramorium_immigrans) is a lead for nesting sites, diet, territoriality and founding. Worker jobs can change without any change in anatomy. | Let players observe a rival carrying food home. Avoid turning every encounter into an automatic fight. A worker assigned to defense remains a worker. |
 | An outpost keeps moving supplies but cannot replace a lost queen. | Check queen numbers and colony founding at the species level. A satellite chamber may depend on the parent nest. A queen that founds after a mating flight can start an independent colony. | Keep ownership, shared food routes and ancestry distinct. Reserve budding with workers for species with supporting evidence. |
 
+## Verified comparison • why call a second worker?
+
+Carlesso and colleagues studied **weaver ants** transporting loads in a corridor experiment. They report that heavier loads attracted more carriers. The [authors’ research archive](https://github.com/DanieleCarlesso-Research/WeaverAnts_CooperativeTransport/tree/9535683a25efea60ebb281ebf4f527bc92f099a5) contains their analysis and data for *Leaderless consensus decision-making determines cooperative transport direction in weaver ants* ([dataset DOI](https://doi.org/10.5281/zenodo.12738277)).
+
+We checked the corridor section of `FinalData/CooperativeTransport_code.Rmd` against `FinalData/carrier_number.csv` in the linked archive. For each trial (`RepName`), average the recorded carrier counts (`NAnts`) across observations. Then take the median of the ten trial means at each load weight. This descriptive check gives about **6.0, 10.4 and 16.1 carriers** for loads of **0.3, 1.3 and 3.5 grams**, respectively. Repeated counts from one trial contribute only one mean.
+
+In [the game](../src/sim.js), a worker at a beetle waits for a partner. They can then carry separate portions home. The two-worker threshold and split loads are design choices. These weaver ant observations provide a comparison for the cost of committing more foragers to large prey. They do not establish how *T. immigrans* recruits or transports beetles. Try leaving a worker on fruit when sugar is low and diverting her to the beetle when stores can cover the trip.
+
 ## Before claiming a Fair Oaks population
 
 1. Search [AntWeb](https://www.antweb.org/) and [iNaturalist](https://www.inaturalist.org/) for *T. immigrans* near Fair Oaks in Sacramento County. Record the taxon, date, public record URL, identification confidence and broad locality. Respect obscured locations. Check older records labeled *T. caespitum* for later redetermination.

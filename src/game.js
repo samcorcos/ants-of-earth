@@ -40,7 +40,7 @@ function toggleLens(){
     changeScene(!!player()?.inside)
     zoom=clamp(Math.min(w/320,h/190),2,5)
     document.body.classList.add('lens')
-    toast('Macro view · Move with WASD · Click or press M to return')
+    toast('Macro view · '+(inside?'':'Move with WASD · ')+'Click or press M to return')
   }
   keys.clear()
 }

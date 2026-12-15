@@ -22,11 +22,13 @@ FIELD CONTROLS
 
 Click a scent to follow it. Gold leads to sugar. Coral leads to protein.
 Click the ground to walk or steer with WASD. Click food to collect a load.
-Your worker will return with it and store it in the pantry.
+Your worker carries small loads back to the pantry. A beetle marked Pair
+needs two workers. Press C to call a free sister. Alone? Try the moth
+northwest of home.
 
 Space     Pause or resume                X       Switch between 1x, 2x and 4x
 Tab       Look above or below ground     F       Follow the selected worker
-V         Survey the yard                Wheel   Zoom
+V         Survey the yard                Wheel   Zoom above ground
 M         Close-up without the HUD       Esc     Guide, audio, save or restart
 H         Return to the nest             E       Collect nearby food or emerge
 N         Feed a larva                   D       Dig while underground
@@ -36,7 +38,12 @@ Z         Stop the current job           O       Plan routes and set priorities
 J         Read the field journal
 
 When a second worker emerges, click Follow her. See if she knows the way.
-Click Workers to change jobs. Watch how many mouths depend on each carrier.
+Workers → Inspect lets you change jobs. Follow selects a worker and leaves
+the previous one on Auto. I inspects the selected worker.
+
+Tab only changes your view. Press F to return to your worker. Use E to
+emerge from the nest. In Survey, WASD pans the camera. Click or press M
+to leave macro view.
 
 A red ring marks a rival. Click her to shadow her. Getting too close can
 force a retreat. An escort can change the odds.

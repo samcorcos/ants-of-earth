@@ -74,7 +74,7 @@ No workers died. The beetle put a second larva into development sooner. A larger
 | A lean summer | 28 / 36 | 35 / 36 |
 | At the crossing | 20 / 36 | 36 / 36 |
 
-Rapid expansion lost the lean seed 42 colony. On the crossing it won four of six challenges and all six ran out of sugar at minute 30. The game now preserves the achievement and warns about less than 90 seconds of reserves. In a separate 45-minute extension of these runs, all six recovered at least three sugar within 30 seconds, then emptied again in the third hot spell. Six early-scouting runs each kept six or more sugar through that spell. These policies use privileged timing and tiny samples. They expose tradeoffs without measuring the odds for a human.
+Rapid expansion lost the lean seed 42 colony. On the crossing it won four of six challenges and all six ran out of sugar at minute 30. The game now preserves the achievement and warns about less than 90 seconds of reserves. In a separate extension to minute 45 (`node tests/policies.js --recovery`), all six recovered at least three sugar within 30 seconds, then emptied again in the third hot spell. Six early-scouting runs each kept six or more sugar through that spell. These policies use privileged timing and tiny samples. They expose tradeoffs without measuring the odds for a human.
 
 Earlier, finite fruit forced even a successful autonomous colony to starve after the opening. New windfalls can appear after minute 30. In an exploratory one-hour extension of the 15 season runs, both nests remained alive in every run. Long-run balance and ecology need further work.
 
@@ -83,3 +83,26 @@ Earlier, finite fruit forced even a successful autonomous colony to starve after
 Node 24.22.3, Linux x64, AMD EPYC 9V74. Plain JavaScript, no rendering. `npm run bench` advanced 10,800 total game seconds across six separate games in 3.60 seconds, about 3,000× real time with concurrent browser work. Peak process RSS was 73 MiB.
 
 `node --expose-gc tests/scale.js` advances independent mature yards serially on one thread for two game minutes. In one run, 1, 8, 32 and 64 yards ran at 3,494×, 299×, 92× and 53× real time respectively. At 64 yards with 1,088 total workers including rivals, p95 order acceptance plus a full tick was 1.46 ms. Retained JS heap grew about 8.7 MiB and process peak RSS reached 201 MiB. Other runs reached 39× at 64 yards. This benchmark excludes a single dense colony of that size, rendering, networking and human input latency.
+
+#### At the keyboard · scripted client
+
+`python3 tests/steering.py` checked manual steering, stopping on key release, E to collect, the automatic return trip, E to emerge and WASD to pan in Survey while the worker stayed put.
+
+`python3 tests/render.py` measured the packaged client at normal speed, 1280 × 800, DPR 1, Linux x64 headless Chromium 156.0.8078.79. The late-game fixture was an isolated save generated with simulation commands at 1,005 game seconds. Each scene ran for six seconds.
+
+| Scene | Frame callbacks per second | p95 frame interval | Median pause acknowledgment |
+| --- | ---: | ---: | ---: |
+| First worker outside | 31.0 | 52.9 ms | 25.4 ms |
+| First worker underground | 57.1 | 30.9 ms | 9.3 ms |
+| Ten workers, yard | 32.1 | 53.6 ms | 21.5 ms |
+| Ten workers, cutaway | 50.2 | 38.7 ms | 18.6 ms |
+
+These numbers describe browser callbacks and time from key event to DOM change under shared cloud load. Physical input, display latency and desktop GPU performance still need measurement. Profile the yard drawing first if desktop players report uneven scrolling.
+
+#### Replay and captures · scripted client
+
+An early **1×** run on seed 42 stayed on a single chamber. It lasted 1,803 wall seconds, delivered 76 loads, fed five larvae and had seven workers, ten sugar and zero losses at minute 30. The seven spaces made the eight-worker challenge impossible. This is a sustainable opening for a cautious player. A second chamber changes what the colony can attempt.
+
+On the forecast build (`6c76aa4b` HTML hash prefix), a two-chamber **4×** run took 458 wall seconds, made 120 deliveries and ended with 10 workers, 48 sugar and no losses. A capture at 22:03 showed the reserve estimate and cooling countdown correctly on the surface. The summer milestone appeared at 26:57.
+
+[First trip](play/first-trip.mp4) is silent footage of the bundled client at 1280 × 720, captured at a controlled 24 frames per second. The scripted player switches to 2×, returns a peach load and a moth load, then feeds a larva. It illustrates controls and animation. The independent real-time runs test pacing.
