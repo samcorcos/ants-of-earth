@@ -250,7 +250,12 @@ export function bloodlineHTML(w){
 export function reserveControls(a){
   const s=a.sim,base=normalReserve(workers(s))
   const target=s.reserve===32?12:32
-  const effect=target>base?'More trips now, less fruit later':target<base?'Less buffer if a trail fails':'Will not grow with the colony'
-  return button('reserve:'+a.id,'Fix at '+target+' sugar · '+effect)+
-    (s.reserve?button('autoReserve:'+a.id,'Target '+s.reserve+' · resume Auto ('+base+')'):desc('Auto target '+base+' sugar · grows with the colony'))
+  const current=s.reserve||base
+  // A colony switching from 12 to 32 increases its target even if Auto
+  // would have called for 36. Compare with the order currently in effect.
+  const effect=next=>next>current?'More trips now, less fruit later':
+    next<current?'Less buffer if a trail fails':s.reserve?'Grows with the colony':'Will not grow with the colony'
+  return desc((s.reserve?'Fixed':'Auto')+' target '+current+' sugar'+(s.reserve?'':' · grows with the colony'))+
+    button('reserve:'+a.id,'Fix at '+target+' sugar · '+effect(target))+
+    (s.reserve?button('autoReserve:'+a.id,'Resume Auto ('+base+') · '+effect(base)):'')
 }
