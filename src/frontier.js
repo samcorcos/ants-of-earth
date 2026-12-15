@@ -1,5 +1,5 @@
 import {optIn,shifts} from './frontier-practice.js'
-import {invitation,landings,firstTrip} from './frontier-flight.js'
+import {conditions,invitation,landings,firstTrip} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
 import {mentorHTML,nextLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
@@ -231,6 +231,7 @@ function plans(s,from,to){
   const orchard=picked.orchard&&node(s,picked.orchard.peer)?.orchard
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
   const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+
+    (picked.footing?'<p class="f-brief">'+conditions(picked)+'</p>':'')+
     (soilReport(picked,s.tick)?'<p class="f-brief">'+soilReport(picked,s.tick)+'</p>':'')+
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
     (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
@@ -759,10 +760,14 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           const info=content.querySelector('.ff-layout')
           if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
           content.querySelector('.ff-goal').textContent=s.me.job?.job==='roads' && s.me.job.from===fieldId?
-            'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f.coast)
+            'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f.coast,field.f.cover&&field.f.crops[0].name)
         }
       }
-      else if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc,distance)
+      else if(global==='field'){
+        field=fieldView(content,s,node(s,fieldId),field,esc,distance)
+        if(field&&workerField(s,fieldId)?.cover&&!content.querySelector('[data-front^="ground:"]'))
+          content.querySelector('[data-front="fieldBack"]').insertAdjacentHTML('beforebegin',button('ground:'+fieldId,'Forage as a worker'))
+      }
       else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
       else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global,flight?.role)
     }
@@ -776,6 +781,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   function sendForage(command){
     if(done||global!=='forage'||pending||busy==='posting'||queued)return
     const order={type:'forage',to:fieldId,key:s?.me.orderKey,...command}
+    if(order.type==='forage'&&field?.f?.id)order.ground=field.f.id
     if(busy)queued=order
     else update(order)
   }
@@ -886,7 +892,10 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       if(choosing && s.me.qualified && (holdings(s).length||s.me.recovering)){
         choosing=false
         popup.scrollTop=0
-        const nest=holdings(s).find(n=>workerField(s,n.id))
+        const nest=holdings(s).find(n=>{
+          const f=workerField(s,n.id)
+          return f&&(!f.cover||forager(s,n.id))
+        })
         const first=nest||(request?.type==='found' && node(s,request.to))
         if(first && (join||request?.type==='found') && !threats(s).length){
           origin=fieldId=first.id

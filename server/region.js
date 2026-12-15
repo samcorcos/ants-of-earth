@@ -1,6 +1,7 @@
+import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -656,7 +657,7 @@ function privateShifts(w,p,me){
 // An optional compressed reproductive generation. A field role proves
 // provisioning ability. No learned path, honor or work order alters the draw.
 function rear(w,p,n,c){
-  requireRule(n.owner===p.id && patchKind(n),'Choose your own worker ground.')
+  requireRule(n.owner===p.id,'Choose your own worker ground.')
   requireRule(Object.values(p.skill??{}).some(k=>k.from===n.id && current(w,p,k)),
     'Complete an automatic delivery or a trade here first.')
   requireRule(['sun','shade','mixed'].includes(c.source),'Choose a mating population.')
@@ -716,8 +717,7 @@ export function apply(w,p,c) {
   if (c.type==='policy') {
     requireRule(['harvest','guard'].includes(c.policy),'Choose guard or harvest.')
     p.policy=c.policy
-    if(c.policy==='guard' && (w.field||w.shore)) for(const id of [5,6,...(w.shore?.ids??[])]) {
-      const n=w.nodes[id-1]
+    if(c.policy==='guard' && (w.field||w.shore||w.grounds)) for(const n of w.nodes) {
       if(n.owner===p.id) fieldWarning(w,n)
     }
     return
@@ -816,7 +816,7 @@ export function apply(w,p,c) {
   origin.guard-=cost
   p.stock-=cost
   w.routes.push(trip)
-  if((w.field||w.shore) && (c.type==='claim'||c.type==='raid')) fieldWarning(w,target)
+  if((w.field||w.shore||w.grounds) && (c.type==='claim'||c.type==='raid')) fieldWarning(w,target)
 }
 
 // A last nest needs a mature garrison before its standing policy can call
@@ -1180,9 +1180,10 @@ export function advance(w,seconds,aiCount) {
   const end=w.tick+seconds
   const deadlines=w.players.filter(p=>p.duty && p.duty.until<=end)
     .map(p=>({p,until:p.duty.until})).sort((a,b)=>b.until-a.until)
+  let clock=groundClock(w)
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
-    w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore)?nextField(w):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
     while(deadlines.at(-1)?.until===w.tick) {
       const {p}=deadlines.pop()
       if(p.duty) endDuty(w,p,'Shift ended')
@@ -1196,7 +1197,7 @@ export function advance(w,seconds,aiCount) {
     w.deals=w.deals.filter(d=>d.expires>w.tick)
     for(const r of w.routes) if(r.arrival===w.tick) arrive(w,r)
     w.routes=w.routes.filter(r=>r.arrival>w.tick)
-    if(w.field||w.shore) advanceField(w,log,remember)
+    if(w.field||w.shore||w.grounds) advanceField(w,log,remember,clock)
     if(w.tick===cycle) {
       income(w)
       // Each region has two AI founders. Benchmarks can also delegate
@@ -1221,7 +1222,8 @@ export function advance(w,seconds,aiCount) {
       }
       if(colonies.length) maintainOutposts(w,colonies)
       for(const p of jobs)work(w,p)
-      if(w.field||w.shore) fieldHarvest(w)
+      if(w.field||w.shore||w.grounds) fieldHarvest(w)
+      clock=groundClock(w)
     }
   }
 }
@@ -1329,6 +1331,7 @@ export function snapshot(w,p,scope) {
       if(n.disturbed>w.tick)site.disturbed=n.disturbed
       const patch=patchKind(n)
       if(!owner && patch) site.patch=patch
+      else if(!owner && n.region===region)site.footing=footing(w,n)
       const contact=contacts.has(id)||allies.has(owner)
       if(!owner || contact) site.guard=n.guard
       if(contact) {
@@ -1384,5 +1387,5 @@ export function snapshot(w,p,scope) {
   me.charters=charters.map(c=>({...c,count:0,earnedAt:null,site:null,...records?.[c.species]}))
   const honors=w.regions[region??firstHome?.region??0].honors??[]
   const field=[5,6].some(id=>w.nodes[id-1].owner===p.id)?fieldView(w,p):undefined
-  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,field,shore:shoreView(w,p,nodes),evidence}
+  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,field,shore:shoreView(w,p,nodes),grounds:grounds(w,p,nodes,region),evidence}
 }

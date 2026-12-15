@@ -456,3 +456,9 @@ In tests/trail-mastery.js mesh, marking alone failed at 2,029s. After recruitmen
 Continued real-time desktop at 1× on bad96f5. At 37m29s Rose sent its first pair toward Willow Creek. Three successive sorties reduced Red from five defense to zero. At 39m55s the player dispatched Canopy walkers with just one sugar left at Rose. At 40m25s the nest was empty and ten seconds later all seven workers were still alive with seven sugar. That difference between an empty store and imminent loss matters.
 
 Reviewed and packaged the new watch against five desktop saves, including the late heat run. A manual Pantry dispatch paid six sugar once (25 to 19), preserved a separate relief order through reload and left the third nest active. Another urgent dispatch gave a 25s arrival. The clock estimates current staffing without future food and reports actual loads and incoming aid separately. Four new unit tests, 708 total. Desktop delegation, Earth, offline browser, ZIP and SQLite restart all passed.
+
+### Dec 15 · 19:11 UTC · District contests
+
+714 Node tests passed with the new district fields including every landing for 256 test profiles. Desktop tests/frontier-habitat.py ran three profiles at Folsom from the same restored comparison. A direct dry trip paid zero, a dry detour paid five and a direct wet trip paid two. Each used the same finite supply and live movement. These local terrains are game layouts based on regional climate. They are distinct from the USGS solo layer.
+
+A separate 24h in-process tests/load-grounds.js experiment with 256 generated profiles produced 44 active groups, 78 trained workers initially, and 27,663 trips with 168 workers remaining after 24 simulated hours. This measures simulation state, not concurrent networked players. Empty gates still need native competition and inheritance returns vary with departure time and pantry capacity. Cold package checks, offline first delivery and solo save reopening passed.

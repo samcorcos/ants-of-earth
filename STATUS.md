@@ -62,6 +62,8 @@
 
 - **19:06–19:08 UTC.** Added a remote supply watch and direct relief controls in the desktop game. Verified urgent aid from five player saves, including standing orders, carriers en route and depleted stores. 708 tests and packaged desktop and web checks passed. A forecast is conditional on current staffing. Post-win recovery and AI competition in previously vacant sites are in progress.
 
+- **19:08–19:11 UTC.** Extended finite worker fields beyond the first four sites to districts across the local frontier. Each entry forecasts terrain and occupants. Verified three desktop profiles in a contested field, 714 Node tests, packaged restart and browser checks. Population tests are synthetic. Native food competition and progression after a first succession still need integration.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

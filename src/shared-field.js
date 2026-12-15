@@ -18,18 +18,48 @@ function trail(c,path,color,size,dash=[]) {
   c.stroke()
   c.setLineDash([])
 }
+function coverPatch(c,f,p,rnd){
+  if(f.cover==='roots'){
+    oval(c,p.x,p.y,p.r,p.r,'#382316')
+    for(let j=0;j<14;j++){
+      const a=j*Math.PI/7
+      const dst=r=>({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)})
+      const root=[dst(p.r*.16),dst(p.r*.65),dst(p.r*.95)]
+      root[1].x+=rnd()*12-6
+      trail(c,root,'#704a32',14)
+      trail(c,root,'#ae8050',5)
+    }
+    for(let j=7;j>=0;j--)oval(c,p.x,p.y,j*5+4,j*5+4,j%2?'#c39765':'#a06a48')
+    return
+  }
+  if(f.cover==='scrub'){
+    oval(c,p.x,p.y,p.r,p.r,f.blocked?'#bb4e29':'#ad8e65')
+    for(let j=0;j<100;j++){
+      const a=rnd()*6.28,r=Math.sqrt(rnd())*(p.r-4)
+      oval(c,p.x+r*Math.sin(a),p.y+r*Math.cos(a),3,2,j%2?'#fed48488':'#562e1770',a)
+    }
+    return
+  }
+  return false
+}
+
 function terrain(f) {
   const canvas=document.createElement('canvas')
   canvas.width=width*2
   canvas.height=height*2
   const c=canvas.getContext('2d')
   c.scale(2,2)
-  let seed=7324
+  let seed=7324+(f.id??0)
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const wash=c.createRadialGradient(385,180,10,440,205,500)
+  let wash=c.createRadialGradient(385,180,10,440,205,500)
   wash.addColorStop(0,f.coast?'#9b995b':'#bc8959')
   wash.addColorStop(.72,f.coast?'#586343':'#886341')
   wash.addColorStop(1,f.coast?'#283f36':'#523f27')
+  if(f.cover){
+    const palette={marsh:['#a5af73','#506b43','#243e34'],roots:['#b69261','#6b5930','#233522'],scrub:['#dbaa68','#b97446','#57482a']}[f.cover]
+    wash=c.createRadialGradient(385,180,10,440,205,500)
+    palette.forEach((color,i)=>wash.addColorStop(i/2,color))
+  }
   c.fillStyle=wash
   c.fillRect(0,0,width,height)
   for(let i=0;i<6200;i++) {
@@ -64,6 +94,7 @@ function terrain(f) {
       oval(c,x,y,r,r*.82,i%2?'#8e7964':'#c3a882')
       oval(c,x-1,y-1,r*.6,r*.4,'#f4e1bb59')
     }
+    if(f.cover&&coverPatch(c,f,p,rnd)!==false)continue
     const shade=c.createRadialGradient(p.x-12,p.y-8,10,p.x,p.y,p.r)
     shade.addColorStop(0,f.wet?'#639595':'#d3ae79')
     shade.addColorStop(1,f.wet?'#173e49':'#8c643e')
@@ -108,6 +139,23 @@ function food(c,p,id) {
       oval(c,x,y-2,11,5,'#eabc66',i)
       oval(c,x,y-3,7,2,'#ffdc8a',i)
     }
+  } else if(p.name==='Nectar'){
+    for(let j=0;j<9;j++){
+      const a=j*6.28/9
+      oval(c,p.x+18*Math.cos(a),p.y+18*Math.sin(a),17,9,j%2?'#e9caed':'#fef0ee',a)
+    }
+    oval(c,p.x,p.y,13,13,'#f2b33e')
+    oval(c,p.x-3,p.y-4,5,5,'#fff5ab')
+  } else if(p.name==='Seed head'){
+    for(let j=-2;j<=2;j++){
+      const x=p.x+10*j
+      trail(c,[{x:p.x-8,y:p.y+26},{x,y:p.y-20}],'#674621',4)
+      for(let k=0;k<6;k++)oval(c,x+3*(-1)**k,p.y-22+k*6,8,4,k%2?'#f8c868':'#ffeea5',k%2?.8:-.8)
+    }
+  } else if(p.name==='Fallen fruit'){
+    oval(c,p.x,p.y,28,25,'#e77838')
+    oval(c,p.x-7,p.y-6,17,14,'#ffad4f')
+    oval(c,p.x+9,p.y-21,18,7,'#88a94d',-.51)
   } else if(p.name==='Salmonberry'){
     for(let j=0;j<5;j++){
       const t=j*1.26
@@ -181,15 +229,16 @@ function paint(v,now) {
   if(!canvas.isConnected)return
   c.drawImage(v.bed,0,0,width,height)
   for(const p of f.pools) {
-    if(f.wet) for(let j=0;j<4;j++){
+    if(f.wet&&(!f.cover||f.cover==='marsh')) for(let j=0;j<4;j++){
       const r=10+(j*14+now/130)%53
       c.strokeStyle='#c1f4fa50'
       c.lineWidth=1.6
       c.beginPath();c.ellipse(p.x,p.y,r,r*.85,.3,0,Math.PI*2);c.stroke()
     }
-    label(c,f.wet?'Flooded':'Dry',p.x,p.y+42)
+    const name=f.cover==='roots'?'Stump':f.cover==='scrub'?(f.blocked?'Hot':'Cool'):f.wet?'Flooded':'Dry'
+    label(c,name,p.x,p.y+37)
   }
-  for(const j of [0,1])meadow(c,f.gates[j],v.plots[j])
+  if(!f.cover)for(const j of [0,1])meadow(c,f.gates[j],v.plots[j])
   const mine=f.workers[i]
   if(v.spare) {
     const saved=[f.gates[i],...v.spare]
@@ -201,7 +250,7 @@ function paint(v,now) {
     trail(c,saved,'#33200988',9)
     trail(c,saved,mine.auto?'#b2e595':'#ffeeaf',3,[6,4])
   }
-  if(v.family.open&&!v.family.hidden&&v.example){
+  if((v.trace||v.family.open&&!v.family.hidden)&&v.example){
     trail(c,v.example,'#232914a8',5)
     trail(c,v.example,'#fff',3,[3,6])
   }
@@ -214,9 +263,16 @@ function paint(v,now) {
     const sowing=j && mine?.scatter && v.plots[i] && !v.plots[i].sown
     label(c,p.name+(fresh?(sowing?' · scatter':' +'+p.value):' · '+(p.ready-v.tick)+'s'),p.x,p.y+(j?40:-42),fresh)
   })
-  for(const j of [0,1]){
+  for(let j=0;j<f.gates.length;j++){
     const gate=f.gates[j],a=f.workers[j]
-    label(c,f.names[j].replace('Vancouver ',''),gate.x,gate.y+61,i===j)
+    if(f.cover){
+      const name=f.names[j].split(' ').at(-1)
+      label(c,name,gate.x,gate.y+48,i===j)
+      if(v.occupied[j]&&j!==i){
+        oval(c,gate.x+23,gate.y-13,9,9,'#27170d')
+        oval(c,gate.x+23,gate.y-13,6,6,v.occupied[j]==='kin'?'#ffe680':'#ff9872')
+      }
+    }else label(c,f.names[j].replace('Vancouver ',''),gate.x,gate.y+61,i===j)
     if(j!==i&&!a)continue
     const at=pose(v,j,now)
     if(j===i) {
@@ -252,10 +308,10 @@ export function sharedKey(view,key) {
   return true
 }
 
-export const workerField=(s,id)=>[s.field,s.shore].find(f=>f?.sites?.includes(id))
+export const workerField=(s,id)=>[s.field,s.shore,...(s.grounds??[])].find(f=>f?.sites?.includes(id))
 export const forager=(s,id)=>{
   const f=workerField(s,id)
-  return f?.workers[f.sites.indexOf(id)]
+  return f?.workers[f.sites.indexOf(id)]??s.nodes.find(n=>n.id===id)?.post
 }
 // Compare the same clear path in both seasons. The light trace is only
 // a forecast. It does not teach a route or reveal the neighbor's plans.
@@ -264,13 +320,15 @@ function familyPanel(content,s,n,v,worker) {
   const f=n.family, brood=f?.brood, gen=f?.generation??0, bias=f?.bias??0
   const proof=Object.values(s.me.skill??{}).some(k=>k.from===n.id)
   panel.hidden=!f&&!proof
-  if(panel.hidden)return
   const {i,f:field}=v
   const gate=field.gates[i],fruit=field.crops[0]
   const path=[gate]
-  if(!(field.coast&&i===1))path.push({x:field.pools[i].x,y:60})
+  if(field.cover){
+    if(field.steps[i])path.push(field.steps[i])
+  }else if(!(field.coast&&i===1))path.push({x:field.pools[i].x,y:60})
   path.push(fruit)
   v.example=path
+  if(panel.hidden)return
   const legs=path.slice(1).map((p,j)=>Math.hypot(p.x-path[j].x,p.y-path[j].y))
   const trip=b=>legs.reduce((time,d)=>time+Math.ceil(d/(48*(1+Math.max(-.2,Math.min(.2,b*.0068))))),0)
   const pair=b=>trip(-b)+'s wet · '+trip(b)+'s dry'
@@ -303,9 +361,10 @@ export function sharedField(content,s,id,v,esc,send) {
     return null
   }
   const i=f.sites.indexOf(id), worker=f.workers[i]
+  const title={marsh:'Flooded meadow',roots:'Forest floor',scrub:'Exposed scrub'}[f.cover]
   if(!v?.canvas?.isConnected){
     content.innerHTML=`<article class="ff-field">
-      <div class="f-split"><div><small>${f.coast?'VANCOUVER ISLAND · SALMONBERRY SHORE':'FAIR OAKS · SHARED FORAGING GROUND'}</small><h2>${esc(n.name)}</h2></div>
+      <div class="f-split"><div><small>${title?esc(f.region+' · '+title+' · Simulated terrain').toUpperCase():f.coast?'VANCOUVER ISLAND · SALMONBERRY SHORE':'FAIR OAKS · SHARED FORAGING GROUND'}</small><h2>${esc(n.name)}</h2></div>
       <button data-front="fieldBack">Back to region</button></div>
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
@@ -317,10 +376,10 @@ export function sharedField(content,s,id,v,esc,send) {
       </div>
       <p>Times assume steady weather. Our model averages the parents’ traits with a little variation. A generation takes 60–74 seconds.</p></details>
       <div class="f-options" data-shifts></div>
-      <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. Take a turn on dry soil to skirt a pool. H returns home. T teaches the last delivery.</p>
+      <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. ${title?'Turn to avoid a blocked patch. Orange dots mark other colonies.':'Take a turn on dry soil to skirt a pool.'} H returns home. T teaches the last delivery.</p>
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
       <p class="sf-report" role="status"></p>
-      <div class="ff-buttons"><button data-food="0">${f.coast?"Berry":"Fig"}</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
+      <div class="ff-buttons"><button data-food="0">${f.cover?esc(f.crops[0].name):f.coast?"Berry":"Fig"}</button><button data-food="${i%2+1}">Seed</button><button data-home>Home</button></div>
       <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
       <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, forgo 1 stock to protect a crop or restore one layer at rain. Taught trails repeat this as needed.</p></div>
       <div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>
@@ -351,6 +410,13 @@ export function sharedField(content,s,id,v,esc,send) {
     content.querySelector('[data-scatter]').onclick=()=>send({action:'scatter',enabled:!v.f.workers[i]?.scatter})
     content.querySelector('[data-pack]').onclick=()=>{
       const a=v.f.workers[i]
+      if(f.cover){
+        v.trace=!v.trace
+        content.querySelector('[data-pack]').textContent=v.trace?'Hide path':'Preview a clear path'
+        cancelAnimationFrame(v.frame)
+        paint(v,performance.now())
+        return
+      }
       if(!f.coast)return send(a?.figUntil?{action:'eatFig'}:{action:'reserveFig',enabled:!a?.reserveFig})
       send(a?.berryUntil?{action:'eat'}:{action:'pack',enabled:!a?.pack})
     }
@@ -359,18 +425,19 @@ export function sharedField(content,s,id,v,esc,send) {
     content.querySelector('[data-duty]').onclick=()=>send({action:'duty',enabled:!v.f.workers[i].duty})
   }
   if(v.f?.wet!==f.wet)v.bed=terrain(f)
-  for(const j of [0,1]){
+  for(let j=0;j<f.gates.length;j++){
     const prev=v.f?.workers[j]?.leg, next=f.workers[j]?.leg
     if(v.tick!==s.tick || prev?.start!==next?.start || prev?.to.x!==next?.to.x || prev?.to.y!==next?.to.y)
       v.updated[j]=performance.now()
   }
   const plots=f.sites.map(id=>s.nodes.find(n=>n.id===id)?.ground)
-  Object.assign(v,{f,tick:s.tick,allowed:true,plots})
+  const occupied=f.sites.map(id=>s.nodes.find(n=>n.id===id)?.owner).map(o=>o===s.me.id?'kin':o)
+  Object.assign(v,{f,tick:s.tick,allowed:true,plots,occupied})
   familyPanel(content,s,n,v,worker)
   const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
   garden.hidden=!n.ground&&!worker?.scatter
   garden.querySelector('p').textContent=soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'
-  scatter.textContent=worker?.scatter?'Stop scattering':'Scatter seeds · forgo 1 stock'
+  scatter.textContent=worker?.scatter?'Stop scattering':(f.cover==='scrub'?'Scatter cache seeds · forgo 1 stock':'Scatter seeds · forgo 1 stock')
   scatter.setAttribute('aria-pressed',String(!!worker?.scatter))
   const attacks=s.routes.filter(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) &&
     r.owner!==s.me.id && !s.deals.some(d=>d.accepted && (d.from===r.owner||d.to===r.owner)))
@@ -379,7 +446,13 @@ export function sharedField(content,s,id,v,esc,send) {
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
   const tide=f.coast?(f.wet?'Bloom · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Water recedes in ':'Pools flood in ')
   content.querySelector('.sf-tide').textContent=tide+f.changeIn+'s'
-  if(f.coast){
+  if(f.cover){
+    const count=occupied.filter(o=>o&&o!=='kin').length
+    const note={roots:'Stumps block the trail in every season.',marsh:'Flooded hollows turn back workers, even on the way home.',scrub:'Bare ground gets too hot to cross in the dry season.'}[f.cover]
+    content.querySelector('.sf-tide').textContent=(f.wet?'Wet':'Dry')+' for '+f.changeIn+'s · '+count+' other '+(count===1?'nest':'nests')
+    content.querySelector('[data-pack]').textContent=v.trace?'Hide path':'Preview a clear path'
+    content.querySelector('.sf-pack').textContent=note+' '+(v.trace?'Follow the white dots one turn at a time.':'Food goes to the first arrival. Both seed caches are shared.')
+  } else if(f.coast){
     const held=worker?.berryUntil
     const pack=content.querySelector('[data-pack]')
     pack.textContent=held?'Eat stored fruit · +6 stock':worker?.pack?'Cancel packing':'Pack next ripe berry'
@@ -398,7 +471,7 @@ export function sharedField(content,s,id,v,esc,send) {
       'An ally next door can select your nest and offer relief for a packed fig. Stored figs spoil after 90s.'
   }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
-    (worker?.report||(f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
+    (worker?.report||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
   content.querySelector('[data-home]').disabled=!worker?.away&&!worker?.auto
   content.querySelector('[data-home]').textContent=worker?.auto?'Recall':'Home'
   content.querySelector('[data-teach]').disabled=!worker?.route?.length||worker?.away||worker?.auto

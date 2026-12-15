@@ -37,6 +37,13 @@ export function options(s,role){
   return alternative?[...patches,alternative]:patches
 }
 
+export function conditions(n){
+  if(!n.footing)return ''
+  const {cover,occupied}=n.footing
+  const title={marsh:'Nectar · Floods in rain',roots:'Fruit · Skirt the stumps',scrub:'Seed head · Heat closes shortcuts'}[cover]
+  return title+' · '+(occupied?occupied+' other '+(occupied===1?'nest':'nests'):'First nest here')
+}
+
 export function landings(s,esc,button,role){
   const items=options(s,role)
   const region=s.regions.find(r=>r.id===s.region)
@@ -45,10 +52,11 @@ export function landings(s,esc,button,role){
   const other=s.regions.find(r=>r.id===next)
   const cards=items.map(({n,rivals,room,gate})=>{
     const food=n.patch==='shore'?'salmonberry':'fig'
-    const goal=gate?'Trade across the border with '+esc(gate.name)+' once both ends are friendly.':n.patch?'Lead a worker to the '+food+' or collect a nearby seed.':'Guide a worker to the stores. Teach a detour to bring help during a siege.'
+    const goal=gate?'Trade across the border with '+esc(gate.name)+' once both ends are friendly.':n.patch?'Lead a worker to the '+food+' or collect a nearby seed.':'Guide a worker to the stores for relief, or forage against other nests.'
     return `<section><small>${gate?'TRADE CROSSING':n.patch?'WORKER TRAIL':'REGIONAL STRATEGY'}</small>
       <h3>${esc(n.name)} · +${n.yield} yield</h3>
       <div class="f-brief">${room} wild links · ${rivals} occupied links</div>
+      ${n.footing?'<div class="f-brief">'+conditions(n)+'</div>':''}
       <p>${goal}</p>${button('settle:'+n.id,'Found at '+esc(n.name)+' · 8 stock',items.some(o=>o.gate)?!!gate:!!n.patch,s.me.stock<8)}</section>`
   })
   return `<article class="f-flight"><small>${esc(region.name)} · ${s.me.stock} STOCK</small>
@@ -59,9 +67,9 @@ export function landings(s,esc,button,role){
     ${button('browse','Choose on the map')}</article>`
 }
 
-export function firstTrip(worker,coast){
+export function firstTrip(worker,coast,food){
   if(worker?.auto)return 'The crew knows the way. With enough guards, workers keep following this trail while you’re home.'
-  if(worker?.away)return 'One guard is foraging. Watch the water and bring the load home.'
+  if(worker?.away)return 'One guard is foraging. Avoid blocked ground and bring the load home.'
   if(worker?.trips)return 'Delivered · '+worker.earned+' stock earned. Teach this trail to keep it running while you’re back in the yard.'
-  return 'First delivery · Send one guard to a seed or compete for the '+(coast?'salmonberry':'fig')+'. Bring the load home to teach the route.'
+  return 'First delivery · Send one guard to a seed or compete for the '+(food?.toLowerCase()||(coast?'salmonberry':'fig'))+'. Bring the load home to teach the route.'
 }
