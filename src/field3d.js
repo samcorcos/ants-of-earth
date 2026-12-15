@@ -1255,6 +1255,7 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
   r.bearing=trail&&!driving?trailBearing(a,still&&old?.time!==s.time?null:r.bearing,dt):null
   // Leave room for the upcoming trail in a narrow portrait frustum.
   const heading=r.bearing==null?0:r.bearing-.57*Math.min(1,aspect)
+  if(lens)lens.heading=heading
   r.fx=Math.sin(heading)
   r.fz=-Math.cos(heading)
   const offset=r.bearing==null?100:104

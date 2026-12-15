@@ -78,6 +78,8 @@
 
 - **19:45–19:53 UTC.** Play two biology stories without affecting a save. Mouse commands in the 3D lens, optional sponsored landings after losing a site, limited passive Sierra salvage. 778 Node checks, both packaged launchers, offline web, both story replays, mouse round trip and paired SQLite recovery passed. Next, check if delayed scout reports and different founder climates change the best response.
 
+- **19:53–20:02 UTC.** Scout reports, founder forecasts, positional audio and shared reads, 787 Node checks and packaged clients verified. [Issue index](https://github.com/samcorcos/ants-of-earth/issues/13) now drives the next sequence. Finish solo care, controls, progressive menus, playable founding, paid Red flights and the summer frontier gate before considering any more frontier features. User playtests remain outstanding.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

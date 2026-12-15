@@ -1,4 +1,6 @@
 // Original Web Audio synthesis. Audio timing and noise stay independent of the simulation.
+import {sceneMix} from './field-sound.js'
+let surf,foam,waterPan,footPan,nextMix=0,nextStep=0,waterLevel=0,shore
 let ctx, master, air, leaves, soil, noise, canopy, birds
 let muted = false, underground = false, paused = false, unavailable = false
 const last = new Map()
@@ -15,7 +17,7 @@ function fade(param, value, seconds) {
 }
 
 // Interleaved bands of windy grass, higher rustling leaves, and muffled ground.
-function ambience(frequency, rate, sway, depth) {
+function ambience(frequency, rate, sway, depth, bus=master) {
   const source = ctx.createBufferSource()
   source.buffer = noise
   source.loop = true
@@ -33,7 +35,7 @@ function ambience(frequency, rate, sway, depth) {
   gust.start()
   const level = ctx.createGain()
   level.gain.value = 0
-  source.connect(filter).connect(wind).connect(level).connect(master)
+  source.connect(filter).connect(wind).connect(level).connect(bus)
   source.start()
   return level.gain
 }
@@ -60,6 +62,14 @@ function init() {
   air = ambience(920, 1, 0.11, 0.44)
   leaves = ambience(3250, 0.93, 0.063, 0.71)
   soil = ambience(125, 0.81, 0.041, 0.19)
+  if(ctx.createStereoPanner){
+    waterPan=ctx.createStereoPanner()
+    footPan=ctx.createStereoPanner()
+    waterPan.connect(canopy)
+    footPan.connect(canopy)
+    surf=ambience(465,.73,.152,.45,waterPan)
+    foam=ambience(2420,.85,.161,.53,waterPan)
+  }
   scene()
   sync()
 }
@@ -172,3 +182,29 @@ export function sound(event) {
 }
 
 globalThis.document?.addEventListener('visibilitychange', sync)
+
+
+// Real-time sampling prevents eightfold playback from compressing a walk
+// into a buzz. A silent clock never queues footsteps for when play resumes.
+export function listen(s,ear,heading,active){
+  if(!surf||unavailable||ctx.state!=='running')return
+  const now=ctx.currentTime
+  if(now<nextMix)return
+  nextMix=now+.1
+  const {water,step}=active&&audible()&&!underground?sceneMix(s,ear,heading):{}
+  const level=water?.level||0
+  if(Math.abs(level-waterLevel)>.001||shore!==water?.tide){
+    fade(surf,level*(water?.tide ? .19 : .075),.16)
+    fade(foam,level*(water?.tide ? .034 : .062),.16)
+    waterLevel=level
+    shore=water?.tide
+  }
+  if(water)fade(waterPan.pan,water.pan,.15)
+  if(step&&now>=nextStep){
+    nextStep=now+random(.54,.68)
+    fade(footPan.pan,step.pan,.015)
+    note(148,64,.29,.17*step.level,.018,false,footPan)
+    note(410,155,.19,.36*step.level,.034,true,footPan)
+    note(1010,490,.12,.11*step.level,.129,true,footPan)
+  }
+}

@@ -89,3 +89,37 @@ test('different size odds can have identical climate and neutral marker divergen
   assert.match(ancestryHTML(w),/Size genes are separate/)
   assert.match(lineageHTML(s),/climate and neutral marker only/)
 })
+
+test('an outside male shifts flight timing for departing and resident daughters alike',()=>{
+  for(const direction of ['dune','canopy']){
+    const s=site(branches(direction,4),'garden').sim
+    const parent=structuredClone(s.lineage)
+    const open=inherit(s.lineage,'forest','shade',55)
+    assert.equal(open.season,parent.season/2)
+    assert.equal(open.isolation,successors(s)[1].candidate.isolation)
+    assert.deepEqual(parent,s.lineage)
+    lineageOrder(s,'close')
+    const local=inherit(s.lineage,'forest','shade',55)
+    assert.equal(local.season,parent.season)
+    assert.equal(local.isolation,parent.isolation)
+    assert.ok(!local.speciated)
+    lineageOrder(s,'era')
+    assert.ok(s.lineage.speciated)
+    assert.equal(open.season,parent.season/2)
+  }
+})
+
+test('the split warning compares potential habitats before an irreversible choice without sampling the next flight',()=>{
+  const w=branches('dune',4),s=site(w,'garden').sim
+  const targets=['forest','desert'].map(id=>site(w,id))
+  const before=structuredClone(s)
+  const html=lineageHTML(s,targets)
+  assert.match(html,/One projection from a split if isolated/)
+  assert.match(html,/Sierra Grove · -\d+% vs \+\d+%/)
+  assert.match(html,/Mojave Wash · -\d+% vs -\d+%/)
+  assert.deepEqual(before,s)
+  lineageOrder(s,'close')
+  assert.match(lineageHTML(s,targets),/One projection from a split if isolated/)
+  lineageOrder(s,'era')
+  assert.doesNotMatch(lineageHTML(s,targets),/One projection from a split if isolated/)
+})

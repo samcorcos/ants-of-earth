@@ -1,7 +1,7 @@
 // Experimental recruitment. Known patch locations stay on the shared map.
 // Supply counts do not travel by radio. Workers inspect nearby patches,
 // remember their own visits and tell the nest on their return.
-const names={classic:'Colony map',old:'Old trail',discovery:'Discovery'}
+const names={classic:'Colony map',old:'Old trail',discovery:'Discovery',gate:'Scout reports'}
 const close=(a,b,d)=>(a.x-b.x)**2+(a.y-b.y)**2<d*d
 const atGate=(s,a)=>a.inside||close(a,s.home,88)||s.shaft&&close(a,s.shaft,88)
 const strength=(p,t)=>p.level*2**((p.time-t)/30)
@@ -12,14 +12,61 @@ export function recruitOrder(s,mode){
   if(mode==='classic')delete s.recruit
   else{
     s.recruit??={cells:{},reports:{},memory:{}}
-    s.recruit.mode=mode
+    const r=s.recruit
+    if((mode==='gate')!==(r.mode==='gate')){
+      // Coarse gate reports and live counts are distinct observations.
+      // Switching policy cannot recover amounts that workers never knew.
+      delete r.latest
+      if(mode==='gate')for(const id in r.reports){
+        const n=r.reports[id]
+        r.reports[id]={amount:n.estimate?n.amount:reportAmount(s.foods[id],n.amount),time:n.time}
+      }
+      else for(const id in r.reports)r.reports[id].estimate=true
+    }
+    r.mode=mode
   }
   return names[mode]+' · applies to the next trip'
 }
 
+// The map belongs to the player. Scout reports encode only a rough
+// opportunity. No one sends an exact supply count from across the yard.
+const reportAmount=(f,n)=>n===0?0:Math.max(f.heavy?2:1,n>=4?3:1)
+const atSource=(a,f)=>!a.inside&&close(a,f,180)
+
+export function gateScout(s,a,surface){
+  const r=s.recruit
+  if(r?.mode!=='gate'||a.rival||a.visiting||a.load||s.focus>=0)return false
+  const notes=r.memory[a.id]||{}
+  // A scout may already be heading home when she smells another site.
+  // Her newest observations come along, even if the trip ends empty.
+  if(!atGate(s,a))for(const id in notes){
+    const f=s.foods[id],note=notes[id]
+    if(!note.send||!recent(s,f,note))continue
+    const gate=s.shaft&&Math.hypot(a.x-s.shaft.x,a.y-s.shaft.y)<Math.hypot(a.x-s.home.x,a.y-s.home.y)?s.shaft:s.home
+    surface(s,a,gate,'move','Returning to recruit · '+f.name+' '+(+id+1))
+    return true
+  }
+  // A scent is available even when someone else pinned the patch earlier.
+  // Only the scout's own inspections suppress a local search.
+  if(!a.inside){
+    let near,limit=530
+    for(const f of s.foods){
+      const d=Math.hypot(a.x-f.x,a.y-f.y)
+      if(d>=limit||!f.amount||recent(s,f,notes[f.id]))continue
+      near=f
+      limit=d
+    }
+    if(near){
+      surface(s,a,near,'scout','Inspecting a nearby scent')
+      return true
+    }
+  }
+  return false
+}
+
 export function sampleTrails(s){
   if(!active(s))return
-  const {cells,memory,reports}=s.recruit
+  const {cells,memory,reports,mode}=s.recruit
   if(s.tick%30===0){
     for(const key in cells)if(s.time-cells[key].time>120)delete cells[key]
     for(const id in memory)if(!s.ants.some(a=>a.id===Number(id)))delete memory[id]
@@ -29,8 +76,14 @@ export function sampleTrails(s){
     const notes=memory[a.id]??={}
     if(!a.inside){
       for(const f of s.foods){
-        if(!f.seen||!close(a,f,96))continue
-        notes[f.id]={amount:f.amount,time:s.time}
+        if(!f.seen||!close(a,f,mode==='gate'?180:96))continue
+        const old=notes[f.id]
+        const note={amount:f.amount,time:s.time}
+        if(mode==='gate'&&a.role==='scout'&&a.auto){
+          const send=!recent(s,f,old)||old.send||!!old.amount!==!!f.amount
+          if(send)note.send=true
+        }
+        notes[f.id]=note
       }
       if(a.moving&&a.load&&s.tick%12===0&&s.foods[a.source]){
         const key=a.source+':'+Math.round(a.x/42)+':'+Math.round(a.y/42)
@@ -40,7 +93,12 @@ export function sampleTrails(s){
       }
     }
     if(atGate(s,a))for(const id in notes){
-      if(!reports[id]||reports[id].time<notes[id].time)reports[id]=notes[id]
+      const n=notes[id]
+      if(!reports[id]||reports[id].time<n.time){
+        reports[id]=mode==='gate'?{amount:reportAmount(s.foods[id],n.amount),time:n.time,worker:a.number}:n
+        if(mode==='gate'&&s.time-n.time<120)s.recruit.latest={id:+id,worker:a.number,time:s.time}
+      }
+      if(n.send)delete n.send
     }
   }
 }
@@ -67,16 +125,33 @@ export function recruitSense(s,a){
     const own=recent(s,f,memory[a.id]?.[f.id])
     const shared=here&&recent(s,f,reports[f.id])
     const note=shared&&(!own||shared.time>own.time)?shared:own
-    const local=!a.inside&&close(a,f,96)
+    const local=mode==='gate'?atSource(a,f):!a.inside&&close(a,f,96)
     const signal=signals.get(f.id)||0
+    if(mode==='gate'&&!local&&!note&&!signal&&s.pledge?.source!==f.id){
+      // A previously sampled route may be rechecked after its count fades.
+      // An unreported map pin does not license a probe.
+      const ownSite=memory[a.id]?.[f.id],heard=here&&reports[f.id]
+      if(!(ownSite?.time>=(f.fell||0))&&!(heard?.time>=(f.fell||0))){
+        clues.set(f.id,{amount:0})
+        continue
+      }
+    }
     // A first visit is a probe, even if no one has brought news back.
     // Never send a second probe to unknown stores unless a beetle needs two.
     const amount=local?f.amount:note?.amount??(f.heavy?2:1)
+    if(mode==='gate'&&shared&&note===shared&&!local){
+      // Report quality influences attraction, never an exact dispatch count.
+      // Send one tester at a time, or a pair for a heavy food.
+      const capacity=amount?(f.heavy?2:1):0
+      const why=note.worker?'Recruited by #'+note.worker:'Following a nest report'
+      clues.set(f.id,{amount:capacity,score:amount>=3?4:1,why:why+' · '+f.name})
+      continue
+    }
     const explore=mode==='discovery'&&!note&&!local
     const score=local?4:mode==='old'?Math.min(14,signal*6):explore?5:Math.min(2,signal)
     const why=local?'Food in reach':explore?'Checking an untested patch':
       signal>=.5?'Following fresh scent':signal>0?'Checking a fading trail':
-      !note?'Checking an untested patch':note===own?'Remembering my visit':'Following a nest report'
+      !note?(mode==='gate'?'Rechecking an old site':'Checking an untested patch'):note===own?'Remembering my visit':'Following a nest report'
     clues.set(f.id,{amount,score,why:why+' · '+f.name})
   }
   return clues
@@ -84,6 +159,14 @@ export function recruitSense(s,a){
 
 function latest(s){
   const {cells,reports}=s.recruit
+  if(s.recruit.mode==='gate'){
+    const n=s.recruit.latest
+    const scout=s.ants.find(a=>a.auto&&a.role==='scout'&&a.task==='move'&&!atGate(s,a)&&a.reason?.startsWith('Returning to recruit'))
+    if(scout)return 'Worker '+scout.number+' · '+scout.reason+'. Watch who leaves when she gets back.'
+    if(!n||!s.foods[n.id].seen||reports[n.id]?.time<(s.foods[n.id].fell||0))return 'Find food and return to an entrance. You can also assign a Scout in Workers.'
+    const report=reports[n.id],f=s.foods[n.id]
+    return 'Worker '+n.worker+' reported '+f.name+' '+(n.id+1)+' · '+(s.time-report.time>=120?'old news':!report.amount?'empty':report.amount>=3?'rich':'a little')+' · '+Math.floor(s.time-n.time)+'s ago.'
+  }
   let peak=0,source
   for(const key in cells){
     const p=cells[key],f=s.foods[p.id]
@@ -98,7 +181,7 @@ function latest(s){
   const ago=Math.floor(s.time-report.time)
   // Orders already lists the productive sites. Only the player can compare
   // this live list with an older report. The worker reads the report alone.
-  const heard='Workers reported '+report.amount+' left '+ago+'s ago.'
+  const heard='Workers reported '+(report.estimate?(!report.amount?'empty':report.amount>=3?'a rich patch':'a small find'):report.amount+' left')+' '+ago+'s ago.'
   const caution=!source.amount&&report.amount?' The patch is now empty. Try Discovery.':
     source.amount&&report.amount<3?' Try Discovery before the patch runs dry.':''
   return line+'. '+heard+caution
@@ -108,7 +191,8 @@ export function recruitHTML(s){
   const mode=s.recruit?.mode||'classic'
   const choice=Object.entries(names).map(([id,name])=>'<button data-act="recruit:'+id+'"'+
     (mode===id?' class="active" aria-pressed="true"':' aria-pressed="false"')+'>'+name+'</button>').join('')
-  const detail=mode==='classic'?'Colony map uses current stocks. Old trail follows scent. Discovery checks untested patches.':
+  const detail=mode==='gate'?'Scouts return to recruit one worker or a pair for a beetle. A map pin alone sends nobody. Nearby scent can draw recruits. Reports fade after 2 min.':
+    mode==='classic'?'Colony map uses current stocks. Old trail follows scent. Discovery checks untested patches.':
     mode==='old'?'Sisters favor strong trails. Scent halves every 30s and can outlast food.':
     'Free carriers probe untested patches, even when another trail smells stronger.'
   return '<details'+(active(s)?' open':'')+'><summary>Recruitment · '+names[mode]+'</summary><div class="row">'+choice+

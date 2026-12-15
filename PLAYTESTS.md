@@ -526,3 +526,13 @@ At ground level in the 3D lens a mouse click on the peach used to dismiss the vi
 All eight endings remained reachable after limiting passive forest prey recovery and offering leafcutters a clipping. After eight simulated hours from the same saved Sierra nest, old salvage grew 22 protein to 147 and revised salvage used the surplus down to six. Both had zero seconds with larvae waiting on protein. These are single-seed results.
 
 Three recovery choices on a local persistent server produced different outcomes. In two profiles, eating a seed lost the sponsored site and scattering the seed retained it after a cold restart. Over 14 days in a broader scripted workload, ordinary settlement retained 25 of 112 observations, sponsored planting 18 and skipping the seed none. See [the server notes](server/README.md) for limitations.
+
+### Which information reaches the next worker? · 19:53–20:02 UTC
+
+[Scout reports](research/scout-reports.md) delays recruitment until someone brings the news home. A late return sent Worker 02 to an older plum route. In 12 paired openings it passed 11 heat watches to Colony map’s 12. On seed 77 Lean, releasing the Scout at 20 minutes instead of 14 minutes recovered the watch. It remains a choice. [Founder comparisons](research/clade-compare.md) found the opposite climate advantages across Mojave and Sierra from the same parent.
+
+A 256-profile read-only test on the local server improved p95 from 2.05 s to 0.78 s. Mixed orders still exceeded two seconds. The comparison included all 1,792 serialized views from admitted and larger synthetic worlds. The admission cap remains 256.
+
+The first frozen desktop story check timed out in the jam trial under heavy load. Re-running on the same build with timing, screenshots and speed diagnostics verified both meals at +93 and +63 and a clean return to the original save. The separate sponsored return test passed both outcomes across SQLite restarts. Measured actual Chromium stereo samples for the approaching kitchen footsteps in each heading, with silence on mute and pause. This is a player cue, not a model of ant hearing.
+
+[Review #13](https://github.com/samcorcos/ants-of-earth/issues/13) arrived during this cycle. At 19:59, reprioritized the solo sequence. First replication of #2, before changes, found time out of sugar at Oak on four of the five Rose departures. All five daughters still had zero new rooms at the end of the visit.

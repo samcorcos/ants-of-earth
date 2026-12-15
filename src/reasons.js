@@ -52,6 +52,8 @@ export function explain(s,a){
       return motive+' '+(f.heavy?strong(a)?'She can lift this prey alone.':'She needs a partner to lift this prey.':'She returns with one load if food remains.')
     }
     case 'move':
+      if(a.auto&&a.role==='scout'&&a.reason?.startsWith('Returning to recruit'))
+        return 'She has inspected a patch. Reaching either entrance will let sisters act on what she found.'
       return a.auto&&a.role==='guard'?'She returns to the entrance to wait for another forager.':'She stops at the selected destination.'
     case 'drive':
       return 'Release the movement keys to stop. You can also click a destination.'

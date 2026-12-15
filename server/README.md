@@ -552,3 +552,19 @@ Reproduce the choice with `node --test tests/server-rebuild.test.js` and, after 
 | Pay for exposed Alder and scatter | Lost to Silt within an hour |
 
 **Two weeks of daily visits.** Run `node tests/frontier-weeks.js 42 8 14 ordinary`, then replace `ordinary` with `passive` and `plant`. Eight clients share a local SQLite world with 32 AI. Each new day begins with a server restart. The count is occupied player footholds at daily check-in across 112 observations, including the first night before any return. Ordinary founding retained 25. Taking the first eligible sponsorship without planting retained zero. Trying one seed trip after accepting retained 18. The automated strategies fall back to ordinary founding if no offer is available. These are divergent histories from one seed. A sponsored landing gives a choice of geography and a short-term purpose. It does not reliably improve overnight survival. The AI-only offers model a territorial bargain, not ant behavior in the wild.
+
+### Reusing map data between polls
+
+The loopback server shares one in-memory index across reads of the current world. It groups sites by owner and region, counts occupied territory and indexes deals by participant. A player’s sight, visible routes, pantry projection, logs and roster are assembled separately for each request. Policy toggles can reuse the same layout. The next time step, registration or other accepted command rebuilds it. Discarding a failed transaction or detecting an external SQLite restore also drops the index. It never enters the save or backup. This changes no admission limits.
+
+In one run of `node tests/load-frontier.js 256` on Node 24, synthetic clients joined, qualified and founded through the ordinary HTTP API. Driver and server shared one CPU on a busy host. Six simultaneous waves of scoped reads (1,536 requests) improved from 136 to 317 responses/s, with p95 from 2,052 to 785 ms. Policy write p95 fell from 2,319 to 1,009 ms. Mixed p95 still missed the normal two-second cadence at 3,046 ms, previously 3,586 ms. Restart after two simulated hours took 3.09 s versus 2.87 s. Peak server RSS was 174 versus 197 MiB. CPU scheduling varied during the test, so these wall times are observations, not service targets.
+
+For a paired comparison, keep a trusted local copy of the previous server directory and run `node tests/load-crowd.js --views /path/to/previous/server 256 512 1024`. The command imports that directory's region module. It compares each serialized profile view byte for byte, then alternates three timed passes per implementation in one process. Timings include JSON serialization and one new index per pass, without HTTP or SQLite. The fixture directs four fifths of clients to Fair Oaks and the rest home. The larger fixtures are synthetic recovery saves, beyond the 256-profile cap.
+
+| Profiles | Sites | Median CPU ms for one poll each, previous | Indexed |
+| --- | --- | --- | --- |
+| 256 | 312 | 154 | 94 |
+| 512 | 564 | 200 | 69 |
+| 1,024 | 1,059 | 496 | 202 |
+
+The separate HTTP fixture `node tests/load-crowd.js 256 512 1024` runs bursts of up to 64 at a time. With the driver and server sharing one core, total CPU ms for a read sweep fell from 885 to 814, 976 to 712 and 1,788 to 902 respectively. The largest mixed sweep fell from 1,357 to 1,065 CPU ms. All three saved-world digests matched after backup and two hours of replay. At 1,024 profiles even the faster HTTP read sweep took 2.26 seconds of wall time, longer than a poll interval. These fixtures do not establish support for 1,024 simultaneous players. Use `node --test tests/server-index.test.js` for same-tick privacy, expired access, switching regions and restoring a world.

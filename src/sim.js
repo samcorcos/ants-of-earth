@@ -29,7 +29,7 @@ import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {nutrition,meal,rememberMeal} from './brood.js'
 import {hatchFrame,strong,frameLoad,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
-import {sampleTrails,recruitSense} from './recruit.js'
+import {sampleTrails,recruitSense,gateScout} from './recruit.js'
 import {stepWeb} from './webs.js'
 import {prepareTraffic} from './traffic.js'
 import {gate,startShaft,finishShaft} from './entrances.js'
@@ -180,6 +180,7 @@ function setRole(s,id,role){
 // Explore neighboring unvisited sectors, turning toward a scent only within
 // sniffing distance. Never consult distant, undiscovered food or rival locations.
 function scout(s,a){
+  if(s.recruit&&gateScout(s,a,surface))return
   const probe=searchTarget(s,a,'sugar')
   if(probe)return surface(s,a,probe.point,'scout',probe.why)
   s.surveyed??={}

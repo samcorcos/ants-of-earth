@@ -127,6 +127,13 @@ export function inherit(parentLineage,habitat,choice,seed=42) {
   child.generation=parent.generation+1
   if(parent.search)child.search=parent.search
   for(const key of ['eras','season','isolation','speciated','corridor'])child[key]=parent[key]??child[key]
+  // A daughter colony and a replacement queen use the same timing rule.
+  // The outside pool flies at the ancestral midpoint. Her mother's timing
+  // is unaffected by her departure.
+  if(!localPool(parent)){
+    child.season=(parent.season||0)/2
+    child.isolation=Math.floor(100*Math.abs(child.season))
+  }
   const key=seed^Math.imul(child.generation,0x9e3779b9)
   // Simplified quantitative inheritance and founder sampling. Habitat affects
   // survival costs, never a directed change to inherited climate preference.
@@ -378,7 +385,25 @@ function cohortHTML(s){
     (plan?'<button data-act="planwork:'+s.habitat+'">Plan next chamber · 1 sugar</button>':'')
 }
 
-function eraHTML(s) {
+function splitPreview(s,next,targets){
+  if(!targets.length||s.lineage.speciated)return ''
+  const other=project({...s,lineage:{...s.lineage,corridor:!next.corridor}})
+  const closed=next.corridor?other:next
+  if(!closed.speciated)return ''
+  const open=next.corridor?next:other
+  // Compare best expected climate costs only. Do not consult a future
+  // queen's seed, predict her size, or assume a particular colony survives.
+  const best=(projection,id)=>{
+    const parent={...projection,genes:{climate:projection.climate}}
+    return Math.min(...mates.map(m=>cost(offspring(parent,m.bias),id)))
+  }
+  const pct=x=>(x>0?'+':'')+x+'%'
+  const rows=targets.map(n=>n.name+' · '+pct(best(open,n.id))+' vs '+pct(best(closed,n.id))).join('<br>')
+  return '<p><strong>One projection from a split if isolated</strong><br>Best expected climate upkeep · gene flow vs isolation<br>'+
+    rows+'<br>After the split, only local males are available for founding. An outside mate halves the daughter colony’s flight offset.</p>'
+}
+
+function eraHTML(s,targets) {
   const l=s.lineage,next=project(s),blocked=barrier(s)
   const offset=h=>(h.isolation??0)+'%'+(h.season>0?' early':h.season<0?' late':'')
   const option=(id,label,on)=>'<button data-act="lineage:'+id+'" aria-pressed="'+on+'">'+label+'</button>'
@@ -389,6 +414,7 @@ function eraHTML(s) {
       '<div class="lineage-policies">'+option('neighbors','Allow neighbor flights',!!l.neighbors)+'</div>':
       '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. A split closes access to ancestral males. Neighbors may still fly together.</p>'+
       '<div class="lineage-policies">'+option('open','Allow gene flow',next.corridor)+option('close','Isolate',!next.corridor)+'</div>')+
+    splitPreview(s,next,targets)+
     '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Next projection here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
     '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Apply '+span+'-generation projection · 4 sugar + 1 protein</button>'+
     (blocked?'<p>'+blocked+'.</p>':'')+
@@ -403,7 +429,7 @@ function modelCount(l){
   return 'Model generation '+l.generation+' · '+projections+' projected + '+changes+' queen change'+(changes===1?'':'s')
 }
 
-export function lineageHTML(s) {
+export function lineageHTML(s,targets=[]) {
   const l=s.lineage??createLineage('trail',s.seed)
   const model=ecology[l.species], kind=species.find(a=>a.id===l.species)
   const flights=l.history.filter(h=>h.choice).length
@@ -423,7 +449,7 @@ export function lineageHTML(s) {
     woodHTML(s)+
     '<h2>Inherited climate preference</h2>'+climateBar(l.genes.climate)+
     '<p>Next generation here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
-    familyHTML(s)+eraHTML({...s,lineage:l})+
+    familyHTML(s)+eraHTML({...s,lineage:l},targets)+
     '<details><summary>Ancestry · '+flights+' founding flight'+(flights===1?'':'s')+'</summary>'+
     '<p>Each founding flight or succession adds one generation. Projections add 250 each. Choose a mate’s population before departure. Offspring inherit an average climate preference with some variation. The marker can drift by chance without affecting survival.</p>'+
     '<ol><li>Oak Hollow · founding queen<span>Marker '+l.origin.toFixed(2)+'</span></li>'+generations.join('')+'</ol>'+

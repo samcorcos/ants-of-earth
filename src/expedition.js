@@ -217,5 +217,6 @@ export function missionsHTML(w){
     button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){
-  return crossingLinks(w)+queenHTML(w,site(w))+lineageHTML(site(w).sim)+ancestryHTML(w)+button('campaign','Atlas')
+  const a=site(w),targets=w.nodes.filter(n=>n.owner==='wild'&&adjacent(a.id,n.id))
+  return crossingLinks(w)+queenHTML(w,a)+lineageHTML(a.sim,targets)+ancestryHTML(w)+button('campaign','Atlas')
 }

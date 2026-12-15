@@ -5,7 +5,7 @@ import { readFileSync, mkdirSync, chmodSync, renameSync, existsSync } from 'node
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
-import { VERSION, createRegion, migrate, apply, register, advance, snapshot, RuleError } from './region.js'
+import { VERSION, createRegion, migrate, apply, register, advance, snapshot, indexRegion, RuleError } from './region.js'
 
 const hash = token=>createHash('sha256').update(token).digest('hex')
 const developmentBundle = new URL('../dist/Ants-of-Earth.html',import.meta.url)
@@ -107,6 +107,7 @@ export function createFrontier({
     let cookie
     if(!id && route==='/api/join') {
       if(world.players.filter(p=>!p.ai).length>=MAX_PLAYERS) throw new RuleError('Region full. Start another local world.')
+      cached.index=null
       id=register(world).id
       cookie=randomBytes(32).toString('hex')
       record.run(hash(cookie),id)
@@ -123,6 +124,9 @@ export function createFrontier({
         if(prior.command!==signature)return {error:new HTTPError(409,'Another order already used this key. Review the refreshed state.','stale_order')}
       } else {
         if(key!==next)return {error:new HTTPError(409,'Order expired. Review the refreshed state before ordering again.','stale_order')}
+        // An accepted policy toggle cannot change land, pacts or offers.
+        // Invalidate conservatively for all other commands, even in a batch.
+        if(cmd.type!=='policy')cached.index=null
         apply(world,p,cmd)
         receipt.run(id,key,signature)
         trim.run(id)
@@ -130,7 +134,7 @@ export function createFrontier({
       }
     }
     // Freeze this exact response before the next order changes its objects.
-    const state=snapshot(world,p,scope)
+    const state=snapshot(world,p,scope,cached.index??=indexRegion(world))
     state.me.orderKey=next
     return {cookie,body:JSON.stringify(state)}
   }
@@ -157,6 +161,7 @@ export function createFrontier({
       const current=Math.max(stamp,time)
       const elapsed=Math.min(current-stamp,DAY)
       const done=replay?.elapsed??0
+      if(elapsed!==done)cached.index=null
       advance(world,elapsed-done)
       if(elapsed>=60 && elapsed>done)
         replay={stamp,elapsed,data:JSON.stringify(world)}

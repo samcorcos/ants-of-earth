@@ -80,7 +80,7 @@ import { drawMap } from './map.js'
 import { drawFood, drawAnt, sampleMotion, surfacePose } from './art.js'
 import { drawAir, drawScents } from './atmosphere.js'
 import { drawNest, nestClick } from './nest.js'
-import { sound } from './sound.js'
+import { sound,listen } from './sound.js'
 import { icon } from './icons.js'
 import { dist, exposed } from './terrain.js'
 
@@ -1423,6 +1423,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){save();pau
 let prev,acc=0,autosave=0,nextBackdropPaint=0
 function frame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
+  listen(s,lens?player():cam,lens?.heading||0,!modal&&!paused&&!editing&&!s.over&&!inside&&!$('frontier')&&!$('pacific'))
   if($('frontier')){requestAnimationFrame(frame);return}
   if(!modal&&!paused&&!editing){
     acc+=dt*speed

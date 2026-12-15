@@ -1,10 +1,11 @@
 // Node 24. node tests/load-crowd.js 512 1024
 // A synthetic populated save for measuring recovery, not a change to admissions.
 // Never uses an existing world or a remote service.
-import {apply,createRegion,advance,register} from '../server/region.js'
+import {apply,createRegion,advance,register,indexRegion,snapshot} from '../server/region.js'
 import {createFrontier} from '../server/index.js'
 import {mkdtempSync,rmSync,statSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
 import {createHash} from 'node:crypto'
@@ -128,4 +129,41 @@ async function run(count){
     rmSync(dir,{recursive:true})
   }
 }
-for(const n of process.argv.length>2?process.argv.slice(2).map(Number):[256])await run(n)
+// For a paired CPU comparison, supply a trusted local copy of the previous
+// server directory. No socket or database in this mode.
+async function views(count,reference){
+  const {w,group}=build(count)
+  const index=indexRegion(w)
+  for(const [i,p] of group.entries()){
+    const scope=i%5===0?'home':0
+    const expected=JSON.stringify(reference(w,p,scope))
+    const actual=JSON.stringify(snapshot(w,p,scope,index))
+    assert.ok(actual===expected,'Snapshot changed at viewer '+i)
+  }
+  const samples=[[],[]]
+  let length
+  for(const indexed of [0,1,1,0,0,1]){
+    const start=cpu()
+    const shared=indexed?indexRegion(w):null
+    let chars=0
+    for(const [i,p] of group.entries()){
+      const scope=i%5===0?'home':0
+      const state=indexed?snapshot(w,p,scope,shared):reference(w,p,scope)
+      chars+=JSON.stringify(state).length
+    }
+    samples[indexed].push(cpu()-start)
+    length??=chars
+    assert.equal(chars,length)
+  }
+  console.log({count,referenceMs:samples[0],indexedMs:samples[1]})
+}
+
+if(process.argv[2]==='--views'){
+  const reference=await import(pathToFileURL(resolve(process.argv[3],'region.js')))
+  for(const count of process.argv.slice(4).map(Number)){
+    assert.ok(Number.isInteger(count)&&count>0&&count%2===0&&count<=1024)
+    await views(count,reference.snapshot)
+  }
+}else{
+  for(const n of process.argv.length>2?process.argv.slice(2).map(Number):[256])await run(n)
+}

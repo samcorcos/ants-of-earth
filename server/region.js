@@ -298,8 +298,9 @@ const pair=(d,a,b)=>(d.from===a&&d.to===b)||(d.to===a&&d.from===b)
 // Large AI colonies relinquish one poorly producing border site for a
 // provisioning payment. An arriving worker can secure the remaining day.
 const frontierDay=86400
-function grants(w,p){
+function grants(w,p,index){
   if(p.ai||p.relief==null||p.returnAfter>w.tick)return []
+  if(index?.offers)return index.offers
   const size=new Map(),options=new Map()
   for(const n of w.nodes)if(n.owner)size.set(n.owner,(size.get(n.owner)??0)+1)
   for(const n of w.nodes){
@@ -313,7 +314,9 @@ function grants(w,p){
     if(previous&&previous.rivals<=rivals)continue
     options.set(n.owner,{id:n.id,name:n.name,host:host.id,partner:host.name,region:n.region,rivals,tenure:n.occupation??0})
   }
-  return [...options.values()].sort((a,b)=>a.rivals-b.rivals||a.id-b.id)
+  const offers=[...options.values()].sort((a,b)=>a.rivals-b.rivals||a.id-b.id)
+  if(index)index.offers=offers
+  return offers
 }
 function truceWith(w,p,other){
   const g=p.returnSite
@@ -1362,11 +1365,39 @@ function landing(w,p,wild) {
   return best
 }
 
-export function snapshot(w,p,scope) {
+// One index per immutable layout. Cache geography and membership only.
+// All permissions, signals and site details are still evaluated per viewer.
+export function indexRegion(w) {
+  const local=w.regions.map(()=>[])
+  const sites=w.players.map(()=>[])
+  const deals=w.players.map(()=>[])
+  for(const d of w.deals){
+    deals[d.from-1].push(d)
+    deals[d.to-1].push(d)
+  }
+  let wild=0
+  for(const n of w.nodes){
+    local[n.region].push(n)
+    if(n.owner)sites[n.owner-1].push(n)
+    else wild++
+  }
+  const regions=w.regions.map(({log,honors,...r})=>{
+    const district=local[r.id]
+    const wild=district.filter(n=>!n.owner).length
+    const players=new Set(district.map(n=>n.owner).filter(Boolean)).size
+    return {...r,season:season(r,w.tick),changeIn:r.id<4?0:300-w.tick%300,bonusUntil:0,
+      wild,count:district.length,owned:0,players,incoming:0,departures:0,hostiles:district.length-wild}
+  })
+  return {sites,local,deals,wild,regions}
+}
+
+export function snapshot(w,p,scope,index=indexRegion(w)) {
   const {tick}=w
-  const deals=w.deals.filter(d=>d.from===p.id||d.to===p.id)
+  const {sites,local,wild}=index
+  const deals=index.deals[p.id-1]
   const allies=new Set(deals.filter(d=>d.accepted).flatMap(d=>[d.from,d.to]))
-  const firstHome=w.nodes.find(n=>n.owner===p.id)
+  const mine=sites[p.id-1]
+  const firstHome=mine[0]
   const region=scope==='home' ? firstHome?.region??0 : scope
   const scoped=scope!==undefined
   // The requested window never grants intelligence. Contacts are entrances
@@ -1386,32 +1417,25 @@ export function snapshot(w,p,scope) {
     visible.add(d.compact.field)
   }
   if(corridor) for(const id of [corridor.from,corridor.via,corridor.to]) visible.add(id)
-  let wild=0
-  const residents=w.regions.map(()=>new Set())
-  const holdings=new Map()
-  const regions=w.regions.map(({log,honors,...r})=>({...r,season:season(r,tick),
-    changeIn:r.id<4?0:300-tick%300,bonusUntil:p.bonus[r.id]||0,
-    wild:0,count:0,owned:0,players:0,incoming:0,departures:0,hostiles:0}))
-  for (const n of w.nodes) {
-    const r=regions[n.region]
-    r.count++
-    if (!n.owner) { wild++; r.wild++ }
-    else {
-      if(w.players[n.owner-1].ai) holdings.set(n.owner,(holdings.get(n.owner)||0)+1)
-      residents[n.region].add(n.owner)
-      if(n.owner===p.id) r.owned++
-      else if(!allies.has(n.owner)) r.hostiles++
-    }
-    if(n.owner===p.id || n.id===watch?.to) {
-      contacts.add(n.id)
-      for(const id of n.links) contacts.add(id)
-    }
-    if(n.region===region || n.owner===p.id || n.id===watch?.to) {
-      visible.add(n.id)
-      for(const id of n.links) visible.add(id)
+  const regions=index.regions.map(r=>({...r,bonusUntil:p.bonus[r.id]||0}))
+  for(const id of allies)if(id!==p.id){
+    for(const n of sites[id-1])regions[n.region].hostiles--
+  }
+  function see(n,near) {
+    visible.add(n.id)
+    if(near)contacts.add(n.id)
+    for(const id of n.links) {
+      visible.add(id)
+      if(near)contacts.add(id)
     }
   }
-  for (const r of regions) r.players=residents[r.id].size
+  for(const n of mine){
+    regions[n.region].owned++
+    regions[n.region].hostiles--
+    see(n,true)
+  }
+  if(watch)see(w.nodes[watch.to-1],true)
+  if(scoped)for(const n of local[region])see(n,false)
   const routes=w.routes.filter(route=>{
     const from=w.nodes[route.from-1], to=w.nodes[route.to-1]
     if(route.owner===p.id) regions[from.region].departures++
@@ -1440,7 +1464,7 @@ export function snapshot(w,p,scope) {
   })
   const nextHarvest=(Math.floor(tick/15)+1)*15
   let gross=Number(p.qualified),demand=0
-  const nodes=(scoped?w.nodes.filter(n=>visible.has(n.id)):w.nodes).map(n=>{
+  const nodes=(scoped?[...visible].sort((a,b)=>a-b).map(id=>w.nodes[id-1]):w.nodes).map(n=>{
     const orchard=isOrchard(w,n)
     if(n.owner!==p.id) {
       // Allow-list geography. Never spread future private site fields.
@@ -1477,9 +1501,10 @@ export function snapshot(w,p,scope) {
     return site
   })
   for(const n of nodes) people.add(n.owner)
-  const players=w.players.filter(v=>v.qualified&&(!scoped||people.has(v.id)))
+  const roster=scoped?[...people].filter(Boolean).sort((a,b)=>a-b).map(id=>w.players[id-1]):w.players
+  const players=roster.filter(v=>v.qualified)
     .map(({id,name,ai,records,crest,seized})=>{
-      if(ai) return prefersRaids(w,w.players[id-1],holdings.get(id))?{id,name,ai,raider:true}:{id,name,ai}
+      if(ai) return prefersRaids(w,w.players[id-1],sites[id-1].length)?{id,name,ai,raider:true}:{id,name,ai}
       const earned=records && Object.keys(records).filter(k=>records[k].earnedAt!=null)
       return {id,name,...(seized?{seized}:{}),...(earned?.length?{earned}:{}),...(crest?{crest}:{})}
     })
@@ -1491,7 +1516,7 @@ export function snapshot(w,p,scope) {
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
   const {records,former,evidence:history,...me}=p
   privateShifts(w,p,me)
-  if(p.qualified&&!firstHome&&p.relief!=null)me.grants=grants(w,p)
+  if(p.qualified&&!firstHome&&p.relief!=null)me.grants=grants(w,p,index)
   if(p.qualified && !firstHome && (regions.length>locations.length || wild<16 || regions[region]?.wild===0)) me.landing=landing(w,p,wild)
   // Legacy saves have no defeat record. A prior founding is also proven
   // by the persisted emergency-team count, including a spent pair.

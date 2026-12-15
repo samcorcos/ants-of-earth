@@ -31,12 +31,6 @@ export function successors(s){
     const seed=(s.seed^Math.imul(0x6c8e9cf5,serial)^Math.imul(i+1,0x27d4eb2d))>>>0
     const candidate=inherit(parent,s.habitat,choice,seed)
     const isolated=l.speciated||l.corridor===false
-    if(!isolated){
-      // Occasional outcrosses slow separation even when a corridor is
-      // opened only for this one succession.
-      candidate.season=(l.season||0)/2
-      candidate.isolation=Math.floor(100*Math.abs(candidate.season))
-    }
     let mixed=Math.imul(seed^(seed>>>16),0x7feb352d)
     mixed=Math.imul(mixed^(mixed>>>15),0x846ca68b)
     mixed=(mixed^(mixed>>>16))>>>0
