@@ -12,7 +12,9 @@ Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extra
 
 **Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 
-**Play together locally** using the Node server. Open the printed address in two separate browser profiles and choose Esc → Shared frontier. Secure a private nursery, choose a region and try for a lineage charter. Your solo game stays separate. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
+**Play together locally** using the Node server. Open the printed address in two separate browser profiles and choose Esc → Shared frontier. Secure a private nursery, choose a region and try for a lineage charter. If your home colony survived summer, you can delegate the six nursery turns and pick its species charter in one click. The server checks each move. Your solo save stays in the browser and you choose the landing yourself.
+
+Try **World → Vancouver Island**. Settle at Ridge or Verge and forage as a worker. Follow the ripening salmonberry as the flood shifts the fastest approach. A ripe berry can feed your colony or sail to an ally with only seconds of freshness to spare. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
 
 ![A worker carrying sugar in the outdoor 3D macro view](play/worker.jpg)
 

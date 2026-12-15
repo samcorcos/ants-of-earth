@@ -29,10 +29,20 @@ delete w.nodes[0].sim
 console.log(JSON.stringify({s,realm:w,muted:true,scents:true}))
 """
 
-def check(pw,build,folder,gl):
+# Stop where the two couriers are within two world units of one another.
+PASS=SCRIPT.replace('delete w.nodes[0].sim',"""
+const b=s.ants.find(a=>!a.rival&&a.number===2)
+command(s,{type:'follow',id:b.id})
+while(s.tick<6091){step(s);advance(w,1/30);recordHistory(s)}
+const a=s.ants.find(a=>!a.rival&&a.number===1)
+if(Math.hypot(a.x-b.x,a.y-b.y)>2||b.load!=='sugar')throw Error('Missed crossing')
+delete w.nodes[0].sim
+""")
+
+def check(pw,build,folder,gl,passing=False):
     args=['--enable-unsafe-swiftshader'] if gl else ['--disable-webgl']
     browser=pw.chromium.launch(executable_path=which('chromium'),args=args)
-    save=check_output(['node','--input-type=module','-e',SCRIPT],cwd=ROOT,text=True)
+    save=check_output(['node','--input-type=module','-e',PASS if passing else SCRIPT],cwd=ROOT,text=True)
     storage={'cookies':[],'origins':[{'origin':ORIGIN,'localStorage':[{'name':'ants-of-earth.1','value':save}]}]}
     page=browser.new_page(viewport={'width':1280,'height':720} if gl else {'width':390,'height':844},
                           storage_state=storage,has_touch=True,is_mobile=not gl)
@@ -57,6 +67,16 @@ def check(pw,build,folder,gl):
     print('Macro entry incl. tap',round(1000*(perf_counter()-start)),'ms',flush=True)
     if not gl:
         expect(canvas).to_be_hidden()
+    if passing:
+        if not canvas.is_visible():
+            film('mode')
+        expect(canvas).to_be_visible(timeout=45000)
+        expect(bar).to_contain_text('Worker 02')
+        snap('passing')
+        assert current()['load']=='sugar'
+        assert not errors,errors
+        browser.close()
+        return
     film('next')
     expect(bar).to_contain_text('Worker 02')
     assert current()['auto'] and current()['task']=='forage'
@@ -105,10 +125,12 @@ def check(pw,build,folder,gl):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--screenshots',type=Path)
+    parser.add_argument('--dist',type=Path,default=ROOT/'dist')
+    parser.add_argument('--passing',action='store_true',help='Capture the fixed crossing at tick 6091')
     args=parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(exist_ok=True,parents=True)
-    build=(ROOT/'dist'/'Ants-of-Earth.html').read_bytes()
+    build=(args.dist/'Ants-of-Earth.html').read_bytes()
     with sync_playwright() as pw:
-        for gl in [True,False]:
-            check(pw,build,args.screenshots,gl)
+        for gl in ([True] if args.passing else [True,False]):
+            check(pw,build,args.screenshots,gl,args.passing)

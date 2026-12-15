@@ -24,6 +24,8 @@
 
 - **16:29–16:37 UTC.** About 98 active minutes. [More legible opening, worker continuity, species decisions and treaty costs](PLAYTESTS.md#from-a-familiar-ant-to-an-alliance). 428 tests passed. Updated the ZIP checker for the new corridor module and verified both launchers, web restore, two Atlas sizes, worker lock, wood patrol, corridor, adoption and harvester controls. Real-time four-season client underway. Next check how an established solo colony can sponsor the first frontier charter without sending its private history.
 
+- **16:38–16:43 UTC.** About 104 minutes active. Connected summer survivors to a checked six-turn charter plan, linked a worker's berry pickup on Vancouver Island to an overseas defense, and reduced the rendering cost of following a single worker. [Three-profile replay](PLAYTESTS.md#one-fruit-at-two-scales) passed along with 446 Node checks, extracted solo and multiplayer servers, offline browser reopening, charter and 3D client checks. The two-hour normal-speed run continues. Next test generational turnover, the rival plum race and whether a species victory leaves useful choices.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

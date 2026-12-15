@@ -1,5 +1,5 @@
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning } from './field.js'
+import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -390,8 +390,10 @@ export function apply(w,p,c) {
   if (c.type==='policy') {
     requireRule(['harvest','guard'].includes(c.policy),'Choose guard or harvest.')
     p.policy=c.policy
-    if(w.field && c.policy==='guard') for(const n of [w.nodes[4],w.nodes[5]])
+    if(c.policy==='guard' && (w.field||w.shore)) for(const id of [5,6,...(w.shore?.ids??[])]) {
+      const n=w.nodes[id-1]
       if(n.owner===p.id) fieldWarning(w,n)
+    }
     return
   }
   if (c.type==='offer' || c.type==='accept') {
@@ -460,11 +462,16 @@ export function apply(w,p,c) {
   const cost=c.type==='watch'?1:c.type==='raid'||c.type==='trade'?3:5
   requireRule(origin.guard>cost,'Leave a guard behind. This trip needs '+cost+' more.')
   requireRule(p.stock>=cost,'This trip costs '+cost+' stores.')
+  const arrival=w.tick+journey(origin,target)
+  const trip={from:c.from,to:c.to,owner:p.id,type:c.type,arrival,partner:target.owner}
+  if(c.cargo!==undefined) {
+    requireRule(c.type==='trade' && c.cargo==='berry','Choose an overseas fruit trade.')
+    trip.berryUntil=shipFruit(w,origin,arrival,requireRule)
+  }
   origin.guard-=cost
   p.stock-=cost
-  const arrival=w.tick+journey(origin,target)
-  w.routes.push({from:c.from,to:c.to,owner:p.id,type:c.type,arrival,partner:target.owner})
-  if(w.field && (c.type==='claim'||c.type==='raid')) fieldWarning(w,target)
+  w.routes.push(trip)
+  if((w.field||w.shore) && (c.type==='claim'||c.type==='raid')) fieldWarning(w,target)
 }
 
 // A last nest needs a mature garrison before its standing policy can call
@@ -500,7 +507,7 @@ function arrive(w,r) {
   }
   // A treaty signed in transit takes precedence. Supply never reinforces an enemy.
   if (r.type==='trade') {
-    if(!friendly || n.owner!==r.partner || w.nodes[r.from-1].owner!==p.id)
+    if(r.broken || !friendly || n.owner!==r.partner || w.nodes[r.from-1].owner!==p.id)
       return dispatch('The trade route closed before the exchange.')
     const origin=w.nodes[r.from-1]
     const partner=w.players[n.owner-1]
@@ -513,6 +520,12 @@ function arrive(w,r) {
     if(overseas) {
       p.bonus[origin.region]=w.tick+90
       partner.bonus[n.region]=w.tick+90
+      if(r.berryUntil>w.tick) {
+        const added=Math.min(3,fieldLimit(w,n)-n.guard)
+        n.guard+=added
+        if(n.guard===12)n.mustered=true
+        return dispatch('Fresh salmonberry brought '+added+' of 3 guards. Overseas recruitment lasts 90 seconds.')
+      }
       return dispatch('Overseas stores arrived. Each endpoint recruits extra guards for 90 seconds.')
     }
     return dispatch('The crossing paid out a harvest at each end.')
@@ -717,7 +730,7 @@ export function advance(w,seconds,aiCount) {
   const end=w.tick+seconds
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
-    w.tick=Math.min(end,cycle,w.field?nextField(w):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    w.tick=Math.min(end,cycle,(w.field||w.shore)?nextField(w):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
     if(w.corridors?.length) {
       for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
       closeCorridors(w,log)
@@ -727,7 +740,7 @@ export function advance(w,seconds,aiCount) {
     w.deals=w.deals.filter(d=>d.expires>w.tick)
     for(const r of w.routes) if(r.arrival===w.tick) arrive(w,r)
     w.routes=w.routes.filter(r=>r.arrival>w.tick)
-    if(w.field) advanceField(w,log)
+    if(w.field||w.shore) advanceField(w,log)
     if(w.tick===cycle) {
       income(w)
       // Each region has two AI founders. Benchmarks can also delegate
@@ -744,7 +757,7 @@ export function advance(w,seconds,aiCount) {
         }
       }
       if(colonies.length) maintainOutposts(w,colonies)
-      if(w.field) fieldHarvest(w)
+      if(w.field||w.shore) fieldHarvest(w)
     }
   }
 }
@@ -858,5 +871,5 @@ export function snapshot(w,p,scope) {
   me.charters=charters.map(c=>({...c,count:0,earnedAt:null,site:null,...records?.[c.species]}))
   const honors=w.regions[region??firstHome?.region??0].honors??[]
   const field=[5,6].some(id=>w.nodes[id-1].owner===p.id)?fieldView(w,p):undefined
-  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,field,evidence}
+  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,field,shore:shoreView(w,p,nodes),evidence}
 }

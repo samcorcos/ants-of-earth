@@ -2,7 +2,7 @@
 // All animated poses, geometry and lights are transient, outside saved state.
 import {
   WebGLRenderer, PerspectiveCamera, Scene, Color, Fog, HemisphereLight, DirectionalLight,
-  Vector3, Quaternion, Object3D, InstancedMesh, Mesh, MeshPhongMaterial,
+  Vector3, Quaternion, Frustum, Matrix4, Sphere, Object3D, InstancedMesh, Mesh, MeshPhongMaterial,
   MeshLambertMaterial, MeshBasicMaterial, RingGeometry, PlaneGeometry, DodecahedronGeometry,
   SphereGeometry, CylinderGeometry, BufferGeometry, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
 } from 'three'
@@ -65,6 +65,33 @@ function grassBlade(){
   return geometry
 }
 
+// A continuous, slightly tapered abdomen. Shallow ridges separate the
+// tergites. Shared normals keep a highlight moving across the plated shell.
+function gaster(detail){
+  const pos=[],indices=[],colors=[]
+  const shape=[[-1,.02],[-.94,.31],[-.79,.57],[-.67,.705],[-.64,.682],[-.61,.742],
+    [-.38,.9],[-.28,.947],[-.25,.912],[-.22,.97],[.01,.997],[.16,1],[.19,.96],[.22,.997],
+    [.39,.949],[.57,.86],[.6,.81],[.63,.816],[.8,.639],[.93,.386],[1,.035]]
+  for(let i=0;i<shape.length;i++){
+    const [x,r]=shape[i],edge=[4,8,12,16].includes(i)
+    for(let j=0;j<detail;j++){
+      const a=turn*j/detail
+      pos.push(x,Math.cos(a)*r-.085*x,Math.sin(a)*r)
+      colors.push(...(edge?[.75,.61,.5]:[1,1,1]))
+      if(i){
+        const u=i*detail+j,b=i*detail+(j+1)%detail
+        indices.push(u-detail,b-detail,u,b-detail,b,u)
+      }
+    }
+  }
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(pos,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 function start(canvas,reduced){
   const context=canvas.getContext('webgl2',{antialias:!reduced,alpha:false})
   if(!context)return null
@@ -99,6 +126,10 @@ function start(canvas,reduced){
   scene.add(alarm)
   const chitin=new MeshPhongMaterial({specular:0x827064,shininess:44})
   const shell=batch(scene,new SphereGeometry(1,reduced?10:16,reduced?7:10),chitin,900)
+  const plates=chitin.clone()
+  plates.vertexColors=true
+  const abdomen=batch(scene,gaster(reduced?12:18),plates,50)
+  const far=batch(scene,new SphereGeometry(1,7,5),chitin,1200)
   const limbs=batch(scene,new CylinderGeometry(.75,1,1,6),chitin,1500)
   const stone=batch(scene,new DodecahedronGeometry(1,0),new MeshLambertMaterial(),1200)
   const blade=batch(scene,grassBlade(),new MeshLambertMaterial({side:DoubleSide}),1400)
@@ -111,7 +142,8 @@ function start(canvas,reduced){
   const shadow=batch(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
   return {reduced,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
-    groups:[shell,limbs,stone,blade,shadow],poses:new Map(),track:new Vector3()}
+    far,abdomen,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
+    groups:[shell,limbs,stone,blade,shadow,far,abdomen],poses:new WeakMap(),track:new Vector3()}
 }
 
 function shadowAt(r,x,z,w,d,yaw){
@@ -125,24 +157,61 @@ function stick(list,p,q,radius,col,thickness=radius){
     new Quaternion().setFromUnitVectors(up,axis.normalize()))
 }
 
-// Smooth turn-in and travel-based stride. Move the stance foot backward at
-// walking speed so it plants in the soil as the body passes over it.
-function worker(r,s,a){
+function visible(r,x,y,z,radius){
+  r.bounds.center.set(x,y,z)
+  r.bounds.radius=radius
+  return r.frustum.intersectsSphere(r.bounds)
+}
+
+// Alternating tripods. The foot stays in world space during stance, even
+// while slowing down or turning. A large turn, missed step or unreachable
+// foothold starts a new contact instead of stretching the limb.
+const segmentLengths=[[12.1,13.1],[8.2,10.1],[9.7,11.9]]
+export function legPose(P,h,pair,side,gait,effort,last){
+  const phase=(gait+(side*(pair===0?-1:1)>0 ? .5 : 0))%1
+  const swing=clamp((phase-.6)/.4,0,1)
+  const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*phase)
+  const lift=effort*Math.sin(Math.PI*swing)
+  const hip=P(2.25+2.53*pair,h-1.24,side*1.16)
+  const coxa=P(2.45+3.5*pair,h-2.58,side*4.25)
+  const [femur,tibia]=segmentLengths[pair+1]
+  const x=pair*14.52+stride,z=side*(15-1.75*pair-2.11*lift)
+  let foot=P(x,.62+3.55*lift,z)
+  let claw=P(x+(pair||-.7)*3.2,.26+3.66*lift,z+side*2.33)
+  if(last&&phase<=.6&&last.phase<=phase&&last.foot.distanceToSquared(foot)<16&&
+    last.foot.distanceToSquared(coxa)<(femur+tibia-.2)**2){
+    foot=last.foot
+    claw=last.claw
+  }
+  // Intersection of two spheres. Pick the dorsal solution in the plane
+  // containing the ankle, hip and vertical rather than sliding a joint.
+  const axis=foot.clone().sub(coxa)
+  const d=axis.length()
+  axis.multiplyScalar(1/d)
+  const along=(d*d+femur*femur-tibia*tibia)/(2*d)
+  const bend=up.clone().addScaledVector(axis,-axis.y).normalize()
+  const knee=coxa.clone().addScaledVector(axis,along)
+    .addScaledVector(bend,Math.sqrt(Math.max(0,femur*femur-along*along)))
+  return {hip,coxa,knee,foot,claw,phase}
+}
+
+function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const old=r.poses.get(a)
-  const dT=s.time-(old?.time??0)
+  const dT=spot.time-(old?.time??0)
   const live=old&&dT>=0&&dT<.7
-  const travel=live?Math.hypot(a.x-old.x,a.y-old.y):0
+  const travel=live?Math.hypot(spot.x-old.x,spot.y-old.y):0
   const angle=live?old.angle+clamp(Math.atan2(Math.sin(a.angle-old.angle),Math.cos(a.angle-old.angle)),-18*dT,18*dT):a.angle
   const yaw=new Quaternion().setFromAxisAngle(up,-angle)
   const gait=((live?old.gait:0)+travel/18)%1
-  const effort=live?old.effort+(Number(a.moving)-old.effort)*Math.min(1,dT*17):0
-  r.poses.set(a,{x:a.x,y:a.y,time:s.time,angle,gait,effort})
+  const effort=live?old.effort+(Number(!!a.moving)-old.effort)*Math.min(1,dT*17):0
+  const feet=[]
+  r.poses.set(a,{x:spot.x,y:spot.y,time:spot.time,angle,gait,effort,feet})
   const lift=Math.cos(gait*turn*2)*effort*.48
   const h=7.7+lift-(a.load ? .6 : 0)
   const shell=a.rival?0x8b311c:0x291816
   const brown=a.rival?0x923b19:0x3d2418
   const leg=a.rival?0x802710:0x2c1710
-  const P=(x,y,z)=>v(x,y,z).applyQuaternion(yaw).add(v(a.x,0,a.y))
+  const P=(x,y,z)=>v(x,y,z).applyQuaternion(yaw).add(v(spot.x,0,spot.y))
   const limb=(p,q,radius,color)=>{
     stick(r.limbs,p,q,radius,color)
     if(a.id!==s.player)return
@@ -151,54 +220,57 @@ function worker(r,s,a){
     shadowAt(r,(x1+x2)/2,(z1+z2)/2,Math.hypot(z2-z1,x2-x1)*.89,radius*2.1,
       new Quaternion().setFromAxisAngle(up,-Math.atan2(z2-z1,x2-x1)))
   }
-  const ball=(x,y,z,w,l,d,color)=>r.shell.add(P(x,y,z),w,l,d,color,yaw)
+  const ball=(x,y,z,w,l,d,color)=>(distant?r.far:r.shell).add(P(x,y,z),w,l,d,color,yaw)
   // Gaster plates and a two-node waist.
-  shadowAt(r,a.x+2,a.y-1,30,12,yaw)
-  shadowAt(r,a.x,a.y,20,8,yaw)
-  ball(-12,h+.8,0,7.2,5.5,5.9,shell)
-  for(let i=0;i<4;i++){
-    const x=-17.1+i*2.96
-    const d=Math.sqrt(1-((x+12)/7.2)**2)
-    ball(x,h+.82,0,1.75,5.72*d,6.08*d,shell)
-  }
+  shadowAt(r,spot.x+2,spot.y-1,30,12,yaw)
+  shadowAt(r,spot.x,spot.y,20,8,yaw)
+  if(distant)ball(-12,h+.8,0,7.2,5.6,6,shell)
+  else r.abdomen.add(P(-12,h+.8,0),7.2,5.63,6,shell,yaw)
   ball(-5.4,h-.88,0,1.85,2.04,2.08,brown)
   ball(-2.6,h-.53,0,1.76,1.87,1.71,shell)
   ball(.6,h,0,2.86,2.7,2.58,shell)
   ball(4.2,h+.44,0,3.49,3.54,3.49,shell)
   ball(7.5,h+.4,0,2.74,2.06,2,brown)
-  const scan=Math.sin(s.time*3.3+a.id)
+  const scan=Math.sin(spot.time*3.3+a.id)
   const headY=h+.23+scan*.27
   ball(12.6,headY,0,5.5,4.58,4.94,shell)
   for(const side of [-1,1]){
     ball(14,headY+.35,side*4.45,1.52,1.36,.91,0x090608)
-    ball(14.5,headY+.9,side*5.22,.26,.25,.23,0xffe4ac)
+    if(!distant)ball(14.5,headY+.9,side*5.22,.26,.25,.23,0xffe4ac)
     const jaw=P(18.77,headY-2.5,side*2)
     limb(P(16,headY-1.04,side*2.2),jaw,.99,brown)
     limb(jaw,P(19.7,headY-2.75,side*.4),.71,leg)
     // Geniculate antennae, sweeping independently at the elbow.
-    const t=s.time*(4.6+.6*side)+side*1.86+a.id*3
+    const t=spot.time*(4.6+.6*side)+side*1.86+a.id*3
     const root=P(15.3,headY+1.33,side*2.46)
     const elbow=P(21.8,headY+3+2.65*Math.sin(t*.6),side*(7.3+1.66*Math.cos(t)))
     const tip=P(28.3,headY+1.57+3*Math.sin(t+.2),side*(9.4+3.85*Math.sin(t)))
     limb(root,elbow,.45,brown)
     limb(elbow,tip,.29,leg)
-    limb(tip,P(30,tip.y-.74,side*(9.4+3.85*Math.sin(t))),.41,shell)
+    const club=P(30.8,tip.y-1.07,side*(9.4+3.85*Math.sin(t)))
+    if(distant)limb(tip,club,.41,shell)
+    else{
+      for(let i=0;i<3;i++){
+        const start=tip.clone().lerp(club,i/3)
+        limb(start,tip.clone().lerp(club,(i+1)/3),.35+i*.084,brown)
+      }
+    }
     for(let j=-1;j<=1;j++){
-      const step=(gait+(side*(j===0?-1:1)>0 ? .5 : 0))%1
-      const swing=clamp((step-.6)/.4,0,1)
-      const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*step)
-      const raised=effort*Math.sin(Math.PI*swing)
-      const hip=P(2.25+2.53*j,h-1.24,side*1.16)
-      const coxa=P(2.45+3.5*j,h-2.58,side*4.25)
-      const knee=P(1+9.4*j+.33*stride,h+3.41+raised,side*(10.08-1.32*j))
-      const zz=side*(15-1.75*j-2.11*raised)
-      const foot=P(j*14.52+stride,.85+3.55*raised,zz)
-      const claw=P(j*14.52+stride+(j||-.7)*3.2,.32+3.66*raised,zz+side*2.33)
+      const pose=legPose(P,h,j,side,gait,effort,live&&old.feet[feet.length])
+      feet.push(pose)
+      const {hip,coxa,knee,foot,claw}=pose
       limb(hip,coxa,1.13,brown)
       limb(coxa,knee,.89,leg)
       limb(knee,foot,.61,brown)
       limb(foot,claw,.41,leg)
-      r.shell.add(knee,.77,.77,.77,shell)
+      if(!distant)r.shell.add(knee,.77,.77,.77,shell)
+      if(distant)continue
+      if(a.id===s.player){
+        const tip=claw.clone().sub(foot).normalize().multiplyScalar(1.45).add(claw)
+        tip.y=Math.max(.18,tip.y)
+        limb(claw,tip,.26,leg)
+        if(claw.y<1)shadowAt(r,claw.x,claw.z,2.1,1.4,yaw)
+      }
       shadowAt(r,foot.x,foot.z,4,2.28,yaw)
       shadowAt(r,knee.x+1,knee.z-2,6.5,3.65,yaw)
     }
@@ -330,7 +402,7 @@ function landscape(r,s,a){
   }
   const house=s.habitat==='house'
   for(const o of s.obstacles){
-    if(Math.hypot(x-o.x,z-o.y)>o.r+510)continue
+    if(Math.hypot(x-o.x,z-o.y)>o.r+510||!visible(r,o.x,0,o.y,o.r*1.58))continue
     const height=o.r*(house ? .23 : .56)*clamp((Math.abs(o.x-x)+Math.max(0,z-o.y)-o.r*.56)/(o.r*.49),.12,1)
     r.stone.add(v(o.x,-height*.22,o.y),o.r,height,o.r,house?0xab8551:0x887660)
     shadowAt(r,o.x+o.r*.13,o.y-o.r*.14,o.r*1.38,o.r*1.23)
@@ -339,7 +411,7 @@ function landscape(r,s,a){
   if(s.shaft)gates.push(s.shaft)
   if(s.rival?.seen)gates.push(s.rival)
   for(const p of gates){
-    if(Math.hypot(x-p.x,z-p.y)>410)continue
+    if(Math.hypot(x-p.x,z-p.y)>410||!visible(r,p.x,0,p.y,42))continue
     for(let i=0;i<92;i++){
       const angle=i*2.4, radius=25+Math.cos(i*83)*5
       const size=2.5+1.55*Math.cos(i*7)
@@ -357,7 +429,7 @@ function landscape(r,s,a){
       // Keep the driftwood crossing clear of procedural stones and reeds.
       if(s.habitat==='creek'&&Math.abs(X-910)<38&&Math.abs(Z-1410)<180)continue
       const gravel=rand()
-      if(gravel<.77&&(!r.low||d<175)){
+      if(gravel<.77&&(!r.low||d<175)&&visible(r,X,0,Z,9)){
         const size=.29+rand()**3*3.5
         r.stone.add(v(X,0,Z),size*1.24,size*.69,size,house?0xd2a96c:gravel<.52?0xa87752:0x866045)
         if(d<170)shadowAt(r,X+size*.27,Z-size*.3,size*2.3,size*1.58)
@@ -366,7 +438,8 @@ function landscape(r,s,a){
          (s.habitat==='coast'&&beach({x:X,y:Z}))||
          (s.habitat==='creek'&&riverWet({x:X,y:Z})))continue
       const tall=clamp((Math.abs(X-x)+Math.max(0,z-Z)-48)/82,0,1)
-      if(tall<.07)continue
+      if(tall<.07||!visible(r,X,34,Z,67)||
+        s.obstacles.some(o=>(X-o.x)**2+(Z-o.y)**2<(o.r+3)**2))continue
       const arid=s.habitat==='desert'||s.habitat==='coast'
       for(let k=0;k<(r.low?4:6);k++){
         const lean=rand()*turn
@@ -384,12 +457,12 @@ function landscape(r,s,a){
     }
   }
   for(const f of s.foods){
-    if(f.seen&&f.amount&&Math.hypot(f.x-x,f.y-z)<460)food(r,f,a)
+    if(f.seen&&f.amount&&Math.hypot(f.x-x,f.y-z)<460&&visible(r,f.x,8,f.y,62))food(r,f,a)
   }
 }
 
 function refreshGround(r,s){
-  const state=[s.seed,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,Math.round(s.heat*5)].join('/')
+  const state=[s.seed,s.mode,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,Math.round(s.heat*5)].join('/')
   if(state===r.state)return
   const c=r.map.image.getContext('2d')
   if(r.reduced)c.setTransform(.5,0,0,.5,0,0)
@@ -423,6 +496,47 @@ function quality(r,dt){
   r.samples.length=0
 }
 
+// The simulation ticks at 30 Hz. On faster displays use the last two
+// observed poses instead of predicting a future point past a turn. Never
+// blend across a worker switch, long gap, pickup, pause or teleport.
+export function trackMotion(memory,a,time,dt,still){
+  const last=memory.current
+  const current={x:a.x,y:a.y,time,load:a.load}
+  const cut=still||!last||dt>=1/30||time-last.time>1/30+1e-6||time<last.time||
+    last.load!==a.load||Math.hypot(last.x-a.x,last.y-a.y)>8
+  if(cut||last.time!==time){
+    memory.previous=cut?null:last
+    memory.current=current
+    memory.elapsed=0
+  }else memory.elapsed+=dt
+  const prev=memory.previous
+  if(!prev)return current
+  const t=clamp(memory.elapsed/(time-prev.time),0,1)
+  return {x:prev.x+(a.x-prev.x)*t,y:prev.y+(a.y-prev.y)*t,time:prev.time+(time-prev.time)*t}
+}
+
+// Routes are centerlines. Two passing workers on the same trail can
+// occupy one point in the simulation. Show the passing sister yielding a
+// lane without moving the camera subject or changing the path in play.
+export function passingSpot(lanes,a,b,time){
+  const dx=b.x-a.x,dz=b.y-a.y,d=Math.hypot(dx,dz)
+  if(b.rival||d>=70||!b.moving){
+    lanes.delete(b)
+    return {x:b.x,y:b.y,time}
+  }
+  let lane=lanes.get(b)
+  if(!lane){
+    const x=-Math.sin(b.angle),z=Math.cos(b.angle)
+    const across=x*dx+z*dz
+    const side=Math.abs(across)<4?(z>0?-1:1):Math.sign(across)
+    lane={x:x*side,z:z*side}
+    lanes.set(b,lane)
+  }
+  const t=clamp((70-d)/45,0,1)
+  const offset=clamp(23-lane.x*dx-lane.z*dz,0,24)*t*t*(3-2*t)
+  return {x:b.x+lane.x*offset,y:b.y+lane.z*offset,time}
+}
+
 function render(r,canvas,s,a,dt,keys,still){
   quality(r,dt)
   const aspect=(canvas.clientWidth||960)/(canvas.clientHeight||540)
@@ -439,17 +553,20 @@ function render(r,canvas,s,a,dt,keys,still){
     r.track.set(a.x,7,a.y)
     r.world=s
     r.follow=a
-    r.poses.clear()
+    r.poses=new WeakMap()
+    r.motion={}
+    r.lanes=new WeakMap()
     r.lead=v(0,0,0)
   }
   const driving=keys&&['w','a','s','d'].some(k=>keys.has(k))
   // Look a short distance down the actual path. Keep the world axes fixed
   // for steering and bound drift through reversals or accelerated travel.
   const old=r.poses.get(a)
-  const aim=v(a.x,7,a.y)
-  if(old&&s.time>old.time){
-    const direction=v(a.x-old.x,0,a.y-old.y)
-    const look=direction.multiplyScalar(.28/(s.time-old.time)).clampLength(0,driving?10:16)
+  const at=trackMotion(r.motion,a,s.time,dt,still)
+  const aim=v(at.x,7,at.y)
+  if(old&&at.time>old.time){
+    const direction=v(at.x-old.x,0,at.y-old.y)
+    const look=direction.multiplyScalar(.28/(at.time-old.time)).clampLength(0,driving?10:16)
     r.lead.lerp(look,1-Math.exp(-Math.max(0,dt)*5))
   }
   if(!still)r.track.lerp(aim.clone().add(r.lead),1-Math.exp(-Math.max(0,dt)*(driving?15:10)))
@@ -458,11 +575,14 @@ function render(r,canvas,s,a,dt,keys,still){
   const distance=clamp(1/aspect,1,1.85)
   r.camera.position.copy(r.track).add(v(0,48*distance,100*distance))
   r.camera.lookAt(r.track)
+  r.camera.updateMatrixWorld()
+  r.frustum.setFromProjectionMatrix(r.projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse))
   for(const g of r.groups)g.begin()
-  worker(r,s,a)
+  worker(r,s,a,false,at)
   for(const b of s.ants){
     if(b===a||b.inside||(b.rival&&!b.visible)||Math.hypot(a.x-b.x,a.y-b.y)>460)continue
-    worker(r,s,b)
+    const spot=passingSpot(r.lanes,a,b,s.time)
+    if(visible(r,spot.x,7,spot.y,37))worker(r,s,b,Math.hypot(a.x-b.x,a.y-b.y)>(r.low?106:174),spot)
   }
   landscape(r,s,a)
   for(const g of r.groups)g.finish()

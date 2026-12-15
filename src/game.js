@@ -1,3 +1,4 @@
+import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
 import {satelliteOrder,drawSatellite} from './satellite.js'
 import {queenOrder} from './queens.js'
@@ -782,7 +783,7 @@ function action(key){
     else toast('Could not restore · current colony unchanged')
     return
   }
-  if(type==='frontier'){keys.clear();openFrontier();return}
+  if(type==='frontier'){keys.clear();openFrontier(undefined,veterans(realm));return}
   if(type==='established'){start(42,false,'oak',true);openPanel('campaign');return}
   if(type==='species'){
     chosen=arg

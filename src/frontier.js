@@ -1,7 +1,8 @@
+import {mentorHTML,nextLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
 import {corridorCard} from './frontier-corridor.js'
-import {sharedField,sharedKey} from './shared-field.js'
+import {sharedField,sharedKey,workerField,forager} from './shared-field.js'
 import {orchardView} from './orchard.js'
 import {fieldKey,fieldView} from './frontier-field.js'
 import { icon } from './icons.js'
@@ -94,7 +95,7 @@ function welcome(){
     ${button('join','Start a server colony',true)}</article>`
 }
 
-function sanctuary(s){
+function sanctuary(s,mentor,following){
   const h=s.me.home
   const risk=h.guards<h.red
   const until=h.turn<3 ? 3-h.turn : 6-h.turn
@@ -103,6 +104,7 @@ function sanctuary(s){
   return `<article class="f-intro">
     <small>PRIVATE YARD · TURN ${h.turn+1} OF 6</small>
     <h2>Protect the nursery</h2>
+    ${mentorHTML(mentor,s,button,following)}
     <p>Finish six turns with at least <b>3 brood</b> and <b>2 guards</b> to send a founder across the creek.</p>
     <div class="f-meters">${meter('sugar',h.sugar,'sugar')}${meter('brood',h.brood+'/3','brood')}${meter('workers',h.guards+'/2','guards')}</div>
     <div class="f-pressure ${risk?'f-danger':''}">${icon('ant')}<span><b>Red raids after turns 3 and 6</b><br>
@@ -159,10 +161,11 @@ function scoutReport(s){
 }
 
 function workerStatus(s,n){
-  const worker=s.field.workers[n.id-5]
-  if(!worker?.auto)return ''
+  const worker=forager(s,n.id)
+  const fruit=worker?.berryUntil?'<p class="f-brief">Salmonberry · '+(worker.berryUntil-s.tick)+'s of freshness. Select a friendly overseas port.</p>':''
+  if(!worker?.auto)return fruit
   const duty=worker.duty?(s.me.policy==='guard'?'Recall on danger':'Harvest spare trails'):'Repeat one trail'
-  return '<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
+  return fruit+'<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
 }
 
 function plans(s,from,to){
@@ -183,7 +186,7 @@ function plans(s,from,to){
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
     (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
     (picked.owner&&picked.owner!==s.me.id?record(s,picked.owner):'')+
-    siege+(s.field && (picked.id===5||picked.id===6) && picked.owner===s.me.id?
+    siege+(picked.owner===s.me.id && workerField(s,picked.id)?
       button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+scoutButton(picked)+orchard+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
@@ -210,6 +213,12 @@ function plans(s,from,to){
         const expires=treaty && treaty.expires<=s.tick+distance(from,to)
         orders='<p>Send 3 guards for '+gain+' if both ends remain friendly and unchanged on arrival.'+bonus+'</p>'+
           (expires?'<p class="f-caution">Your pact expires before arrival. Renew access in time or lose the shipment.</p>':'')+order('trade','Trade',3)
+        const berry=forager(s,from.id)?.berryUntil
+        if(berry) {
+          const time=berry-s.tick-distance(from,to)
+          orders+=time>0?'<p>Include fruit for up to 3 extra guards at arrival. Send within '+time+'s. Losing either port ruins the shipment.</p>'+
+            order('trade:berry','Trade with fruit',3):'<p class="f-caution">Fruit would spoil on this crossing. Trade without it or eat at home.</p>'
+        }
       }
       orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
     }else{
@@ -305,7 +314,7 @@ function atlas(s,current){
     <div class="f-split"><h2>Crossing oceans</h2>${button('atlas','Return to '+esc(current.name))}</div>
     <div class="f-world"><svg aria-hidden="true" viewBox="0 0 900 450">
       <path fill="#47694a" stroke="#93b87f" d="${land}"/>${paths}</svg>${pins}</div>
-    <p>Follow dashed routes to other ports. Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
+    <p>Lead a worker in Fair Oaks (1) or on Vancouver Island (5). Follow dashed routes to other ports. Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
     <div class="f-brief">Gold marks your view, green your holdings and red an attack. Bloom gives +1 stock per site each harvest. Public region anchors on Natural Earth. Sites and voyages are fictional.</div>
   </div><div class="f-index">${cards}</div></div>`
 }
@@ -451,13 +460,14 @@ function shared(s,from,to,region,global) {
   const relief=corridorCard(s,from,to,{card,button,node,owner,esc,distance,ally,regionName})
   const own = holdings(s)
   const guards=s.me.policy==='guard'
-  const party=s.routes.map(r=>`<li><b>${owner(s,r.owner)} · ${esc(r.type)}</b> to ${regionName(s,node(s,r.to))} · ${esc(node(s,r.to)?.name)} · ${Math.max(0,r.arrival-s.tick)}s</li>`).join('')
+  const party=s.routes.map(r=>`<li><b>${owner(s,r.owner)} · ${esc(r.berryUntil?'fruit trade':r.type)}</b> to ${regionName(s,node(s,r.to))} · ${esc(node(s,r.to)?.name)} · ${Math.max(0,r.arrival-s.tick)}s</li>`).join('')
   const reports=[...new Set([...(s.me.chronicle??[]),...s.log])]
   const log=reports.map(line=>'<li>'+esc(line)+'</li>').join('')
   return `<nav class="f-regions">${tabs}</nav><div class="f-grid"><div>
     <div class="f-split"><div><h2>${esc(current.name)}</h2><div class="f-brief">${esc(current.climate)}${weather}${bonus}</div></div>
       <div class="f-meters">${charters(s).length?button('book',charterLabel(s)):''}${meter('home',own.length,own.length===1?'site':'sites')}${meter('sugar',s.me.stock,'stock')}</div>
     </div>
+    ${current.id===4?'<p class="f-brief">Ridge and Verge share a salmonberry shore. Runoff blocks the western shortcut in Bloom. Hold a port to lead a worker.</p>':''}
     ${board(s,from,to,region)}
     <div class="f-logs">
       ${card('ON THE MOVE','<ul>'+(party||'<li>No groups in sight</li>')+'</ul>')}
@@ -521,7 +531,7 @@ function monitor(id){
       panel.hidden=!r||key===ignored
       if(panel.hidden)return
       const site=node(s,r.to)
-      const worker=s.field?.workers[r.to-5]
+      const worker=forager(s,r.to)
       alert={key,id:r.to,region:site.region,worker:!!worker}
       const action=worker?.away&&!worker.returning?'Lead worker':worker?'View worker':'Defend'
       const waves=arrivals.filter(a=>a.to===r.to && a.arrival===r.arrival).length
@@ -538,7 +548,8 @@ function monitor(id){
   poll()
 }
 
-export function openFrontier(onClose) {
+export function openFrontier(onClose,mentor=null) {
+  let lesson=null
   if(document.querySelector('#frontier'))return
   stopMonitor?.()
   stopMonitor=null
@@ -603,7 +614,7 @@ export function openFrontier(onClose) {
     const scroll=[...content.querySelectorAll('ul,.f-list div')].map(el=>el.scrollTop)
     const expanded=content.querySelector('details')?.open
     if(!s)content.innerHTML=welcome()
-    else if(!s.me.qualified)content.innerHTML=sanctuary(s)
+    else if(!s.me.qualified)content.innerHTML=sanctuary(s,mentor,lesson!==null)
     else{
       const owned=holdings(s)
       if(!owned.some(n=>n.id===origin))origin=owned[0]?.id??null
@@ -661,6 +672,7 @@ export function openFrontier(onClose) {
       const snapshot=await response.json()
       if(done)return
       if(response.status===401){
+        lesson=null
         status.textContent='Ready'
         notice.textContent=s?'Your server session expired. Join again to continue.':''
         pending=null
@@ -673,6 +685,7 @@ export function openFrontier(onClose) {
       if(!response.ok){
         if(response.status>=500)throw Error()
         pending=null
+        lesson=null
         refresh=snapshot.code==='stale_order'
         notice.textContent=snapshot.error||'Order declined. Check your stores.'
         status.textContent='Connected'
@@ -708,6 +721,14 @@ export function openFrontier(onClose) {
         notice.textContent='Title earned · '+earned.title+' at '+earned.site+' · Recorded in local honors'
       }
       if(s.me.qualified&&(request?.type==='found'||request?.type==='claim'))target=null
+      if(lesson!==null&&request){
+        const next=nextLesson(mentor,s.me,++lesson)
+        if(next)queued=next
+        else{
+          if(!s.me.qualified)notice.textContent='Nursery orders changed. Finish the remaining turns here.'
+          lesson=null
+        }
+      }
       if(request||!prior||s.me.qualified||prior.me.qualified||s.me.home.turn!==prior.me.home.turn)render()
     }catch{
       if(done)return
@@ -783,8 +804,17 @@ export function openFrontier(onClose) {
       target=type==='site'&&Number(arg)!==origin?Number(arg):null
       return render()
     }
-    if(busy==='posting'||pending||queued){
+    if(busy==='posting'||pending||queued||lesson!==null){
       notice.textContent='Waiting for the server. Try again when connected.'
+      return
+    }
+    if(type==='mentor'){
+      const first=nextLesson(mentor,s?.me,0)
+      if(first){
+        lesson=0
+        if(busy)queued=first
+        else update(first)
+      }
       return
     }
     const order={type,key:s?.me.orderKey}
@@ -799,6 +829,7 @@ export function openFrontier(onClose) {
         Object.assign(order,{from,via,to,donor:node(s,from).owner,recipient:node(s,to).owner})
       }else order.id=Number(extra)
     }
+    if(type==='trade'&&arg==='berry')order.cargo='berry'
     if(type==='yard')order.action=arg
     if(type==='policy')order.policy=arg
     if(type==='outpost')order.enabled=arg==='on'

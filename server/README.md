@@ -103,6 +103,28 @@ In the two-profile replay a Dry creek worker leaves for the fig at second 60, le
 
 Run `python tests/frontier-alert.py` after building to replay both rescues. `node --test tests/server.test.js tests/shared-field.test.js` compares defeat and recovery from the same authenticated checkpoint, tests a competing worker and a spare trail and checks that a loaded worker needs time to get home.
 
+## Ship a salmonberry from Vancouver Island
+
+Choose **World → Vancouver Island** and settle at **Vancouver Ridge** or **Vancouver Verge**. A colony in Folsom Lake can also dispatch a claim from Ridge to Vancouver Ridge or from Beach to Vancouver Verge. The two island ports share a foraging ground. They have separate military trails and different approaches to one berry. The map uses a coarse island anchor. The shoreline, seasonal runoff, worker-scale distances, cargo rules and compressed seasons are invented for the game.
+
+| Island season at pickup | Which approach wins a simultaneous start? | Fruit value | Next ripe patch |
+| --- | --- | ---: | ---: |
+| Bloom | The eastern worker takes 9 seconds. The western worker needs 10 with a turn above the flooded channel. | 6 stock or a shipment | 60 seconds |
+| Dry | The western shortcut opens and takes 7 seconds. | 2 stock locally | 120 seconds |
+
+Choose **Pack next ripe berry** to set one Bloom harvest aside instead of feeding the local colony. Freshness lasts 240 seconds from pickup, including the return walk. You can eat the stored fruit while fresh if six pantry slots are available. Losing the port erases its worker, stored fruit and learned trails. Only the ports' occupants see this patch. Opponents see movement and carried food but never your private itinerary, packing order or stored cargo.
+
+For a shipment, choose a friendly overseas landing. **Trade with fruit** costs the ordinary three guards and three stock plus the stored berry. A timely delivery adds up to three guards at the destination, even during a siege, alongside the normal trade proceeds. Sending becomes unavailable as soon as the berry would expire at or before arrival. Losing either port destroys the shipment, even if you regain it. Both ports need trade access at delivery. A proposal alone is insufficient.
+
+In a three-profile replay, a Vancouver Ridge worker took the high route in Bloom. She picked the berry at second 10 and reached home at second 24. The 202-second voyage to Folsom Ridge left a 24-second freshness margin. The partners restored their sessions while the expedition was at sea. Two invading parties reached the port four seconds after the shipment.
+
+| Decision at Vancouver Ridge | Defenders before attack | Folsom Ridge after both claims |
+| --- | ---: | --- |
+| Eat six stock and dispatch ordinary trade | 8 | Invader holds with 2 |
+| Send the same berry overseas | 11 | Partner holds with 1 |
+
+Run `python tests/frontier-shore.py --screenshots /tmp/shore` after building for the paired voyage. `node --test tests/server-shore.test.js` also checks competing workers, dry-season reversal, an AI detour, lost and recaptured ports, spoilage, privacy and legacy seed-bank IDs.
+
 ## Set a standing order before leaving
 
 Choose **Allow automatic trips** to maintain a second nest. At each harvest a lone nest looks for a vacant neighbor, favoring rich patches with fewer rival neighbors and shorter crossings. With multiple nests, the colony can send supplies to a neighboring nest with seven or fewer guards facing a siege or incoming attack. A besieged or threatened nest never sends workers. Your other expeditions must finish first.

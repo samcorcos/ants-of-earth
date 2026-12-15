@@ -27,14 +27,34 @@ function terrain(f) {
   let seed=7324
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   const wash=c.createRadialGradient(385,180,10,440,205,500)
-  wash.addColorStop(0,'#bc8959')
-  wash.addColorStop(.72,'#886341')
-  wash.addColorStop(1,'#523f27')
+  wash.addColorStop(0,f.coast?'#9b995b':'#bc8959')
+  wash.addColorStop(.72,f.coast?'#586343':'#886341')
+  wash.addColorStop(1,f.coast?'#283f36':'#523f27')
   c.fillStyle=wash
   c.fillRect(0,0,width,height)
   for(let i=0;i<6200;i++) {
     const r=.22+4*rnd()**5
     oval(c,rnd()*width,rnd()*height,r,r*.61,i%2?'#fff2c32c':'#2b1b1836',rnd()*3)
+  }
+  if(f.coast){
+    // A wooded shore above the runoff channels. Only the circular pools
+    // affect a worker's route. Keep the shoreline outside the walkable path.
+    for(let i=0;i<800;i++) {
+      const x=rnd()*width,y=rnd()*height,r=2+rnd()**3*14
+      oval(c,x,y,r,r*.65,i%3?'#94b76b22':'#192e2530',rnd()*3)
+    }
+    for(let i=0;i<24;i++){
+      const x=rnd()*width,y=i%2?rnd()*45:height-rnd()*45,theta=rnd()*1.1-.55
+      oval(c,x,y,40+rnd()*45,7+rnd()*6,'#4235278f',theta)
+      oval(c,x,y-4,35+rnd()*30,6,'#af865e',theta)
+    }
+    for(let i=0;i<7;i++){
+      c.fillStyle=['#cfb887','#a59a76','#698f83','#a9cfbd','#4f8d8a','#376e70','#275660'][i]
+      c.beginPath()
+      c.moveTo(0,0)
+      for(let x=0;x<920;x+=3)c.lineTo(x,44+13*Math.sin(x/70)+4*Math.sin(x/23-i*.15)-5*i+rnd()*2)
+      c.lineTo(910,0);c.fill()
+    }
   }
   for(const p of f.pools) {
     for(let i=0;i<140;i++){
@@ -58,6 +78,7 @@ function terrain(f) {
   for(let i=0;i<114;i++){
     c.save()
     const x=rnd()*width,y=i%2?rnd()*36-16:height+12-rnd()*39
+    if(f.coast&&i%2){c.restore();continue}
     c.translate(x,y)
     c.rotate(rnd()*2.3-1.15)
     const r=12+rnd()*39
@@ -86,6 +107,18 @@ function food(c,p,id) {
       oval(c,x,y,12,6,'#6f3510',i)
       oval(c,x,y-2,11,5,'#eabc66',i)
       oval(c,x,y-3,7,2,'#ffdc8a',i)
+    }
+  } else if(p.name==='Salmonberry'){
+    for(let j=0;j<5;j++){
+      const t=j*1.26
+      oval(c,p.x+22*Math.sin(t),p.y+22*Math.cos(t),21,8,'#4c612c',1.57-t)
+    }
+    oval(c,p.x,p.y,27,25,'#782611')
+    for(let j=31;j>=0;j--){
+      const r=4.7*Math.sqrt(j),t=j*2.4,x=p.x+r*Math.sin(t),y=p.y+r*Math.cos(t)
+      oval(c,x,y,7,7,'#8d351a')
+      oval(c,x-.8,y-1,6,6,j%3?'#f28729':'#df5721')
+      oval(c,x-2,y-3,2,1.7,'#ffd592')
     }
   } else {
     oval(c,p.x,p.y,39,26,'#60343d',-.53)
@@ -149,7 +182,7 @@ function paint(v,now) {
   })
   for(const j of [0,1]){
     const gate=f.gates[j],a=f.workers[j]
-    label(c,j?'Fallen peach':'Dry creek',gate.x,gate.y+61,i===j)
+    label(c,f.names[j].replace('Vancouver ',''),gate.x,gate.y+61,i===j)
     if(j!==i&&!a)continue
     const at=pose(v,j,now)
     if(j===i) {
@@ -185,23 +218,29 @@ export function sharedKey(view,key) {
   return true
 }
 
+export const workerField=(s,id)=>[s.field,s.shore].find(f=>f?.sites?.includes(id))
+export const forager=(s,id)=>{
+  const f=workerField(s,id)
+  return f?.workers[f.sites.indexOf(id)]
+}
 export function sharedField(content,s,id,v,esc,send) {
-  const n=s.nodes.find(p=>p.id===id), f=s.field
+  const n=s.nodes.find(p=>p.id===id), f=workerField(s,id)
   if(!f||n?.owner!==s.me.id) {
     content.innerHTML='<article class="f-intro"><h2>The trail changed hands</h2><p>Your worker can no longer deliver here. Your sanctuary is safe.</p><button data-front="fieldBack">Back to region</button></article>'
     return null
   }
-  const i=id-5, worker=f.workers[i]
+  const i=f.sites.indexOf(id), worker=f.workers[i]
   if(!v?.canvas?.isConnected){
     content.innerHTML=`<article class="ff-field">
-      <div class="f-split"><div><small>FAIR OAKS · SHARED FORAGING GROUND</small><h2>${esc(n.name)}</h2></div>
+      <div class="f-split"><div><small>${f.coast?'VANCOUVER ISLAND · SALMONBERRY SHORE':'FAIR OAKS · SHARED FORAGING GROUND'}</small><h2>${esc(n.name)}</h2></div>
       <button data-front="fieldBack">Back to region</button></div>
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
       <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. Take a turn on dry soil to skirt a pool. H returns home. T teaches the last delivery.</p>
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
       <p class="sf-report" role="status"></p>
-      <div class="ff-buttons"><button data-food="0">Fig</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
+      <div class="ff-buttons"><button data-food="0">${f.coast?"Berry":"Fig"}</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
+      ${f.coast?'<div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>':''}
       <div class="ff-body"><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
       <button data-duty aria-pressed="false">Follow colony policy</button><div class="sf-orders ff-instructions"></div>
       <div class="ff-instructions">A taught trail runs while away and leaves five guards behind. Manual steering cancels the order.</div>
@@ -220,6 +259,10 @@ export function sharedField(content,s,id,v,esc,send) {
       const {x,y}=v.f.crops[b.dataset.food]
       send({action:'move',x,y})
     }
+    if(f.coast)content.querySelector('[data-pack]').onclick=()=>{
+      const a=v.f.workers[i]
+      send(a?.berryUntil?{action:'eat'}:{action:'pack',enabled:!a?.pack})
+    }
     content.querySelector('[data-home]').onclick=()=>send({action:'home'})
     content.querySelector('[data-teach]').onclick=()=>send({action:'teach'})
     content.querySelector('[data-duty]').onclick=()=>send({action:'duty',enabled:!v.f.workers[i].duty})
@@ -236,9 +279,20 @@ export function sharedField(content,s,id,v,esc,send) {
   const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]
   const waves=attacks.filter(a=>a.arrival===incoming.arrival).length
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
-  content.querySelector('.sf-tide').textContent=(f.wet?'Water recedes in ':'Pools flood in ')+f.changeIn+'s'
+  const tide=f.coast?(f.wet?'Bloom · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Water recedes in ':'Pools flood in ')
+  content.querySelector('.sf-tide').textContent=tide+f.changeIn+'s'
+  if(f.coast){
+    const held=worker?.berryUntil
+    const pack=content.querySelector('[data-pack]')
+    pack.textContent=held?'Eat stored fruit · +6 stock':worker?.pack?'Cancel packing':'Pack next ripe berry'
+    pack.disabled=!!held && 80-s.me.stock-(s.me.pledge??0)<6
+    pack.classList.toggle('f-primary',!held&&!worker?.pack)
+    content.querySelector('.sf-pack').textContent=held?
+      'Fresh for '+(held-s.tick)+'s. Return to the region and send an overseas fruit trade. Eating needs six free pantry slots.':
+      'Bloom fruit feeds 6 stock here or brings 3 guards on a trade arriving within 240s of pickup. Dry fruit feeds 2 here.'
+  }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
-    (worker?.report||'Reach the split fig first for four stock, or try a nearby seed for one.')
+    (worker?.report||(f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
   content.querySelector('[data-home]').disabled=!worker?.away&&!worker?.auto
   content.querySelector('[data-home]').textContent=worker?.auto?'Recall':'Home'
   content.querySelector('[data-teach]').disabled=!worker?.route?.length||worker?.away||worker?.auto
