@@ -17,7 +17,7 @@ The standing orders that produced these outcomes are worth keeping. The missing 
 
 ## A permanent supply link
 
-The updated Last Crossing closes the busier approach to Willow Creek for new convoys while the bank is repaired. Existing loads finish. The player chooses which two regional colonies will open a direct freight trail. One load must come across the remaining approach. Both crews need six delivered sugar and seven in store, then spend six each. Losing an endpoint or the creek fails the trial. The new trail changes supply routes, including automatic relief, while migrations and queen flights retain their existing geography. A saved trial already underway retains its old rules.
+The updated Last Crossing closes the busier approach to Willow Creek for new convoys while the bank is repaired. Existing loads finish. The player chooses which two regional colonies will open a direct freight trail. At least one new load must depart across the remaining approach after closure. Earlier shipments still count toward the supplies at each end. Both crews need six delivered sugar and seven in store, then spend six each. Losing an endpoint or the creek fails the trial. The new trail changes supply routes, including automatic relief, while migrations and queen flights retain their existing geography. A saved trial already underway retains its old rules.
 
 The seed 42 starting save had four recorded crossings via Pantry Lane. The remaining approach was through Rose Garden. On seed 73 the roles reversed. I compared these plans from the same seed 42 checkpoint.
 
@@ -29,7 +29,13 @@ The seed 42 starting save had four recorded crossings via Pantry Lane. The remai
 | Start on the closed side, then try the same stagger | The detour took 75s. The next 50s trip missed the deadline. |
 | Start one load from the open bank and one at Willow Creek | Won at 51s. The second load cost Willow Creek six sugar. |
 
-An experimental fixed 120s check produced the same winners and losers. It added 69s of waiting to the split plan. The implementation therefore ends on the first successful check and keeps 120s as a deadline. Checks run once a second. A nominal 50s trip can be observed on the next check.
+An experimental fixed 120s check produced the same winners and losers. It added 69s of waiting to the split plan. The implementation therefore ends on the first successful check and keeps 120s as a deadline. The timings above predate the deadline correction below.
+
+### Arrivals at the deadline
+
+Checks run at whole seconds from the start of each trial, even if it began between campaign seconds. Arrivals on the final tick count. A 50s freight trip takes 1,500 simulation ticks during the Last Crossing. One tick later still delivers the sugar but cannot rescue a missed crossing. The Atlas flags both exact ties and late shipments before dispatch because the countdown rounds up.
+
+In an earned seed 42 campaign, Willow Creek supplied Sierra Grove first. With 50s remaining, Rose Garden sent sugar to Mojave Wash. The old clock missed a tie by a floating-point fraction and sometimes accepted freight 20 ticks late when the trial started between global seconds. The revised clock accepted ties at three starting offsets and rejected the late delivery. The same timing rule opens the next cutting window exactly 40s into a leafcutter trial. Run `node --test tests/mission-review.test.js` for both reload cases.
 
 ## A reversal after the win
 

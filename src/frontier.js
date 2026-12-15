@@ -4,7 +4,7 @@ import {mentorHTML,nextLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
 import {corridorCard} from './frontier-corridor.js'
-import {sharedField,sharedKey,workerField,forager} from './shared-field.js'
+import {sharedField,sharedKey,workerField,forager,soilReport} from './shared-field.js'
 import {orchardView} from './orchard.js'
 import {fieldKey,fieldView} from './frontier-field.js'
 import { icon } from './icons.js'
@@ -69,11 +69,12 @@ function board(s,from,to,region) {
         stroke="${marked?'#ffe293':'#d9dbbd73'}" stroke-width="${marked?3:1.6}" stroke-dasharray="${marked?'':'4 5'}"/>`
     }
     const chosen=n===to || (n===from&&!to)
-    const title=esc(n.name)+' · '+owner(s,n.owner)+' · '+guardsLabel(n)+' · '+n.yield+' yield'
+    const condition=n.ground?(n.ground.sown?'Seeded':n.ground.pending?'At risk':'Trampled'):''
+    const title=esc(n.name)+(condition?' · '+condition:'')+' · '+owner(s,n.owner)+' · '+guardsLabel(n)+' · '+n.yield+' yield'
     sites+=`<button data-front="site:${n.id}" aria-pressed="${chosen}" aria-label="${title}"
       title="${title}" style="left:${n.x}%;top:${n.y}%;--team:${color(s,n.owner)}"
       class="f-site ${n===from?'f-from':''} ${chosen?'f-picked':''}">
-      <span>${n.siegeUntil>s.tick?'!':''}${icon(n.owner?'home':'food')}${n.guard??'?'}${crossings(s,n).length?arrow:''}</span><b>${esc(n.name)}</b><em>${owner(s,n.owner)} · +${n.yield}</em>
+      <span>${n.siegeUntil>s.tick?'!':''}${icon(n.owner?'home':'food')}${n.guard??'?'}${crossings(s,n).length?arrow:''}</span><b>${esc(n.name)}</b><em>${owner(s,n.owner)} · +${n.yield}${condition?(n.ground.sown?' ↑':' ↓'):''}</em>
     </button>`
   }
   let parties=''
@@ -225,6 +226,7 @@ function plans(s,from,to){
   const orchard=picked.orchard&&node(s,picked.orchard.peer)?.orchard
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
   const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+
+    (soilReport(picked,s.tick)?'<p class="f-brief">'+soilReport(picked,s.tick)+'</p>':'')+
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
     (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
     (picked.owner&&picked.owner!==s.me.id?record(s,picked.owner):'')+
@@ -263,6 +265,11 @@ function plans(s,from,to){
           orders+=time>0?'<p>Include fruit for up to 3 extra guards at arrival. Send within '+time+'s. Losing either port ruins the shipment.</p>'+
             order('trade:berry','Trade with fruit',3):'<p class="f-caution">Fruit would spoil on this crossing. Trade without it or eat at home.</p>'
         }
+      }
+      if(to.ground && !to.ground.sown){
+        const busy=s.routes.some(r=>r.type==='reseed'&&r.owner===s.me.id&&r.to===to.id)
+        orders+=busy?'<p>A seed party is already on its way.</p>':from.ground?'<p>Send seeds from healthy ground.</p>':
+          '<p>Give up 5 guards to restore one layer of forage at rain. The same colony must still hold the site with access on arrival. A rival planting first wastes the trip.</p>'+order('reseed','Send seed party',5)
       }
       orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
     }else{
@@ -959,7 +966,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(type==='rally')Object.assign(order,{type:'found',to:target,rally:true})
     if(type==='duty')Object.assign(order,{action:arg,to:Number(extra)})
     if(type==='sweep')order.to=Number(arg)
-    if(['claim','supply','raid','trade','watch'].includes(type))Object.assign(order,{from:origin,to:target})
+    if(['claim','supply','raid','trade','watch','reseed'].includes(type))Object.assign(order,{from:origin,to:target})
     // A background refresh must not swallow an order clicked mid-request.
     if(busy)queued=order
     else update(order)

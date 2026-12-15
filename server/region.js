@@ -1,10 +1,44 @@
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
 // player's solo world. All AI decisions use the same commands as human players.
+// A second takeover while the margin is still disturbed destroys the
+// seed bank. Existing forage buffers the first loss until the next crop.
+// Later captures on depleted ground damage another layer immediately.
+const regrowth=43200
+const bare=n=>n.ground && !n.ground.pending
+function disturb(w,n){
+  if(!n.owner)return
+  if(!n.ground) {
+    if(n.disturbed>w.tick) {
+      n.ground={base:n.yield,pending:true,until:Math.ceil(w.tick/15)*15+1800}
+      delete n.disturbed
+    } else n.disturbed=w.tick+regrowth
+  } else if(!n.ground.pending && n.yield>1) {
+    n.yield--
+    n.ground={base:n.ground.base,until:Math.ceil(w.tick/15)*15+regrowth}
+  }
+}
+
+function yieldAt(n,tick) {
+  const g=n.ground
+  if(!g || g.until>tick)return n.yield
+  return g.pending && !g.sown?Math.max(1,n.yield-1):Math.min(g.base,n.yield+1)
+}
+function recover(n,w){
+  const g=n.ground
+  if(!g||g.until>w.tick)return
+  n.yield=yieldAt(n,w.tick)
+  const loss=g.pending && !g.sown
+  if(loss && n.owner)n.readyAt=w.tick
+  if(!loss && n.yield===g.base)delete n.ground
+  else n.ground={base:g.base,until:w.tick+regrowth}
+  if(n.owner)log(w,n.name+(loss?' · Repeated takeovers exhausted the margin.':g.sown?' · Seeds sprouted. Forage recovered.':' · The margin regrew naturally.'),[n.owner],n.region)
+}
+
 export class RuleError extends Error {}
 function requireRule(ok, message) {
   if (!ok) throw new RuleError(message)
@@ -284,6 +318,11 @@ function nursery(w) {
     loseField(w,spare)
     loseOrchard(w,spare)
     delete spare.detour
+    // The displaced colony takes the available forage on evacuation.
+    // A poorer landing is also a less appealing target for its old neighbors.
+    spare.ground={base:spare.ground?.base??spare.yield,until:Math.ceil(w.tick/15)*15+regrowth}
+    spare.yield=Math.max(1,spare.yield-1)
+    delete spare.disturbed
     spare.owner=0
     spare.guard=0
     spare.siegeUntil=0
@@ -573,7 +612,7 @@ export function apply(w,p,c) {
     return
   }
 
-  requireRule(['supply','claim','raid','trade','watch'].includes(c.type),'Unknown order.')
+  requireRule(['supply','claim','raid','trade','watch','reseed'].includes(c.type),'Unknown order.')
   const origin=Number.isInteger(c.from) && w.nodes[c.from-1]
   requireRule(origin?.owner===p.id,'Choose one of your occupied sites.')
   requireRule(origin.links.includes(c.to),'Send workers along a connecting trail.')
@@ -584,6 +623,12 @@ export function apply(w,p,c) {
     requireRule(!w.routes.some(r=>r.type==='watch' && r.owner===p.id) &&
       !w.watches?.some(r=>r.owner===p.id),'Your scout is still away.')
   } else if(c.type==='trade') requireRule(crossing && friendly,'Trade needs a partner or your own nest across the regional border.')
+  else if(c.type==='reseed') {
+    requireRule(friendly,'Restore your own nest or a treaty partner.')
+    requireRule(!origin.ground,'Gather seeds at undamaged ground.')
+    requireRule(target.ground && !target.ground.sown,'Choose damaged ground that needs seeds.')
+    requireRule(!w.routes.some(r=>r.type==='reseed'&&r.to===target.id&&r.owner===p.id),'Your seed party is on the way.')
+  }
   else if (c.type==='supply') requireRule(friendly,'Supply your own nest or a treaty partner.')
   else {
     requireRule(!friendly,'This route leads to a friendly nest.')
@@ -641,6 +686,13 @@ function arrive(w,r) {
     return dispatch('Another party settled first. The satellite withdrew without a fight.')
   }
   // A treaty signed in transit takes precedence. Supply never reinforces an enemy.
+  if(r.type==='reseed'){
+    if(!friendly || n.owner!==r.partner)return dispatch('Seed party lost access. No guards returned.')
+    if(!sow(w,n))return dispatch('The ground had already recovered or been seeded.')
+    remember(w,p,'seed',n.name+' · Sent five guards with seed. The next crop stays with the site.',n)
+    log(w,p.name+' at '+n.name+' · A seed party planted the disturbed margin.',[p.id,n.owner],n.region)
+    return
+  }
   if (r.type==='trade') {
     if(r.broken || !friendly || n.owner!==r.partner || w.nodes[r.from-1].owner!==p.id)
       return dispatch('The trade route closed before the exchange.')
@@ -717,9 +769,10 @@ function arrive(w,r) {
   loseOrchard(w,n)
   delete n.detour
   dispatch(n.owner ? 'Captured from '+w.players[n.owner-1].name+'.' : 'A new outpost took root.')
+  disturb(w,n)
   n.owner=p.id
   n.mustered=false
-  n.readyAt=w.tick+120
+  n.readyAt=w.tick+(bare(n)?0:120)
   n.guard=5-n.guard
   n.siegeUntil=0
 }
@@ -746,7 +799,9 @@ function income(w) {
   const gross=w.players.map(p=>Number(p.qualified))
   const demand=w.players.map(()=>0)
   const bloom=w.regions.map(r=>season(r,w.tick)==='Bloom')
-  for(const n of w.nodes) if(n.owner) {
+  for(const n of w.nodes) {
+    if(n.ground)recover(n,w)
+    if(!n.owner)continue
     const i=n.owner-1
     gross[i]+=siteIncome(n,w.players[i],bloom[n.region])
     demand[i]+=foodCost(n,w.tick)
@@ -880,13 +935,29 @@ function ai(w,p,owned,incoming) {
     const alerted=owned.find(n=>n.guard>=8 && w.watches.some(a=>a.to===n.id && a.owner!==p.id))
     if(alerted) apply(w,p,{type:'sweep',to:alerted.id})
   }
+  if(p.ai && p.stock<17 && p.policy==='guard' && owned.some(bare))
+    apply(w,p,{type:'policy',policy:'harvest'})
+  else if(p.stock>40 && p.policy==='harvest' && p.ai)
+    apply(w,p,{type:'policy',policy:'guard'})
+  // Some colonies plant their borders instead of consuming a neighbor.
+  if(p.ai && p.id%3===0 && p.stock>=25 && owned.some(bare)){
+    for(const from of owned)if(from.guard>=11 && !from.ground && !(from.siegeUntil>w.tick)){
+      const to=from.links.map(id=>w.nodes[id-1]).find(n=>n.owner===p.id && bare(n) && !n.ground.sown && n.guard>=8 && !incoming?.has(n.id))
+      if(to)return apply(w,p,{type:'reseed',from:from.id,to:to.id})
+    }
+  }
   if(p.stock<5) return
   const memory=p.recon?.until>w.tick?p.recon:null
   let open
+  // A damaged network will not take more nests unable to feed a
+  // mature twelve-guard garrison under Guard (three food per harvest).
+  const rationing=owned.length>=2 && owned.some(bare)
   // Pool all eligible origins once per target, preserving trail order for ties.
   const candidates=new Map()
   for(const from of owned) if(from.guard>5) for(const id of from.links) {
     const to=w.nodes[id-1]
+    if(to.owner && rationing && to.yield<3)continue
+    if(to.owner && bare(to) && (p.stock<28 || to.yield===1 && (p.id%4 || p.stock<65)))continue
     if (to.owner===p.id || incoming?.has(id)) continue
     if (!to.owner && !(open??=lastLanding(w)>1)) continue
     if (memory?.to===id && memory.owner===to.owner && memory.phase==='avoid') continue
@@ -951,7 +1022,7 @@ export function advance(w,seconds,aiCount) {
     w.deals=w.deals.filter(d=>d.expires>w.tick)
     for(const r of w.routes) if(r.arrival===w.tick) arrive(w,r)
     w.routes=w.routes.filter(r=>r.arrival>w.tick)
-    if(w.field||w.shore) advanceField(w,log)
+    if(w.field||w.shore) advanceField(w,log,remember)
     if(w.tick===cycle) {
       income(w)
       // Each region has two AI founders. Benchmarks can also delegate
@@ -1078,6 +1149,8 @@ export function snapshot(w,p,scope) {
       // Allow-list geography. Never spread future private site fields.
       const {id,name,x,y,owner,links,region}=n
       const site={id,name,x,y,owner,links,region,yield:n.yield}
+      if(n.ground)site.ground={base:n.ground.base,until:n.ground.until,sown:!!n.ground.sown,pending:!!n.ground.pending}
+      if(n.disturbed>w.tick)site.disturbed=n.disturbed
       const patch=patchKind(n)
       if(!owner && patch) site.patch=patch
       const contact=contacts.has(id)||allies.has(owner)
@@ -1095,7 +1168,9 @@ export function snapshot(w,p,scope) {
     if(exposed.has(n.id)) site.watched=true
     if(orchard) site.orchard=orchardView(w,n)
     site.detour={...detour,...terms(detour),points:checkpoints}
-    site.food={gross:siteIncome(n,p,season(w.regions[n.region],nextHarvest)==='Bloom'),demand:foodCost(n,nextHarvest)}
+    const growing=n.ground?.until<=nextHarvest?
+      {...n,yield:yieldAt(n,nextHarvest),readyAt:n.ground.pending&&!n.ground.sown?nextHarvest:n.readyAt}:n
+    site.food={gross:siteIncome(growing,p,season(w.regions[n.region],nextHarvest)==='Bloom'),demand:foodCost(growing,nextHarvest)}
     gross+=site.food.gross
     demand+=site.food.demand
     return site

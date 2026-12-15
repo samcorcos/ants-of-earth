@@ -31,6 +31,17 @@ const wet=(t,coast)=>coast?t%600<300:t%120>=60
 const change=(t,coast)=>coast?300-t%300:60-t%60
 const cropAt=(i,t,coast)=>!coast?crops[i]:i===0&&!wet(t,true)?{...berries[i],value:2,renew:120}:berries[i]
 const empty=()=>({workers:[null,null],ready:[0,0,0]})
+// A worker scatters viable seeds instead of bringing food into storage.
+// Seeds germinate when the hollows flood or coastal runoff returns.
+export function sow(w,n){
+  const tick=w.tick
+  if(!n.ground||n.ground.sown)return false
+  const period=n.region<4?120:600
+  const rain=n.region<4?60:w.regions[n.region].lat<0?300:0
+  n.ground.until=Math.min(n.ground.pending?Infinity:n.ground.until,tick+period-((tick+period-rain)%period))
+  n.ground.sown=true
+  return true
+}
 export function loseField(w,n) {
   if(worker(w,n)) host(w,n).workers[index(n)]=null
   if(w.shore) for(const r of w.routes) if(r.berryUntil && (r.from===n.id||r.to===n.id)) r.broken=true
@@ -129,7 +140,11 @@ export function fieldOrder(w,n,c,check) {
   const f=host(w,n)??empty()
   const a=f.workers[i]??candidate(i,n.owner)
   if(coast&&!a.coast) Object.assign(a,{coast:true,site:n.id})
-  if(c.action==='reserveFig') {
+  if(c.action==='scatter'){
+    check(typeof c.enabled==='boolean' && (n.ground || !c.enabled),'Choose damaged ground first.')
+    a.scatter=c.enabled
+    a.report=a.scatter?'Seeds will be scattered on damaged ground.':'Seeds go to the pantry.'
+  } else if(c.action==='reserveFig') {
     check(!coast && !a.figUntil && typeof c.enabled==='boolean','Choose a fig trail with an empty cargo slot.')
     a.reserveFig=c.enabled
     a.report=a.reserveFig?'Saving the next fig for a sponsor.':'The next fig feeds this nest.'
@@ -200,7 +215,8 @@ function delegate(w,a) {
   const source=sourceOf(a,a.route)
   const spare=a.duty && p.policy==='harvest' && a.paths?.[1]
   const f=host(w,n)
-  if(p.stock>=capacity(p)&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
+  const planting=a.scatter && source>0 && n.ground && !n.ground.sown
+  if(p.stock>=capacity(p)&&!planting&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
   else if(f.ready[source]>w.tick) {
@@ -213,7 +229,7 @@ function delegate(w,a) {
   else start(w,n,a,a.route)
 }
 
-function arrive(w,f,a,log) {
+function arrive(w,f,a,log,remember) {
   const n=w.nodes[(a.site??a.i+5)-1],p=w.players[a.owner-1]
   const {to,blocked}=a.leg
   Object.assign(a,to)
@@ -251,15 +267,17 @@ function arrive(w,f,a,log) {
         a.figUntil=w.tick+90
         a.reserveFig=false
       }
-      const amount=reserved||packed||spoiled?0:Math.min(food.value,capacity(p)-p.stock)
+      const planted=a.scatter && a.load>1 && sow(w,n)
+      if(planted)remember(w,p,'seed',n.name+' · A worker left a viable seed. Visit the site to see who benefits at germination.',n)
+      const amount=reserved||packed||spoiled||planted?0:Math.min(food.value,capacity(p)-p.stock)
       p.stock+=amount
       a.trips++
       a.earned+=amount
       if(!a.auto) a.route=a.steps
       delete a.retry
       a.load=null
-      a.report=reserved?'Fresh fig packed for 90 seconds. Choose a sponsor or eat it.':spoiled?'The salmonberry spoiled on the way home.':packed?'Ripe salmonberry packed. Ship it before it spoils.':food.name+' delivered · +'+amount+' stock.'
-      if(!a.auto || a.trips===2) log(w,p.name+' at '+n.name+' · '+a.report,[p.id],n.region)
+      a.report=planted?'Viable seed scattered. Waiting for water.':reserved?'Fresh fig packed for 90 seconds. Choose a sponsor or eat it.':spoiled?'The salmonberry spoiled on the way home.':packed?'Ripe salmonberry packed. Ship it before it spoils.':food.name+' delivered · +'+amount+' stock.'
+      if(planted || !a.auto || a.trips===2) log(w,p.name+' at '+n.name+' · '+a.report,[p.id],n.region)
     }
     a.steps=[]
     return
@@ -290,12 +308,12 @@ export function nextField(w) {
   return next
 }
 
-export function advanceField(w,log) {
-  if(w.field) arrivals(w,w.field,log)
-  if(w.shore) arrivals(w,w.shore,log)
+export function advanceField(w,log,remember) {
+  if(w.field) arrivals(w,w.field,log,remember)
+  if(w.shore) arrivals(w,w.shore,log,remember)
 }
 
-function arrivals(w,f,log) {
+function arrivals(w,f,log,remember) {
   // Alternate tie priority by the fig's refresh cycle, independently of HTTP order.
   const first=(Math.floor(w.tick/40)+w.seed)%2
   for(const i of [first,1-first]) {
@@ -311,7 +329,7 @@ function arrivals(w,f,log) {
       const n=w.nodes[a.site-1]
       log(w,n.name+' · '+a.report,[n.owner],n.region)
     }
-    if(a?.leg?.end===w.tick) arrive(w,f,a,log)
+    if(a?.leg?.end===w.tick) arrive(w,f,a,log,remember)
   }
 }
 

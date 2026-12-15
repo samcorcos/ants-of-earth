@@ -52,6 +52,10 @@ function weather(w,n,s,team,f){
   const e=s.ecology
   if(!e)return
   const t=e.age%150
+  if(n.id==='forest'&&n.owner==='kin'&&e.loss>0&&!e.policy&&!e.ventChoice&&team.length>=3&&s.sugar>=6){
+    e.policy=true
+    return 'Mold spoiled protein · a spare worker will vent during blooms'
+  }
   if(n.id==='creek'&&t>=82&&t<100&&!e.secured&&s.sugar>=6&&ecologyOrder(s,'levee'))
     return 'Raised a dam for the lower pantry · spent 2 sugar'
   if(n.id==='house'&&t>=65&&t<110&&e.exposure>=76&&s.sugar>=6&&ecologyOrder(s,'hide'))

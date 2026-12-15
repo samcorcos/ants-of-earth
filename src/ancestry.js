@@ -1,10 +1,11 @@
+import {finalReport} from './fall.js'
 import {migrationTime} from './shoreline.js'
 import {adjacent,site} from './campaign.js'
 import {cost} from './lineage.js'
 import {readiness} from './migration.js'
 
 const pct=n=>(n>0?'+':'')+n+'%'
-const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+const stamp=t=>t>=3600?Math.floor(t/3600)+'h '+stamp(t%3600):Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const names={sun:'Sun runners',shade:'Canopy walkers',mixed:'Valley foragers'}
 const page=(action,id,label)=>'<button data-act="'+action+':'+id+'">'+label+'</button>'
 
@@ -52,7 +53,7 @@ function branch(a,row){
   const queens=(l.successionLog||[]).map(r=>'<li>Gen '+r.generation+' · '+r.queen+' · upkeep '+pct(r.from)+' → '+pct(r.upkeep)+
     ' · scent '+r.previousRecognition+' → '+r.recognition+'</li>').join('')
   const details=row.lost?(row.ended!=null?'<p>Lost at '+stamp(row.ended)+'.</p>':'')+
-    (row.archive?'<p>Only the founding record survives.</p>':''):
+    (row.archive?'<p>Only the founding record survives.</p>':'')+finalReport(row):
     n===a?'':comparison(a,n)
   return '<details class="branch"><summary><span class="branch-title">'+row.name+
     ' <em>'+state+'</em></span><span class="branch-generation">Gen '+l.generation+'</span>'+
@@ -80,7 +81,7 @@ export function ancestryHTML(w){
   // report only the data the flight ledger actually recorded.
   for(const record of w.ledger){
     if(record.ended!=null&&site(w,record.id)?.sim?.seed!==record.seed){
-      lost.push({...record,lineage:record.lastLineage??record.lineage,lost:true,archive:!record.lastLineage})
+      lost.push({...record,node:site(w,record.id),lineage:record.lastLineage??record.lineage,lost:true,archive:!record.lastLineage})
     }
   }
   if(living.length<2&&!lost.length)return ''

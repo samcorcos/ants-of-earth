@@ -46,6 +46,8 @@
 
 - **17:51–18:02 UTC.** Three hours active. [Two sisters and three plums](PLAYTESTS.md#two-sisters-and-three-plums) compares aid, migration and the price of leaving a nest undefended. Five Turning points are playable. The phone rescue and desktop loss passed after stabilizing the live countdown. 566 tests, both launchers, solo offline delivery, two raid choices on mobile and field party recoveries passed. Next examine how an independent colony learns after a loss.
 
+- **18:02 UTC.** [Learning from a failed settlement](PLAYTESTS.md#learning-from-a-failed-settlement) covers a preventable forest loss and two new desert failures, plus shared recovery after overharvesting. Independent kin learn to vent after seeing mold, the player can physically clear litter and the Lineage archive preserves last known conditions. The revised campaign clock accepts a shipment at the deadline. The 200-hour campaign continues. Next test gene flow between neighboring families.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

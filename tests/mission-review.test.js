@@ -3,13 +3,14 @@ import test from 'node:test'
 import {advance,campaign,adjacent,order,site,visit} from '../src/campaign.js'
 import {endingOrder,endingStep,endingsHTML} from '../src/endings.js'
 import {supplyRoute,supplyTime,supplyArrived} from '../src/supply.js'
+import {expeditionHTML} from '../src/expedition.js'
 import {shortage} from '../src/shortage.js'
 import {createGame,step} from '../src/sim.js'
 
-function seven(){
-  const w=campaign(createGame(42))
+function seven(species='trail'){
+  const w=campaign(createGame(42),species)
   for(const n of w.nodes){
-    const s=n.sim=campaign(createGame(42+n.index)).nodes[0].sim
+    const s=n.sim=campaign(createGame(42+n.index),species).nodes[0].sim
     s.sugar=24
     s.habitat=n.id
     n.owner='us'
@@ -180,4 +181,52 @@ test('departures on the same paused tick keep their order. Existing trials honor
   assert.equal(w.deliveries,2)
   assert.ok(!w.won)
   assert.match(endingsHTML(w),/new convoy needed/)
+})
+
+test('final-tick freight wins across a reload. One tick late still delivers without winning',()=>{
+  const w=seven()
+  // Late in the campaign, adding 1/30 repeatedly leaves a displayed
+  // 50-second shipment a fraction of a nanosecond short of its deadline.
+  w.time=3494
+  w.tick=w.time*30
+  play(w,11/30)
+  endingOrder(w,'relay')
+  send(w,'creek','forest')
+  play(w,70)
+  visit(w,'garden')
+  for(const offset of [0,1]){
+    let branch=reload(w)
+    play(branch,offset/30)
+    const label=offset?'after deadline':'on the deadline'
+    assert.ok(expeditionHTML(branch,'desert').includes('50s via Willow Creek · '+label))
+    assert.equal(send(branch,'garden','desert').duration,50)
+    assert.ok(endingsHTML(branch).includes('50s to arrival · '+label))
+    play(branch,49)
+    branch=reload(branch)
+    play(branch,(29-offset)/30)
+    assert.equal(branch.finale.status,'running')
+    play(branch,1/30)
+    assert.equal(branch.tick-branch.finale.start,3600)
+    assert.equal(branch.finale.status,offset?'failed':'won')
+    assert.equal(branch.deliveries,offset?1:2)
+    play(branch,1/30)
+    assert.equal(branch.deliveries,2)
+    assert.equal(branch.won,!offset)
+  }
+})
+
+test('spore showers open the next donation window 40 seconds from the actual start',()=>{
+  let w=seven('fungus')
+  for(const n of w.nodes)n.sim.lineage.economy.garden=12
+  play(w,1/30)
+  endingOrder(w,'graft')
+  for(const id of ['home','house','garden']){
+    assert.match(endingOrder(w,'cut-'+id),/Cutting saved/)
+    play(w,1199/30)
+    assert.match(endingOrder(w,'cut-forest'),/already safe/)
+    w=reload(w)
+    play(w,1/30)
+  }
+  assert.equal(w.finale.status,'won')
+  assert.equal(w.tick-w.finale.start,3600)
 })

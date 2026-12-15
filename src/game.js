@@ -1,3 +1,4 @@
+import {litterPrompt,litterHint,vent} from './litter.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
@@ -353,12 +354,12 @@ function badge(p,offset,text,color,cmd){
   const width=ctx.measureText(text).width+26
   // Pull a scented clue along its bearing if a panel covers the source.
   const farther=cmd.type==='food'&&farSweet(s,p,player())
-  if(cmd.type==='food'&&follow&&(farther||dist(p,player())<550)){
+  if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||cmd.type==='litter')){
     const origin=screen(player())
     const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
       (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)
     let k=1
-    while(off(x,Y)&&k>.22){
+    while(off(x,Y)&&k>(cmd.type==='litter'?.06:.22)){
       k-=.04
       const q=screen(p)
       x=origin.x+(q.x-origin.x)*k
@@ -437,6 +438,13 @@ function surface(){
   }
   badge(s.home,Math.max(44,54*zoom),'Nest',cream,{type:'home',east:false})
   if(s.shaft)badge(s.shaft,48,'East entrance',cream,{type:'home',east:true})
+  const litter=litterPrompt(s,a)
+  if(litter){
+    const target=s.ecology.leaf||vent
+    const bearing=Math.round(Math.atan2(target.y-a.y,target.x-a.x)*4/Math.PI)
+    const arrow=dist(target,a)>350?' '+'→↘↓↙←↖↑↗'[(bearing+8)%8]:''
+    badge(target,-46,litter+arrow,gold,{type:'litter'})
+  }
   const shadowable=s.ants.filter(b=>b.rival&&b.visible&&!b.inside&&dist(a,b)<380)
   if(shadowable.length&&!a.load&&!a.inside){
     const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.emigrating)||shadowable.find(b=>b.load)||shadowable[0]
@@ -550,6 +558,8 @@ function objective(a){
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
   if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
+  const litter=litterHint(s)
+  if(litter)return litter
   if(s.ecology && !s.ecology.success){
     const view=ecologyView(s)
     if(view)return [view.title,'Atlas → Habitat orders. '+view.detail]
@@ -1006,6 +1016,16 @@ function action(key){
     $('panel').scrollTop=top
     return
   }
+  if(type==='recallFall'){
+    const n=site(realm,arg),seed=Number(key.split(':')[2])
+    const trip=n?.memories?.findLast(t=>t.seed===seed&&t.path.length)
+    if(!trip)return toast('The trail is no longer in the field record')
+    const journey=replayList(n).findIndex(t=>t.seed===seed&&t.end===trip.end&&t.worker===trip.worker)
+    if(journey<0)return
+    selected=arg
+    openPanel('memory',{journey})
+    return
+  }
   if(type==='oldTrail'&&modal==='memory'){
     const n=site(realm,selected)
     const draft=retrace(n,replayList(n)[id])
@@ -1138,6 +1158,7 @@ document.addEventListener('keydown',e=>{
     else toast('Get closer to food or the nest')
     return
   }
+  if(k==='l'&&litterPrompt(s,player()))return act('litter')
   const key={p:'groupPanel',m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)action(key)
   if(inside&&k==='d'&&!lens)action('dig')

@@ -148,6 +148,34 @@ function pose(v,i,now) {
   return {x:a.x+(to.x-a.x)*frac,y:a.y+(to.y-a.y)*frac,
     moving:frac<1,angle:Math.atan2(to.y-a.y,to.x-a.x)}
 }
+function meadow(c,gate,g){
+  const side=gate.x<450?1:-1
+  const x=gate.x+side*42, y=gate.y+102
+  oval(c,x,y,71,25,'#573f2a83',.08)
+  for(let j=0;j<14;j++){
+    const u=x+Math.sin(j*3.4)*50,v=y+Math.cos(j*5)*13
+    oval(c,u,v,9,3,'#40291583')
+    if(!g||g.sown||g.pending){
+      const r=g?.sown?6:g?.pending?8:13
+      trail(c,[{x:u,y:v},{x:u,y:v-1.6*r}],'#435432',2)
+      oval(c,u-r/2,v-r,r,r*.44,g?.pending&&!g.sown?'#bda04a':'#adc965',.75)
+      oval(c,u+r/2,v-r*1.5,r,r*.5,g?.pending&&!g.sown?'#dfb161':'#94b649',-.56)
+    }
+  }
+  if(g)label(c,g.sown?'Seeded':g.pending?'At risk':'Trampled',x,y+44)
+}
+
+export function soilReport(n,tick){
+  const g=n.ground
+  if(!g)return n.disturbed>tick?'Disturbed margin. Another takeover puts the next crop at risk.':''
+  const t=g.until-tick
+  const left=t<120?t+'s':t<3600?Math.ceil(t/60)+' min':Math.floor(t/3600)+'h '+Math.floor(t%3600/60)+'m'
+  if(g.base===1)return 'Lean margin · yield stays at 1. '+(g.sown?'Seeded. Exports resume at germination in '+left+'.':
+    'Supplies for planting are unavailable. Recover to export seeds. '+(g.pending?'Standing crop lasts '+left+'.':'Natural recovery in '+left+'. Poor ground draws fewer rivals.'))
+  if(g.sown)return 'Seeded · '+left+' to germination. '+(g.pending?'Current yield protected.':'Forage returns one layer at a time.')
+  if(g.pending)return 'Repeated takeovers · '+left+' until the standing crop runs out. Next yield '+Math.max(1,n.yield-1)+'. Scatter seeds to protect it.'
+  return 'Trampled · '+n.yield+' of '+g.base+' yield. Regrowth in '+left+'. Poor ground attracts fewer invasions. Guards need food immediately after capture.'
+}
 function paint(v,now) {
   const {c,canvas,f,i}=v
   if(!canvas.isConnected)return
@@ -161,6 +189,7 @@ function paint(v,now) {
     }
     label(c,f.wet?'Flooded':'Dry',p.x,p.y+42)
   }
+  for(const j of [0,1])meadow(c,f.gates[j],v.plots[j])
   const mine=f.workers[i]
   if(v.spare) {
     const saved=[f.gates[i],...v.spare]
@@ -178,7 +207,8 @@ function paint(v,now) {
     c.globalAlpha=fresh?1:.3
     food(c,p,j)
     c.globalAlpha=1
-    label(c,p.name+(fresh?' +'+p.value:' · '+(p.ready-v.tick)+'s'),p.x,p.y+(j?40:-42),fresh)
+    const sowing=j && mine?.scatter && v.plots[i] && !v.plots[i].sown
+    label(c,p.name+(fresh?(sowing?' · scatter':' +'+p.value):' · '+(p.ready-v.tick)+'s'),p.x,p.y+(j?40:-42),fresh)
   })
   for(const j of [0,1]){
     const gate=f.gates[j],a=f.workers[j]
@@ -240,6 +270,8 @@ export function sharedField(content,s,id,v,esc,send) {
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">${f.coast?"Berry":"Fig"}</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
+      <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
+      <p>Some plants attach a fatty morsel to each seed. Eat that and leave the seed intact. Give up 1 stock to rescue a crop or restore one layer at rain. A taught seed trail repeats this as needed.</p></div>
       <div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>
       <div class="ff-body"><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
       <button data-duty aria-pressed="false">Follow colony policy</button><div class="sf-orders ff-instructions"></div>
@@ -259,6 +291,7 @@ export function sharedField(content,s,id,v,esc,send) {
       const {x,y}=v.f.crops[b.dataset.food]
       send({action:'move',x,y})
     }
+    content.querySelector('[data-scatter]').onclick=()=>send({action:'scatter',enabled:!v.f.workers[i]?.scatter})
     content.querySelector('[data-pack]').onclick=()=>{
       const a=v.f.workers[i]
       if(!f.coast)return send(a?.figUntil?{action:'eatFig'}:{action:'reserveFig',enabled:!a?.reserveFig})
@@ -274,7 +307,13 @@ export function sharedField(content,s,id,v,esc,send) {
     if(v.tick!==s.tick || prev?.start!==next?.start || prev?.to.x!==next?.to.x || prev?.to.y!==next?.to.y)
       v.updated[j]=performance.now()
   }
-  Object.assign(v,{f,tick:s.tick,allowed:true})
+  const plots=f.sites.map(id=>s.nodes.find(n=>n.id===id)?.ground)
+  Object.assign(v,{f,tick:s.tick,allowed:true,plots})
+  const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
+  garden.hidden=!n.ground&&!worker?.scatter
+  garden.querySelector('p').textContent=soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'
+  scatter.textContent=worker?.scatter?'Stop scattering':'Scatter seeds · forgo 1 stock'
+  scatter.setAttribute('aria-pressed',String(!!worker?.scatter))
   const attacks=s.routes.filter(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) &&
     r.owner!==s.me.id && !s.deals.some(d=>d.accepted && (d.from===r.owner||d.to===r.owner)))
   const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]

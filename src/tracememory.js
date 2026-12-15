@@ -59,7 +59,7 @@ function finish(node,r,w,fate){
 
 export function recordTrace(w,n){
   const s=n.sim
-  if(!s||n.owner!=='us')return
+  if(!s||n.owner!=='us'&&n.owner!=='kin')return
   const runs=s.traceRuns??={}
   for(const a of s.ants){
     if(a.rival)continue

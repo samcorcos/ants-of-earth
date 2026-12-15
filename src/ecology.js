@@ -1,3 +1,4 @@
+import {pullStep,dropLeaf,drawLitter,vent} from './litter.js'
 import {watchStep,drawWatch} from './mesquite.js'
 import {pacificWatch} from './pacific-pace.js'
 import {biasOf} from './worker-traits.js'
@@ -9,7 +10,7 @@ import {beach,drawTide,drawRiver,riverWet,onBridge} from './locality.js'
 import {dist, point, route} from './terrain.js'
 
 const cycle = 150
-const bank = {x:1000,y:930}
+const bank = vent
 const titles = {
   garden:'The rose stem', house:'Kitchen traffic', creek:'American River bend',
   desert:'Dry wash', forest:'Damp litter', coast:'Monterey Bay'
@@ -124,7 +125,7 @@ function staff(s,ants,target,description){
     a=null
     e.staff=null
   }
-  if(!e.policy||ants.length<2){
+  if(!e.policy||ants.length<2&&!(s.habitat==='forest'&&e.practice&&s.sugar>=5)){
     release(s)
     return false
   }
@@ -156,6 +157,13 @@ export function ecologyOrder(s,action){
     return true
   }
   if(id==='policy'){
+    if(s.habitat==='forest'){
+      e.ventChoice=true
+      if(e.policy){
+        if(e.pull!=null)dropLeaf(s)
+        delete e.hand
+      }
+    }
     e.policy=!e.policy
     if(!e.policy) release(s)
     report(s,policies[s.habitat][Number(!e.policy)])
@@ -318,13 +326,22 @@ function desert(s,e,ants,t){
 
 const ventTime=10
 function forest(s,e,ants,t){
-  if(t===0){ e.secured=false; e.fed=s.stats.fed; e.vented=0 }
-  if(t>=50&&t<105&&e.policy&&!(e.vented>=ventTime)){
+  if(t===0){
+    e.secured=false
+    e.fed=s.stats.fed
+    e.vented=0
+    delete e.leaf
+    delete e.hand
+  }
+  // A demonstrated shift can position a worker before the next bloom.
+  // It gives no credit until the spores arrive, and still needs actual labor.
+  if(t>=(e.practice?40:50)&&t<105&&e.policy&&!(e.vented>=ventTime)){
     staff(s,ants,bank,'Clearing damp leaf litter')
   }
   if(t===105){
     release(s)
-    if(e.vented>=ventTime&&e.policy){
+    if(e.pull!=null)dropLeaf(s)
+    if(e.vented>=ventTime&&(e.policy||e.hand)){
       s.protein+=s.lineage?.species==='fungus'?2:1
       achieve(s,'Clean litter sheltered prey · protein secured')
     }else if(s.protein) spill(s,'protein',Math.ceil(s.protein/2),'Mold spoiled the stores')
@@ -402,13 +419,17 @@ export function tickHabitat(s,dt=1/30){
       // can resume in this bloom. Once cleared, free the worker for other jobs.
       if(s.habitat==='forest'&&e.policy&&e.phase==='Spore bloom'&&dist(a,bank)<18){
         e.vented=(e.vented||0)+dt
-        if(e.vented>=ventTime-1e-8){
-          e.vented=ventTime
-          e.secured=true
-          release(s)
-          report(s,'Vent cleared · keep it open until the bloom ends')
-        }
       }
+    }
+  }
+  if(s.habitat==='forest'&&e.phase==='Spore bloom'&&!e.secured){
+    if(e.pull!=null)pullStep(s,dt)
+    if(e.vented>=ventTime-1e-8){
+      e.vented=ventTime
+      e.secured=true
+      release(s)
+      if(e.pull!=null)dropLeaf(s)
+      report(s,'Vent cleared · keep it open until the bloom ends')
     }
   }
   s.ecology.fraction+=dt
@@ -448,7 +469,9 @@ export function ecologyView(s){
       detail='Open sand east costs extra energy at noon (45–115s). Rest shifts free workers west. Reach dusk at 115s with 3 workers and 5 sugar.'
       break
     case 'forest':
-      detail='Vent work '+Math.floor(e.vented||0)+'/'+ventTime+'s. Send a spare worker during bloom (50–105s). Keep vents open through 105s to save protein and earn prey. Or feed 2 larvae and empty the protein store before mold strikes.'
+      detail='Vent work '+Math.floor(e.vented||0)+'/'+ventTime+'s. '+
+        (e.practice?'Taught shift · workers head out at 40s, even alone with 5 sugar. ':'During bloom (50–105s), pull the leaf yourself or send a spare worker. ')+
+        'Clear the vent to protect protein and uncover prey. Or feed 2 larvae and empty the stores before mold strikes.'
       break
     case 'coast':
       detail=(e.secured?'Shells protect this tide. ':'Carry loads above the seaweed before high tide at 90s. ')+'Bank 2 beach loads ('+e.harvest+'/2) for 1 extra sugar each.'+(e.secured?'':' Recall diverts new trips inland at 60s.')
@@ -527,6 +550,7 @@ export function drawHabitat(ctx,s,screen,zoom){
         oval(x,y,12,7,'#ad5b42',.3)
         oval(x-3,y-2,6,2,'#f2b899',.3)
       }
+      drawLitter(ctx,s)
       if(e.phase==='Spore bloom')for(let i=0;i<36;i++){
         oval(bank.x+Math.sin(i)*110,bank.y-((i*49+s.time*18)%150),1.7,1.7,'#fffac988')
       }

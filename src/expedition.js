@@ -6,7 +6,7 @@ import {pacificHTML} from './pacific.js'
 import {ageInfo} from './cohorts.js'
 import {cost as climateCost} from './lineage.js'
 import {biasOf} from './worker-traits.js'
-import {relayNote,linkName} from './relay.js'
+import {relayNote,linkName,crossingDeadline} from './relay.js'
 import {borderHTML} from "./border.js"
 import {crossingLinks} from './estrangement.js'
 import {refugeHTML} from './refuge.js'
@@ -123,7 +123,7 @@ function choices(w,n,next){
         desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
         button('lineages','Traits & adaptations')+(early?'</details>':''):
         button('visit:'+n.id,'Visit '+n.name,'primary')+
-        scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
+        scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):'')+crossingDeadline(w,n.id,supplyTime(route)):'Route busy or disconnected','',!route||s.sugar<7)+
         migration(a,n)+desc('Visiting returns your current worker to colony duty.')+
         delegateHTML(w,n)+caretakerHTML(w,n)+button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+

@@ -1,3 +1,4 @@
+import {fallRecord} from './fall.js'
 import {reliefOrigin} from './last-shift.js'
 import {sharedStep} from './harvest.js'
 import {kinFlightStep} from './kin-flight.js'
@@ -425,7 +426,6 @@ function second(w){
     w.qualified=true
     log(w,'Choose a final challenge · open Missions',w.active)
   }
-  if(w.qualified&&!w.won)endingStep(w)
 }
 // Called after the currently viewed patch has stepped and recorded its history.
 export function advance(w,dt){
@@ -461,7 +461,11 @@ function advanceTick(w,dt){
   }
   advancePacific(w,dt,log)
   for(const t of w.trips){
-    t.progress=Math.min(1,(w.time-t.start)/t.duration)
+    // A 50s crossing takes 1500 ticks. Recover the start tick for freight
+    // already on the road and keep its ETA even if the trial ends in transit.
+    if(t.kind==='supply'&&w.finale?.relay&&w.finale.status==='running')
+      t.relayStart??=w.tick-Math.round((w.time-t.start)*30)
+    t.progress=Math.min(1,t.relayStart==null?(w.time-t.start)/t.duration:(w.tick-t.relayStart)/(30*t.duration))
     if(t.field&&!t.raiders&&t.progress>=1-20/t.duration&&t.progress<1){
       const n=site(w,t.to)
       if(n.owner==='us'&&raiding(w,t)){
@@ -476,6 +480,7 @@ function advanceTick(w,dt){
     if(n.sim?.over&&['us','kin'].includes(n.owner)){
       severPledges(w,n.id)
       closeRefuge(w,n)
+      const fall=fallRecord(w,n)
       delete n.delegated
       n.owner='wild';n.defense=0
       let entry=w.ledger.find(l=>l.id===n.id&&l.seed===n.sim.seed&&!l.ended)
@@ -483,6 +488,7 @@ function advanceTick(w,dt){
         entry={id:n.id,name:n.name,parent:'Founding nest',born:0,seed:n.sim.seed,lineage:structuredClone(n.sim.lineage)}
         w.ledger.push(entry)
       }
+      entry.fall=fall
       entry.ended=w.time
       entry.lastLineage=structuredClone(n.sim.lineage)
       log(w,n.name+' fell',n.id)
@@ -493,4 +499,7 @@ function advanceTick(w,dt){
     if(heir)w.active=heir.id
   }
   if(w.tick%30===0)second(w)
+  // A trial can start between global seconds. Check it after arrivals, on
+  // whole seconds measured from its own start. Ties go to the carrier.
+  if(w.qualified&&!w.won&&w.finale?.status==='running'&&(w.tick-w.finale.start)%30===0)endingStep(w)
 }

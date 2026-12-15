@@ -1,3 +1,4 @@
+import {takeLeaf} from './litter.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {eatSprout} from './storeroom.js'
@@ -229,6 +230,7 @@ export function command(s,c){
   if(['feed','dig'].includes(c.type)&&(a.task===c.type||(['home','tunnel'].includes(a.task)&&a.job===c.type))) return
   const f=s.foods.find(v=>v.id===c.id)
   switch(c.type){
+    case 'litter':return takeLeaf(s,a,command,notify)
     case 'nutrition':return notify(s,nutrition(s,c.plan))
     case 'shadow':return beginShadow(s,a,c.id)
     case 'role':
@@ -615,7 +617,7 @@ function travel(s,a,dt){
   if(driving&&!a.drive) return reset(a)
   const p=driving?{x:a.x+a.drive.x*100,y:a.y+a.drive.y*100}:a.path[0]
   if(!p) return arrive(s,a)
-  const speed=(driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
+  const speed=(s.ecology?.hauling&&s.ecology.pull===a.id&&a.task==='move'?18:driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const d=dist(a,p)
   const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
     s.mode==='park'&&a.x<=1590?parkPace(a.x,a.y,s.time):
