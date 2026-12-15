@@ -7,9 +7,10 @@ import park from '../park.js'
 import sunrise from '../sunrise.js'
 import shoreline from '../shoreline.js'
 import mesquite from '../mesquite.js'
+import windfall from '../windfall.js'
 
 // Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper,litter,kitchen,rose,natoma,park,sunrise,shoreline,mesquite]
+export const rules=[hopper,litter,kitchen,rose,natoma,park,sunrise,shoreline,mesquite,windfall]
 
 // A habitat owns a single one-second clock. Resolve that rule once per
 // worker decision, never for each candidate food or for a rival worker.
@@ -22,7 +23,7 @@ const terrains=new Map()
 export const terrainRule=mode=>terrains.get(mode)
 
 const commands=new Map()
-const steps=[]
+const steps=[],afterAge=[]
 for(const rule of rules){
   if(rule.mode){
     if(terrains.has(rule.mode))throw Error('Duplicate terrain '+rule.mode)
@@ -37,11 +38,18 @@ for(const rule of rules){
     commands.set(name,{rule,run})
   }
   if(rule.step)steps.push(rule)
+  if(rule.afterAging)afterAge.push(rule)
 }
 
 export function handler(s,type){
   const entry=commands.get(type)
   if(entry?.rule.applies(s))return entry.run
+}
+
+// One-second surface clock, after worker aging but before trail decay.
+// This phase also runs on the home board, which has no habitat clock.
+export function afterAging(s){
+  for(const rule of afterAge)if(rule.applies(s))rule.afterAging(s)
 }
 
 export function stepMechanics(s,dt,notify,command){

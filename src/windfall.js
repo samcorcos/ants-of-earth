@@ -68,3 +68,12 @@ export function preyFall(s){
   s.events.push({time:s.time,text:s.message,kind:'info'})
   if(s.events.length>40)s.events.shift()
 }
+
+export default {
+  id:'windfall',
+  applies:s=>!s.climate?.closed,
+  afterAging(s){
+    windfall(s)
+    preyFall(s)
+  }
+}

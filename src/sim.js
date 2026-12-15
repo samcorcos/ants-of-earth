@@ -6,7 +6,7 @@ import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
 import {releaseRoute,startRoute,haulStep,soloCarrier} from './haul.js'
-import {handler,stepMechanics,habitatRule,terrainRule} from './mechanics/index.js'
+import {handler,stepMechanics,habitatRule,terrainRule,afterAging} from './mechanics/index.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {huntReceipt,huntTarget,restPrey,scouting} from './prey.js'
@@ -34,7 +34,6 @@ import {shaftPath} from './tunnels.js'
 import {reserveTarget,workerSeconds,sugarPerLoad,starvationTime} from './economy.js'
 import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow} from './shadow.js'
-import {windfall,preyFall} from './windfall.js'
 import {planRoute} from './trail.js'
 import {terrain,route,dist,point,passable,exposed,heat,shadedRoute} from './terrain.js'
 import {entrance,pantryPath,queenPath,nursePath,digPaths} from './tunnels.js'
@@ -1010,10 +1009,7 @@ export function step(s,dt=1/30){
   }
   if(s.tick%30===0){
     ageWorkers(s,lose,notify)
-    if(!s.climate?.closed){
-      windfall(s)
-      preyFall(s)
-    }
+    afterAging(s)
     for(const f of s.foods) if(f.fades<s.time){
       f.taught=false
       f.line=null
