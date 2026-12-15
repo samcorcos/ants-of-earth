@@ -1,0 +1,11 @@
+{
+  "name": "Ants of Earth",
+  "short_name": "Ants",
+  "description": "Start as a single worker in Fair Oaks. Teach a trail and found a lineage.",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#12190e",
+  "theme_color": "#162c21",
+  "icons": [{"src":"./mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+}

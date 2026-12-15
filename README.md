@@ -8,6 +8,8 @@
 
 Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extracted folder and open the printed address in Chrome. For solo only, run `python3 play.py` or `py play.py` with Python 3.8+. You can also open **Ants-of-Earth.html** directly in browsers that permit local games. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
 
+**Browser hosting.** Run `python3 scripts/web.py` to build the static solo game from the verified ZIP. Serve only `dist/web` over HTTPS, at a domain root or a subpath. For a local test, run `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web` and open [the game](http://127.0.0.1:4173/). After the first successful online visit, supported browsers cache the solo game for offline play. Use the same browser profile and address to keep your colony. Clearing site data removes local saves. Multiplayer requires the Node server below. Verify a new deployment bundle with `python3 tests/web.py` before hosting.
+
 **Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 
 **Play together locally** using the Node server. Open the printed address in two separate browser profiles and choose Esc → Shared frontier. Secure a private nursery, choose a region and try for a lineage charter. Your solo game stays separate. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
