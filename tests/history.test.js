@@ -91,7 +91,10 @@ test('a playable first season earns the heat challenge once with two chambers an
   }
   assert.equal(wins,1)
   assert.equal(s.rooms,2)
-  assert.match(lateObjective(s)[0],/Summer survivors/)
+  // This run finishes below 90 seconds of fuel. The current objective
+  // should warn the player while the journal retains the achievement.
+  assert.ok(s.sugar*75-s.energy < 90*s.ants.filter(a=>!a.rival).length)
+  assert.equal(lateObjective(s)[0],'Rebuild the pantry')
   assert.match(journalHTML(s),/Summer survivors/)
 })
 
@@ -115,4 +118,17 @@ test('colony memories match worker records and survive a reload', () => {
   assert.equal(s.history.series[0].workers,1)
   assert.ok(s.history.series.at(-1).workers>1)
   assert.ok(s.history.series.at(-1).heat>.4)
+})
+
+test('the next shortfall takes priority after the heat challenge',()=>{
+  const s=createGame()
+  initHistory(s)
+  s.history.won=true
+  s.sugar=1
+  assert.match(lateObjective(s)[1],/01:15.*Scout/)
+  s.foods[0].seen=true
+  assert.match(lateObjective(s)[1],/Focus a fruit trail/)
+  s.sugar=2
+  assert.match(lateObjective(s)[0],/Summer survivors/)
+  assert.equal(s.history.won,true)
 })

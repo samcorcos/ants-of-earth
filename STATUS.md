@@ -1,15 +1,20 @@
-# Opening playtest
+# Opening playtest · 15 December 2026 UTC
 
-The first build is a single-player desktop browser game. Run `npm ci` and `npm start` with Node 24 and Python 3. Open the local server on port 5173. Alternatively use `npm run build` and open `dist/Ants-of-Earth.html` in a modern desktop browser that permits local HTML. All artwork, simulation and sound are bundled in that one file. No account or service is needed while playing.
+**Playable.** [Download Ants of Earth](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip), extract it and open `Ants-of-Earth.html` in a desktop browser. The bundle includes the original art, sound, simulation and an optional Python launcher. No account or external game assets are required.
 
-Click a scent or walk with WASD. Press Escape for the guide and restart options. Space pauses, X cycles speed and the mouse wheel zooms. Saves are local to this browser and origin.
+## What's in this build
 
-## Development
+Start as one worker above a queen, a larva and a developing pupa. Find food, supply the nursery, dig, call a partner to lift heavy prey and hand off the harvest. Worker duties are reversible. Trails record successful journeys. The route editor lets you preview exposure and mark a detour. A rival colony shares the food supply. A shadowed carrier can lead you back to her nest.
 
-- `npm test` runs the Node simulation suite.
-- `npm run bench` compares 30 simulated minutes of two opening policies.
-- `python tests/client.py` exercises the built client. Install Python Playwright and Chromium for this optional test.
-- The client drives a fixed-step standalone JavaScript simulation at 30 Hz. The first build prioritizes quick, offline distribution and playtesting. The proposed Rust and Bevy stack remains an option for a larger population or native 3D client.
-- The yard is original procedural artwork inspired by Fair Oaks. No real property has been mapped. See [species notes](research/pavement.md) for biological assumptions.
+The summer challenge asks the player to keep eight workers and at least three sugar through a complete hot spell. Orders estimates remaining food at current staffing. The field journal charts deliveries, population and discoveries. The game continues after the challenge. Try scarce fruit in **A lean summer** or earlier competition in **At the crossing** from Esc → Restart. The same-yard option preserves the start and seed. Restart replaces the active autosave.
 
-Chromium and headless tests cover the opening delivery, excavation, pause and restore. The next priorities are making the savory trail easier to discover, showing what changed while away and strengthening choices after delegation. Human playtests are pending.
+## Implementation and verification
+
+- Desktop Linux x64, Chromium with keyboard and mouse through Playwright. The extracted Python launcher served the exact HTML and passed delivery, save and reload at 1280 × 720. The managed browser blocks file URLs, so local double-click behavior, native Windows and macOS testing remain open. Local saves require browser storage on the same origin.
+- A seeded 30 Hz JavaScript simulation runs independently of the Canvas 2D client. This made an offline game practical and allowed fast unattended strategy comparisons. The native 3D engine decision is open. There is no network service, world map or multiplayer in this milestone.
+- The layout is an original [provisional yard](research/place.md). [Biology notes](research/pavement.md) distinguish candidate species, analogies and game rules. Exact recruitment, timing, food values, thermal response and local species presence are unverified.
+- See [playtests](PLAYTESTS.md) for evidence and [development commands](README.md#development) to reproduce. Do not infer fun or retention from a scripted run.
+
+## Next experiment
+
+Watch five first-time players try the download individually. Record whether they notice their second worker, which job they give her, and whether they voluntarily replay. The most important open risk is that autonomy leaves the player watching a successful route with no idea what to try next. If that happens, first improve the decision between feeding the nursery now and exploring for a second fruit source. Hold off on expanding the map until players can explain that decision.

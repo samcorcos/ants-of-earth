@@ -1,0 +1,49 @@
+ANTS OF EARTH
+Fair Oaks · Opening playtest
+
+Extract the entire ZIP, then double-click Ants-of-Earth.html.
+Use a desktop browser with a mouse and keyboard. Everything runs locally.
+No sign-in, account, server or installation is needed for the HTML file.
+
+If your browser blocks local games, you can run the optional launcher with
+Python 3.8 or newer. From the extracted folder, run python3 play.py on
+macOS or Linux, or py play.py on Windows. Keep the terminal open while
+you play. Press Ctrl+C there when you're done.
+
+The colony saves in this browser if local storage is available. Continue
+using the same file path and browser, or the same launcher. A restored
+game starts paused. Press Space to resume. Starting over replaces the
+active colony.
+
+For an uncoached playtest, stop reading here and play for as long as you like.
+
+
+FIELD CONTROLS
+
+Click a scent to follow it. Gold leads to sugar. Coral leads to protein.
+Click the ground to walk or steer with WASD. Click food to collect a load.
+Your worker will return with it and store it in the pantry.
+
+Space     Pause or resume                X       Switch between 1x, 2x and 4x
+Tab       Look above or below ground     F       Follow the selected worker
+V         Survey the yard                Wheel   Zoom
+M         Close-up without the HUD       Esc     Guide, audio, save or restart
+H         Return to the nest             E       Collect nearby food or emerge
+N         Feed a larva                   D       Dig while underground
+I         Inspect a worker               T       Release or take control
+C         Call a sister                  R       Retreat home
+Z         Stop the current job           O       Plan routes and set priorities
+J         Read the field journal
+
+When a second worker emerges, click Follow her. See if she knows the way.
+Click Workers to change jobs. Watch how many mouths depend on each carrier.
+
+A red ring marks a rival. Click her to shadow her. Getting too close can
+force a retreat. An escort can change the odds.
+
+The first summer challenge asks you to keep eight workers and at least
+three sugar through a full hot spell. You can keep playing afterward.
+Try another season from the restart menu when you want a different start.
+
+Please tell us when you changed your mind, what surprised you after leaving
+the nest, and what you would do differently on a second attempt.

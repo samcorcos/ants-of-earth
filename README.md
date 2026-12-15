@@ -2,6 +2,63 @@
 
 *Start in your backyard. Conquer the world.*
 
+## Play the opening
+
+**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
+
+Extract the ZIP and open **Ants-of-Earth.html** on a computer with a keyboard and mouse. Everything runs locally. If your browser blocks local files, run the included `python3 play.py` or `py play.py` with Python 3.8+. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
+
+![A worker carrying sugar from a peach to her nest, captured in the game](play/peach.jpg)
+
+You start as the colony's only worker. Follow a scent. When a sister emerges, try leaving the next trip to her. Can you trust the nest to feed itself while you follow a rival home?
+
+| What you want to do | Controls |
+| --- | --- |
+| Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
+| Watch another worker | Click her or open Workers. I inspects, T switches between manual and automatic control. |
+| Find a route | V surveys the yard. WASD pans in survey. Scroll to zoom. F returns to your worker. M opens macro view. |
+| Visit the nest | Tab switches views. H sends your worker home. N feeds a larva. D digs while underground. |
+| Change plans | O opens Orders. C calls a helper. Z cancels an order. R retreats. |
+| Take your time | Space pauses. X cycles 1×, 2× and 4×. J opens the journal. Esc opens the guide, sound, save and restart options. |
+
+Start **Beneath the oak**, try scarce fruit in **A lean summer**, or meet competing foragers **At the crossing**. Esc → Restart lets you replay your seed or choose another opening. Starting over replaces the active colony.
+
+![A worker tending a larva while the older pupa develops in the nest cutaway](play/nursery.jpg)
+
+## Development
+
+Tested with Node 24, npm, Python 3 and Chromium on Linux x64. The only npm dependency is a development bundler. The browser client and the standalone simulation share the same rules.
+
+```sh
+npm ci
+npm start
+```
+
+Open the address on port 5173 printed by the local server. Alternatively, run `npm run build` followed by `python3 play.py`. Run `npm run package` to regenerate the distributable ZIP after source changes.
+
+| Check | Command |
+| --- | --- |
+| Simulation regressions | `npm test` |
+| Staffing tradeoff at the first emergence | `node tests/tradeoff.js` |
+| Five ways to play the summer | `npm run season` |
+| Six strategies × three openings × six seeds | `node tests/policies.js` |
+| Speed, memory and order latency | `npm run bench` and `node --expose-gc tests/scale.js` |
+
+For optional client tests, install Python Playwright and Chromium, then run the following after a build. The tests use the system `chromium` on PATH or Playwright's Chromium. Each starts a local server.
+
+```sh
+python3 tests/client.py
+python3 tests/navigation.py
+python3 tests/encounter.py
+python3 tests/playthrough.py --speed 4 --screenshots /tmp/ants
+```
+
+Use `--speed 1` for a real-time half hour. After packaging, stop the local server and run `python3 scripts/check_package.py` to test the extracted game on port 5173. Read [GOAL.md](GOAL.md) and [AGENTS.md](AGENTS.md) before extending the game.
+
+## Design brief
+
+This build covers a single-player opening in a [fictional yard](research/place.md) inspired by Fair Oaks. The [field dossier](research/pavement.md) flags which biology still needs verification. The design brief below describes long-term goals and questions from before the first build.
+
 Read the [original design plan](ants-of-earth.md) for the full campaign vision. This companion brief records the decisions we made afterward and the questions we'd like Fable to challenge before implementation.
 
 ## The first story we want a player to tell

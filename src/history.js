@@ -1,4 +1,4 @@
-import {forecast} from './economy.js'
+import {forecast,pantryTime} from './economy.js'
 // A compact, serializable record of firsts. Never consume or alter simulation events.
 const clock = t => [Math.floor(t / 60), Math.floor(t % 60)]
   .map(n => String(n).padStart(2, '0')).join(':')
@@ -112,7 +112,15 @@ export function recordHistory(s) {
 export function lateObjective(s) {
   const h = s.history
   const n = workers(s)
-  if (h?.won) return ['Summer survivors!', 'The slab cooled with the nest supplied. How far can your trails reach?']
+  if (h?.won) {
+    const remaining=pantryTime(s,n)
+    if (remaining<90) {
+      const tip=s.foods.some(f=>f.seen&&f.amount&&f.kind==='sugar')
+        ? 'Focus a fruit trail in Orders.' : 'Scout for a sweet scent.'
+      return ['Rebuild the pantry',clock(remaining)+' of sugar left at this size. '+tip]
+    }
+    return ['Summer survivors!', 'The slab cooled with the nest supplied. How far can your trails reach?']
+  }
   if (n < 2) return null
   if (h?.holding) return ['Hold through the heat','Keep 8 workers and 3 sugar. '+forecast(s,n)]
   if (n >= 8) {

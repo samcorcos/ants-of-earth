@@ -36,3 +36,50 @@ Append a short entry after each meaningful test cycle. Label evidence **headless
 - Observed outcomes, counts, surprises and missing checks
 - Biggest weakness, change tried and result of the retest
 - Next question
+
+### 15 December 2026 UTC · first playable opening
+
+All sessions below are **headless** or **scripted client** on Linux x64. Browser tests used Chromium through Playwright and read simulation state to decide when to send real keyboard or pointer input. A script already knows where to look. The human study above is pending.
+
+#### First choices · scripted client
+
+- **Discovery.** In an early seed 42 run, the player reached the peach, then walked to the moth without picking it up. A clue could be hidden by the journal or a player could click the animated scent between labels. The improved client moves occluded clues along their bearing and accepts clicks on the scent. At 1440 × 900 in the packaged build, clicking the northwest savory badge at normal speed collected protein at 6.5 seconds and stored it at 20.4 seconds. Pressing N fed the larva by 30 seconds. The original pupa kept developing independently.
+- **Continuity.** Restoring during the approach to a scent used to preserve the walk and forget the pickup. The client now saves that intention. `tests/client.py` reloads on the way to the peach, then checks delivery, excavation and another reload. An explicit route could also become a permanent learned detour after clearing it. `tests/clear.test.js` reproduced the error before the fix and now covers clearing mid-trip and after delivery.
+- **Control.** `tests/navigation.py` planned, undid, applied and released a trail. Watching the nest with Tab left the carrier following the same marked path in both directions. In a separate 96-second automated comparison, tracking, survey with view switches, and macro view produced identical simulation state.
+- **Contact.** `tests/encounter.py` followed a returning carrier to the competing nest, then withdrew at full health. A second attempt ran into traffic and triggered a retreat at 65% health. The worker recovered fully at home. This tests the consequences of two approaches. Whether a newcomer understands the red ring in time remains open.
+- **Pacing.** An early 4× session with two chambers delivered 120 loads in 30 game minutes, found the competing nest at 12:27 and won the heat challenge at 26:57. A later run on the atlas revision delivered 121 loads. Both reached ten workers with no losses. At 22 minutes the selected autonomous worker still showed a basic hauling prompt. The current journal prioritizes the reserve goal and estimates how many more fruit loads current staffing needs by cooling. Excavation or a changing workforce can shift that estimate.
+
+#### Would I send both workers? · headless
+
+`node tests/tradeoff.js` clones the same seed 42 position at the second worker's emergence. Only the initial sugar reserve varies between experiments. One plan leaves a sister on the peach while the player searches for the moth. The other commits both workers to one beetle. One minute later, the results were as follows.
+
+| Starting sugar | Plan | Loads | Larvae fed | New patches | Sugar left | Seconds empty |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Fruit and scout | 4 | 1 | 1 | 6 | 0 |
+| 1 | Beetle pair | 3 | 2 | 0 | 2 | 23.1 |
+| 5 | Fruit and scout | 4 | 1 | 1 | 10 | 0 |
+| 5 | Beetle pair | 3 | 2 | 0 | 6 | 0 |
+
+No workers died. The beetle put a second larva into development sooner. A larger buffer eliminated the temporary shortage. A player should be able to predict that difference from the pantry and the nursery before committing both workers.
+
+#### Can the colony sustain itself? · headless
+
+`npm run season` runs five plans across three seeds. On seed 42, balanced work and two rooms yielded ten workers, yet supplies dropped to two sugar during the heat. Sending a scout and stockpiling yielded the same ten workers, four known fruit sites at minute 16 instead of one, and at least 36 sugar throughout the heat. Four rooms grew the workforce to 16 and exhausted the pantry during the heat.
+
+`node tests/policies.js` uses a separate six-policy test across seeds 42, 73, 1234, 12, 20 and 77. Each plays for 30 game minutes or until extinction. A win requires eight workers and three sugar throughout a full hot spell. Repeating the experiment produced the same summary.
+
+| Opening | Heat successes | Surviving colonies |
+| --- | ---: | ---: |
+| Beneath the oak | 34 / 36 | 36 / 36 |
+| A lean summer | 28 / 36 | 35 / 36 |
+| At the crossing | 20 / 36 | 36 / 36 |
+
+Rapid expansion lost the lean seed 42 colony. On the crossing it won four of six challenges and all six ran out of sugar at minute 30. The game now preserves the achievement and warns about less than 90 seconds of reserves. In a separate 45-minute extension of these runs, all six recovered at least three sugar within 30 seconds, then emptied again in the third hot spell. Six early-scouting runs each kept six or more sugar through that spell. These policies use privileged timing and tiny samples. They expose tradeoffs without measuring the odds for a human.
+
+Earlier, finite fruit forced even a successful autonomous colony to starve after the opening. New windfalls can appear after minute 30. In an exploratory one-hour extension of the 15 season runs, both nests remained alive in every run. Long-run balance and ecology need further work.
+
+#### Simulation cost · headless
+
+Node 24.22.3, Linux x64, AMD EPYC 9V74. Plain JavaScript, no rendering. `npm run bench` advanced 10,800 total game seconds across six separate games in 3.60 seconds, about 3,000× real time with concurrent browser work. Peak process RSS was 73 MiB.
+
+`node --expose-gc tests/scale.js` advances independent mature yards serially on one thread for two game minutes. In one run, 1, 8, 32 and 64 yards ran at 3,494×, 299×, 92× and 53× real time respectively. At 64 yards with 1,088 total workers including rivals, p95 order acceptance plus a full tick was 1.46 ms. Retained JS heap grew about 8.7 MiB and process peak RSS reached 201 MiB. Other runs reached 39× at 64 yards. This benchmark excludes a single dense colony of that size, rendering, networking and human input latency.
