@@ -6,7 +6,7 @@ import {lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} f
 import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
-import {activeViews,mechanicKey,mechanicHint} from './mechanics/view.js'
+import {activeViews,mechanicKey,mechanicHint,terrainView} from './mechanics/view.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace,rememberBend,taughtReturn,forgetBend,drawComparison} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
@@ -62,7 +62,7 @@ import {isWindow} from './cover.js'
 import {patchRoutes} from './patch-routes.js'
 import {parkLight,parkWeather} from './park.js'
 import {sunriseBerry} from './sunrise.js'
-import {drawEarth,descendNatoma,returnSunrise} from './earth.js'
+import {drawEarth,returnSunrise} from './earth.js'
 import {ecologyOrder,ecologyView} from './ecology.js'
 import {drawHabitat} from './habitat-view.js'
 import {nurseryHTML,eggWindow,foundingGoal} from './brood.js'
@@ -280,7 +280,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   if(storageUnreadable){toast('Cannot read saved colony · Saving disabled until reload');return}
   if(loaded) {paused=true;sound('pause');toast('Colony restored · Space to continue')}
   else {sound('resume');toast('');save()}
-  if(mode==='natoma'&&!loaded)descendNatoma(s,screen,()=>zoom)
+  if(!loaded)terrainView(s)?.arrive?.(s,screen,()=>zoom)
 }
 function inhabit(){
   s=site(realm).sim

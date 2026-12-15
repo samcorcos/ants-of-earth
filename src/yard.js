@@ -1,5 +1,5 @@
 import {groundPark,parkSky} from './park.js'
-import {drawSilt} from './natoma.js'
+import {drawSilt} from './mechanics/natoma.view.js'
 import { coolY, slabLeft } from './terrain.js'
 // A provisional patch of oak litter. Coordinates and geometry come from the sim.
 // All detail is baked once in world space so camera motion never resamples a seed.

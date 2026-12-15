@@ -1,10 +1,12 @@
-import {rules} from './index.js'
+import {rules,terrainRule} from './index.js'
+import {descendNatoma} from '../earth.js'
 import hopper from './hopper.view.js'
 import litter from './litter.view.js'
 
 // Only the browser loads this list. Reuse the simulation's applicability
 // predicate so stale prompts can never activate a different habitat's keys.
-const visuals={hopper,litter}
+const visuals={hopper,litter,natoma:{arrive:descendNatoma}}
+export const terrainView=s=>visuals[terrainRule(s.mode)?.id]
 const views=rules.filter(rule=>visuals[rule.id]).map(rule=>({rule,...visuals[rule.id]}))
 export function activeViews(s){
   return views.filter(v=>v.rule.applies(s))

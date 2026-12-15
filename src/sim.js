@@ -6,7 +6,7 @@ import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
 import {releaseRoute,startRoute,haulStep,soloCarrier} from './haul.js'
-import {handler,stepMechanics,habitatRule} from './mechanics/index.js'
+import {handler,stepMechanics,habitatRule,terrainRule} from './mechanics/index.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {huntReceipt,huntTarget,restPrey,scouting} from './prey.js'
@@ -14,7 +14,6 @@ import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
 import {parkPace} from './park.js'
-import {marshPace} from './natoma.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {stamp,witness,recount} from './border.js'
@@ -771,9 +770,8 @@ function travel(s,a,dt){
   if(!p) return arrive(s,a)
   const speed=(s.ecology?.hauling&&s.ecology.pull===a.id&&a.task==='move'?18:driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const d=dist(a,p)
-  const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
-    s.mode==='park'&&a.x<=1590?parkPace(a.x,a.y,s.time,s.seed):
-    exposed(a.x,a.y)?1-.65*s.heat:1
+  const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):s.mode==='park'&&a.x<=1590?parkPace(a.x,a.y,s.time,s.seed):
+    terrainRule(s.mode)?.pace(s,a)??(exposed(a.x,a.y)?1-.65*s.heat:1)
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed*meshPace(s,a)/d)
   a.angle=Math.atan2(p.y-a.y,p.x-a.x)
   a.moving=true

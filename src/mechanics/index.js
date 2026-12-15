@@ -2,18 +2,28 @@ import hopper from '../hopper.js'
 import litter from '../litter.js'
 import kitchen from '../kitchen.js'
 import rose from '../rose.js'
+import natoma from '../natoma.js'
 
 // Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper,litter,kitchen,rose]
+export const rules=[hopper,litter,kitchen,rose,natoma]
 
 // A habitat owns a single one-second clock. Resolve that rule once per
 // worker decision, never for each candidate food or for a rival worker.
 const habitats=new Map()
 export const habitatRule=s=>habitats.get(s.habitat)
 
+// One opening terrain per board. It can limit its pace override to part
+// of the yard by returning undefined where the regular heat model applies.
+const terrains=new Map()
+export const terrainRule=mode=>terrains.get(mode)
+
 const commands=new Map()
 const steps=[]
 for(const rule of rules){
+  if(rule.mode){
+    if(terrains.has(rule.mode))throw Error('Duplicate terrain '+rule.mode)
+    terrains.set(rule.mode,rule)
+  }
   if(rule.habitat){
     if(habitats.has(rule.habitat))throw Error('Duplicate habitat '+rule.habitat)
     habitats.set(rule.habitat,rule)
