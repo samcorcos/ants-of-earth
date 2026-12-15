@@ -767,19 +767,19 @@ function travel(s,a,dt){
   }
   const driving=a.task==='drive'
   if(driving&&!a.drive) return reset(a)
-  const p=driving?{x:a.x+a.drive.x*100,y:a.y+a.drive.y*100}:a.path[0]
+  const x=a.x,y=a.y
+  const p=driving?{x:x+a.drive.x*100,y:y+a.drive.y*100}:a.path[0]
   if(!p) return arrive(s,a)
   const speed=(s.ecology?.hauling&&s.ecology.pull===a.id&&a.task==='move'?18:driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
-  const d=dist(a,p)
+  const dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy)
   const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):
-    terrainRule(s.mode)?.pace(s,a)??(exposed(a.x,a.y)?1-.65*s.heat:1)
+    terrainRule(s.mode)?.pace(s,a)??(exposed(x,y)?1-.65*s.heat:1)
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed*meshPace(s,a)/d)
-  a.angle=Math.atan2(p.y-a.y,p.x-a.x)
+  a.angle=Math.atan2(dy,dx)
   a.moving=true
-  const x=a.x+(p.x-a.x)*t,y=a.y+(p.y-a.y)*t
-  if(driving)Object.assign(a,passable(s,{x,y}))
-  else {a.x=x; a.y=y}
-  if(!a.rival&&!a.load&&(!a.crumbs.length||dist(a,a.crumbs.at(-1))>=24||t===1)){
+  if(driving)Object.assign(a,passable(s,{x:x+dx*t,y:y+dy*t}))
+  else {a.x=x+dx*t; a.y=y+dy*t}
+  if(!a.rival&&!a.load&&(t===1||!a.crumbs.length||dist(a,a.crumbs[a.crumbs.length-1])>=24)){
     a.crumbs.push(point(a))
     if(a.crumbs.length>120) a.crumbs.shift()
   }
@@ -886,9 +886,15 @@ function perceive(s){
       if(a.rival) f.known=true
       else{
         if(a.task==='scout'&&a.auto) reset(a)
+        // A vacant site is still a landmark. End this search leg as usual,
+        // but don't award a food discovery or suggest a lift.
+        f.seen=true
+        if(!f.amount){
+          notify(s,f.name+' site empty · no '+f.kind+' left')
+          continue
+        }
         credit(a,'finds')
         if(s.opening?.active)shareFind(s,a,f)
-        f.seen=true
         notify(s,f.name+' found · '+f.kind+(f.heavy?strong(a)?' · Worker '+a.number+' can lift alone':s.ants.some(b=>!b.rival&&strong(b))?' · pair or one large sister':' for two':''))
       }
     }
@@ -993,13 +999,14 @@ export function step(s,dt=1/30){
     if(a.health!==1&&(a.inside||dist(a,gate(s,a))<70)) a.health=Math.min(1,a.health+dt/25)
     a.moving=false
     a.wait-=dt
-    if(a.task==='idle'){
+    const task=a.task
+    if(task==='idle'){
       if(a.auto&&a.wait<=0) auto(s,a,c)
-    }else if(a.task==='drag')a.moving=s.drag?.step==='pull'
-    else if(a.task==='tunnel') travelTunnel(s,a,dt)
-    else if(a.task==='shadow')trackShadow(s,a,dt)
-    else if(a.task==='feed'||a.task==='dig'||a.task==='shaft'||a.task==='deposit') work(s,a,c,dt)
-    else if(a.task==='guard'){
+    }else if(task==='drag')a.moving=s.drag?.step==='pull'
+    else if(task==='tunnel') travelTunnel(s,a,dt)
+    else if(task==='shadow')trackShadow(s,a,dt)
+    else if(task==='feed'||task==='dig'||task==='shaft'||task==='deposit') work(s,a,c,dt)
+    else if(task==='guard'){
       if(a.wait<=0) reset(a)
     }else travel(s,a,dt)
   }

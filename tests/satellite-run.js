@@ -45,7 +45,9 @@ function measure(start,focus,relay){
 }
 
 const save=process.argv.indexOf('--save')
-for(const [seed,time,focus,relays] of [[42,530,3,[3]],[12,780,10,[3,10]],[42,1070,12,[8,12]]]){
+// At 780s seed 12 still has a load in transit. Give the carrier seven
+// seconds to unload before comparing the same pair across all policies.
+for(const [seed,time,focus,relays] of [[42,530,3,[3]],[12,787,10,[3,10]],[42,1070,12,[8,12]]]){
   const s=grow(seed,time)
   if(time===530&&save!==-1)writeFileSync(process.argv[save+1],JSON.stringify({s,muted:true,scents:true}))
   for(const primary of [-1,focus])

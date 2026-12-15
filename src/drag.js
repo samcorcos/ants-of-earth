@@ -93,7 +93,7 @@ export function dragOrder(s,key,surface,harvest){
   const cut=String(key).startsWith('cut-')
   const f=rescue?s.fragment:s.foods[cut?key.slice(4):key]
   if(!rescue&&(!f?.seen||!f.heavy||f.amount<3))return 'Find a beetle with three portions'
-  const team=volunteers(s,f)
+  const team=volunteers(s,rescue?s.foods[f.source]:f)
   if(team.length<2)return unavailable(s)
   if(cut){
     delete s.lastDrag

@@ -1,6 +1,37 @@
 import {reserveTarget} from './economy.js'
 import {redGoal} from './red-reserve.js'
 import {strong} from './descent.js'
+// An idle worker checks demand every few seconds. The last carrier can
+// unload or be recalled between checks. Report only what is observable now.
+export function reservePause(s,a){
+  if(a.rival||!a.auto||a.task!=='idle'||!(a.reason?.startsWith('Supplies inbound')||a.reason?.startsWith('Reserves full')))return
+  const goal=reserveTarget(s)
+  if(s.sugar>=goal&&s.protein>=6)return {label:'Reserves full',why:'Both pantry targets are met'}
+  const needed=kind=>kind==='sugar'?s.sugar<goal:kind==='protein'&&s.protein<6
+  let outbound,waiting
+  for(const b of s.ants){
+    if(b===a||b.rival||b.visiting)continue
+    if(b.load){
+      if(!needed(b.load))continue
+      const unloading=b.task==='deposit'
+      const home=b.task==='home'&&b.id!==s.satellite?.outer||b.task==='tunnel'&&b.job==='deposit'
+      const verb=unloading?'unloading':home?'bringing':'carrying'
+      return report(b,verb+' '+b.load+(home?' home':''))
+    }
+    const f=s.foods[b.source]
+    if(!f?.amount||!needed(f.kind))continue
+    if(b.task==='waiting')waiting??=b
+    if(b.task==='forage'||b.task==='tunnel'&&b.outbound?.job==='forage')outbound??=b
+  }
+  if(outbound)return report(outbound,'heading to '+s.foods[outbound.source].name)
+  if(waiting)return report(waiting,'waiting for help at heavy prey')
+  return {label:'Checking stores',why:'No active trip covers the shortfall'}
+}
+function report(b,verb){
+  const number=String(b.number??b.id+1).padStart(2,'0')
+  return {label:'Waiting for #'+number,why:'Worker '+number+' is '+verb}
+}
+
 // Describe observable conditions now. Stores and orders can change between
 // dispatch and inspection, so avoid inventing a past reason from today's stock.
 export function explain(s,a){
@@ -65,7 +96,7 @@ export function explain(s,a){
       if(a.role==='guard') return 'She waits for an exposed forager. Nearby guards help turn back rivals.'
       if(a.role==='nurse') return hungry+', '+c.protein+' protein stored. She feeds when a meal is available for an untended larva.'
       if(a.role==='scout') return 'She sets off again to find supplies for the carriers.'
-      if(a.reason?.startsWith('Supplies inbound'))return stores+' Other workers are on supply trips. She checks again in '+Math.max(1,Math.ceil(a.wait))+'s.'
+      if(reservePause(s,a))return c.sugar+'/'+reserveTarget(s)+' sugar and '+c.protein+'/6 protein in store. Next check in '+Math.max(1,Math.ceil(a.wait))+'s.'
       return stores+' She checks for new work as stocks and incoming loads change.'
   }
 }

@@ -420,7 +420,9 @@ function red(w,shortcut){
   }
   if(!base)return
   const s=baseSim(base),p=s.rival.flight,target=site(w,p.to)
-  if(target.owner!=='wild'||p.shortcut&&!shortcut){
+  // A departure closes our own plum offer. It cannot tell Red to turn
+  // back. An occupied site or a newer report from Red's carriers can.
+  if(target.owner!=='wild'||p.shortcut&&s.border?.red?.strength!==3){
     delete s.rival.flight
     return
   }

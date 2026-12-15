@@ -1,5 +1,6 @@
 """Test an earned Oak colony in the self-contained desktop build. No state writes."""
 from pathlib import Path
+from earned_tools import show_all
 from shutil import which
 from playwright.sync_api import sync_playwright,expect
 import argparse,json
@@ -132,6 +133,24 @@ def exercise(browser,mode):
         result=state()
         assert result['stored']==before['stored']+portions
         assert result['protein']+result['fed']==before['protein']+before['fed']+portions
+        if mode=='pull':
+            show_all(p)
+            key('b')
+            journeys=p.get_by_label('Locate a saved journey')
+            options=journeys.locator('option').all_text_contents()
+            assert any('Grip lost' in x for x in options),options
+            ix=next(i for i,x in enumerate(options) if 'Workers ' in x and 'Cut at gate' in x)
+            journeys.select_option(index=ix)
+            atlas=p.locator('#earth')
+            for _ in range(3):
+                if not atlas.is_visible():break
+                atlas.press('Enter')
+            expect(p.locator('.trace-fate')).to_contain_text('Recovered piece')
+            expect(p.locator('.trace-draft button')).to_be_hidden()
+            p.get_by_label('Distance along the trail').press('Home')
+            p.locator('[data-trace=zoom]').click()
+            shot('both')
+            assert state()==result
         assert not errors,errors
     except Exception:
         print('ERROR',errors,p.locator('#panel').inner_text()[-1100:],flush=True)

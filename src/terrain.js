@@ -75,8 +75,8 @@ function graph(s) {
     const p={x:o.x+r*Math.cos(i*Math.PI/4), y:o.y+r*Math.sin(i*Math.PI/4)}
     if(visible(s,p,p)) nodes.push(p)
   }
-  const edges=nodes.map(p=>nodes.filter(q=>p!==q&&visible(s,p,q)))
-  const map=new Map(nodes.map((p,i)=>[p,edges[i]]))
+  // Defer each row of visibility checks until A* actually expands it.
+  const map=new Map(nodes.map(p=>[p,null]))
   graphs.set(s.obstacles,map)
   return map
 }
@@ -97,7 +97,13 @@ export function route(s,a,b) {
       return path.reverse()
     }
     open.delete(p)
-    for(const q of links.get(p)??[...links.keys()].filter(q=>visible(s,p,q))){
+    let neighbors=links.get(p)
+    if(!neighbors){
+      neighbors=[]
+      for(const q of links.keys())if(p!==q&&visible(s,p,q))neighbors.push(q)
+      if(p!==a)links.set(p,neighbors)
+    }
+    for(const q of neighbors){
       const d=cost.get(p)+dist(p,q)
       if(cost.has(q)&&cost.get(q)<=d) continue
       prior.set(q,p)

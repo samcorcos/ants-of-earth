@@ -188,7 +188,7 @@ function choices(w,n,next,view){
   if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')
   return recovery+'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
     (race?'<p class="alarm">'+race+'</p>':'')+
-    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
+    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. 3/4 places filled. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
     (flightWarning(w,n)?desc(flightWarning(w,n)):'')+
     (locked?'<strong>'+locked+'</strong>'+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+

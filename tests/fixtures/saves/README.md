@@ -16,3 +16,7 @@ The v2 beetle fixture is the 4:30 Oak opening earned with tests/portion-choice.j
 The v2 reserved fixture is earned on Oak 42 before the first flight, with two protein already spent on a strong sire. The reservation must survive upgrades.
 
 The v3 Rose Garden shortage is the seven-nest turn from `src/turns/rose.json.gz`, passed through load and dump in v3. No donor agreement existed at the time. Migration must leave every pantry under the same orders.
+
+The v4 pulling snapshot starts from beetle.json with a joint pull on source 2, saved after 391 ticks. The new recorder may only show motion observed after that point.
+
+The v4 trace snapshot starts from the earned crossing at seed 77. Start the suggested trail investigation with openingOrder and advance one second. The automatic scout should resume Auto after returning.

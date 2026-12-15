@@ -78,5 +78,7 @@ test('Sunrise opens only beside the unplanned peach. The ledge protects a saved 
     if(tick===96*30)s=restore(s)
   }
   assert.equal(s.stats.delivered,1)
-  assert.equal(digest(s),'124e0473ac81f377bcafaaba19ab2c4929de19a792213cfc0af4e5bead2ed884')
+  // The moth is already gone when the worker reaches the site.
+  assert.equal(s.ants[0].career.finds,3)
+  assert.equal(digest(s),'6d9147cc57164a6a2d11aaac583861b4dd5ed3ae8c0ad020132d5f21ab56ff4a')
 })

@@ -2,7 +2,7 @@ import {harvestLink} from './harvest.js'
 import {fedBy} from './brood.js'
 import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
-import { explain } from './reasons.js'
+import { explain, reservePause } from './reasons.js'
 
 const duties = [
   ['general', 'auto', 'Forage and feed hungry larvae'],
@@ -44,7 +44,8 @@ function history(a) {
   }
 }
 
-function activity(a) {
+function activity(a,pause) {
+  if(pause)return pause.label
   if(a.errand==='marker'&&a.auto)return a.reason==='Trail renewed · returning'?'Trail renewed · returning':a.task==='idle'?'Renewing trail':'Walking to dry fork'
   if (a.auto && a.task === 'idle') {
     if (a.role === 'guard') return 'Awaiting a forager'
@@ -83,6 +84,7 @@ function tip(s, worker) {
 }
 
 export function inspectorHTML(s, a, button, row) {
+  const pause=reservePause(s,a)
   const buttons = duties.map(([role, icon, desc]) => {
     const chosen = a.auto && (a.role || 'general') === role
     return button('role:'+a.id+':'+role,
@@ -101,7 +103,7 @@ export function inspectorHTML(s, a, button, row) {
   const {story} = history(a)
   return `<section class="labor">
     <div class="worker-log">
-      <b>${a.auto ? duty(a) : 'Manual'} · ${activity(a)}</b>
+      <b>${a.auto ? duty(a) : 'Manual'} · ${activity(a,pause)}</b>
       <span>${a.inside ? 'Nest' : 'Surface'} · ${a.load || 'unloaded'}</span>
       <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
     </div>
@@ -109,7 +111,7 @@ export function inspectorHTML(s, a, button, row) {
     ${a.origin&&a.career?.originNumber?'<div class="worker-history">Arrived from '+a.origin+' · originally Worker '+a.career.originNumber+'</div>':''}
     ${frameHTML(a)}${historyNote}${harvestLink(s,a)}
     ${a.career?.nurses?'<div class="worker-history">'+fedBy(a.career)+' in her birth nest.</div>':''}
-    <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
+    <p><strong>${pause?.why||a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
       ${a.errand==='marker'&&a.auto&&a.reason!=='Trail renewed · returning'?'<span>Taking control interrupts this fork.</span>':''}
       ${button('take:'+a.id,'Take control','ant','primary')}
@@ -133,7 +135,7 @@ export function colonyHTML(s, button, row) {
     const name = 'Worker '+String(a.number ?? a.id+1).padStart(2,'0')
     const role = a.auto ? duty(a) : 'Manual'
     const label = '<b>'+name+'</b> · '+role+frameLabel(a)+
-      '<span class="detail">'+activity(a)+(a.load?' · '+a.load:'')+'</span>'+
+      '<span class="detail">'+activity(a,reservePause(s,a))+(a.load?' · '+a.load:'')+'</span>'+
       '<span class="career-high">'+history(a).short+'</span>'
     return row(label, button('watch:'+a.id,'Follow')+button('inspect:'+a.id,'Inspect','inspect'))
   }).join('')

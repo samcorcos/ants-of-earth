@@ -8,9 +8,11 @@
 
 The solo [campaign](README.md#play-the-campaign) supports four species, daughter nests, inherited traits and competing colonies. The optional [shared frontier](server/README.md) runs locally on Node.js 24 or newer. To try two players, survive the summer challenge in each of two browser profiles at the server address.
 
+Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
+
 ## Latest checkpoint
 
-- **21:04–21:15 UTC.** About 371 active minutes. Mojave lost its last adult without help, barely held with one protein shipment and held six workers after two. The player can follow a marker and authorize repeat nursery aid. Verified 875 Node tests, package and offline checks, nine targeted desktop cases including the corrected save assertion.
+- **21:15–21:29 UTC.** About 385 active minutes. Try following Red personally, planning the first nursery shift or racing a faster rival to Pantry Lane. The Atlas now replays a team’s haul. Verified 895 Node tests, eleven desktop cases and both extracted packages plus offline play. A separate complete desktop run is underway. The older 200-hour kin simulation ended with seven sites after losing and resettling Mojave nine times.
 
 [Playtest evidence](PLAYTESTS.md) · [Work log and earlier milestones](docs/history.md) · [Build and test commands](README.md#development)
 
@@ -30,4 +32,4 @@ Human play and retention remain unverified. The [time horizon comparisons](docs/
 
 ## Next experiment
 
-Test whether following Red in person before Auto unlocks creates an interesting alternative to the safe opening. Replay a dropped beetle in the Atlas and verify the actual path. Check whether launching a slow queen cancels a faster rival.
+Play After the last plum from the earned ten-worker crisis. Compare two workers at the gate with an all-out rush on the next discovery. Fix misleading reserve comparisons and check whether the last forager can be assigned away without warning at Rose Garden.

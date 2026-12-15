@@ -16,7 +16,7 @@ function save(w,name){
   writeFileSync(dir+'/'+name+'.json',JSON.stringify({s,realm,muted:true,scents:true}))
 }
 save(start,'before-flight')
-for(const [index,plan] of [[2,'garden'],[3,'none'],[3,'now'],[3,'garden'],[3,'auto']]){
+for(const [index,plan] of [[2,'garden'],[3,'none'],[3,'default'],[3,'now'],[3,'garden'],[3,'auto']]){
   const w=structuredClone(start)
   const landing=site(w,'garden'),results={flight:index===2?'regular':'bud',plan}
   launch(w,'garden',index)
@@ -33,7 +33,12 @@ for(const [index,plan] of [[2,'garden'],[3,'none'],[3,'now'],[3,'garden'],[3,'au
     if(w.active!=='garden'){
       assert(visit(w,'garden'))
       ecologyOrder(s,'policy')
+      assert.equal(landing.firstRoom,true)
       if(plan==='auto')order(w,'plan','garden')
+      if(plan==='none'){
+        order(w,'manualRoom','garden')
+        assert.ok(!landing.firstRoom)
+      }
     }
     if(s.ecology.success&&results.success==null){
       results.success=t
@@ -55,5 +60,15 @@ for(const [index,plan] of [[2,'garden'],[3,'none'],[3,'now'],[3,'garden'],[3,'au
     }
   }
   const s=landing.sim
+  if(plan==='none'){
+    assert.equal(s.rooms,0,'Manual room opt-out must wait for the player')
+    assert.equal(s.founding.eggs,0,'No space opens when the two founding brood emerge')
+    assert.equal(s.founding.emerged,2)
+  }
+  if(plan==='default'||plan==='auto'){
+    assert.ok(results.chamber>0&&results.egg>=results.chamber,plan+' should open a nursery before the first egg')
+    assert.ok(s.founding.eggs>0)
+    if(plan==='default')assert.equal(s.rooms,1,'Only the first room is automatic')
+  }
   console.log(JSON.stringify({...results,final:workers(s),...s.founding}))
 }

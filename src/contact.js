@@ -39,11 +39,19 @@ function candidate(s,o){
     const d=dist(a,o.mark)
     if(d<900&&d<distance){best=a;distance=d}
   }
-  return best
+  if(best)return best
+  // Keep the existing automatic assignment first. A nearby player can
+  // choose to trace personally when there is no spare worker.
+  const a=local(s,s.player)
+  if(a&&!a.auto&&!a.inside&&!a.visiting&&!a.load&&!a.haul&&!a.errand&&!a.marker&&!a.grip&&
+     !a.afterDrop&&!a.nextJob&&!a.inspecting&&a.health>=.8&&a.cooldown<=s.time&&
+     ['idle','shadow','drive'].includes(a.task)&&!s.group?.members.some(m=>m.id===a.id)&&
+     s.satellite?.inner!==a.id&&s.satellite?.outer!==a.id&&dist(a,o.mark)<380)return a
 }
+const taskKey=a=>(a.auto?'send-':'self-')+a.id
 
 // Use the same navigation and collision rules as a direct movement order.
-// The camera and the controlled worker are left alone.
+// Delegating to an Auto worker leaves the controlled worker alone.
 function send(s,a,command,c){
   const id=s.player
   try{s.player=a.id;command(s,c)}
@@ -60,8 +68,9 @@ function finish(s,reason,food){
   const b=s.track,m=b.mission
   const a=local(s,m.id)
   if(a?.task==='trace'){
-    a.task='idle';a.path=[];a.target=null;a.auto=true
-    a.reason='Returning to colony work'
+    a.task='idle';a.path=[];a.target=null
+    if(!m.direct)a.auto=true
+    a.reason=a.auto?'Returning to colony work':'Awaiting orders'
   }
   b.report={time:s.time,reason,number:m.number,food:food?.id}
   delete b.mission
@@ -73,7 +82,7 @@ function pursue(s,command,b){
   if(!a)return finish(s,'Lost on the trail')
   if(a.task==='flee'){
     if((a.career?.escapes||0)<=m.escapes)return finish(s,'Recalled from the trail')
-    a.auto=true
+    if(!m.direct)a.auto=true
     return finish(s,'Driven off by Red')
   }
   if(m.source!=null){
@@ -98,7 +107,7 @@ function pursue(s,command,b){
   m.source=f.id
   m.before=a.career?.delivered||0
   send(s,a,command,{type:'food',id:f.id})
-  a.auto=true
+  if(!m.direct)a.auto=true
 }
 
 export function advanceContact(s,command){
@@ -127,18 +136,20 @@ export function contactOrder(s,arg,command){
     return 'Workers keep their duties'
   }
   if(arg==='stop'&&b.mission&&b.mission.source==null){
+    const direct=b.mission.direct
     finish(s,'Recalled from the trail')
-    return 'Back to colony work'
+    return direct?'Trace stopped':'Back to colony work'
   }
   const o=b.offer
   if(!o||!remaining(s,o))return 'The scent faded'
   const a=candidate(s,o)
-  if(!a||arg!=='send-'+a.id)return 'Worker busy · check the trail again'
+  if(!a||arg!==taskKey(a))return 'Worker busy · check the trail again'
   b.mission={...o,id:a.id,number:a.number??a.id+1,first:o.index,escapes:a.career?.escapes||0}
+  if(!a.auto)b.mission.direct=true
   b.done=true
   delete b.offer
   walk(s,a,command,o.mark)
-  return label(a)+' left her job to trace Red'
+  return b.mission.direct?'Following Red’s scent · Z to stop':label(a)+' left her job to trace Red'
 }
 
 export function contactHTML(s,panel=false){
@@ -151,23 +162,27 @@ export function contactHTML(s,panel=false){
     return '<small>'+name(m.number)+' · Red trail</small><p>'+
       (m.source!=null?'Found '+s.foods[m.source].name+' · '+(a?.load?'carrying home':'collecting'):
         'Tracing '+m.cargo+' · '+remaining(s,m)+'s before scent fades')+
-      '</p><div>'+action+(m.source==null?button('stop','Recall'):'')+'</div>'
+      '</p><div>'+action+(m.source==null?button('stop',m.direct?'Stop':'Recall'):'')+'</div>'
   }
   if(r){
     return '<small>'+name(r.number)+' · Red trail</small><p>'+r.reason+'</p><div>'+
-      (!panel&&r.food!=null&&s.foods[r.food]?.amount?'<button data-act="orders">See trails</button>':'')+
+      (!panel&&s.rooms&&r.food!=null&&s.foods[r.food]?.amount?'<button data-act="orders">See trails</button>':'')+
       button('dismiss','Close')+'</div>'
   }
   if(!o)return ''
   const a=candidate(s,o)
   const rivals=s.ants.filter(v=>v.rival&&v.visible&&!v.inside&&dist(v,o.mark)<240).length
+  if(a&&!a.auto)return '<small>Red '+o.cargo+' trail · '+remaining(s,o)+'s</small><p>'+
+    (a.task==='shadow'?'Stop shadowing and follow':'Follow')+' the scent back to the food? '+
+    (rivals?rivals+' Red nearby. Risk of attack.':'Watch for returning rivals.')+
+    '</p><div>'+button(taskKey(a),'Trace it myself')+button('dismiss','Pass')+'</div>'
   const eta=a&&Math.floor(dist(a,o.mark)/94)
   return '<small>Red '+o.cargo+' trail · '+remaining(s,o)+'s</small><p>'+
     (a?label(a)+' · '+(eta?'at least '+eta+'s away':'near the trail')+'. Leave '+
       (a.task==='forage'?'foraging':a.task==='scout'?'scouting':'standby')+
       ' to follow the scent and take a load? '+(rivals?rivals+' Red nearby. Risk of attack.':'No Red in sight at the trail.'):
       'No free worker near this trail.')+
-    '</p><div>'+(a?button('send-'+a.id,'Trace & take'):'')+button('dismiss','Pass')+'</div>'
+    '</p><div>'+(a?button(taskKey(a),'Trace & take'):'')+button('dismiss','Pass')+'</div>'
 }
 
 // The open ring marks the last sighting, not the rival's current position.

@@ -82,3 +82,20 @@ test('the crossing brings rival carriers to the shared fruit on their first outi
   assert.ok(dist(s.ants[0],s.home)<5)
   assert.equal(s.stats.lost,0)
 })
+
+test('detours preserve tie order, independent paths and clearance across restored sites',()=>{
+  const a={x:100,y:300}, b={x:700,y:300}
+  const yard={obstacles:[{x:400,y:300,r:80}]}
+  const expected=route(yard,a,b)
+  assert.equal(expected.length,2)
+  assert.ok(expected[0].y>300) // first of the two equally short routes
+  const moving=route(yard,a,b)
+  moving[0].x=-1
+  moving.shift()
+  assert.deepEqual(route(yard,a,b),expected)
+  const restored=structuredClone(yard)
+  assert.deepEqual(route(restored,a,b),expected)
+  const wider={obstacles:[{x:400,y:300,r:115}]}
+  assert.ok(route(wider,a,b)[0].y>expected[0].y)
+  assert.deepEqual(route(yard,a,b),expected)
+})

@@ -71,7 +71,7 @@ export function recordHistory(s) {
     if (!m[id]) m[id] = {time:s.time,text}
   }
   if (!m.find) {
-    const patch = s.foods.find(f => f.seen)
+    const patch = s.foods.find(f => f.seen && f.amount)
     if (patch) remember('find',patch.name+' discovered '+place(s,patch))
   }
   if (s.stats.delivered) remember('store','The first load reached the pantry')

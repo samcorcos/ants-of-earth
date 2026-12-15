@@ -26,7 +26,8 @@ def play(page):
         wait('#status', 'Move')
         wait('#status', 'Idle')
         wait('#goal', 'Back at the entrance')
-        wait(help_button, 'Call')
+        # Before a sister emerges, only contextual Backtrack is available.
+        expect(page.locator(help_button)).to_be_hidden()
         # Let the smoothly following camera settle before targeting a scent.
         page.wait_for_function("""() => {
             const s = debugGame()

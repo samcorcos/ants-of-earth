@@ -136,6 +136,7 @@ export function borderHTML(w,n){
   if(n.id!=='house')return ''
   const s=w.nodes[0].sim,b=s.border
   if(!b)return ''
+  if(b.redLaunch!=null&&b.took!=null)return '<p>Both queens took the 26s shortcut. Each colony acted on its last report of three plum marks.</p>'
   if(b.redLaunch!=null)return '<p>Red opened a shortcut here. A carrier brought word of three marks from the border plum. Each of your pickups could erase one.</p>'
   if(b.took!=null)return '<p>Your valley queen took the route opened by three plum marks at Oak Hollow.</p>'
   if(b.done||!b.view||w.active!=='home'||n.owner!=='wild'||w.trips.some(t=>t.to===n.id&&t.kind==='found'))return ''

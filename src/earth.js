@@ -5,7 +5,7 @@ import {localRelief} from './landsat.js'
 import {pantryTime,lowSugarTime,starvationTime} from './economy.js'
 import {view as sunPose,spanPoint,park as parkNorth} from './sunrise-map.js'
 import {sunriseOptions,sunriseBerry} from './sunrise.js'
-import {replayList,snapshot} from './tracememory.js'
+import {replayList,snapshot,carriers,drawCarriers} from './tracememory.js'
 import {parkSeed,parkAnchor} from './park.js'
 import {oceanDepth,oceanView,oceanPin,shorePin} from './pacific-atlas.js'
 import {layout} from './pacific-site.js'
@@ -718,7 +718,7 @@ function historyStrip(ui){
   select.add(new Option('Trail memories · '+rows.length+issue))
   for(const {n,r,label} of rows){
     const when=Math.floor(r.start/60)+':'+String(Math.floor(r.start%60)).padStart(2,'0')
-    select.add(new Option(n.name+' · Worker '+r.worker+' · '+r.name+' · '+label+' · Model Gen '+r.generation+' · '+when))
+    select.add(new Option(n.name+' · '+carriers(r)+' · '+r.name+' · '+label+' · Model Gen '+r.generation+' · '+when))
   }
   const canvas=ui.canvas,tabs=canvas.previousElementSibling
   if(tabs?.classList.contains('mapTabs'))tabs.append(select)
@@ -774,7 +774,7 @@ function historyMap(ui,c,action){
   const color=r.cargo==='sugar'?gold:red
   const step=level<0?'Replay':level===0||!local[n.id]?'See trail':level===1?'Fair Oaks':'California'
   const next=()=>historyZoom(ui,-1)
-  const label=n.name+' · Worker '+r.worker+' · Model Gen '+r.generation
+  const label=n.name+' · '+carriers(r)+' · Model Gen '+r.generation
   if(level<0){
     const path=new Path2D()
     for(const p of r.path)path.lineTo(left+p.x*k,top+p.y*k)
@@ -787,7 +787,7 @@ function historyMap(ui,c,action){
     else dot(c,tx,ty,5,cream)
     const q=r.path[1]||r.path[0]
     c.save();c.translate(x,y);c.scale(2,2)
-    drawAnt(c,{id:-1,species:ui.world.species,x:0,y:0,load:r.cargo,angle:Math.atan2(q.y-r.path[0].y,q.x-r.path[0].x)},0)
+    drawCarriers(c,r,ui.world.species,0,0,Math.atan2(q.y-r.path[0].y,q.x-r.path[0].x),false,0,2)
     c.restore()
   }else{
     dot(c,x,y,19,ink+'ad',color,3)

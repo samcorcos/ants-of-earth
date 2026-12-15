@@ -70,6 +70,7 @@ import {seasonsHTML} from './seasons.js'
 import {trendsHTML} from './trends.js'
 import {drawMacro} from './macro.js'
 import {ordersHTML,bindAtlas,standingOrders} from './orders.js'
+import {reservePause} from './reasons.js'
 import {inspectorHTML,colonyHTML} from './roles.js'
 import {planRoute,drawPlan} from './trail.js'
 import {initHistory,recordHistory,journalHTML,lateObjective,returnSummary} from './history.js'
@@ -830,6 +831,7 @@ function objective(a){
   }
   if(soloLift(a))return ['It takes two','Backtrack (C) to the entrance for another scent. Come back with a sister.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
+  if(a.task==='trace')return ['On Red’s trail','Following a carrier’s scent back to the food. Press R to retreat or Z to stop.']
   if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
   const hint=mechanicHint(s,a)
@@ -881,7 +883,7 @@ function objective(a){
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30&&sisters().length===2&&s.habitat==='home'&&s.sugar>1)
     return ['Two workers',a.auto?'Both workers can forage on Auto. Press T to take over and explore.':
       'Your sister works on her own. Press T for Auto or scout for another food source.']
-  if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
+  if(s.contact&&!a.inside&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
   if(s.mode==='lean'&&s.foods[0].amount===0&&!s.foods.some(f=>f.seen&&f.kind==='sugar'&&f.amount))return ['The peach is gone','Look south under the oak or east by the slab. Your colony needs more fruit.']
   if(s.sugar<=1)return ['Running on empty','Follow a sweet scent. Workers need sugar to stay alive.']
   if(!s.stats.fed&&s.lineage?.species==='fungus'&&s.larvae&&(s.protein||s.brood.some(b=>b.extra))){
@@ -941,7 +943,8 @@ function hud(){
   const habitat=!!(s.ecology&&!s.ecology.success&&view.atlas)
   $('goal').dataset.act=link?link.action:s.searchNest?'orders':habitat?'campaign':'journal'
   html('scene',icon(inside?'map':'eye')+'<span>'+(inside?'View yard':'View nest')+'</span>')
-  $('status').title=a.reason+(view.workers?' · Click to inspect':'')
+  const pause=reservePause(s,a)
+  $('status').title=(pause?.why||a.reason)+(view.workers?' · Click to inspect':'')
   $('mapTools').children[1].classList.toggle('active',follow)
   html('stores',[
     ['sugar',s.sugar,gold],['protein',s.protein,coral],['brood',s.brood.length,cream],['workers',sisters().length,'#b8df99']
@@ -968,7 +971,7 @@ function hud(){
     const label=goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
-  const task=a.errand==='marker'&&a.auto&&a.task==='idle'?'Renewing trail':a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
+  const task=pause?pause.label:a.errand==='marker'&&a.auto&&a.task==='idle'?'Renewing trail':a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
   const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
@@ -1303,6 +1306,11 @@ function action(key){
   }
   if(type==='opening'){
     const result=openingOrder(s,arg,command)
+    if(arg.startsWith('track-self-')&&s.track?.mission?.direct){
+      pendingFood=null;keys.clear()
+      leaveOverview();follow=true;survey=false
+      changeScene(false)
+    }
     save()
     if(modal)closePanel()
     if(result)toast(result)

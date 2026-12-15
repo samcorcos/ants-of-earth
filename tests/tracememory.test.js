@@ -81,3 +81,61 @@ test('memory bounds, fates and preservation across generations',()=>{
   assert.equal(n.memories[0],first)
   assert.deepEqual(s.traceRuns,{})
 })
+
+import {readFileSync} from 'node:fs'
+import {load,dump} from '../src/save.js'
+import {retrace} from '../src/old-trail.js'
+
+function haul(name){
+  const {s,realm:w}=load(readFileSync(new URL('./fixtures/saves/'+name+'.json',import.meta.url),'utf8'))
+  site(w).sim=s
+  if(!s.drag)command(s,{type:'drag',key:'2'})
+  return w
+}
+function until(w,condition){
+  const s=site(w).sim
+  for(let t=0;t<1800&&!condition(s);t++){
+    step(s)
+    advance(w,1/30)
+  }
+  assert.ok(condition(s))
+}
+test('one shared path reaches the gate before any protein is delivered',()=>{
+  let w=haul('beetle')
+  until(w,s=>s.drag?.step==='pull'&&s.drag.y<1460)
+  const s=site(w).sim
+  delete site(w).sim
+  const d=load(dump({s,realm:w}))
+  w=d.realm
+  const n=site(w)
+  n.sim=d.s
+  until(w,s=>s.scrap)
+  const r=n.memories.at(-1)
+  assert.equal(r.fate,'Cut at gate')
+  assert.deepEqual(new Set([r.worker,r.partner]),new Set([1,2]))
+  assert.equal(r.leg,'Shared pull')
+  assert.ok(Math.hypot(r.path[0].x-1300,r.path[0].y-1550)<2)
+  assert.deepEqual(r.path.at(-1),s.home)
+  assert.equal(retrace(n,r),undefined)
+  assert.equal(n.sim.stats.delivered,s.stats.delivered)
+  until(w,g=>g.stats.delivered===s.stats.delivered+3)
+  assert.deepEqual(n.memories.filter(m=>m.name==='Beetle'),[r])
+})
+test('a v4 partial haul starts at the saved piece and recovery begins where the team stopped',()=>{
+  const w=haul('pulling-v4'),n=site(w),s=n.sim
+  const {x,y}=s.drag
+  until(w,g=>g.drag.y<y-20)
+  command(s,{type:'drag',key:'cancel'})
+  until(w,()=>n.memories.at(-1).fate==='Grip lost')
+  const gap=n.memories.at(-1)
+  assert.equal(gap.leg,'Already moving')
+  assert.ok(Math.hypot(gap.path[0].x-x,gap.path[0].y-y)<2)
+  assert.equal(gap.recoverUntil,s.fragment.until)
+  command(s,{type:'drag',key:'rescue'})
+  until(w,g=>g.scrap)
+  const recovered=n.memories.at(-1)
+  assert.equal(recovered.leg,'Recovered piece')
+  const end=gap.path.at(-1),start=recovered.path[0]
+  assert.ok(Math.hypot(start.x-end.x,start.y-end.y)<2)
+  assert.equal(recovered.fate,'Cut at gate')
+})

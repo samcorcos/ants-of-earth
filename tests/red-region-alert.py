@@ -12,6 +12,8 @@ ORIGIN = 'http://127.0.0.1'
 
 
 def play(browser, fixture, change, folder):
+    # At t=1351 Worker 2 returns from Plum 18. Without a detour Rose
+    # receives a raid 60 seconds later. Both branches run to the same instant.
     state = {'cookies': [], 'origins': [{'origin': ORIGIN, 'localStorage': [
         {'name': 'ants-of-earth.1', 'value': fixture}]}]}
     page = browser.new_page(viewport={'width': 1000, 'height': 650}, storage_state=state)
@@ -21,12 +23,12 @@ def play(browser, fixture, change, folder):
     page.goto(ORIGIN + '/yard')
     expect(page.locator('#pauseLabel')).to_be_visible()
     press = page.keyboard.press
-    if page.evaluate("debugWorld().active!=='creek'"):
+    if page.evaluate("debugWorld().active!=='garden'"):
         press('b')
-        page.locator('.places [data-act="site:creek"]').click()
-        page.locator('#panel [data-act="visit:creek"]').click()
+        page.locator('.places [data-act="site:garden"]').click()
+        page.locator('#panel [data-act="visit:garden"]').click()
     expect(page.get_by_text('Your trail was spotted')).to_be_visible()
-    expect(page.get_by_text('Peach #11. Focus another source', exact=False).first).to_be_visible()
+    expect(page.get_by_text('Plum #18. Focus another source', exact=False).first).to_be_visible()
     if folder:
         page.screenshot(path=folder / 'warning.png')
     if change:
@@ -38,13 +40,13 @@ def play(browser, fixture, change, folder):
     press('x')
     press('x')
     press('Space')
-    page.wait_for_function('debugGame().time>912', timeout=90000)
+    page.wait_for_function('debugGame().time>1233', timeout=90000)
     press('Space')
     if folder:
         page.screenshot(path=folder / ('detour.png' if change else 'idle.png'))
-    raids = page.evaluate("""debugWorld().trips.filter(t=>t.kind==='theft' && t.to==='creek')
+    raids = page.evaluate("""debugWorld().trips.filter(t=>t.kind==='theft' && t.to==='garden')
         .map(t=>t.redTeam.map(a=>a.number))""")
-    assert raids == ([] if change else [[1, 4, 5]]), raids
+    assert raids == ([] if change else [[4, 5, 6]]), raids
     assert not errors, errors
     print('Switched to Plum #9' if change else 'Held trail', '· local parties', raids, flush=True)
     page.close()
@@ -58,7 +60,7 @@ if __name__ == '__main__':
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as directory:
         snapshot = Path(directory) / 'local.json'
-        run(['node', ROOT / 'tests/campaign-run.js', 'trail', '--seed', '42', '--at', '1574',
+        run(['node', ROOT / 'tests/campaign-run.js', 'trail', '--seed', '42', '--at', '1351',
              '--save', snapshot], check=True)
         fixture = snapshot.read_text()
     with sync_playwright() as pw:

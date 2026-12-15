@@ -11,17 +11,19 @@ import {advance,site} from '../src/campaign.js'
 
 const fixture=name=>readFileSync(new URL('./fixtures/saves/'+name+'.json',import.meta.url),'utf8')
 
-for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v3']){
+for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v3','trace-v4','pulling-v4']){
   const isV2=['beetle','reserved'].includes(name)
-  const schema=name==='rose-v3'?3:isV2?2:1
+  const schema=name.endsWith('-v4')?4:name==='rose-v3'?3:isV2?2:1
   test('v'+schema+' '+name+' migrates, simulates a minute and round-trips',()=>{
-    const raw=schema===3?gunzipSync(readFileSync(new URL('./fixtures/saves/rose-v3.json.gz',import.meta.url))).toString():fixture(name)
+    const raw=['rose-v3','trace-v4'].includes(name)?gunzipSync(readFileSync(new URL('./fixtures/saves/'+name+'.json.gz',import.meta.url))).toString():fixture(name)
     assert.equal(JSON.parse(raw).version,schema===1?undefined:schema)
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)
     assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3?7:name==='two-nests'?2:1)
     if(name==='reserved')assert.equal(d.s.lineage.investment,'strong')
     assert.ok([d.s,...w.nodes.map(n=>n.sim)].every(s=>!s?.nurseryAid))
+    if(name==='trace-v4')assert.equal(d.s.track.mission.direct,false)
+    if(name==='pulling-v4')assert.equal(d.s.drag.step,'pull')
     const initial=w.tick
     site(w).sim=d.s
     for(let i=0;i<1800;i++){
@@ -31,6 +33,7 @@ for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v
       advance(w,1/30)
     }
     assert.equal(w.tick,initial+1800)
+    if(name==='trace-v4')assert.equal(site(w).sim.ants.find(a=>a.id===3).auto,true)
     d.s=site(w).sim
     delete site(w).sim
     const text=dump(d)

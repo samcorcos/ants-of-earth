@@ -24,11 +24,18 @@ export function ordersHTML(s,button,view={workers:true,rival:true}){
   const fuel=pantryTime(s,workers.length)
   const current=workers.find(a=>a.id===s.player)
   const hands=workers.some(a=>a.auto&&!a.haul&&(!a.role||['general','carrier'].includes(a.role)))
-  const focusCost=hands?'Ignores alarms':'Needs Auto'
+  // Digging can unlock Orders before the first sister and the Auto control.
+  // A lone survivor later in the game can still use Auto immediately.
+  const queue=!view.workers&&!hands&&s.issued===1&&s.brood.some(b=>b.stage==='pupa')
+  const focusCost=hands?'Ignores alarms':queue?'After emergence':'Needs Auto'
   const focused=s.focus>=0
   const target=reserveTarget(s,workers.length)
   const pantry=(s.reserve?'Fixed':'Auto')+' target '+target+' sugar'
-  const effect=!hands?'Assign a generalist or carrier to Auto before sending the colony.':
+  const effect=queue?
+    (current.load?'Unload before using Send me. ':'Use Send me for a trip now. ')+
+    'After emergence, Auto workers rush the queued patch even through alarms.'+
+    (s.firstTrip?' The first trip set in Brood takes priority if safe.':''):
+    !hands?'Assign a generalist or carrier to Auto before sending the colony.':
     'Send colony rushes this patch, even through alarms. Spare workers stop scouting and escorting. Specialists keep their roles.'
   function site(f){
     const repeating=current.haul?.source===f.id
@@ -39,7 +46,7 @@ export function ordersHTML(s,button,view={workers:true,rival:true}){
     const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
     const repeat=helper?'repeat:'+f.id+':'+helper.id:partner||repeating?'':'repeat:'+f.id
     const edit=f.planned?'Edit trail':'Plan trail'
-    const command=f.id===s.focus?'Release focus':'Send colony'
+    const command=f.id===s.focus?'Release focus':queue?'Queue colony':'Send colony'
     const hint=helper?'Hold: Worker '+String(Number(helper.number)).padStart(2,'0')+' solo':repeat?'Hold to repeat':partner?'Needs help':'One trip'
     return '<div class="site list" data-site="'+f.id+'" data-repeat="'+repeat+'">'+number+
       '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+'</b> · '+f.amount+

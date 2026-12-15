@@ -1,3 +1,4 @@
+import {drawPiece} from './drag.js'
 import {drawRiver} from './locality.js'
 import {drawSunrise} from './mechanics/sunrise.view.js'
 import {retrace} from './old-trail.js'
@@ -18,7 +19,8 @@ const maxMemories=16
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
 const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-const title=r=>'Model Gen '+r.generation+' · '+clock(r.start)+' · Worker '+r.worker+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
+export const carriers=r=>r.partner?'Workers '+r.worker+' & '+r.partner:'Worker '+r.worker
+const title=r=>'Model Gen '+r.generation+' · '+clock(r.start)+' · '+carriers(r)+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
 function addPoint(r,p){
   const path=r.path
   const last=path.at(-1)
@@ -28,7 +30,12 @@ function addPoint(r,p){
     const prev=path.at(-2)
     const dx=p.x-prev.x,dy=p.y-prev.y
     if((last.x-prev.x)*(p.x-last.x)+(last.y-prev.y)*(p.y-last.y)>0&&
-       Math.abs((last.x-prev.x)*dy-(last.y-prev.y)*dx)<.025*Math.hypot(dx,dy))path.pop()
+       Math.abs((last.x-prev.x)*dy-(last.y-prev.y)*dx)<.025*Math.hypot(dx,dy)){
+      // This point replaces the previous straight segment's endpoint.
+      last.x=p.x
+      last.y=p.y
+      return
+    }
   }
   if(path.length>=160){
     r.sampled=true
@@ -59,15 +66,53 @@ function finish(node,r,w,fate){
   }
 }
 
+// The surface journey ends at the cut. The portions still have to travel
+// underground, so reaching the gate is never counted as a delivery.
+function recordPair(w,n,runs){
+  const s=n.sim,h=s.drag
+  let r=runs.team
+  if(r&&(!h||h.start!==r.pullStart||h.step==='meet')){
+    if(s.fragment)r.recoverUntil=s.fragment.until
+    delete r.pullStart
+    finish(n,r,w,s.scrap?'Cut at gate':'Grip lost')
+    delete runs.team
+    r=null
+  }
+  if(!h||h.step==='meet')return
+  if(!r){
+    const [a,b]=h.ids.map(id=>s.ants.find(a=>!a.rival&&a.id===id))
+    const f=s.foods[h.source]
+    if(!a||!b||!f)return
+    r=runs.team={
+      seed:s.seed,groundSeed:s.groundSeed,habitat:n.id,generation:s.lineage?.generation??0,
+      rooms:s.rooms,shaft:s.shaft&&{...s.shaft},start:w.time,pullStart:h.start,
+      worker:a.number,partner:b.number,name:f.name,cargo:'protein',source:{x:f.x,y:f.y},
+      leg:h.recover?'Recovered piece':dist(f,h)>2?'Already moving':'Shared pull',path:[]
+    }
+    if(s.relocated){r.home={...s.home};r.relocated=true}
+  }
+  addPoint(r,h)
+  r.lastSeen=w.tick
+}
+
+// Only this recorder adds or removes entries. Worker IDs grow throughout
+// a campaign, so enumerating the sparse object every tick is expensive.
+// Reloads naturally start with a full check.
+const activeRuns=new WeakMap()
 export function recordTrace(w,n){
   const s=n.sim
   if(!s||n.owner!=='us'&&n.owner!=='kin')return
   const runs=s.traceRuns??={}
+  // recordPair owns the team entry separately. Count only solo trips.
+  let continuing=0,active=0
+  if(s.drag||runs.team)recordPair(w,n,runs)
   for(const a of s.ants){
     if(a.rival)continue
     let r=runs[a.id]
-    if(!r){
+    if(r)continuing++
+    else{
       if(!a.load||a.inside)continue
+      if(a.pairedAt!=null&&s.lastDrag?.source===a.source&&dist(a,s.home)<35)continue
       const f=s.foods[a.source]
       if(!f)continue
       r=runs[a.id]={
@@ -98,8 +143,13 @@ export function recordTrace(w,n){
         n.exportTrip={...r,destination:p.to,carrierKey:p.last.key}
       }
       delete runs[a.id]
-    }
+    }else active++
   }
+  // A missing carrier can coincide with a new trip on the same tick.
+  // Compare surviving previous journeys, not the total number now active.
+  const previous=activeRuns.get(runs)
+  if(previous!==active)activeRuns.set(runs,active)
+  if(previous===continuing)return
   for(const id in runs)if(runs[id].lastSeen!==w.tick){
     finish(n,runs[id],w,'Carrier lost')
     delete runs[id]
@@ -151,6 +201,14 @@ export function snapshot(r){
 }
 
 // Render a replay without moving the live camera or ticking the simulation.
+export function drawCarriers(c,r,species,x,y,angle,moving,time,z){
+  if(!r.partner)return drawAnt(c,{id:-1,species,x,y,angle,load:r.cargo,moving},time)
+  drawPiece(c,{drag:{step:'pull',x,y,angle}},z)
+  for(const side of [-1,1]){
+    drawAnt(c,{id:side,species,x:x-29*side*Math.sin(angle),y:y+29*side*Math.cos(angle),
+      angle:angle-side*Math.PI/2,moving},time)
+  }
+}
 export function mountTrace(panel,w,id,interruption=false){
   const n=pick(w,id)
   const root=panel.querySelector('.trace-book')
@@ -189,12 +247,12 @@ export function mountTrace(panel,w,id,interruption=false){
     for(let j=0;j<i;j++)ctx.lineTo(r.path[j].x,r.path[j].y)
     ctx.lineTo(x,y)
     ctx.strokeStyle=r.cargo==='sugar'?'#ffda72':'#ff9676';ctx.lineWidth=5/z;ctx.stroke()
-    ctx.beginPath();ctx.arc(x,y,Math.max(18/z,27),0,2*Math.PI)
+    ctx.beginPath();ctx.arc(x,y,Math.max(18/z,r.partner?52:27),0,2*Math.PI)
     ctx.strokeStyle='#fff5cf';ctx.lineWidth=2.5/z;ctx.stroke()
-    drawAnt(ctx,{id:-1,species:w.species,x,y,angle:Math.atan2(b.y-a.y,b.x-a.x),load:r.cargo,moving:walking},distance/70)
+    drawCarriers(ctx,r,w.species,x,y,Math.atan2(b.y-a.y,b.x-a.x),walking,distance/70,z)
     slider.value=Math.round(ratio*1000)
     play.textContent=walking?'Pause':ratio===1?'Replay':'Play'
-    zoom.textContent=close?'Full route':'Follow worker'
+    zoom.textContent=close?'Full route':r.partner?'Follow pair':'Follow worker'
     output.textContent=Math.round(ratio*100)+'%'
     if(walking)request=requestAnimationFrame(draw)
   }
@@ -211,6 +269,14 @@ export function mountTrace(panel,w,id,interruption=false){
     edit.hidden=!draft?.points
     edit.textContent=(n.id===w.active?'Review':'Visit '+n.name+' and review')+' Worker '+r.worker+'’s trail'
     edit.dataset.act='oldTrail:'+choose.value
+    const s=n.sim
+    if(r.fate==='Grip lost'&&n.id===w.active&&s?.seed===r.seed&&!s.over&&!s.drag&&
+       s.fragment?.until>s.time&&dist(s.fragment,r.path.at(-1))<.2&&r.recoverUntil===s.fragment.until){
+      root.querySelector('.trace-draft p').textContent='The piece is still here. Both workers need to reach it in '+Math.ceil(s.fragment.until-s.time)+'s.'
+      edit.hidden=false
+      edit.textContent='Send two to recover it'
+      edit.dataset.act='drag:rescue'
+    }
     image=snapshot(r)
     total=0;steps=[0]
     const xx=r.path.map(p=>p.x),yy=r.path.map(p=>p.y)
@@ -223,7 +289,7 @@ export function mountTrace(panel,w,id,interruption=false){
     scale=Math.max(840/3200,Math.min(2.1,840/(right-left+176),512/(bottom-top+164)))
     const gate=r.shaft&&dist(r.path.at(-1),r.shaft)<70?'east shaft':'nest'
     const outcome=r.fate==='Delivered'?'Delivered via the '+gate:r.fate
-    root.querySelector('.trace-fate').textContent=(r.sampled?'Sampled · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
+    root.querySelector('.trace-fate').textContent=(r.sampled?'Sampled · ':'')+(r.leg?r.leg+' · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
       (r.pass?' · Rose Garden via '+r.pass.via+' · '+r.pass.seconds+'s':'')+
       (r.destination?' · Packed for '+pick(w,r.destination).name:'')+
       (n.sim?.seed===r.seed&&!n.sim.over?' · Current model generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')

@@ -1,6 +1,7 @@
 // The player can mark one personally provisioned patch before Worker 02
 // emerges. Her first run uses the ordinary outbound and return path.
-import {sugarPerLoad} from './economy.js'
+import {pantryTime,sugarPerLoad} from './economy.js'
+import {fungalMeals} from './tips.js'
 import {planRoute} from './trail.js'
 
 const available=s=>s.habitat==='home'&&!s.over&&s.issued===1&&s.brood.some(b=>b.stage==='pupa')
@@ -52,19 +53,40 @@ export function firstTripGoal(s,a,inside){
   return [title,next,'stores']
 }
 
+// Compare two clocks before assigning her. No future delivery is assumed.
+function tripAdvice(s,emerge,options){
+  const dig=s.ants.some(a=>!a.rival&&(a.task==='dig'||a.task==='tunnel'&&a.job==='dig'))
+  const stores=dig?{...s,sugar:s.sugar-1}:s
+  // Roughly 30s for two workers covers a typical nearby trip.
+  if(pantryTime(stores,1)<=emerge+60)
+    return 'Sugar is tight. Bring fruit'+(options.some(f=>f.kind==='sugar')?' yourself or send her for it':' before she emerges')+'. At zero sugar she skips protein.'
+  if(!fungalMeals(s))return 'The brood needs fungus too. Gather leaves to grow another crop.'
+  const egg=s.brood.find(b=>b.stage==='egg')
+  const hatch=egg?Math.ceil((1-egg.progress)*55):Infinity
+  const prey=options.some(f=>f.kind==='protein')
+  if(!s.larvae&&hatch>emerge)return s.protein?'Protein stored for the next larva. Pupae need no meals.':
+    prey?'Send her for protein while you gather sugar, or bring a meal yourself before the next larva hatches.':
+    'Deliver protein before she emerges to teach her that trail.'
+  if(s.protein)return 'Protein stored. Let her choose so she can nurse first, or send her out and feed the larva yourself.'
+  const need=s.larvae?'A larva needs protein.':'An egg hatches in '+hatch+'s, before her first trip.'
+  return need+' Bring protein now so she can nurse'+(prey?', or send her for it.':'.')
+}
+
 export function firstTripHTML(s){
   if(!available(s))return ''
   const options=s.foods.filter(f=>safe(s,f))
   if(!options.length&&!s.firstTrip)return ''
+  const emerge=Math.ceil(Math.min(...s.brood.filter(b=>b.stage==='pupa').map(b=>1-b.progress))*240)
   const choice=s.firstTrip?.source
   const buttons=options.map(f=>{
     const time=planRoute(s,f,f.planned?.points).seconds
     return '<button data-act="errand:'+f.id+'" class="'+(choice===f.id?'active':'')+'">'+
       f.name+' #'+(f.id+1)+' · '+reward(f)+' · ~'+time+'s</button>'
   })
-  if(choice!=null)buttons.push('<button data-act="errand:-1">Let her choose</button>')
-  return '<div class="first-trip" style="margin-bottom:14px"><small>FIRST TRIP AFTER EMERGENCE</small>'+
-    '<span class="detail">'+(tripNotice(s)||'Pick one destination for Worker 02 or let her choose. She’ll return to normal duties after one trip and skip protein if there’s no sugar.')+'</span>'+
+  buttons.push('<button data-act="errand:-1" class="'+(choice==null?'active':'')+'">Let her choose</button>')
+  const rule=s.focus>=0?'One safe trip comes before colony orders.':'Pick one destination for a single trip.'
+  return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · EMERGES IN '+emerge+'s</small>'+
+    '<span class="detail">'+rule+' '+(tripNotice(s)||tripAdvice(s,emerge,options))+'</span>'+
     '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div></div>'
 }
 

@@ -1,4 +1,4 @@
-import {baseSim} from './red-flight.js'
+import {baseSim,redCache} from './red-flight.js'
 // An occupied foreign site runs the same Red workers and food patches as
 // a contested yard. Keep the old n.stores number for Atlas and trip saves.
 import {createGame,step} from './sim.js'
@@ -88,6 +88,17 @@ export function redRaceNote(w,n,seconds){
     return eta+(left<=seconds+1e-6?
         'Your fastest queen would be too late. Keep her supplies for another site.':
         'A regular flight leaving now would arrive first.')
+  }
+  // Only the cache visible in the yard tells us a destination and
+  // countdown. Red's actual plum report and route choice remain private.
+  const yard=w.nodes.find(a=>a.id==='home'&&a.owner==='us')?.sim
+  if(n.id==='house'&&yard?.border&&redCache(yard)&&yard.rival.flight.to===n.id){
+    const earliest=Math.max(0,yard.rival.flight.due-yard.time)+26
+    const warning='If Red takes the plum shortcut, they could land in '+Math.ceil(earliest-1e-6)+'s. '
+    const ours=w.trips.find(t=>t.kind==='found'&&t.to===n.id)
+    if(ours)return warning+'Your queen lands in '+Math.ceil(ours.duration*(1-ours.progress)-1e-6)+'s.'
+    if(earliest+1e-6<seconds)return warning+'A regular flight risks all its supplies. Use the shortcut if open or try another site.'
+    return warning+'A regular flight now has time. The first to launch wins a tie.'
   }
   return ''
 }

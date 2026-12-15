@@ -6,6 +6,8 @@ import {campaign,advance} from '../src/campaign.js'
 import {chooseTrip,firstTripHTML} from '../src/first-trip.js'
 import {nestTargets,nestClick} from '../src/nest.js'
 import {handoffMessage} from '../src/handoff.js'
+import {ordersHTML} from '../src/orders.js'
+import {unlocks} from '../src/unlocks.js'
 
 function start(mode='oak'){
   const s=createGame(42,mode)
@@ -115,4 +117,36 @@ test('depleting a taught patch warns before emergence and reports the fallback m
   assert.equal(s.firstTrip.blocked,'empty')
   until(()=>b.career.fed===1)
   assert.match(handoffMessage(s,b,{}),/empty.*fed a larva/)
+})
+
+test('a queued colony focus respects the first trip and then takes effect',()=>{
+  for(const taught of [false,true]){
+    const {s,until}=start()
+    until(()=>s.rooms===1)
+    if(taught)chooseTrip(s,1)
+    command(s,{type:'assign',id:0})
+    assert.equal(s.focus,0)
+    until(()=>s.issued===2)
+    const sister=s.ants.find(a=>!a.rival&&a.number===2)
+    until(()=>sister.career.delivered===1)
+    assert.equal(sister.career.firstTrip.source,taught?1:0)
+    until(()=>sister.load)
+    assert.equal(sister.source,0)
+    until(()=>sister.career.delivered===2)
+    assert.equal(sister.career.firstTrip.source,taught?1:0)
+    assert.equal(s.focus,0)
+  }
+})
+
+test('a lone survivor can still use Auto without waiting for another emergence',()=>{
+  const {s,a,until}=start()
+  chooseTrip(s,1)
+  until(()=>s.issued===2)
+  const sister=s.ants.find(b=>!b.rival&&b.number===2)
+  command(s,{type:'switch',id:sister.id})
+  s.ants=s.ants.filter(b=>b!==a)
+  s.stats.lost++
+  const panel=ordersHTML(s,(key,label)=>label,unlocks(s,campaign(s)))
+  assert.match(panel,/Needs Auto/)
+  assert.doesNotMatch(panel,/Queue colony|After emergence|set in Brood/)
 })

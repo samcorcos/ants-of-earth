@@ -4,6 +4,7 @@ An optional save can supply a living mixed family with six residents, four sugar
 """
 from argparse import ArgumentParser
 from pathlib import Path
+from earned_tools import show_all
 from subprocess import check_output
 from shutil import which
 from playwright.sync_api import sync_playwright
@@ -40,6 +41,7 @@ with sync_playwright() as pw:
     p.route(origin+'/',lambda r:r.fulfill(path=root/'dist/index.html'))
     p.goto(origin+'/')
     p.set_default_timeout(45000)
+    show_all(p)
     def act(key):
         p.locator(f'#panel [data-act="{key}"]:visible').first.click()
     def shot(label):

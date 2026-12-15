@@ -7,7 +7,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=4
+export const version=5
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -40,6 +40,14 @@ const migrations=[
     // A one-off protein shipment was never permission to keep sending.
     for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)])
       if(record(s))delete s.nurseryAid
+  },
+  d=>{
+    // Before v5 a scout following Red always returned to automatic duty.
+    // The shared load recorder must start where the saved team actually is.
+    for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)]){
+      if(record(s?.track?.mission))s.track.mission.direct=false
+      if(record(s?.traceRuns))delete s.traceRuns.team
+    }
   }
 ]
 function check(ok){

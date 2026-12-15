@@ -104,6 +104,8 @@ These notes record builds at the time of each check. See [current status](../STA
 
 - **21:04–21:15 UTC.** About 371 active minutes. Mojave lost its last adult without help, barely held with one protein shipment and held six workers after two. The player can follow a marker and authorize repeat nursery aid. Verified 875 Node tests, package and offline checks, nine targeted desktop cases including the corrected save assertion.
 
+- **21:15–21:29 UTC.** About 385 active minutes. Try following Red personally, planning the first nursery shift or racing a faster rival to Pantry Lane. The Atlas now replays a team’s haul. Verified 895 Node tests, eleven desktop cases and both extracted packages plus offline play. A separate complete desktop run is underway. The older 200-hour kin simulation ended with seven sites after losing and resettling Mojave nine times.
+
 ## Evidence by time horizon
 
 | Horizon | Best current evidence | Weakness and experiment |

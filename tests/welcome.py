@@ -23,7 +23,7 @@ def play(browser, screenshots, race):
             p.screenshot(path=screenshots/f'{name}.png')
 
     def panel(action):
-        p.locator(f'#panel [data-act="{action}"]').click(timeout=7000)
+        p.locator(f'#panel [data-act="{action}"]').first.click()
 
     def go():
         p.keyboard.press('x')
@@ -38,9 +38,11 @@ def play(browser, screenshots, race):
 
     p.goto(ORIGIN)
     expect(p.locator('#pauseLabel')).to_be_visible()
-    invite=p.locator('#welcome [data-act=welcome]')
+    def invite():
+        p.locator('#stores [data-act=workers]').click()
+        panel('welcome')
     capture('arrival')
-    invite.click(timeout=7000)
+    invite()
     expect(p.locator('[data-act="invite:3:home"]')).to_be_disabled()
     capture('choose')
     panel('dig')
@@ -48,7 +50,7 @@ def play(browser, screenshots, race):
     wait("s.ants.find(a=>a.id===s.player).task==='dig'")
     capture('excavate')
     wait('s.rooms===1')
-    invite.click()
+    invite()
     capture('ready')
     before=p.evaluate('debugGame()')
     panel('invite:3:home')
@@ -68,7 +70,9 @@ def play(browser, screenshots, race):
     panel('save')
     p.reload()
     expect(p.locator('#pauseLabel')).to_be_visible()
-    expect(invite).to_contain_text('Incoming')
+    invite()
+    expect(p.locator('.welcome-party')).to_contain_text('From Oak Hollow')
+    panel('close')
     go()
     wait('s.incoming===0 && s.ants.filter(a=>a.origin==="Oak Hollow").length===3')
     p.locator('#stores [data-act=workers]').click()
