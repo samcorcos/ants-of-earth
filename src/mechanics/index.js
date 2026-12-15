@@ -1,7 +1,8 @@
 import hopper from '../hopper.js'
+import litter from '../litter.js'
 
 // Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper]
+export const rules=[hopper,litter]
 
 const commands=new Map()
 const steps=[]

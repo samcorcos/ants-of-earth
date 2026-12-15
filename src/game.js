@@ -6,7 +6,6 @@ import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
 import {activeViews,mechanicKey,mechanicHint} from './mechanics/view.js'
-import {litterPrompt,litterHint,vent} from './litter.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
@@ -463,18 +462,18 @@ function circle(p,r,color,width=1,fill=false){
   ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2)
   if(fill){ctx.fillStyle=color;ctx.fill()}else{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
 }
-function badge(p,offset,text,color,cmd,pull=false){
+function badge(p,offset,text,color,cmd,pull=0){
   let {x,y}=screen(p), Y=y+offset
   ctx.font='bold 13px Arial'
   const width=ctx.measureText(text).width+26
   // Pull a scented clue along its bearing if a panel covers the source.
   const farther=cmd.type==='food'&&farSweet(s,p,player())
-  if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||cmd.type==='litter'||pull)){
+  if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||pull)){
     const origin=screen(player())
     const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
       (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)
     let k=1
-    while(off(x,Y)&&k>(cmd.type==='litter'?.06:.22)){
+    while(off(x,Y)&&k>(pull||.22)){
       k-=.04
       const q=screen(p)
       x=origin.x+(q.x-origin.x)*k
@@ -562,16 +561,9 @@ function surface(){
   }
   badge(s.home,Math.max(44,54*zoom),'Nest',cream,{type:'home',east:false})
   if(s.shaft)badge(s.shaft,48,'East entrance',cream,{type:'home',east:true})
-  const litter=litterPrompt(s,a)
-  if(litter){
-    const target=s.ecology.leaf||vent
-    const bearing=Math.round(Math.atan2(target.y-a.y,target.x-a.x)*4/Math.PI)
-    const arrow=dist(target,a)>350?' '+'→↘↓↙←↖↑↗'[(bearing+8)%8]:''
-    badge(target,-46,litter+arrow,gold,{type:'litter'})
-  }
   for(const v of views){
     const clue=v.prompt?.(s,a)
-    if(clue)badge(clue.p,v.offset,clue.text,gold,{type:v.action},true)
+    if(clue)badge(clue.p,v.offset,clue.text,gold,{type:v.action},v.pull??.22)
   }
   const shadowable=s.ants.filter(b=>b.rival&&b.visible&&!b.inside&&dist(a,b)<380)
   if(shadowable.length&&!a.load&&!a.inside){
@@ -770,8 +762,6 @@ function objective(a){
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
   const hint=mechanicHint(s,a)
   if(hint)return hint
-  const litter=litterHint(s)
-  if(litter)return litter
   if(s.ecology && !s.ecology.success){
     const view=ecologyView(s)
     if(view)return [view.title.split(' · ')[0]+' · '+s.ecology.phase,habitatGoal(s)]
@@ -1608,7 +1598,6 @@ document.addEventListener('keydown',e=>{
   }
   const mechanic=mechanicKey(s,player(),k)
   if(mechanic)return act(mechanic)
-  if(k==='l'&&litterPrompt(s,player()))return act('litter')
   const key={p:'groupPanel',m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)shortcut(key)
   if(inside&&k==='k'&&!lens)action('dig')

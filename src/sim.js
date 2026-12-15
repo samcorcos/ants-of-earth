@@ -8,7 +8,6 @@ import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
 import {releaseRoute,startRoute,haulStep,soloCarrier} from './haul.js'
 import {handler,stepMechanics} from './mechanics/index.js'
-import {takeLeaf} from './litter.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {huntReceipt,huntTarget,restPrey,scouting} from './prey.js'
@@ -289,7 +288,6 @@ export function command(s,c){
       s.opening.lift={source:food.id,partner:partner.id,back:[],until:s.time+90}
       return notify(s,'Two workers heading to the beetle')
     }
-    case 'litter':return takeLeaf(s,a,command,notify)
     case 'nutrition':return notify(s,nutrition(s,c.plan))
     case 'shadow':return beginShadow(s,a,c.id)
     case 'role':

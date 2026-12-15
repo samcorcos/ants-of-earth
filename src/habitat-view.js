@@ -1,6 +1,7 @@
 import {habitatCycle as cycle,hasHabitat as valid} from './ecology.js'
 import {drawSunrise} from './sunrise.js'
-import {drawLitter,vent as bank} from './litter.js'
+import {vent as bank} from './litter.js'
+import {drawLitter} from './mechanics/litter.view.js'
 import {drawWatch} from './mesquite.js'
 import {drawKitchen} from './kitchen.js'
 import {drawRose} from './rose.js'

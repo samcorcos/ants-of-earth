@@ -36,3 +36,22 @@ test('pre-registry midair save keeps the key, prompt and exact outcome',()=>{
   assert.equal(mechanicKey(s,s.ants[0],'l'),'flush')
   assert.equal(replay(s,90,true),caught)
 })
+
+test('forest pull, interruption, save and regrip replay the original vent timing',()=>{
+  let s=createGame(42)
+  s.sugar=9
+  s.protein=2
+  prepareHabitat(s,'forest')
+  for(let t=0;t<2700;t++){
+    if(t===1500||t===1860){
+      assert.equal(mechanicKey(s,s.ants[0],'l'),'litter')
+      command(s,{type:'litter'})
+    }
+    if(t===1710)command(s,{type:'cancel'})
+    if(t===1800)s=JSON.parse(JSON.stringify(s))
+    step(s)
+    tickHabitat(s)
+  }
+  assert.equal(createHash('sha256').update(JSON.stringify(s)).digest('hex'),
+    'a84d704801fa79c1e161f5506ba7fef88e778c94228535b01a58b0767e0f40bb')
+})

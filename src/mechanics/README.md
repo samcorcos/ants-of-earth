@@ -1,6 +1,6 @@
 # Site mechanics
 
-The registry is being adopted one mechanic at a time. The sandhopper is the first. Litter and the other existing sites still run in their original positions.
+The registry is being adopted one mechanic at a time. The sandhopper and litter share command dispatch and client input. The forest still measures pull distance during the spore phase in tickHabitat, immediately before checking vent clearance. Its leaf layer stays below the spores on the main map, globe and macro view.
 
 - Import pure rules in `index.js` and append to `rules`. Give the rule a stable id, a cheap `applies(s)` predicate, and optional `commands` and `step`. Keep state in the save, never in the registry. The command handler receives `(s,worker,order,notify,command)`. A step receives `(s,dt,notify,command)`. Use the provided functions to avoid importing the dispatcher.
 - For a visible mechanic, import its presentation in `view.js` and add it to `visuals` under that same id. These two static registrations keep drawing code out of headless imports and make input available before the first frame in a single offline HTML file. The original `src/hopper.js` now contains only simulation code and read-only queries shared by both sides. `hopper.view.js` handles canvas drawing, hints, positioning and the shortcut.
