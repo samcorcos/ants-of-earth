@@ -34,7 +34,7 @@ import {stepWeb} from './webs.js'
 import {prepareTraffic} from './traffic.js'
 import {gate,startShaft,finishShaft} from './entrances.js'
 import {shaftPath} from './tunnels.js'
-import {workerSeconds,sugarPerLoad,starvationTime} from './economy.js'
+import {reserveTarget,workerSeconds,sugarPerLoad,starvationTime} from './economy.js'
 import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow} from './shadow.js'
 import {windfall,preyFall} from './windfall.js'
@@ -88,6 +88,7 @@ export function createGame(seed=42,mode='oak',groundSeed=seed){
 }
 
 function reset(a,task='idle',reason='Awaiting orders'){
+  if(task!=='escort'&&a.relieveAt!=null)delete a.relieveAt
   if(a.nextJob&&!(a.task==='tunnel'&&task===a.job))delete a.nextJob
   Object.assign(a,{task,reason,shadowId:null,path:[],target:null,progress:0,wait:0,moving:false,drive:null})
 }
@@ -520,7 +521,10 @@ function travelTunnel(s,a,dt){
     reset(a)
     const out=a.outbound
     a.outbound=null
-    if(out) surface(s,a,out.to,out.job,out.reason,out.via)
+    if(out){
+      surface(s,a,out.to,out.job,out.reason,out.via)
+      if(out.relieveAt!=null)a.relieveAt=out.relieveAt
+    }
   }else{
     const labels={shaft:'Opening east entrance',deposit:'Storing '+a.load,feed:'Feeding a larva',dig:'Excavating space for three more'}
     reset(a,labels[a.job]?a.job:'idle',labels[a.job]||'Resting in the nest')
@@ -574,7 +578,7 @@ function auto(s,a,c){
   const base=a.rival?c:s.home
   // A reserve target is a floor for autonomous demand. Higher targets commit
   // more workers to foraging and deplete the nearest sweet sources earlier.
-  const goal=a.rival?redGoal(s):c.reserve||12
+  const goal=a.rival?redGoal(s):reserveTarget(c,team.length)
   const sugarNeed=(leafNeeded(c)?Math.max(goal-c.sugar,1):goal-c.sugar)-2*carriers.sugar
   if(!a.rival&&c.buildTo>c.rooms&&team.length>=2&&c.sugar>=5&&
     team.length+c.brood.length>=c.capacity-1&&a.role==='general'&&
@@ -619,6 +623,22 @@ function auto(s,a,c){
     if(helper)harvest(s,helper,best,'Racing a lone forager in a pair')
   }
   if(best) return harvest(s,a,best,c.pledge?.state==='packing'&&c.pledge.source===best.id?'Packing exports from '+best.name:signals?.get(best.id)?.why)
+  // Use spare labor only after normal harvesting, brood care and Focus.
+  // A scout takes one leg. A relief escort checks back in after 15s or
+  // as soon as the load is safe. Neither changes the worker's role.
+  if(!a.rival&&sugarNeed<=0&&team.length>=6&&s.focus<0&&a.role==='general'){
+    const inField=team.filter(b=>b.task==='scout'||b.outbound?.job==='scout').length
+    const fruit=s.foods.reduce((n,f)=>n+(f.kind==='sugar'&&f.seen?f.amount:0),0)
+    if(inField<Math.ceil(team.length*.35)&&fruit<=team.length*8)return scout(s,a)
+    const exposed=team.find(b=>!b.inside&&b.load&&!team.some(c=>c.task==='escort'&&c.escortId===b.id))
+    if(exposed&&s.rival.seen&&team.filter(b=>b.task==='escort'||b.outbound?.job==='escort').length<2){
+      a.escortId=exposed.id
+      escort(s,a)
+      if(a.task==='escort')a.relieveAt=s.time+15
+      else if(a.outbound?.job==='escort')a.outbound.relieveAt=s.time+15
+      return
+    }
+  }
   if(sugarNeed<=0&&(proteinNeed<=0||!a.rival&&scouting(s,team))){
     if(!a.inside) return nest(s,a)
     a.reason=paused?'Full crops · met #'+a.tasted.peer+' at the pantry':s.hunt&&proteinNeed>0?'A scout is searching for prey':c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
@@ -737,6 +757,10 @@ function arrive(s,a){
 function travel(s,a,dt){
   if(a.task==='escort'){
     if(!a.auto) return reset(a)
+    if(a.relieveAt!=null&&(s.time>=a.relieveAt||!s.ants.some(b=>b.id===a.escortId&&!b.inside&&b.load))){
+      delete a.relieveAt
+      return reset(a)
+    }
     if(s.time>=a.refresh) escort(s,a)
     if(a.task!=='escort'||!a.path.length||dist(a,a.target)<25) return
   }

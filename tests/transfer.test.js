@@ -165,8 +165,12 @@ for(const reason of ['split','fall']){
 }
 
 test('sending workers to Pantry Lane accelerates the next founding flight at a cost to Oak Hollow',t=>{
+  // Compare the same opposition. In an unmodified opening Red may
+  // have exhausted its own stores and never attempt the Garden flight.
+  const contested=structuredClone(dug)
+  Object.assign(site(contested,'garden'),{owner:'red',stores:3,defense:2})
   function settleCreek(send){
-    const w = structuredClone(dug)
+    const w = structuredClone(contested)
     if(send)order(w,'move3','house')
     let power
     visit(w,'house')
@@ -176,12 +180,18 @@ test('sending workers to Pantry Lane accelerates the next founding flight at a c
       if(i===55){
         visit(w,'home')
         order(w,'raid','garden')
-        power = w.trips.find(t => t.kind==='raid').power
+        const raid = w.trips.find(t => t.kind==='raid'&&t.to==='garden')
+        assert.ok(raid)
+        power=raid.power
         visit(w,'house')
       }
-      if(i===80){
+      // Wait for the round trip (22s each way). Sending three migrants
+      // leaves only five at home during the raid, too few for a flight.
+      if(i===101){
         visit(w,'home')
+        assert.equal(site(w,'garden').owner,'wild')
         launch(w,'garden',1)
+        assert.ok(w.trips.some(t=>t.kind==='found'&&t.to==='garden'))
         visit(w,'house')
       }
       if(!blocked(w,site(w,'creek'))){

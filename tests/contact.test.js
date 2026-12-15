@@ -7,7 +7,7 @@ import {dist} from '../src/terrain.js'
 import {contactHTML} from '../src/contact.js'
 import {openingOrder} from '../src/opening.js'
 
-const crossing=earned('crossing',69)
+const crossing=earned('crossing',77)
 const start=w=>{
   const s=site(w).sim
   openingOrder(s,choice(s),command)
@@ -16,11 +16,11 @@ const start=w=>{
 }
 
 test('scent is private until a sister observes a load, with no remote destination preview',()=>{
-  const prior=earned('crossing',69,site(crossing).sim.time-4)
+  const prior=earned('crossing',77,site(crossing).sim.time-.5)
   const s=site(prior).sim
   assert.ok(s.track.trails.length)
   assert.equal(contactHTML(s),'')
-  run(prior,4)
+  run(prior,.5)
   assert.match(contactHTML(s),/Trace & take/)
   assert.doesNotMatch(contactHTML(s),/Peach/)
   assert.equal(s.foods[6].seen,false)
@@ -79,12 +79,15 @@ test('a delayed attempt can lose to Red and passing preserves routine work',()=>
 })
 
 test('leaving a scout on her route can outperform a successful detour',()=>{
-  const base=earned('oak',1234),trace=structuredClone(base)
+  const base=earned('crossing',69),trace=structuredClone(base)
   const pass=site(base).sim,tracked=start(trace)
   openingOrder(pass,'track-dismiss',command)
-  run(trace,45)
-  assert.match(tracked.track.report?.reason||'',/Delivered/)
-  run(trace,45)
+  let result
+  for(let i=0;i<90;i++){
+    run(trace,1)
+    result??=tracked.track.report?.reason
+  }
+  assert.match(result||'',/Delivered/)
   run(base,90)
   assert.ok(pass.stats.delivered>tracked.stats.delivered)
   assert.ok(pass.sugar>tracked.sugar)

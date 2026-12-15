@@ -5,7 +5,7 @@ import {chamberStatus,roseDuty} from './staffing.js'
 import {rushAvailable} from './trail-path.js'
 import {studySite} from './fieldnotes.js'
 import {pathsHTML} from './paths.js'
-import {pantryTime} from './economy.js'
+import {pantryTime,normalReserve} from './economy.js'
 import {kinWarning} from './kin-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {migrationTime,shoreAdvice} from './shoreline.js'
@@ -130,7 +130,7 @@ function choices(w,n,next){
         (s.welcome?desc('One nursery space held for a worker from '+site(w,s.welcome.from).name+'. Open Lineage to review the introduction.'):'')+
         (s.refuge?desc('Holding '+s.refuge.places+' spaces for '+site(w,s.refuge.from).name+' as the nursery empties.')+button('freeRefuge:'+a.id,'Reopen the nursery'):'')+
         reliefHTML(w,a)+delegateHTML(w,a)+
-        button('reserve:'+a.id,s.reserve===32?'Target 32 sugar · restore balance':'Stockpile 32 sugar',s.reserve===32?'active':'')+
+        reserveControls(a)+
         (s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar',s.buildTo>s.rooms?'active':''):'')+
         (s.buildTo>s.rooms?desc(chamberStatus(s)):'')+
         button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4)+
@@ -219,4 +219,12 @@ export function missionsHTML(w){
 export function bloodlineHTML(w){
   const a=site(w),targets=w.nodes.filter(n=>n.owner==='wild'&&adjacent(a.id,n.id))
   return crossingLinks(w)+queenHTML(w,a)+lineageHTML(a.sim,targets)+ancestryHTML(w)+button('campaign','Atlas')
+}
+
+function reserveControls(a){
+  const s=a.sim,base=normalReserve(workers(s))
+  const target=s.reserve===32?12:32
+  const effect=target>base?'More trips now, less fruit later':target<base?'Less buffer if a trail fails':'Will not grow with the colony'
+  return button('reserve:'+a.id,'Fix at '+target+' sugar · '+effect)+
+    (s.reserve?button('autoReserve:'+a.id,'Target '+s.reserve+' · resume Auto ('+base+')'):desc('Auto target '+base+' sugar · grows with the colony'))
 }

@@ -84,6 +84,8 @@
 
 - **20:07–20:14 UTC.** Issue #3 verified. K digs and D steers east without interrupting an exit. V shows the full yard. 795 Node checks and both launchers, offline web and desktop controls passed. Unattended balance and the new Orders review (#14–15) remain in progress.
 
+- **20:14–20:30 UTC.** Issue #2 on five established worlds, 30 unattended minutes each. None lost workers or ran out of sugar. Idle share fell from 58–73% to 15–27%. Rose opened a chamber while Oak kept gathering. Chromium visit and campaign recovery passed. See PLAYTESTS.md for controller differences and one lost Lean game. Next, reduce opening overload and make the tradeoffs between orders legible.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

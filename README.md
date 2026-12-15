@@ -32,6 +32,8 @@ Try **World → Vancouver Island**. Settle at Ridge or Verge and forage as a wor
 
 **What happens after the first summer?** Lead a field party, race Red to the garden or risk a busy pantry. A fast new colony needs food, workers and protection. Sending three sisters there may leave too few at home to raid. Set up relief routes that can run while you are away. A lost relay can strand cargo.
 
+**Leave a nest running.** From six workers, Auto budgets about four and a half minutes of normal upkeep. Spare generalists scout for replacement fruit or briefly protect loaded sisters. In Atlas → Standing orders you can fix the target at 32 or 12 sugar and return to Auto. New daughters can open one chamber when the nursery fills. Choose **Leave the first chamber to me** to handle it yourself. Dig the founding nest by hand.
+
 ![The California campaign with seven living nests](play/campaign.jpg)
 
 Select a site and choose **Trail memories** to follow a saved journey, including losses. You can see a trip made before the latest generation inherited the nest. Open **Missions** after nine objectives to choose between two endings for your species. You can try again after failure and keep playing after victory.

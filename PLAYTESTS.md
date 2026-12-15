@@ -544,3 +544,27 @@ Worker 01 kept the peach run while 02 scouted. With 03 free to help at +364 s, t
 ## Desktop steering and Survey · issue #3
 
 Held D at the pantry with no dig or sugar expense. E followed by held D brought the worker safely outside and steered east. K starts an excavation. V fit the yard's four corners around the desktop HUD and both V and F restored the prior zoom. Measured follow jitter 0.16 px/frame at 60 Hz and zero survey drift. Verified in Chromium with yard-keys, steering, navigation and desktop-motion. Automated only.
+
+## Issue #2 · unattended colonies, 15 December
+
+Automated runs on identical opening orders. Auto stayed on for 30 minutes after mature(seed). The reserve now scales to 270 seconds of normal upkeep once a colony can support a flight. An explicit 12 or 32 overrides it. Spare generalists search one leg at a time or guard a loaded worker briefly. The first nest still needs a player decision to dig. New daughters can open their first room when the nursery fills unless the player opts out. No prior save inherits the order.
+
+| Seed | Former idle | Idle now | Lowest sugar | New fruit sightings | Deaths | Lowest Oak sugar after flight |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 | 66% | 16% | 21 | 14 | 0 | 16 |
+| 7 | 58% | 25% | 25 | 13 | 0 | 22 |
+| 17 | 73% | 27% | 25 | 13 | 0 | 7 |
+| 73 | 67% | 15% | 22 | 14 | 0 | 13 |
+| 101 | 73% | 22% | 23 | 14 | 0 | 16 |
+
+Idle is sampled each second while sugar remains available in the yard. A sighting requires a worker finding an unseen source or returning to spot a fresh windfall at a depleted patch. Zero empty ticks in either trial. The flight runs last 16 minutes from launch and switch to Rose Garden at landing. Each daughter opened one chamber without an order. Automated Chromium at 4× spent 15 minutes at Rose after visiting. At minute seven it had a chamber. It ended with 7 workers, 22 sugar and 43 deliveries. Oak kept 10 workers and ended with 29 sugar. No starvation. A trial with no temporary escorts lost a worker on 17.
+
+### Retuned checks
+
+- History used to assume this 1,650-second summer run fell below 90 seconds of food. It now checks for a reserve above that boundary, then tests the same low-food warning and retained medal with one sugar.
+- Contact uses Crossing 77 instead of 69 to exercise the unseen peach, immediate return and failed 16-second delay. In 69 the peach is already visible and delaying 16 seconds succeeds. The pre-offer browser snapshot is half a second before the sighting so the scout assignment at 540 seconds has already happened. Crossing 69 now demonstrates the cost of a successful detour previously checked on Oak 1234. The full 90-second comparison captures the report when it appears instead of assuming it is still visible at 45 seconds.
+- In the two guard tests and the east-gate drill, the returning leader and spare carriers prepare at home. Unassigned scouts otherwise intercepted Red before the rally or posted guards could intervene. The drill still requires 38 seconds for the shaft, three seconds for deployment and exactly 12 saved. It now compares the identities of the four responders. The single-gate raid still takes eight unopposed.
+- Migration sets the same two-defense, three-sugar Red Garden for both branches because natural expansion can fail. Both must now raid and refound it. At +80 two workers were still away, silently preventing one flight. +101 allows the full round trip. Three migrants reached Creek in 300 seconds versus 655 unaided at the cost of lower raid power.
+- The wood-ant crop replay leaves at age 749 instead of 750. At 750 the flight tied Red, who left first. The player still chooses at age 750. The feeding and reserve comparisons are unchanged.
+
+Verification on the isolated candidate included 804 Node checks, both extracted packages, offline browser restore, season, tradeoff and 108 policy runs. The policy suite held summer and survived in 107 of 108. Lean Rapid on seed 42 was lost. The first browser campaign attempt exceeded its 6-second click allowance on Visit home during concurrent tests. Increasing only the click and game-state wait ceilings to 30 and 150 seconds let the same checks finish through rain, raid, rescue and reload. The separate 15-minute visit used ordinary control inputs.

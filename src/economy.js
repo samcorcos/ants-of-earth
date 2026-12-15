@@ -7,6 +7,16 @@ export const starvationTime=120,lowSugarTime=60
 export const workerSeconds = 75
 export const sugarPerLoad = 2
 
+// At six workers, the colony can provision flights. Budget for a distant
+// round trip plus a second search if the fruit is gone. Keep the opening
+// small so the first scouts and the first chamber are still player choices.
+export function normalReserve(count){
+  return count<6?12:Math.ceil(count*270/workerSeconds)
+}
+export function reserveTarget(s,count=s.ants.filter(a=>!a.rival).length){
+  return s.reserve||normalReserve(count)
+}
+
 export function pantryTime(s,workers){
   return Math.max(0,Math.ceil((s.sugar*workerSeconds-s.energy)/effectiveWorkers(s,Math.max(1,workers))))
 }

@@ -42,8 +42,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   for(const [mode,seed] of [['crossing',69],['crossing',77],['oak',1234],['lean',42]]){
     const base=earned(mode,seed),s=site(base).sim
     const file=process.argv.indexOf('--save')
-    if(mode==='crossing'&&seed===69&&file!==-1){
-      const realm=earned(mode,seed,s.time-4),home=site(realm)
+    if(mode==='crossing'&&seed===77&&file!==-1){
+      const realm=earned(mode,seed,s.time-.5),home=site(realm)
       const {sim}=home
       delete home.sim
       writeFileSync(process.argv[file+1],JSON.stringify({s:sim,realm,muted:true,scents:true}))

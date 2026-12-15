@@ -5,7 +5,7 @@ import {command} from './sim.js'
 import {searchTarget} from './search.js'
 import {ecologyOrder} from './ecology.js'
 import {seasonForecast,seasonOrder} from './seasons-long.js'
-import {pantryTime} from './economy.js'
+import {pantryTime,reserveTarget,normalReserve} from './economy.js'
 import {beach} from './locality.js'
 import {dist} from './terrain.js'
 
@@ -68,8 +68,27 @@ function weather(w,n,s,team,f){
     return 'Sheltered a beach carrier before high tide · spent 3 sugar'
 }
 
+// One local order given on landing, separate from ongoing management.
+// Keep the founding colony, older saves and player-chosen care untouched.
+function firstChamber(w,n,s,log){
+  if(n.owner!=='us'||!s||s.over||s.rooms||s.buildTo||n.delegated){
+    delete n.firstRoom
+    return
+  }
+  const team=residents(s)
+  if(s.focus>=0||s.sugar<8||team.length<2||team.length+s.brood.length<s.capacity||
+      team.some(a=>doing(a,'dig')))return
+  const f=w.climateStart==null?null:seasonForecast(w,n)
+  if(f?.level===2&&f.startsIn<=600&&f.peakLeft>0)return
+  const helper=team.find(a=>a.task==='idle'&&free(s,a))
+  if(!helper)return
+  dispatch(s,helper,{type:'dig'})
+  if(doing(helper,'dig'))log(w,n.name+' · '+workerName(helper)+' started the first chamber · nursery full',n.id)
+}
+
 export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n.delegated){
   const s=n.sim
+  if(n.firstRoom)firstChamber(w,n,s,log)
   if(!enabled||!s||s.over||(w.active===n.id&&!standing(n)))return endCaretaking(n)
   const time=Math.round(w.time)
   if(!s.care?.active)s.care={...begin(s,time),delegated:n.owner==='us',standing:standing(n)}
@@ -99,8 +118,8 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
   if(action)return note(action,true)
 
   const severe=forecast?.level===2&&forecast.startsIn<=600&&forecast.peakLeft>0
-  const demand=severe||team.length>=7
-  // Only change the implicit 12-unit target. An explicit 12 or 32 remains a
+  const demand=(severe||team.length>=7)&&normalReserve(team.length)<32
+  // Only increase the implicit workforce target. An explicit 12 or 32 remains a
   // standing order, including after reunification.
   if(demand&&s.reserve==null){
     s.reserve=32;c.stocking=true
@@ -170,7 +189,7 @@ export function caretakerHTML(w,n){
     c.active?'Independent decisions':'Last independent period'
   return '<section class="habitat"><small>'+summary+'</small>'+
     (c.active?'<b>'+escape(c.priority)+'</b><p class="detail">'+clock(pantryTime(s,residents(s).length))+
-      ' of sugar at current staffing · target '+(s.reserve||12)+'</p>':'')+
+      ' of sugar at current staffing · target '+reserveTarget(s)+'</p>':'')+
     '<details><summary>Since '+clock(c.start)+' · '+(c.outcome||changes(s,c))+'</summary>'+
     (items?'<ul>'+items+'</ul>':'<p>Workers kept their existing duties.</p>')+'</details></section>'
 }
@@ -181,7 +200,9 @@ export function delegateHTML(w,n){
   const status=legacy?(n.id===w.active?'on standby':'while away'):n.delegated?'delegated':'your orders'
   const scope=legacy?'Older order · works only while away. Stop and delegate again for continuous care.':
     'Care continues during visits. Focus a food source to pause new care orders. Balance resumes them.'
-  return '<section class="habitat"><small>Nest care · '+status+'</small>'+
+  const starter=n.firstRoom&&!n.sim.rooms?'<p class="detail">First chamber on Auto · one idle General can dig for 1 sugar once all spaces fill, with 2 workers and 8 sugar. Focus or a severe weather warning pauses the order.</p>'+
+    '<button data-act="manualRoom:'+n.id+'">Leave the first chamber to me</button>':''
+  return '<section class="habitat"><small>Nest care · '+status+'</small>'+starter+
     '<p class="detail">'+scope+' Free workers on Auto can feed larvae, dig the first two chambers and spend food on weather protection. You direct flights and shipments.</p>'+
     '<button data-act="delegate:'+n.id+'">'+(n.delegated?'Stop delegated care':'Delegate care')+'</button></section>'
 }

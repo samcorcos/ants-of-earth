@@ -91,10 +91,13 @@ test('a playable first season earns the heat challenge once with two chambers an
   }
   assert.equal(wins,1)
   assert.equal(s.rooms,2)
-  // This run finishes below 90 seconds of fuel. The current objective
-  // should warn the player while the journal retains the achievement.
-  assert.ok(s.sugar*75-s.energy < 90*s.ants.filter(a=>!a.rival).length)
-  assert.equal(lateObjective(s)[0],'Rebuild the pantry')
+  // The larger reserve covers this run. Also check the warning if
+  // supplies subsequently fall, without erasing the earned achievement.
+  assert.ok(s.sugar*75-s.energy >= 90*s.ants.filter(a=>!a.rival).length)
+  assert.equal(lateObjective(s)[0],'Summer survivors!')
+  const short={...s,sugar:1}
+  assert.equal(lateObjective(short)[0],'Rebuild the pantry')
+  assert.match(journalHTML(short),/Summer survivors/)
   assert.match(journalHTML(s),/Summer survivors/)
 })
 

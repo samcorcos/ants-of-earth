@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {campaign,site,advance,launch,order} from '../src/campaign.js'
-import {step} from '../src/sim.js'
+import {step,command} from '../src/sim.js'
 import {groupOrder} from '../src/groups.js'
 import {mature} from '../src/mature.js'
 
@@ -13,7 +13,12 @@ function run(w,seconds){
   }
 }
 function raid(){
+  // Isolate the rally and posted guards. Keep spare workers on carrier
+  // duty so an autonomous scouting party cannot intercept first.
   const w=campaign(structuredClone(colony))
+  const s=site(w).sim
+  for(const a of s.ants)if(!a.rival&&a.id!==s.player)command(s,{type:'role',id:a.id,role:'carrier'})
+  command(s,{type:'home'})
   Object.assign(site(w,'garden'),{owner:'red',stores:0,defense:2})
   w.trips.push({kind:'theft',field:true,from:'garden',to:'home',start:w.time,duration:45,progress:0})
   run(w,26)

@@ -31,12 +31,15 @@ for(let i=0;i<3;i++)order(world,'defend','house')
 assert.match(order(world,'raid','creek'),/contesting/)
 waitUntil(710)
 order(world,'plan','house')
-waitUntil(750)
+// Leave one second before Red can tie our 50-second flight.
+waitUntil(749)
 assert.equal(workers(house),7)
 assert.ok(house.brood.some(b=>b.stage==='egg'))
 lineageOrder(house,'mate-strong')
 assert.match(launch(world,'creek',0),/Queen in flight/)
 lineageOrder(house,'mate-many')
+// Keep the decision at the same kitchen age for every comparison.
+waitUntil(750)
 assert.equal(house.protein,0)
 if(process.argv[2]){
   const nodes=world.nodes.map(n=>n.id===world.active?{...n,sim:undefined}:n)

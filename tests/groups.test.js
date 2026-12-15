@@ -180,6 +180,12 @@ test('a distant leader can send the same four workers through the east entrance 
     }
   }
   const w=campaign(mature().s),s=site(w).sim
+  // An automatic scout can be anywhere when the heat ends. Bring the
+  // builder in first and use idle carriers for the gate drill.
+  for(const a of s.ants)if(!a.rival&&a.id!==s.player)command(s,{type:'role',id:a.id,role:'carrier'})
+  command(s,{type:'home'})
+  for(let i=0;i<30&&!s.ants[0].inside;i++)play(w,1)
+  assert.ok(s.ants[0].inside)
   command(s,{type:'shaft'})
   play(w,38)
   assert.ok(s.shaft)
@@ -192,12 +198,19 @@ test('a distant leader can send the same four workers through the east entrance 
   assert.ok(dist(s.ants[0],s.shaft)>700)
   assert.match(groupHTML(s),/EAST ENTRANCE/)
   assert.match(groupHTML(s),/class="primary" data-act="group:gate"/)
+  // Gate and rally recruit by distance from different anchors. Keep only
+  // four idle sisters on call so the same individuals answer either order.
+  const reserves=s.ants.filter(a=>!a.rival&&a.id!==s.player)
+  const crew=reserves.filter(a=>a.inside&&a.task==='idle').slice(0,4)
+  assert.equal(crew.length,4)
+  for(const a of reserves)if(!crew.includes(a))command(s,{type:'role',id:a.id,role:'nurse'})
   groupOrder(s,'size-4')
   const control=structuredClone(w)
   assert.match(groupOrder(site(control).sim,'rally'),/4 assigned/)
   assert.match(groupOrder(s,'gate'),/4 assigned · Holding the east entrance/)
   assert.deepEqual(s.group.anchor,s.shaft)
   const team=s.group.members
+  assert.deepEqual(new Set(team),new Set(site(control).sim.group.members))
   const guards=team.map(m=>s.ants.find(a=>a.id===m.id))
   assert.ok(guards.every(a=>a.inside&&a.job==='exit'))
   play(w,3)

@@ -151,6 +151,7 @@ function independent(w,n){
   for(const other of w.nodes)if(other.aid===n.id)other.aid=null
   endCaretaking(n)
   delete n.delegated
+  delete n.firstRoom
   n.owner='kin'
   n.aid=null
   delete n.respond
@@ -184,17 +185,27 @@ export function order(w,kind,id,pick){
     if(named)return log(w,'Worker '+party.party[0].number+' leaves '+a.name+' for '+n.name+' · '+seconds+'s',n.id)
     return log(w,'Migration to '+n.name+' · '+count+' on the way'+(seconds<40?' · '+seconds+'s':''),n.id)
   }
+  if(kind==='manualRoom'&&n.owner==='us'&&n.firstRoom){
+    delete n.firstRoom
+    return log(w,n.name+' · first chamber left to you. Current work continues.',n.id)
+  }
   if(kind==='delegate'&&n.owner==='us'&&!n.sim.over&&w.unlocked){
+    delete n.firstRoom
     n.delegated=n.delegated?false:'standing'
     if(!n.delegated)endCaretaking(n)
     return log(w,n.name+(n.delegated?' · nest care stays on until stopped':' · no new care orders. Sisters finish their current jobs.'),n.id)
   }
-  if(kind==='reserve'){
+  if(kind==='reserve'||kind==='autoReserve'){
     if(s.care)s.care.stocking=false
+    if(kind==='autoReserve'){
+      delete s.reserve
+      return 'Sugar target follows the workforce again.'
+    }
     s.reserve=s.reserve===32?12:32
-    return s.reserve===32?'Build a 32 sugar reserve. More carriers will leave the nest.':'Gather up to 12 sugar. Spare labor returns to other duties.'
+    return s.reserve===32?'Keep a fixed target of 32 sugar.':'Gather up to 12 sugar. Spare labor returns to other duties.'
   }
   if(kind==='plan'){
+    delete a.firstRoom
     s.buildTo=s.buildTo?0:Math.min(4,s.rooms+1)
     return s.buildTo?chamberStatus(s):'Digging left to you.'
   }
@@ -277,6 +288,7 @@ function arrive(w,t){
       w.ledger.at(-1).independent=true
       return log(w,a.name+' founded an independent nest at '+n.name,n.id)
     }
+    n.firstRoom=true
     return log(w,(t.special?.kind==='bud'?'Two sisters at ':'First worker at ')+n.name+' · visit the daughter nest'+report,n.id)
   }
   if(t.kind==='supply'){
@@ -500,6 +512,7 @@ function advanceTick(w,dt){
       closeRefuge(w,n)
       const fall=fallRecord(w,n)
       delete n.delegated
+      delete n.firstRoom
       n.owner='wild';n.defense=0
       let entry=w.ledger.find(l=>l.id===n.id&&l.seed===n.sim.seed&&!l.ended)
       if(!entry){
