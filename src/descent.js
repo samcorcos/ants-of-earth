@@ -23,7 +23,7 @@ function segregate([a,b],rng){
 function daughter(family,rng){
   return [segregate(family.queen,rng),family.sires[rng(family.sires.length)]]
 }
-function varying({queen,sires}){
+export function varying({queen,sires}){
   return copyCount[[...queen,...sires].reduce((mask,h)=>mask|(h^queen[0]),0)]
 }
 
@@ -71,18 +71,22 @@ export function broodOdds({queen,sires}){
   return {small:small/total,large:large/total,adjustment:22*(large-small)/total}
 }
 
-export function hatchFrame(s,a){
-  const family=s.lineage?.family
+// Sons arise from unfertilized eggs. No paternal copy is sampled.
+export function son(queen,seed){
+  return segregate(queen,draw(seed))
+}
+export function hatchFrame(s,a,family=s.lineage?.family){
   if(!family||a.rival||a.career.frame)return
   const genes=daughter(family,draw(s.seed^Math.imul(a.number,0x495f7a3)))
   a.career.frame={genes,size:frameSize(...genes)}
 }
 export function strong(a){return a.career?.frame?.size===1}
 export function carryPace(a){return a.career?.frame?.size===-1 ? .78 : 1}
+export const frameLoad=size=>size*.22
 export function frameCost(workers=[]){
   let diff=0
   for(const a of workers)if(!a.rival&&!a.visiting)diff+=a.career?.frame?.size||0
-  return diff*.22
+  return frameLoad(diff)
 }
 
 export function matingOrder(s,action){

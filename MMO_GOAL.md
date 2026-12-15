@@ -19,6 +19,10 @@ For every major addition, answer these questions in play.
 
 Spend most development time extending or repairing this loop. Cap incidental polish at one short pass per milestone unless a specific problem hurts playability, accessibility, performance, reliability or comprehension. If two iterations on a feature produce the same player decisions, simplify, replace or cut it and move on. Avoid solving boredom with timers, errands, mandatory tutorials or upgrade currencies.
 
+## Desktop first
+
+Focus exclusively on desktop play, including desktop browsers and the downloadable game. Test with a mouse and keyboard. Defer phone and tablet layouts, touch controls and mobile testing until the user returns to them. Preserve existing mobile support where practical.
+
 ## The standard for this run
 
 The previous run stopped too early. At `b7e0fa4` a worker can deliver food, seven sites can coexist, four species can reach eight endings and two browser profiles can share an authoritative frontier. Treat those as regression fixtures. The AI and warfare are basic, colony management needs harder decisions, ecological and evolutionary models are simplified, geography and 3D are early experiments, and the frontier operates at a different scale from the worker game. The local 256-session benchmark supports a limited capacity claim. Fun, long-term retention and public MMO readiness remain open questions.

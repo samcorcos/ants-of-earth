@@ -121,6 +121,10 @@ function sanctuary(s,mentor,following){
   </article>`
 }
 
+function planScout(s,n){
+  const attack=threats(s)[0]
+  return attack?.to===n.id && urgentTrail(s,attack,n)?'':scoutButton(n)
+}
 function scoutButton(n){
   if(!n?.detour)return ''
   const action=n.detour.taught?'View taught trail':n.detour.path.length>1?'Resume scouting':'Lead a worker'
@@ -233,13 +237,13 @@ function plans(s,from,to){
     (s.players.find(p=>p.id===picked.owner)?.raider?
       '<p class="f-brief">This rival raids isolated nests. Linking a second nest can draw a takeover attempt.</p>':'')+
     siege+(picked.owner===s.me.id && workerField(s,picked.id)?
-      button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+scoutButton(picked)+orchard+gates
+      button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+planScout(s,picked)+orchard+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
     return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+advanceRelief(s,picked)+landingAdvice(s,picked.id))
   }
-  if(!from||!to)return card('DEPARTURE',heading+'<p>Choose a linked destination to expand, raid or send help. Leave at least one guard behind.</p>')
+  if(!from||!to)return card('DEPARTURE',heading+(crowdAdvice(s,from)||'<p>Choose a linked destination to expand, raid or send help. Leave at least one guard behind.</p>'))
   const adjacent=from.links.includes(to.id)
   const friendly=to.owner===s.me.id||ally(s,to.owner)
   const change=to.owner===s.me.id?button('source','Depart from here'):''
@@ -273,7 +277,7 @@ function plans(s,from,to){
       }
       orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
     }else{
-      orders='<p>'+claimsPreview(s,from,to)+' Send 5 guards. Outnumber defenders to capture, or remove 5 and halt growth for 75s.</p>'+order('claim','Claim',5)
+      orders='<p>'+claimsPreview(s,from,to)+' Send 5 guards. Outnumber defenders to capture, or remove 5 and halt growth for 75s.</p>'+waveCost(s,from,to)+order('claim','Claim',5)
       if(to.owner)orders+='<p>Send 3 guards. Raid for up to 5 stock against fewer than 4 defenders, or remove 2 guards and pause their growth for 75s.</p>'+order('raid','Raid',3)
     }
     if(!friendly&&!s.me.watch&&!s.routes.some(r=>r.owner===s.me.id&&r.type==='watch')){
@@ -403,15 +407,50 @@ function travel(s,region,from,to){
   return '<section class="f-border"><small>GETTING HERE</small><p>Select a border trail from a linked region. Each crossing risks the guards you leave at home.</p>'+
     links.map(id=>button('via:'+id,arrow+esc(regions(s).find(r=>r.id===id).name))).join('')+'</section>'
 }
+// Rank only visible rivals. A player has to inspect the site and explicitly
+// order each wave. An ally or a human neighbor is never a suggested target.
+export function crowdTarget(s,from){
+  if(!from || from.owner!==s.me.id || s.wild!==1 || holdings(s).length!==1 ||
+    s.me.duty || from.siegeUntil>s.tick || threats(s).length)return
+  return from.links.map(id=>node(s,id)).filter(n=>n && n.region===from.region &&
+    n.guard!=null && ai(s,n.owner) && !ally(s,n.owner))
+    .sort((a,b)=>b.yield-a.yield || a.guard-b.guard)[0]
+}
+function crowdAdvice(s,from){
+  const target=crowdTarget(s,from)
+  if(!target)return ''
+  return '<p>The last wild site is reserved for founders. Automatic outposts won’t attack. '+
+    esc(target.name)+' yields '+target.yield+' stock and has '+guardsLabel(target)+
+    '. A second nest ends last-nest rallies.</p>'+button('alert:'+target.id,'Inspect '+esc(target.name))
+}
+function waveCost(s,from,to){
+  if(s.wild!==1 || to.guard==null || !ai(s,to.owner) || s.me.duty || holdings(s).length!==1)return ''
+  const needed=Math.floor(to.guard/5)+1
+  const send=Math.max(0,Math.min(needed,Math.floor((from.guard-1)/5),Math.floor(s.me.stock/5)))
+  const left=from.guard-5*send
+  const cost=send?'Sending '+send+' now costs '+5*send+' stock and leaves '+left+' at home.':'Keep one guard at home.'
+  return '<p>Against these guards alone, plan for '+needed+(needed===1?' wave':' waves')+' in total. '+cost+'</p>'
+}
+function urgentTrail(s,attack,dest){
+  const count=threats(s).filter(r=>r.type==='claim' && r.to===dest.id && r.arrival===attack.arrival).length
+  if(count<2)return false
+  const d=dest.detour
+  let tip=''
+  if(d && !d.taught && d.path.length===1 && d.readyAt<=attack.arrival){
+    tip=' Teach before arrival. Pebbles → Root → Stores can bring 5 guards for 6 stock. Moss brings 3 for 3. Relief needs a siege and fewer than 5 guards.'
+  }
+  return '<p>'+count+' claims together.'+tip+'</p>'
+}
 function dispatches(s,picked){
   const attack=threats(s)[0]
   if(!attack)return ''
   const dest=node(s,attack.to)
+  const urgent=urgentTrail(s,attack,dest)
   const support=holdings(s).filter(n=>n.links.includes(dest.id)&&n.guard>5&&distance(n,dest)<routeETA(s,attack))
     .sort((a,b)=>distance(a,dest)-distance(b,dest))[0]
   return '<section class="f-warning"><small>INCOMING '+esc(attack.type.toUpperCase())+' · '+routeETA(s,attack)+'s</small>'+
     '<p>'+owner(s,attack.owner)+' is heading for '+esc(dest.name)+' · '+guardsLabel(dest)+'.</p>'+
-    (dest===picked?'':scoutButton(dest))+(support?button('rescue:'+support.id+':'+dest.id,'Plan relief from '+esc(support.name),true):
+    (urgent||'')+(urgent||dest!==picked?scoutButton(dest):'')+(support?button('rescue:'+support.id+':'+dest.id,'Plan relief from '+esc(support.name),true):
       button('alert:'+dest.id,'View '+esc(dest.name)))+'</section>'
 }
 function claimsPreview(s,from,to){

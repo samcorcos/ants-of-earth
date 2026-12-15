@@ -1,3 +1,5 @@
+import {parkSeed} from './park.js'
+import {prepareSunrise} from './sunrise.js'
 import {fallRecord} from './fall.js'
 import {reliefOrigin} from './last-shift.js'
 import {sharedStep} from './harvest.js'
@@ -260,6 +262,7 @@ function arrive(w,t){
     s.sugar=5;s.protein=1;s.ants[0].auto=true
     const report=arriveSpecial(a,t,s)
     initHistory(s);prepareHabitat(s,n.id)
+    if(n.id==='creek'&&w.seed===parkSeed)prepareSunrise(s)
     Object.assign(n,{sim:s,parent:a.id,owner:'us',born:w.time,ready:w.time+150,defense:0})
     w.ledger.push({special:t.special?.label,id:n.id,name:n.name,parent:a.name,born:w.time,seed:t.seed,lineage:structuredClone(t.lineage)})
     if(t.kind==='kin'){

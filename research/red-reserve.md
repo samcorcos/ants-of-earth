@@ -41,3 +41,16 @@ The paired runs used the existing pledged saves for 17 and 73. For each seed bot
 | 73 | Learned | 7 | 47 | 2 | 549 | 2,267 | 2,159 | 2 |
 
 Both Red garden colonies had nine sugar in the last sample before peak stress with the old rule. With the new rule they had 27 and 31. The first still fell 1,069 seconds after drought began, 147 seconds later than its control. On seed 73 the garden population fell from seven workers to four, then reached five with 17 sugar as fresh fruit returned. Neither seed preserved Red in Mojave or Monterey during its first event. The fourth event, at Sierra, ends one second after this cutoff. Both learned branches still had two Red workers there against zero in both controls.
+
+### Matched ten-hour follow-up
+
+The same four branches resumed from hour two and continued without further orders. All 36 weather events in each treatment had Red residents at the last sample before peak. The fixed branches lost their local Red colony in every severe event. The learned branches lost ten across the two seeds. This difference persisted well beyond the first exposure.
+
+| Seed | Red response | Player nests | Player workers | Starved | Empty nest-seconds | Player loads | Red loads | Local Red losses in 18 events |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | Fixed | 7 | 52 | 0 | 78 | 11,054 | 10,564 | 18 |
+| 17 | Learned | 7 | 49 | 0 | 333 | 11,037 | 10,948 | 5 |
+| 73 | Fixed | 7 | 48 | 4 | 799 | 11,504 | 10,530 | 18 |
+| 73 | Learned | 7 | 49 | 2 | 882 | 11,442 | 11,023 | 5 |
+
+Red brought home 384 more loads on seed 17 and 493 more on seed 73. The player spent longer at zero sugar on both seeds but did not lose a site. At Rose Garden on seed 73, Red had six workers with 24 sugar in the last sample before the second and third peaks there. It collapsed during the second event and survived the third. The amount stored is one influence on survival, and a five-minute snapshot cannot capture every trip.

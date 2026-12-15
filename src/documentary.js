@@ -1,3 +1,4 @@
+import {ledge} from './sunrise.js'
 import {parkPace,green} from './park.js'
 import {marshPace} from './natoma.js'
 import {field3D} from './field3d.js'
@@ -76,6 +77,7 @@ function terrain(s,a){
       }
     }
   }
+  if(s.sunrise&&ledge(a))return 'Sunrise ledge'
   if(s.habitat==='creek'&&riverWet(a))return s.ecology.phase==='Flood'?'Flood':'Riverbed'
   if(s.habitat==='coast'&&beach(a))return s.ecology.phase==='High tide'?'High tide':'Beach'
   if(exposed(a.x,a.y))return s.heat>=.4?'Hot slab':'Pavement'

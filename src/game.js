@@ -1,3 +1,4 @@
+import {prompt as hopperPrompt,wrackHint,drawWrack,drawCatch} from './hopper.js'
 import {litterPrompt,litterHint,vent} from './litter.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace} from './old-trail.js'
@@ -11,6 +12,7 @@ import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
 import {satelliteOrder,drawSatellite} from './satellite.js'
 import {queenOrder} from './queens.js'
+import {huntHTML,huntOrder} from './prey.js'
 import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
@@ -354,7 +356,7 @@ function badge(p,offset,text,color,cmd){
   const width=ctx.measureText(text).width+26
   // Pull a scented clue along its bearing if a panel covers the source.
   const farther=cmd.type==='food'&&farSweet(s,p,player())
-  if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||cmd.type==='litter')){
+  if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||cmd.type==='litter'||cmd.type==='flush')){
     const origin=screen(player())
     const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
       (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)
@@ -392,9 +394,10 @@ function surface(){
     drawScents(ctx,s,time)
     drawRecruit(ctx,s,zoom)
   }
-  for(const f of s.foods)if(f.seen&&!(s.habitat==='garden'&&f.id===3))drawFood(ctx,f,time)
+  for(const f of s.foods)if(f.seen&&!(s.habitat==='garden'&&f.id===3))(f.hopper?drawCatch:drawFood)(ctx,f,time)
   if(!lens&&!editing)markRing(ctx,s,zoom)
   if(s.ecology)drawHabitat(ctx,s,p=>p,1)
+  if(s.habitat==='coast')drawWrack(ctx,s)
   if(s.web)drawWeb(ctx,s,zoom,!!lens)
   if(a?.target && !a.auto&&!lens&&!editing){
     ctx.beginPath();ctx.moveTo(a.x,a.y)
@@ -445,6 +448,8 @@ function surface(){
     const arrow=dist(target,a)>350?' '+'→↘↓↙←↖↑↗'[(bearing+8)%8]:''
     badge(target,-46,litter+arrow,gold,{type:'litter'})
   }
+  const hopper=hopperPrompt(s,a)
+  if(hopper)badge(hopper.p,-44,hopper.text,gold,{type:'flush'})
   const shadowable=s.ants.filter(b=>b.rival&&b.visible&&!b.inside&&dist(a,b)<380)
   if(shadowable.length&&!a.load&&!a.inside){
     const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.emigrating)||shadowable.find(b=>b.load)||shadowable[0]
@@ -459,7 +464,10 @@ function surface(){
     const waiting=a.task==='waiting'&&a.source===f.id
     const scent=farSweet(s,f,a)?'Far sweet scent':f.id===0&&openingFork(s,a)?'Near sweet scent':sweet?'Sweet scent':'Savory scent'
     const text=f.seen?f.name+' · '+f.amount+(f.heavy?' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):scent
-    badge(f,f.seen?-Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
+    // Keep the beetle's long label out of the jumping animal's path.
+    const jump=s.ecology?.hopper
+    const below=f.id===2&&jump?.to&&!jump.caught&&!jump.gone
+    badge(f,f.seen?(below?1:-1)*Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
   const border=passText(s)
   if(border)badge(s.foods[s.border.food],Math.max(45,74*zoom),border,'#bcf5d6',{type:'pass'})
@@ -558,6 +566,8 @@ function objective(a){
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
   if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
+  const hopper=wrackHint(s,a)
+  if(hopper)return hopper
   const litter=litterHint(s)
   if(litter)return litter
   if(s.ecology && !s.ecology.success){
@@ -765,7 +775,7 @@ function openPanel(name,interruption=false){
       break
     case 'orders':
       title='Foraging orders'
-      body=openingHTML(s)+'<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+webHTML(s)+trafficHTML(s)+searchHTML(s)+recruitHTML(s)+ordersHTML(s,btn)
+      body=openingHTML(s)+'<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+webHTML(s)+trafficHTML(s)+huntHTML(s)+searchHTML(s)+recruitHTML(s)+ordersHTML(s,btn)
       break
     case 'stores':
       title='Inside the nest'
@@ -837,6 +847,18 @@ function followAt(place,id,draft){
   if(!visit(realm,place))return
   closePanel()
   inhabit()
+  if(draft?.crossing){
+    const a=s.ants.find(a=>a.id===id&&!a.rival)
+    if(!a||a.load)return toast('Choose a worker with free jaws')
+    act('follow',{id})
+    if(draft.points){
+      act('trail',{id:draft.id,points:draft.points})
+      act('food',{id:draft.id})
+    }else act('move',draft.point)
+    cam={x:a.x,y:a.y}
+    save()
+    return
+  }
   if(draft?.scout){
     const scout=s.ants.find(a=>!a.rival&&a.id===id)
     if(!scout||scout.load||scout.inside)return toast('Choose a free surface worker')
@@ -1002,6 +1024,12 @@ function action(key){
     save();openPanel('orders');$('panel').scrollTop=top
     return
   }
+  if(type==='hunt'){
+    const top=$('panel').scrollTop
+    toast(huntOrder(s,arg))
+    save();openPanel('orders');$('panel').scrollTop=top
+    return
+  }
   if(type==='search'){
     const top=$('panel').scrollTop
     toast(searchOrder(s,arg))
@@ -1158,6 +1186,7 @@ document.addEventListener('keydown',e=>{
     else toast('Get closer to food or the nest')
     return
   }
+  if(k==='l'&&hopperPrompt(s,player()))return act('flush')
   if(k==='l'&&litterPrompt(s,player()))return act('litter')
   const key={p:'groupPanel',m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)action(key)

@@ -1,3 +1,4 @@
+import {aphidHost,preyStep,settlePrey} from './prey.js'
 // The opening has a fixed food budget. After that, fruit falls every two
 // minutes. At two sugar per load, 20 loads cover 25 workers for one interval
 // before travel, lost loads and excavation. Uncollected fruit stays put.
@@ -46,22 +47,24 @@ export function windfall(s) {
 // This is a seasonal opportunity model, not a measured insect birth rate.
 export function preyFall(s){
   const now=Math.round(s.time)
+  preyStep(s,now)
   if(now<3600||now%600||s.lastPrey===now)return
   s.lastPrey=now
-  const candidates=s.foods.filter(f=>f.kind==='protein'&&!f.heavy&&!f.amount&&
+  const candidates=s.foods.filter(f=>f.kind==='protein'&&!f.hopper&&!f.heavy&&!f.amount&&
     !s.ants.some(a=>a.source===f.id&&(a.load||a.task==='forage'||a.outbound?.job==='forage')))
   if(!candidates.length)return
-  const ripe=s.foods.filter(f=>f.kind==='sugar'&&f.amount>=4&&f.name!=='Honeydew')
+  const ripe=s.foods.filter(f=>f.kind==='sugar'&&(aphidHost(s,f)||f.amount>=4&&f.name!=='Honeydew'))
   const nearest=b=>Math.min(...ripe.map(p=>Math.hypot(b.x-p.x,b.y-p.y)))
   // Alternate sides to avoid permanently favoring one entrance.
   const east=now%1200===0
   const side=candidates.filter(p=>(p.x>=1900)===east)
   const f=(side.length?side:candidates).sort((a,b)=>nearest(a)-nearest(b)||(a.fell||0)-(b.fell||0))[0]
-  const count=nearest(f)<800?3:1
+  const count=settlePrey(s,f,ripe,now)
   Object.assign(f,{fell:s.time,amount:count,max:count,seen:false,known:false,taught:false,
     line:null,planned:null,fades:0,alarm:0,redAlarm:0})
   if(s.focus===f.id)s.focus=-1
-  s.message=(count===3?'Insects gathered around ripe fruit':'An insect fell')+' near '+landmark(f)+' · scout for protein'
+  const cue=f.clutch?.rose?'Insects gathered by the aphids':count>1?'Insects gathered around ripe fruit':'An insect fell'
+  s.message=cue+' near '+landmark(f)+' · scout for protein'
   s.events.push({time:s.time,text:s.message,kind:'info'})
   if(s.events.length>40)s.events.shift()
 }

@@ -41,3 +41,35 @@ Linux, Node v24.22.3, four CPU quota shared with other workloads. Paired frozen 
 The two-hour pair used 7.8% less CPU at unchanged state and projected 0.76 → 0.70 CPU ms per nominal accelerated frame. The same run took **longer** in elapsed time (94 → 121 s) while other processes competed for cores. Guard 1× also used more CPU in this sample. Treat these as individual runs, with neither a guaranteed speedup nor a claim about rendered frame rates.
 
 All three saves also loaded in isolated Chromium sessions. Space to resume, X through 8×, then Space to pause after at least 400 ticks worked with seven live sites and no page errors. The simulation, roles, search, rival, cohorts, descent and transfer suites passed 66 tests in the candidate checkout.
+
+## Worker census and travel
+
+On 21a92de, a second V8 profile attributed 21.8% of samples to `step`, 11.2% to `advanceTick`, 7.2% to `travel`, 4.5% to `recordTrace` and 4.1% to `grow` in a seven-site world. The one-owned-site profile attributed 21.1% to `step`, 7.0% to `travel`, 4.6% to `advanceTick` and 4.1% to `grow`. These samples include inlined work. Both profiles used 180 warm-up seconds followed by 800 timed seconds. The single player colony still shared the simulation with three Red settlements.
+
+The movement pass now counts workers, tracks each side’s last starvation candidate and sums frame sizes in array order. That removes three separate roster passes per site per tick. It relies on movement preserving membership through the end of the pass. If a future pickup transfers a worker mid-pass, revisit this invariant. Visitors still travel but do not consume that colony’s sugar. Growth remains sequential, using pre-loss counts and the same size adjustment. Automatic walking writes x and y directly. Manual steering still resolves collisions via `passable`.
+
+### Compare compatible source trees
+
+The [paired harness](../tests/perf-compare.js) compares two trusted trees from the same client save. Put the same gameplay rules in both trees. For a local engine edit, snapshot the clean source before editing.
+
+```sh
+base=$(mktemp -d)
+git archive HEAD src package.json | tar -x -C "$base"
+# Apply the candidate optimization in the working tree, then compare.
+node tests/perf-compare.js "$base" /tmp/guard.json 36000 600 600
+```
+
+The last arguments are simulated duration, window size and warm-up in seconds. It alternates which tree runs first each window. It hashes the whole serialized campaign and separately hashes surveyed cells, rival intelligence, individual worker reports and search observations. It stops on any mismatch. A checkpoint comparison can miss transient divergence between samples. Unrelated rule changes can legitimately change hashes, including the late-game prey changes developed alongside this experiment.
+
+### Long replay evidence
+
+These trials used two frozen copies of 21a92de differing only in the census and movement edits. Linux, Node v24.22.3. The measurement script rounded each window to whole milliseconds before summing. The checked-in harness retains fractional milliseconds. Each replay excluded 600 seconds of warm-up. Results use process CPU including compilation and garbage collection. Counts include rival settlements and local opponents.
+
+| Fixture (SHA-256 prefix) | Timed hours | Ants | CPU seconds before → after | CPU saved | Faster windows | Final world hash prefix |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Oak 7961, 06f99004 | 2 | 28–35 | 7.718 → 7.445 | 3.5% | 9/12 | 1dfd56c6c264 |
+| Seven sites 73, df355d41 | 10 | 81–98 | 162.843 → 151.245 | 7.1% | 45/60 | 968c9e6a300f |
+
+At the measured seven-site load, 10 simulated hours correspond to 163 → 151 CPU seconds and 50 hours project to 13.6 → 12.6 CPU minutes on a single core. This extrapolation holds the workload constant. Actual campaigns can lose nests, acquire new ones or change their mix of work. A separate 30-minute one-site trial regressed from 2.517 to 2.863 CPU seconds even though its hash matched. Expect noisy short trials, especially around JIT warm-up.
+
+All timed windows and the initial warm-up matched the full campaign and knowledge digests. Another 600-second test cycled the active site every ten seconds and included steering, returning, digging, delegating and JSON reloads every minute. The two versions matched at 241 full-world checkpoints 75 ticks apart, ending with digest prefix 2f6ecc6bf859.

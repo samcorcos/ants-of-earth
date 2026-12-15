@@ -48,6 +48,8 @@
 
 - **18:02 UTC.** [Learning from a failed settlement](PLAYTESTS.md#learning-from-a-failed-settlement) covers a preventable forest loss and two new desert failures, plus shared recovery after overharvesting. Independent kin learn to vent after seeing mold, the player can physically clear litter and the Lineage archive preserves last known conditions. The revised campaign clock accepts a shipment at the deadline. The 200-hour campaign continues. Next test gene flow between neighboring families.
 
+- **18:03–18:15 UTC.** Desktop exclusively by user request at 18:09. [One male, two different families](PLAYTESTS.md#one-male-two-different-families) shows outcrossing, a vacancy delay, local hunting and two different river crossings. The verified build passed 603 tests, both launchers and an offline desktop reopen. Mouse and keyboard tests covered succession, harvest policy, the shared frontier, coastal prey, a lost load and two delivered loads. Also began a normal-speed desktop session with the next opening changes. Major gaps include late-game surplus and stagnant territory, scale, and independent human play.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

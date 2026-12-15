@@ -1,3 +1,5 @@
+import {drawRiver} from './locality.js'
+import {drawSunrise} from './sunrise.js'
 import {retrace} from './old-trail.js'
 import {preparePark} from './park.js'
 import {prepareNatoma} from './natoma.js'
@@ -84,6 +86,7 @@ export function recordTrace(w,n){
         }
       }
     }
+    if(s.sunrise)r.rise=Math.min(1,Math.max(0,(s.ecology.age%150-65)/35))
     r.lastSeen=w.tick
     // x/y stop at the entrance. Tunnel travel uses independent ux/uy.
     addPoint(r,a)
@@ -135,6 +138,10 @@ export function snapshot(r){
   const c=image.getContext('2d')
   drawYard(c,s)
   drawBiome(c,s)
+  if(r.rise!=null){
+    drawRiver(c,s,r.rise)
+    drawSunrise(c)
+  }
   drawShaft(c,s)
   if(!r.fromCache)drawFood(c,{...r.source,name:r.name,amount:1,max:1,kind:r.cargo,id:0})
   if(r.fromCache||r.fate==='Cached')

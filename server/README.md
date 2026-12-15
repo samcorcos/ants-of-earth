@@ -456,3 +456,22 @@ The following are scripted seed-42 experiments. All ownership and stock counts s
 - `node tests/load-habitat.js --shift` admits twelve founders after one day of autonomous competition. They enable automatic outposts. Alternate arrivals try an eight-hour nurse shift at maturity. Eight held territory for at least 480 sampled minutes and six held a full day. In the same scenario before treating crowded evacuations as resource losses, none held eight hours. A few founders still lose within minutes. This is a sensitivity check on one world, not a general survival estimate.
 - `node tests/load-habitat.js --return` adds a new arrival daily and resettles every displaced player once each morning. On day three the latest newcomer survived, two returning players held through day six, and all seven had lost their land by the end of day seven. That last day their combined occupied time reached 7,646 minutes, with only four occupied minutes at stock capacity. At that point 49 of 192 sites yielded less than at the opening. Defeated players can still reach maximum stores in the sanctuary.
 - `node tests/load-habitat.js` follows one founder at Fallen peach, with a taught seed trail and an automatic outpost. This colony loses the site early and does not return. Over seven simulated days Peach changed owners in 105 successive one-minute samples, compared with 4,618 before the changes. At the final check 53 of 192 sites had lower yields. The run counted 3,769 sampled rises in site yield. Four of 32 AI colonies had a full pantry and four had 12 stock or less.
+
+### Entering a crowded world
+
+When the last wild site is reserved for new founders, automatic outposts cannot expand. At a quiet single nest, **Inspect** points to a neighboring AI colony with visible guards, favoring yield and then a smaller garrison. A higher harvest can fund recovery elsewhere. Each claim also strips five guards from home and costs five stock. A second nest ends the last-nest rally. Inspection spends nothing. Recheck defenders, arrivals and the siege clock before ordering each wave.
+
+If two claims arrive together, **Lead a worker** opens the relief trail. Guide the scout through Pebbles, Root and Stores, then teach before arrival. Root can bring five guards for six stock. The longer Fern, Moss, Bark and Stores path brings three for three. Neither saves a nest taken outright. A repelled wave must leave fewer than five guards under siege, with enough stock and relief ready.
+
+To reproduce the comparison, run `node tests/frontier-crowd.js`. In each world 12 founders take suggested landings after 24 hours of AI competition and enable automatic outposts. In the first branch every other founder starts nurse duty at two minutes if eligible. In the second they inspect and contest a visible AI site at 45 seconds, then try again at 90 seconds if it has fewer than five guards. Both branches then run unattended. Holdings are sampled each minute.
+
+| Seed | Ever expanded, nurses / contest | Held at 8 h | Held at 24 h |
+| --- | --- | --- | --- |
+| 52 | 0 / 11 | 8 / 8 | 3 / 5 |
+| 62 | 0 / 11 | 9 / 6 | 3 / 0 |
+| 72 | 0 / 8 | 9 / 9 | 3 / 6 |
+| 82 | 0 / 9 | 7 / 8 | 2 / 5 |
+
+These are matched opening strategies in four fixed worlds. Seed 62 shows why an attractive target is an option, never an automatic attack. The script separately replays two openings lost after 41 seconds. Teaching Moss extended ownership to 521 and 941 seconds, Root to 1,001 and 2,201 seconds. Both still fell without follow-up.
+
+After `npm run build`, run `python tests/frontier-crowd.py` with Chromium and Playwright. Twelve independent HTTP sessions enter seed 72. On a phone-sized viewport the player teaches Root before the paired attack and keeps Rift Pool with four guards. A second player inspects Okinawa Verge, leaves one guard at home to send two waves, then captures it with a third.

@@ -1,6 +1,8 @@
+import {flush,hopStep} from './hopper.js'
 import {takeLeaf} from './litter.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
+import {huntReceipt,huntTarget,restPrey,scouting} from './prey.js'
 import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
@@ -17,7 +19,7 @@ import {packDeposit} from './pledge.js'
 import {woodEscort} from './wood.js'
 import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {nutrition,meal,rememberMeal} from './brood.js'
-import {hatchFrame,strong,frameCost,carryPace} from './descent.js'
+import {hatchFrame,strong,frameLoad,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense} from './recruit.js'
 import {stepWeb} from './webs.js'
@@ -38,7 +40,7 @@ function notify(s,text,kind='info'){
   if(s.events.length>40) s.events.shift()
 }
 
-export function worker(s,rival=false){
+export function worker(s,rival=false,brood){
   const a={career:{born:s.time,delivered:0,fed:0,dug:0,finds:0,escapes:0},...point(rival?s.rival:s.home),id:s.next++,rival,angle:-.6,moving:false,
     load:null,task:'idle',role:'general',auto:true,inside:false,reason:'Ready to scout',progress:0,
     target:null,path:[],walked:[],crumbs:[],wait:0,source:-1,visible:!rival,
@@ -46,7 +48,8 @@ export function worker(s,rival=false){
   const c=rival?s.rival:s
   c.issued=(c.issued??(s.ants.filter(v=>v.rival===rival).length+c.stats.lost))+1
   a.number=c.issued
-  hatchFrame(s,a)
+  if(brood?.natal&&!rival)a.career.inherited={...brood.natal.traits}
+  hatchFrame(s,a,brood?.natal?.family)
   s.ants.push(a)
   return a
 }
@@ -230,6 +233,7 @@ export function command(s,c){
   if(['feed','dig'].includes(c.type)&&(a.task===c.type||(['home','tunnel'].includes(a.task)&&a.job===c.type))) return
   const f=s.foods.find(v=>v.id===c.id)
   switch(c.type){
+    case 'flush':return flush(s,a,command)
     case 'litter':return takeLeaf(s,a,command,notify)
     case 'nutrition':return notify(s,nutrition(s,c.plan))
     case 'shadow':return beginShadow(s,a,c.id)
@@ -355,6 +359,7 @@ function work(s,a,c,dt){
     c[a.load]+=units
     credit(a,'delivered')
     c.stats.delivered++
+    if(s.hunt)huntReceipt(s,a)
     if(s.border&&a.crossed)recount(s,a)
     if(a.rival){redReceipt(s,a);proposeMove(s,a)}
     if(!a.rival){
@@ -493,6 +498,7 @@ function auto(s,a,c){
     const exporting=p?.state==='packing'&&p.source===f.id&&c.sugar>=4&&
       p.packed+(crew+team.filter(v=>v.load&&v.source===f.id).length)*(f.kind==='sugar'?sugarPerLoad:1)<p.needed
     if(!focus){
+      if(!a.rival&&!exporting&&s.hunt&&restPrey(s,f,crew))continue
       if(!partner&&crew>=amount) continue
       if(!partner&&!exporting&&(f.kind==='sugar'?sugarNeed:proteinNeed)<=0) continue
     }
@@ -508,13 +514,13 @@ function auto(s,a,c){
     if(helper)harvest(s,helper,best,'Racing a lone forager in a pair')
   }
   if(best) return harvest(s,a,best,c.pledge?.state==='packing'&&c.pledge.source===best.id?'Packing exports from '+best.name:signals?.get(best.id)?.why)
-  if(sugarNeed<=0&&proteinNeed<=0){
+  if(sugarNeed<=0&&(proteinNeed<=0||!a.rival&&scouting(s,team))){
     if(!a.inside) return nest(s,a)
-    a.reason=c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
+    a.reason=s.hunt&&proteinNeed>0?'A scout is searching for prey':c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
     a.wait=2+(a.id%7)/3
     return
   }
-  const probe=!a.rival&&searchTarget(s,a,sugarNeed>0?'sugar':'protein')
+  const probe=!a.rival&&(s.hunt&&sugarNeed<=0&&huntTarget(s,a)||searchTarget(s,a,sugarNeed>0?'sugar':'protein'))
   if(probe)return surface(s,a,probe.point,'scout',probe.why)
   const heading=(s.seed+137*a.id+67*Math.floor(s.time/10))*Math.PI/180
   const r=400+(s.tick+73*a.id)%1150
@@ -625,8 +631,9 @@ function travel(s,a,dt){
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
   a.angle=Math.atan2(p.y-a.y,p.x-a.x)
   a.moving=true
-  const q={x:a.x+(p.x-a.x)*t,y:a.y+(p.y-a.y)*t}
-  Object.assign(a,driving?passable(s,q):q)
+  const x=a.x+(p.x-a.x)*t,y=a.y+(p.y-a.y)*t
+  if(driving)Object.assign(a,passable(s,{x,y}))
+  else {a.x=x; a.y=y}
   if(!a.rival&&!a.load&&(!a.crumbs.length||dist(a,a.crumbs.at(-1))>=24||t===1)){
     a.crumbs.push(point(a))
     if(a.crumbs.length>120) a.crumbs.shift()
@@ -638,16 +645,9 @@ function travel(s,a,dt){
   }
 }
 
-function grow(s,c,dt){
+function grow(s,c,dt,workers,last,size=0){
   const rival=c!==s
-  // Both colonies grow on every tick. Keep the previous worker count
-  // through a starvation loss and target the last eligible worker as before.
-  let workers=0,last
-  for(const a of s.ants)if(a.rival===rival&&!a.visiting){
-    workers++
-    last=a
-  }
-  c.energy+=dt*(workers+(rival?0:frameCost(s.ants)))
+  c.energy+=dt*(workers+frameLoad(size))
   const sprouts=!rival&&s.lineage?.economy?.tray?.ripe
   if(c.energy>=workerSeconds&&(c.sugar||sprouts)){
     if(sprouts)eatSprout(s)
@@ -679,7 +679,7 @@ function grow(s,c,dt){
       b.progress=0
     }else{
       b.stage='born'
-      const born=worker(s,rival)
+      const born=worker(s,rival,b)
       if(!rival)rememberMeal(born,b)
       succeedWorker(s,born)
       if(!rival){
@@ -804,8 +804,22 @@ export function step(s,dt=1/30){
   s.heat=temp
   if(s.satellite)advanceSatellite(s,nest,notify)
   prepareTraffic(s,dt)
-  for(const a of s.ants){
+  // Between traffic and growth no worker is born, lost or transferred.
+  // Budget both nests in worker order, including the last starvation candidate.
+  let ours=0,reds=0,size=0,last,lastRed
+  for(let i=0;i<s.ants.length;i++){
+    const a=s.ants[i]
     const c=a.rival?s.rival:s
+    if(!a.visiting){
+      if(a.rival){
+        reds++
+        lastRed=a
+      }else{
+        ours++
+        last=a
+        size+=a.career?.frame?.size||0
+      }
+    }
     if(a.health!==1&&(a.inside||dist(a,gate(s,a))<70)) a.health=Math.min(1,a.health+dt/25)
     a.moving=false
     a.wait-=dt
@@ -819,8 +833,8 @@ export function step(s,dt=1/30){
     }else travel(s,a,dt)
   }
   if(s.pulse)restSavings(s,dt)
-  grow(s,s,dt)
-  grow(s,s.rival,dt)
+  grow(s,s,dt,ours,last,size)
+  grow(s,s.rival,dt,reds,lastRed)
   if(s.tick%6===0){
     perceive(s)
     rivalObserve(s)
@@ -844,5 +858,6 @@ export function step(s,dt=1/30){
     for(const p of s.trails) p.strength-=1/60
     s.trails=s.trails.filter(p=>p.strength>0)
   }
+  if(s.ecology?.hopper)hopStep(s,dt,notify,command)
   if(s.opening?.active)advanceOpening(s)
 }

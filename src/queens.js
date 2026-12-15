@@ -1,3 +1,6 @@
+import {eggWindow} from './brood.js'
+import {invitations,canInvite,payInvitation,pedigree} from './kin-males.js'
+import {rememberBrood} from './natal.js'
 import {broodOdds} from './descent.js'
 import {retainTraits} from './worker-traits.js'
 // Managed replacement stands in for succession in one local population.
@@ -27,16 +30,25 @@ export function successors(s){
     const seed=(s.seed^Math.imul(0x6c8e9cf5,serial)^Math.imul(i+1,0x27d4eb2d))>>>0
     const candidate=inherit(parent,s.habitat,choice,seed)
     const isolated=l.speciated||l.corridor===false
+    if(!isolated){
+      // Occasional outcrosses slow separation even when a corridor is
+      // opened only for this one succession.
+      candidate.season=(l.season||0)/2
+      candidate.isolation=Math.floor(100*Math.abs(candidate.season))
+    }
+    let mixed=Math.imul(seed^(seed>>>16),0x7feb352d)
+    mixed=Math.imul(mixed^(mixed>>>15),0x846ca68b)
+    mixed=(mixed^(mixed>>>16))>>>0
     if(isolated){
       // In a closed population even the nominally different mating grounds
       // draw from local variation. Access to extreme immigrants is lost.
       candidate.genes.climate=Math.max(-1,Math.min(1,l.genes.climate+
-        .07*((seed>>>8)%201-100)/100))
+        .07*((mixed>>>8)%201-100)/100))
       candidate.divergence=Math.round(48*Math.abs(candidate.genes.climate)+26*Math.abs(candidate.genes.marker-l.origin))
     }
     // A simplified inherited tendency, never a memory of a particular path.
-    const paternal=isolated?l.search||'classic':search[(seed>>>8)%3]
-    candidate.search=(seed>>>12)%2?paternal:l.search||'classic'
+    const paternal=isolated?l.search||'classic':search[(mixed>>>8)%3]
+    candidate.search=(mixed>>>12)%2?paternal:l.search||'classic'
     const odds=broodOdds(candidate.family)
     const upkeep=cost(candidate.genes.climate,s.habitat)
     return {i,candidate,upkeep,odds,expected:upkeep+odds.adjustment,
@@ -49,7 +61,12 @@ function install(w,n,option){
   if(!ready(s))return 'Raise four workers and feed ten larvae here first'
   if(!budget(s))return 'Keep at least ten sugar and three protein before succession'
   const {candidate:c,title,upkeep}=option
+  if(option.donor){
+    if(!canInvite(s))return 'Keep twelve sugar and three protein before inviting a male'
+    payInvitation(s,option.donor)
+  }
   const from=cost(l.genes.climate,s.habitat)
+  rememberBrood(s)
   for(const a of s.ants)retainTraits(s,a)
   s.sugar-=4
   s.protein-=2
@@ -57,9 +74,10 @@ function install(w,n,option){
   const record={queen:title,generation:c.generation,time:w.time,upkeep,from,search:c.search,
     previousRecognition:l.recognition,recognition:c.recognition,climate:c.genes.climate,
     marker:c.genes.marker,local:c.family.local}
+  if(c.family.source)record.cross=pedigree(c.family)
   // Preserve the colony's work and the current workers' inherited sizes.
   // Only newly emerged workers are sampled from the replacement family.
-  for(const k of ['genes','generation','family','divergence','recognition','search'])l[k]=c[k]
+  for(const k of ['genes','generation','family','divergence','recognition','search','season','isolation'])l[k]=c[k]
   l.replacements=(l.replacements||0)+1
   l.successionLog??=[]
   l.successionLog.push(record)
@@ -73,6 +91,10 @@ export function queenOrder(w,action){
   if(['local','frugal','choose'].includes(action)){
     s.queenPlan=action
     return action==='frugal'?'Favor low sugar needs, including size':action==='local'?'Favor local climate fit':'You will choose the next queen'
+  }
+  if(action?.startsWith('kin-')){
+    const offer=invitations(w,n,successors(s)[2]).find(o=>o.i===action)
+    return offer?install(w,n,offer):'This mating flight is no longer available'
   }
   if(!['0','1','2'].includes(action))return 'Choose a daughter'
   return install(w,n,successors(s)[Number(action)])
@@ -107,17 +129,24 @@ export function queenHTML(w,n){
   const retained=veterans.length?'<p>'+veterans.length+' of '+adults(s)+' workers still follow an earlier family. Inspect one to see her inherited scouting and climate costs. Orders can change how she scouts.</p>':''
   const text=automatic?'At 16 sugar and 4 protein, sisters choose '+(frugal?'the lowest average sugar demand, including body size':'the best climate fit, ignoring size')+'. Ties favor familiar scent. They wait out closures.':
     'Keep the current queen as long as you like. Replacing her costs 4 sugar and 2 protein and keeps at least 6 sugar and 1 protein here.'
-  const line=ready(s)&&n.owner==='us'?successors(s).map(({title,i,candidate:c,upkeep,expected,odds})=>
-    '<button data-act="queen:'+i+'" '+(budget(s)?'':'disabled')+'><b>'+title+' · '+pct(Math.round(expected))+' sugar</b>'+
+  const options=ready(s)&&n.owner==='us'?successors(s):[]
+  const offers=options.length?invitations(w,n,options[2]):[]
+  const line=options.length?[...options,...offers].map(({title,i,candidate:c,upkeep,expected,odds,donor})=>
+    '<button data-act="queen:'+i+'" '+((donor?canInvite(s):budget(s))?'':'disabled')+'><b>'+title+' · '+pct(Math.round(expected))+' sugar</b>'+
       '<span>Climate here '+pct(upkeep)+' · '+Math.round(odds.small*100)+'% small · '+Math.round(odds.large*100)+'% large'+
-      '<br>'+labels[c.search]+' · scent '+c.recognition +'</span></button>').join('')+
+      '<br>'+labels[c.search]+' · scent '+c.recognition+
+      (l.isolation||c.isolation?' · isolation '+c.isolation+'%':'')+
+      (donor?'<br>'+pedigree(c.family)+'<br>6 sugar and 2 protein here · 1 protein there':'')+'</span></button>').join('')+
     (budget(s)?'':'<p>Need 10 sugar and 3 protein before replacement.</p>'):''
-  const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Gen '+r.generation+' · '+r.queen+
+  const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Gen '+r.generation+' · '+r.queen+(r.cross?'<span>'+r.cross+'</span>':'')+
     '<span>'+pct(r.from)+' → '+pct(r.upkeep)+' here · '+labels[r.search]+' · scent '+r.previousRecognition+' → '+r.recognition+'</span></li>').join('')
+  const invite=offers.length?'<p>Compare the same Valley daughter with a male from a neighboring nest. A son carries a single set from his queen, from an unfertilized egg. His nest must feed five more larvae before its next flight. Keep at least 12 sugar and 3 protein here to invite him.</p>':
+    options.length&&w.nodes.some(d=>d.owner==='kin')?'<details><summary>Why no males from independent nests?</summary><p>A neighbor needs six adults, five meals since its last flight, 16 sugar, 5 protein and no launch planned. Both branches need open corridors, overlapping flight seasons and open weather.</p></details>':''
   return '<section class="lineage-pane"><h2>Next queen · '+Math.min(cohort,fed(s))+'/'+cohort+' larvae fed</h2>'+
     '<p>'+text+' A cohort needs ten meals and four adult workers. Current climate cost '+pct(current)+
-    ' · scent '+l.recognition+'. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+retained+
-    (line?'<p>Average sugar per new worker includes climate and size. Small sisters carry food more slowly. Large sisters can lift beetles alone. Each birth is a new draw.</p><div class="lineage-policies">'+line+'</div>':'')+control+
+    ' · scent '+l.recognition+'. An outside mate shifts flight timing halfway toward his population’s season. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+retained+
+    (line&&eggWindow(s).full?'<p><b>Full chambers</b> · The new family must wait for a vacancy. Existing brood keep their parents.</p>':'')+
+    (line?'<p>Average sugar per new worker includes climate and size. Small sisters carry food more slowly. Large sisters can lift beetles alone. Each birth is a new draw.</p><div class="lineage-policies">'+line+'</div>':'')+invite+control+
     (history?'<details><summary>'+l.replacements+' replacements here · first and latest queens</summary><ol>'+history+'</ol></details>':'')+
-    '<p>One generation passes for the breeding population. Living workers keep their size, climate tolerance and scouting tendency. New sisters inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
+    '<p>One generation passes for the breeding population. Living workers keep their size, climate tolerance and scouting tendency. Only eggs laid after succession inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
 }

@@ -1,3 +1,4 @@
+import {ledge,drawSunrise} from './sunrise.js'
 // The camera observes the same authoritative worker positions as the plan view.
 // All animated poses, geometry and lights are transient, outside saved state.
 import {
@@ -442,7 +443,7 @@ function waterways(r,s,x,z){
   const rise=clamp(coast?(phase-60)/30:(phase-65)/35,0,1)
   // The ocean shape translates as a whole, the river widens around its bed.
   const level=coast?1:Math.round(rise*64)/64
-  const state=s.habitat+'/'+level
+  const state=s.habitat+'/'+level+'/'+!!s.sunrise
   if(r.waterState!==state){
     const map=r.water.material.map
     const c=map.image.getContext('2d')
@@ -450,6 +451,7 @@ function waterways(r,s,x,z){
     c.clearRect(0,0,3200,2200)
     if(coast)drawSea(c,s,level)
     else drawRiver(c,s,level)
+    if(s.sunrise)drawSunrise(c)
     map.needsUpdate=true
     r.waterState=state
   }
@@ -561,6 +563,7 @@ function landscape(r,s,a){
       const d=Math.hypot(X-x,Z-z)
       if(d>(r.low?310:436) || ahead(X,Z)<-70 || across(X,Z)>ahead(X,Z)*.82+114 ||
         gates.some(p=>Math.hypot(X-p.x,Z-p.y)<40))continue
+      if(s.sunrise&&ledge({x:X,y:Z}))continue
       // Keep the driftwood crossing clear of procedural stones and reeds.
       if(s.habitat==='creek'&&Math.abs(X-910)<38&&Math.abs(Z-1410)<180)continue
       if(s.mode==='natoma'&&muddy(X,Z))continue

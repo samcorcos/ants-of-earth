@@ -1,3 +1,4 @@
+import {ledge,sweep,drawSunrise} from './sunrise.js'
 import {pullStep,dropLeaf,drawLitter,vent} from './litter.js'
 import {watchStep,drawWatch} from './mesquite.js'
 import {pacificWatch} from './pacific-pace.js'
@@ -279,7 +280,8 @@ function crossesWater(s,f){
   for(let i=1;i<path.length;i++){
     const a=path[i-1], b=path[i], count=Math.ceil(dist(a,b)/12)
     for(let j=1;j<=count;j++){
-      if(riverWet({x:a.x+(b.x-a.x)*j/count,y:a.y+(b.y-a.y)*j/count}))return true
+      const p={x:a.x+(b.x-a.x)*j/count,y:a.y+(b.y-a.y)*j/count}
+      if(riverWet(p)&&!(s.sunrise&&ledge(p)))return true
     }
   }
   return false
@@ -304,6 +306,7 @@ function creek(s,e,ants,t){
     if(e.secured&&s.sugar>0)achieve(s,t===100?'The pantry stayed dry through a flood':'The high bank sheltered fresh supplies')
     for(const f of s.foods)if(f.seen&&f.amount&&crossesWater(s,f))warn(s,f)
     for(const a of ants){
+      if(s.sunrise)sweep(s,a,report)
       // Sample both sides of the log. Turning round at the midpoint
       // never counts as a safe crossing.
       if(a.load&&onBridge(a)&&a.y>=1500)a.onLog=true
@@ -558,5 +561,6 @@ export function drawHabitat(ctx,s,screen,zoom){
   }
   if(s.habitat==='coast')drawTide(ctx,s,Math.min(1,Math.max(0,(t-60)/30)))
   if(s.habitat==='creek')drawRiver(ctx,s,Math.min(1,Math.max(0,(t-65)/35)))
+  if(s.sunrise)drawSunrise(ctx)
   ctx.restore()
 }
