@@ -1,3 +1,5 @@
+// node tests/policies.js --standing [--quick] [--details] compares single orders.
+import {standing} from './standing.js'
 // node tests/policies.js [--quick] [--details]
 // node tests/policies.js --recovery [--quick] [--details] continues Crossing to minute 45.
 // Each opening runs for 30 simulated minutes or until extinction. A win is
@@ -6,6 +8,7 @@ import assert from 'node:assert/strict'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { createGame, command, step } from '../src/sim.js'
 import { initHistory, recordHistory } from '../src/history.js'
+import { campaign, advance } from '../src/campaign.js'
 import { dist } from '../src/terrain.js'
 
 const seeds = process.argv.includes('--quick') ? [42] : [42, 73, 1234, 12, 20, 77]
@@ -158,7 +161,23 @@ function summary(group) {
   }
 }
 
-if (process.argv.includes('--recovery')) {
+// Pressure check in a real campaign, separate from the isolated yard
+// benchmarks. Auto digs as in the opening policy and never contests a site.
+function pressure(seed) {
+  const s=createGame(seed), w=campaign(s), decide=controller(s,'auto')
+  for(let i=0;i<30*1800&&!s.over;i++){
+    if(i%30===0)decide(i/30)
+    step(s)
+    recordHistory(s)
+    advance(w,1/30)
+    const n=w.nodes.find(n=>n.owner==='red')
+    if(n)return {seed,first:n.name,second:Math.round(w.time)}
+  }
+  return {seed,first:'none'}
+}
+
+if (process.argv.includes('--standing')) standing(modes,seeds,controller)
+else if (process.argv.includes('--recovery')) {
   const results = ['rapid', 'early'].map(policy =>
     seeds.map(seed => play('crossing', seed, policy, true)))
   console.log('Crossing · minutes 30–45 · same policies continue through the next heat')
@@ -192,6 +211,10 @@ if (process.argv.includes('--recovery')) {
   }))))
   console.table([...groups.map(group => ({ mode: group[0].mode, ...summary(group) })),
     { mode: 'all', ...summary(all) }])
+  const pressureRuns=seeds.map(pressure)
+  console.log('Red settlement against passive Oak colonies · campaign')
+  console.table(pressureRuns)
+  assert.ok(pressureRuns.some(r=>r.second),'Red never settled a site')
 } else {
   parentPort.postMessage(seeds.flatMap(seed => policies.map(policy => play(workerData,seed,policy))))
 }

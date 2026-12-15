@@ -51,7 +51,7 @@ export function recount(s,a){
   }
 }
 
-export function challenge(w,send,log){
+export function challenge(w){
   const home=w.nodes[0],s=home.sim,b=s.border
   if(!b||b.done||s.over||home.owner!=='us')return
   const target=w.nodes.find(n=>n.id==='house')
@@ -62,14 +62,7 @@ export function challenge(w,send,log){
   if(b.red?.strength!==3)return
   const r=s.rival,residents=s.ants.filter(a=>a.rival&&!a.visiting).length
   if(!residents&&!r.brood.some(b=>b.stage==='pupa'))delete b.red
-  if(r.sugar<10||r.protein<2||residents<4)return
-  r.sugar-=10
-  r.protein-=2
-  b.redLaunch=s.time
-  b.done=true
-  send(w,home,target,'red',26,{originSeed:s.seed,outpost:false,shortcut:true})
-  w.redAt=Math.max(w.redAt,w.time+185)
-  log(w,'Red returned with three plum marks · queen to Pantry Lane in 26s. Contest the nest after landing.',target.id)
+  return residents>=6&&(w.unlocked||r.seen)
 }
 
 export function trailPermit(w){

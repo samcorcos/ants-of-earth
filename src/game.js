@@ -1,3 +1,6 @@
+import {leadFlight} from './campaign.js'
+import {leaveJourney,clutchHint} from './founding.js'
+import {journeyView} from './founder-view.js'
 import {unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
 import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
@@ -28,6 +31,7 @@ import {daughterAction} from './daughter.js'
 import {drawOpening,openingOrder,openingHTML,liftHint} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
+import {redCache,cacheHint,drawCache} from './red-flight.js'
 import {pledgeOrder} from './pledge.js'
 import {seasonOrder} from './seasons-long.js'
 import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distressQueue,distressHTML,respond} from './distress.js'
@@ -317,6 +321,8 @@ function tick(){
     send('food',{id:pendingFood})
     pendingFood=null
   }
+  const first=s.firstClutch&&!s.firstClutch.batch&&!a.auto&&!s.incursion
+  const delivered=first&&s.stats.delivered,meals=first&&s.stats.fed
   const exiting=a.inside&&a.job==='exit'
   step(s,1/30)
   if(a.id!==s.player||a.task==='flee')pendingFood=null
@@ -325,7 +331,14 @@ function tick(){
   const incursion=realm.nodes.find(n=>n.sim?.incursion)
   const last=realm.log.at(-1),victory=realm.won,qualified=realm.qualified
   const learned=realm.path?.completed,grown=realm.achieved.opening
+  const voyage=realm.journey
   advance(realm,1/30)
+  if(voyage&&site(realm).sim?.firstClutch&&realm.active===voyage.to){
+    inhabit();speed=1
+    const f=s.foods[s.firstClutch.scout]
+    report('FIRST WORKER · IN CONTROL','You flew over '+f.name+'. Carry sugar home or find protein first.','go:'+f.id,'Collect '+f.name,'sugar',22000,9)
+    return
+  }
   if(site(realm).sim!==s){
     const lastNest=realm.nodes.find(n=>n.sim===s)
     inhabit()
@@ -355,6 +368,18 @@ function tick(){
       if(s.sighting?.time===s.time&&event.text.startsWith('Rival scent'))continue // First contact has its own action.
       if(event.kind==='alarm'||(!urgent&&event.kind!=='birth'&&(sisters().length<=2||!['delivery','pickup'].includes(event.kind))))toast(event.text)
     }
+  }
+  if(first){
+    const c=s.firstClutch
+    if(a.load&&['FIRST WORKER · IN CONTROL','SUGAR STORED'].includes(reportKind))birthUntil=0
+    if(s.stats.delivered>delivered){
+      if(c.protein&&!s.stats.fed&&s.protein&&a.task==='idle')
+        report('PROTEIN STORED','Feed the larva before the next batch.','feed','Feed larva','feed',20000,5)
+      else if(c.sugar&&!c.protein&&delivered===0&&s.foods[1].amount)
+        report('SUGAR STORED','A savory scent leads to protein for the larva.','go:1','Follow scent','feed',20000,5)
+    }
+    if(s.stats.fed>meals&&!s.rooms&&!s.buildTo&&a.task==='idle')
+      report('LARVA FED','Dig room for extra eggs · 1 sugar and 30 seconds.','dig','Dig chamber','dig',20000,5)
   }
   if(s.sighting?.time===s.time)sighting()
   if(s.clash?.time===s.time){
@@ -499,7 +524,7 @@ function surface(){
     if(ant.emigrating)drawExodus(ctx,s,ant,drawAnt)
     drawAnt(ctx,ant,time,spot,s.lineage?.species)
   }
-  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);if(s.searchNest)drawShelter(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawCache(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);if(s.searchNest)drawShelter(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
   if(!lens&&!editing)drawMarkers(ctx,realm,s,zoom)
   if(scents&&!lens&&!editing)drawContact(ctx,s,zoom)
   drawAir(ctx,s,time)
@@ -534,6 +559,8 @@ function surface(){
     const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.emigrating)||shadowable.find(b=>b.load)||shadowable[0]
     badge(target,-Math.max(33,36*zoom),target.id===a.shadowId?'Following rival':target.emigrating?'Shadow escort':'Shadow rival',coral,{type:'shadow',id:target.id})
   }
+  const cache=redCache(s)
+  if(cache)badge(cache.point,35,cache.text,coral,{type:'move',raid:true,...cache.point})
   if(s.rival.seen)badge(s.rival,-54*zoom,'Rival nest',coral,{type:'move',...s.rival})
   for(const f of s.foods){
     if(!visible(f)||!f.amount)continue
@@ -613,6 +640,7 @@ canvas.onpointerleave=()=>{if(lens)hover={x:-1,y:-1}}
 canvas.onlostpointercapture=e=>{if(grab?.id===e.pointerId)grab=null}
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
+  if(realm.journey)return
   if(modal)return
   hover={x:e.clientX,y:e.clientY}
   if(e.button===1){
@@ -637,6 +665,7 @@ canvas.onpointerdown=e=>{
     if(p.x<0||p.x>3200||p.y<0||p.y>2200)return
   }
   const c=hit(hover,e.button===0&&e.shiftKey)
+  if(c?.raid&&player().load)return toast('Choose an empty worker to raid the stores')
   if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
   if(!e.button&&['orders','stores'].includes(c?.type))return openPanel(c.type)
   if(c?.type==='pass')return action('pass')
@@ -656,6 +685,7 @@ function magnify(factor){
   if(overview&&!editing)overview.fit=zoom===fitYard()
 }
 canvas.onwheel=e=>{
+  if(realm.journey)return
   if(modal||inside&&!editing||grab||e.ctrlKey)return
   e.preventDefault()
   const factor=Math.exp(-e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?h:1)*.0012)
@@ -695,6 +725,8 @@ function objective(a){
     const left=raid?(1-raid.progress)*raid.duration:s.incursion.ends-s.time
     return ['Raid · '+clock(Math.max(0,Math.ceil(left-1e-6))),'Press P to hold the glowing entrance, or post guards from the Atlas.']
   }
+  const clutch=clutchHint(s,a)
+  if(clutch)return clutch
   const clash=clashHint(s,a)
   if(clash)return clash
   if(s.hungry>0)return ['The workers are hungry',(inboundSugar(s)||'Find fruit now. ')+'Workers will start dying in '+clock(120-s.hungry)+'.']
@@ -731,6 +763,8 @@ function objective(a){
   if(shore)return shore
   const movement=moveHint(s)
   if(movement)return movement
+  const stock=cacheHint(s)
+  if(stock)return stock
   if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us')){
@@ -845,7 +879,8 @@ function hud(){
   const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
   const danger=s.mode==='park'&&!inside&&Math.hypot(a.x-1350,a.y-1240)<430?'<div class="eta">'+parkWeather(s.time)+(view.orders?' · Edit in Orders':'')+'</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
   hint=goalText(hint)
-  const readout=eta+danger+(view.workers?'<div class="eta">'+cycle()+'</div>':'')
+  // The nursery already labels this pupa's countdown. Leave space for Visit queen.
+  const readout=inside&&eta?'':eta+danger+(view.workers?'<div class="eta">'+cycle()+'</div>':'')
   if(crossing){
     html('goal','<small>SOUTH BANK · PEACH FOUND '+icon('map')+'</small><b>Return to Sunrise</b><span>Choose a trail home. The ledge protects your load when the river floods.</span><div class="eta">Plan crossing · U</div>')
   }else{
@@ -1111,6 +1146,20 @@ function action(key){
   if(trial&&['restore','restart','retry','archive','save','frontier','sharedFlight','season','settleHere','established','place','chooseLand'].includes(key.split(':')[0]))return openPanel('menu')
   if(s.over&&!['place','chooseLand','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
   const [type,arg]=key.split(':'),id=Number(arg)
+  if(realm.journey){
+    if(type==='flyToggle')paused=!paused
+    if(type==='flySpeed')speed=speed===1?2:speed===2?4:1
+    if(type==='flyOver'&&[0,3].includes(id)&&!site(realm,realm.journey.to).sim?.incubation)realm.journey.scout=id
+    if(type==='flySkip'){leaveJourney(realm);keys.clear();save()}
+    return
+  }
+  if(type==='guideFound'){
+    notice=leadFlight(realm,selected,id)
+    if(!realm.journey)return openPanel('campaign')
+    closePanel();keys.clear();survey=false;follow=true;pendingFood=null
+    speed=1;paused=false;save()
+    return
+  }
   if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over},arg)}
   if(editing){
     if(type==='parkWay')editing.points=patchRoutes(s.seed).way.slice()
@@ -1483,6 +1532,12 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
   const k=e.key.toLowerCase()
   sound('unlock')
+  if(realm.journey){
+    e.preventDefault()
+    const order={' ':'flyToggle',x:'flySpeed',escape:'flySkip',arrowleft:'flyOver:0',arrowright:'flyOver:3'}[k]
+    if(order)action(order)
+    return
+  }
   if(editing){
     if(k==='escape')finishRoute('discard')
     else if(k==='enter')finishRoute('apply')
@@ -1545,6 +1600,8 @@ function frame(now){
   }
   if(now-autosave>10000){save();autosave=now}
   if($('pacific')){requestAnimationFrame(frame);return}
+  if(realm.journey)ctx.setTransform(dpr,0,0,dpr,0,0)
+  if(journeyView(ctx,w,h,realm,paused,speed)){requestAnimationFrame(frame);return}
   const hideInset=!!(modal||editing||lens||s.over||performance.now()<birthUntil)
   drawDistress(realm,modal,!!(editing||s.over))
   drawHandoff(s,hideInset)

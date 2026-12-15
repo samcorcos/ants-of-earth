@@ -28,19 +28,19 @@ ecologyOrder(house,'policy')
 command(house,{type:'assign',id:0})
 waitUntil(660)
 for(let i=0;i<3;i++)order(world,'defend','house')
-assert.match(order(world,'raid','creek'),/contesting/)
+// Red now needs a funded colony before it can send a second queen.
+// Cover the entrances and preserve the workers for this unoccupied border.
+assert.equal(site(world,'creek').owner,'wild')
 waitUntil(710)
 order(world,'plan','house')
-// Leave one second before Red can tie our 50-second flight.
-waitUntil(749)
+waitUntil(750)
 assert.equal(workers(house),7)
 assert.ok(house.brood.some(b=>b.stage==='egg'))
 lineageOrder(house,'mate-strong')
 assert.match(launch(world,'creek',0),/Queen in flight/)
 lineageOrder(house,'mate-many')
-// Keep the decision at the same kitchen age for every comparison.
-waitUntil(750)
 assert.equal(house.protein,0)
+assert.equal(house.sugar,45)
 if(process.argv[2]){
   const nodes=world.nodes.map(n=>n.id===world.active?{...n,sim:undefined}:n)
   writeFileSync(process.argv[2],JSON.stringify({s:house,realm:{...world,nodes},muted:true,scents:true}))

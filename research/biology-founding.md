@@ -67,3 +67,17 @@ python3 tests/founding.py "$saves"
 ```
 
 The desktop check uses a real launch click, inspects the stalled nursery after both founding workers have emerged, then replays the moment the garden succeeds. **Dig with Worker 1** opens a chamber. The next egg brings occupancy to five of seven. In continued play, return the digger to **Auto** and watch for protein shortages.
+
+## What the guided queen teaches
+
+15 December 2026 · AI review of guided founding, Red flights and worker allocation. No human sign-off. The earlier seed timings describe an earlier build.
+
+**Watch what travels.** The regular wood ant flight condenses the help a founding queen needs. In a bud, inspect the two accompanying workers’ careers. They were adults before the new nest existed. The connected mounds in the York study above illustrate why finding a second nest does not establish that a queen raised its workforce alone. In the leafcutter model, the founder brings a living fungal starter. The counter tracks edible servings. Even after the last serving is fed to a larva, workers can restore production. See the [fungal feeding check](biology-review.md).
+
+**Mark a patch from above.** This is the player’s map pin. The newly emerged worker can go there because the player selected it, with no scout return or trail required. Compare her outbound journey with the scent laid after a delivery. The [Tetramorium choice trials](biology-memory.md) provide evidence for a directional cue. They cannot establish that a queen passes precise coordinates to a worker emerging weeks later.
+
+**Count the meals and eggs separately.** In the condensed nursery, the pupa can emerge without another meal while the larva still needs feeding. Try bringing only sugar, then repeat with an early protein trip, feeding and excavation. The 140-second window and the bonus of up to two eggs reward making room and provisioning the colony. They do not establish a biological conversion between a larval meal and the queen’s next clutch. The [food notes](biology-cargo.md) explain why the same resource symbols can represent different diets.
+
+**Watch which route goes quiet.** The Auto target at six adults budgets for 270 worker-seconds per adult. The temporary 15-second escort and the option to send free carriers through alarms expose a tradeoff between guarding, exploring and carrying. Workers with assigned duties keep them. These calculations belong to the game’s management system. No evidence reviewed here shows any individual ant tallying the pantry or planning on a timer.
+
+**Contest Red’s stores.** An empty worker can take one portion from the exposed marker and disrupt preparations. Ten sugar and two protein represent what the colony invests in a nearby flight. The game does not model a queen flying with those loads. Neither an exposed cache nor the six-worker launch threshold should be taught as a natural requirement for a mating flight.

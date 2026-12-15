@@ -34,6 +34,10 @@ Try **World → Vancouver Island**. Settle at Ridge or Verge and forage as a wor
 
 **What happens after the first summer?** Lead a field party, race Red to the garden or risk a busy pantry. A fast new colony needs food, workers and protection. Sending three sisters there may leave too few at home to raid. Set up relief routes that can run while you are away. A lost relay can strand cargo.
 
+**Follow a queen.** In Atlas, select Rose Garden and pick **Follow queen** beside a founding family. Mark a patch from above. After the time skip, you control the first worker. Try bringing honeydew home, finding protein and feeding a larva before you dig. Space and food can increase the next batch from one egg to three. **Delegate founding** leaves the job to the colony. Both choices spend the same resources and can lose the race.
+
+**Delay Red.** Watch the rival entrance for a protein cache. Take an empty worker to the marker before departure. Red needs six workers, sugar and protein just as you do. A successful raid costs time on your own trails and can give you time to launch first.
+
 **Leave a nest running.** From six workers, Auto budgets about four and a half minutes of normal upkeep. Spare generalists scout for replacement fruit or briefly protect loaded sisters. In Atlas → Standing orders you can fix the target at 32 or 12 sugar and return to Auto. New daughters can open one chamber when the nursery fills. Choose **Leave the first chamber to me** to handle it yourself. Dig the founding nest by hand.
 
 ![The California campaign with seven living nests](play/campaign.jpg)

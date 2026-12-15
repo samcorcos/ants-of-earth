@@ -88,6 +88,8 @@
 
 - **20:30–20:32 UTC.** Reveal colony controls as workers and rooms arrive. Two main actions per food, cost previews and three complete rows at desktop 720p. The local shared frontier requires a home summer win and explains its site-level model. 809 Node tests, both ZIPs, offline web, ladder, Orders, frontier gate and two-client siege/reconnect passed. Next verify guided founding, Red investment and hidden shortcuts.
 
+- **20:32–20:36 UTC.** Accompany the queen and earn a larger brood by hand, or delegate. Intercept Red’s supply cache to delay a real settlement. 815 Node tests, both packages, offline restore, both founder paths, field raid and the two feeding choices passed. The #14 sweep in PLAYTESTS covers 54 matching runs. First-worker teaching, shortcuts and save recovery still need further integration.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

@@ -27,23 +27,26 @@ test('contact changes scent, never distant enemy reports or stale observations',
  assert.equal(b.view.marks,-1)
 })
 
-test('a lost worker cannot activate a Red flight. Three marks delivered by one surviving carrier can.',()=>{
+test('a plum report requires a real return, six Red residents and either discovery or the Atlas unlock',()=>{
  const w=start(),s=site(w).sim,b=s.border,f=s.foods[b.food]
  const red=s.ants[1]
  worker(s,true);worker(s,true)
  s.rival.sugar=10;s.rival.protein=2
  red.source=f.id;red.load='sugar'
  for(let i=0;i<3;i++)stamp(s,red,f)
- let depart=0
- challenge(w,()=>depart++,()=>{})
- assert.equal(depart,0)
+ w.unlocked=true
+ assert.ok(!challenge(w))
  recount(s,red)
- challenge(w,()=>depart++,()=>{})
- assert.equal(depart,1)
- assert.equal(s.rival.sugar,0)
- assert.equal(s.rival.protein,0)
- challenge(w,()=>depart++,()=>{})
- assert.equal(depart,1)
+ assert.ok(!challenge(w))
+ worker(s,true);worker(s,true)
+ assert.ok(challenge(w))
+ w.unlocked=false
+ assert.ok(!challenge(w))
+ s.rival.seen=true
+ assert.ok(challenge(w))
+ assert.equal(s.rival.sugar,10)
+ assert.equal(s.rival.protein,2)
+ assert.equal(w.trips.length,0)
 })
 
 test('a returned scout can draw a pair to a contested source. A distant nest does not learn through the map.',()=>{
@@ -67,7 +70,10 @@ test('a returned scout can draw a pair to a contested source. A distant nest doe
 test('a real harvest in seed 12 unlocks a costed field flight. Save and restore at the trigger',()=>{
  const w=start(12),s=site(w).sim
  for(let t=0;t<500;t++){act(w,t);play(w,1)}
+ // Start the assignment only once the plum has actually been seen.
  play(w,1)
+ for(let i=0;i<80&&!s.foods[17].seen;i++)play(w,1)
+ assert.ok(s.foods[17].seen)
  command(s,{type:'assign',id:17})
  for(let i=0;i<100&&!trailPermit(w);i++)play(w,1)
  assert.ok(trailPermit(w))

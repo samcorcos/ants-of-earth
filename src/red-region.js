@@ -1,3 +1,4 @@
+import {baseSim} from './red-flight.js'
 // An occupied foreign site runs the same Red workers and food patches as
 // a contested yard. Keep the old n.stores number for Atlas and trip saves.
 import {createGame,step} from './sim.js'
@@ -65,24 +66,12 @@ export function raidReady(n){
 // A queen that found the entrance already occupied reports only to her
 // own nest. A richer source can provision one faster trip before the cue
 // fades. Leave at least two sugar behind for the resident workers.
-function airfield(n){
-  return n.owner==='red'?n.redNest:n.id==='home'?n.sim:null
-}
 function preparing(n){
-  const s=airfield(n)
+  const s=baseSim(n)
   return s?.rival.raceUntil>s?.time
 }
-export function redFlight(n){
-  const s=airfield(n),outpost=n.owner==='red',cost=outpost?5:3
-  const balance=outpost?n.stores:s.rival.sugar
-  const fast=preparing(n)&&!(s.quiet>s.time)&&balance>=cost+4
-  if(outpost)n.stores-=cost+(fast?2:0)
-  s.rival.sugar=outpost?n.stores:balance-cost-(fast?2:0)
-  delete s.rival.raceUntil
-  return {fast,originSeed:s.seed,outpost}
-}
 export function lostFlight(n,t){
-  const s=airfield(n)
+  const s=baseSim(n)
   if(!s||s.over||s.seed!==t.originSeed||(n.owner==='red')!==t.outpost)return ''
   s.rival.raceUntil=s.time+360
   return ' · Red at '+n.name+' can spend two extra sugar to match your next flight. Launch early.'
@@ -185,12 +174,12 @@ export function redRegionHTML(n){
   const r=s.rival
   const wary=Object.values(n.redVisits||{}).some(v=>v.missing)
   const status=r.outgoing?'Three workers away. Intercept them at your entrance.':
-    s.quiet>s.time?'Raids and repairs halted for '+Math.ceil(s.quiet-s.time)+'s.':
+    s.quiet>s.time?'Flights, raids and repairs halted for '+Math.ceil(s.quiet-s.time)+'s.':
     raidReady(n)?'Enough workers and sugar to raid.':
     'Red needs four workers here, three free, and six sugar to raid.'
   return '<p>'+s.ants.length+' Red '+(s.ants.length===1?'worker':'workers')+' here · '+
     r.stats.delivered+' loads delivered · '+r.stats.lost+' workers lost.<br>'+
-    status+(preparing(n)?' Red lost a race. With nine sugar they can match your flight. Contest this nest to prevent a fast launch for two minutes.':'')+
+    (r.flight?'Stockpiling for a queen to '+r.flight.name+'. Raid here to disrupt preparations.':status)+(preparing(n)?' Red lost a race. With fourteen sugar and two protein they can match your flight. Contest this nest to prevent a fast launch for two minutes.':'')+
     (wary?' After losing a whole party, Red can change approach. Watch Alerts for the direction.':'')+
     ' Even if Red holds, they spend up to two sugar and pause raids and repairs for two minutes.</p>'
 }

@@ -1,8 +1,9 @@
+import {redFlight} from '../src/red-flight.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {contestRed,redFlight,lostFlight,redRaceNote,raidPlan,redDeparture,redReturn,settleRed,redRegionHTML} from '../src/red-region.js'
+import {contestRed,lostFlight,redRaceNote,raidPlan,redDeparture,redReturn,settleRed,redRegionHTML} from '../src/red-region.js'
 import {distressQueue} from '../src/distress.js'
-import {campaign,site} from '../src/campaign.js'
+import {campaign,site,cost} from '../src/campaign.js'
 import {createGame,worker} from '../src/sim.js'
 import {arriveParty} from '../src/incursion.js'
 
@@ -69,43 +70,55 @@ test('each announced bearing is the visible approach to the same entrance, inclu
 
 test('losing a flight can accelerate one more queen only when the parent can spare two extra sugar',()=>{
   const {n}=ready()
-  const first=redFlight(n)
+  const price=cost(n)
+  const send=base=>redFlight(base,price)
+  n.redNest.rival.protein=6
+  const first=send(n)
   assert.equal(first.fast,false)
-  assert.equal(n.stores,7)
+  assert.equal(n.stores,2)
+  assert.equal(n.redNest.rival.protein,4)
   assert.match(lostFlight(n,first),/Launch early/)
+  n.redNest.time+=145
   const poor=structuredClone(n)
-  assert.equal(redFlight(poor).fast,false)
-  assert.equal(poor.stores,2)
-  n.stores=9
+  poor.stores=poor.redNest.rival.sugar=13
+  assert.equal(send(poor).fast,false)
+  assert.equal(poor.stores,3)
+  n.stores=n.redNest.rival.sugar=14
   const expired=structuredClone(n),replaced=structuredClone(n)
   expired.redNest.time+=361
-  assert.equal(redFlight(expired).fast,false)
+  assert.equal(send(expired).fast,false)
   replaced.redNest.seed++
   delete replaced.redNest.rival.raceUntil
   assert.equal(lostFlight(replaced,first),'')
-  assert.equal(redFlight(replaced).fast,false)
+  assert.equal(send(replaced).fast,false)
   const wealthy=JSON.parse(JSON.stringify(n))
-  assert.match(redRegionHTML(wealthy),/nine sugar/)
-  assert.equal(redFlight(wealthy).fast,true)
+  assert.match(redRegionHTML(wealthy),/fourteen sugar/)
+  assert.equal(send(wealthy).fast,true)
   assert.equal(wealthy.stores,2)
   assert.equal(wealthy.redNest.rival.sugar,2)
-  wealthy.stores=12
-  assert.equal(redFlight(wealthy).fast,false)
-  n.stores=12
+  wealthy.stores=wealthy.redNest.rival.sugar=14
+  wealthy.redNest.time+=145
+  assert.equal(send(wealthy).fast,false)
+  n.stores=n.redNest.rival.sugar=12
   contestRed(n,false,1)
   assert.equal(n.stores,10)
-  assert.equal(redFlight(n).fast,false)
-  assert.equal(n.stores,5)
+  assert.equal(send(n),undefined)
+  n.redNest.time+=120
+  assert.equal(send(n).fast,false)
+  assert.equal(n.stores,0)
 })
 
 test('a failed first flight spends the local Red pantry only, with accurate ETA when racing',()=>{
   const w=campaign(createGame(42)),home=site(w),s=home.sim,target=site(w,'house')
   const stock=s.sugar
-  s.rival.sugar=10
-  const first=redFlight(home)
-  assert.equal(s.rival.sugar,7)
+  for(let i=0;i<4;i++)worker(s,true)
+  s.rival.sugar=24
+  s.rival.protein=4
+  const first=redFlight(home,cost(target))
+  assert.equal(s.rival.sugar,14)
   lostFlight(home,first)
-  const next=redFlight(home)
+  s.time+=145
+  const next=redFlight(home,cost(target))
   assert.equal(next.fast,true)
   assert.equal(s.rival.sugar,2)
   assert.equal(s.sugar,stock)

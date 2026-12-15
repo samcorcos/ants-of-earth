@@ -574,3 +574,74 @@ Verification on the isolated candidate included 804 Node checks, both extracted 
 Verified on Chromium with the packaged desktop build and local server. Fresh HUD 16 visible buttons, six Esc actions, neither an Atlas button nor a multiplayer invitation. At the sixth worker, a single Atlas notice opened the map with home and two neighbors. Reload did not repeat the notice. The new nest goal stays visible underground. Show everything expanded the solo tools without opening the frontier. The first worker's optional teaching order moved to Brood so the choice is available before her sister emerges.
 
 At 1280 × 720 with ten workers the first three food rows were fully visible. Held Send me repeated a route, changed recruitment under Standing orders, checked the alarm and idle worker cost before Send colony. The summer gate passed the fresh and earned-save tests, including an explicit connection prompt. Two separate profiles resumed after a server restart and recovered from a siege. A local test cannot establish an audience or public capacity. Keyboard shortcuts and emergency aid in the restricted Atlas need the next pass.
+
+## Following a queen · #4
+
+Automated Chromium at 1366×768. Oak paid ten sugar and two protein. The queen reached Rose at 1673, the first worker emerged at 1685. Reopened the same emergence save and chose two paths. Honeydew took 27 seconds and peach 15 seconds. Both taught a source and left seven sugar. With the aphid route, a protein delivery, larval meal and a chamber, the queen laid three eggs at age 140. The 35-second clip uses the real controls and a labeled time skip. Delegation and losing the race have separate regression tests. See research/biology-founding.md for species qualifications.
+
+With the new Red launch costs the Creek was still wild at the kitchen attack in tests/crop-run.js. Removed the unnecessary raid, asserted the open site and restored the departure at 750s. Regenerated the crop save from played commands. The first Full crops feeding shifted from 63s to 62s. The alternative remained 93s. At 150 seconds the respective reserves were 76 and 130. Both paths replayed in Chromium without changing the private campaign.
+
+### #5 · Red provisions its flights
+
+The original policy benchmark advanced only the yard. The separate pressure table in `node tests/policies.js` now advances a genuine campaign under the same Auto opening and records Red’s first settlement against a player who never contests the Atlas. `python3 tests/red-flight.py /tmp/red-flight.png` clicks the exposed protein cache in a packaged desktop browser build. This is a visible game abstraction for disrupted provisioning, not a claim that real ant queens pack parcels.
+
+Retunes with the 270-second reserve from six adults and scouting when known fruit falls to eight loads per worker:
+
+- `tests/border.test.js`, seed 12. The former fixed assignment at second 501 assumed Plum #18 had been found. The earlier reserve trial with scouting from four workers pushed discovery to 528 s and the permit to 578 s. The test now waits up to 80 seconds for actual discovery. Starting the reserve at six workers preserves the original 501 s assignment and 548 s permit. Both had five workers, both pay ten sugar and two protein, both retain the 26-second player shortcut. The Red report test previously sent a queen instantly after four residents and three marks. It now checks six residents plus prior nest discovery or Atlas unlock. A returned mark can begin preparations but never pays for a flight.
+- `tests/red-strategy.test.js` previously charged three sugar at home and five at an outpost without a protein or readiness check. Both now require six residents, ten sugar and two protein, with 145 seconds between queens. A faster rematch keeps its two-sugar surcharge plus two left behind, raising the outpost threshold from nine to fourteen. A partial regional raid now prevents takeoff for the existing 120-second disruption.
+- `tests/red-flight.test.js` plays and saves seed 42 under worker orders. At second 1123 the cache appeared at the known entrance. With no response Red settled Rose Garden 91 seconds later. Moving an empty worker onto the cache took one real protein at second 1138 and delayed settlement to +179 seconds. Guards may repel a raider. Only an empty worker under direct control takes the parcel. The 40-second countdown is the earliest launch, subject to the nest still being able to pay.
+
+#### Red’s first settlement against a passive player
+
+The campaign pressure table in `node tests/policies.js` uses the Auto opening in Oak Hollow. Workers gather food and the player commissions chambers, with no Atlas contest or cache raid. Red settled one site in all six campaigns before minute 21. These are times of first settlement, rounded to the nearest simulated second.
+
+| Seed | Site | Time |
+| ---: | --- | ---: |
+| 42 | Rose Garden | 20:13 |
+| 73 | Rose Garden | 19:30 |
+| 1234 | Rose Garden | 19:43 |
+| 12 | Pantry Lane | 11:34 |
+| 20 | Rose Garden | 20:14 |
+| 77 | Rose Garden | 19:30 |
+
+The separate seed 42 cache comparison uses the opening in `tests/border-run.js`, which includes a dedicated scout. Its results describe that paired decision. Neither replay shows how often a human would catch the warning.
+
+### #14 · One order at six adults
+
+Run `node tests/policies.js --standing --details` for three matched branches from the Auto opening. These are isolated yards over 30 simulated minutes with seeds 42, 73, 1234, 12, 20 and 77. Each fork begins at the first whole second with six workers and a known sweet source with food remaining. Auto receives no new foraging order. Focus sends free carriers to the nearest known fruit once and naturally ends on depletion. Fixed 32 sets a sugar target once. Every branch keeps the same room-building policy.
+
+Survival and heat wins count colonies. Loads count all deposits including the common opening. Sugar values show average inventory three minutes after the order and at minute 30. Losses count individual workers across the six seeds. Empty measures average seconds sampled without sugar after the decision.
+
+| Yard | Order | Survived | Held heat | Loads | Sugar +3 min | Sugar end | Workers lost | Empty |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Oak | Auto | 6 | 6 | 107.5 | 24.0 | 24.5 | 0 | 0.0 |
+| Oak | Focus | 6 | 6 | 108.0 | 28.7 | 26.0 | 1 | 0.0 |
+| Oak | Fixed 32 | 6 | 6 | 106.3 | 28.7 | 22.2 | 0 | 0.0 |
+| Lean | Auto | 6 | 6 | 101.8 | 22.0 | 19.5 | 3 | 0.0 |
+| Lean | Focus | 6 | 6 | 100.7 | 25.3 | 17.2 | 2 | 0.0 |
+| Lean | Fixed 32 | 6 | 6 | 100.2 | 23.7 | 16.8 | 3 | 0.0 |
+| Crossing | Auto | 6 | 6 | 98.7 | 22.3 | 7.5 | 2 | 0.0 |
+| Crossing | Focus | 6 | 6 | 99.3 | 25.0 | 8.8 | 1 | 1.8 |
+| Crossing | Fixed 32 | 6 | 6 | 99.5 | 28.3 | 9.2 | 1 | 0.3 |
+
+Auto returned at least 91.6% of the most deliveries in each matched trio. The largest gap was Crossing 12. Crossing 42 exposes the timing tradeoff. With three minutes of orders, Fixed 32 had 29 sugar, Focus 27 and Auto 23. At minute 30 the stores had reversed to 0, 6 and 12. On Crossing 12 the same orders ended at 16, 24 and 6. All six colonies survived. The adaptive target rises from 22 sugar at six workers to 36 at ten. Fixed 32 can build an early buffer but falls behind later. A Focus can send free carriers through an alarm and leaves fewer generalists for scouting and escorts. Assigned Scouts and Guards still do their jobs.
+
+This comparison measures one decision each, without queen launches, regional raids or reassigning Focus to each new patch. It does not compare expert intervention or establish a win probability.
+
+### 2026-12-15 · Three plums before the raid
+
+This turning point is an archived position earned at commit `668b7a87a601c5685ddb6839bc06586182af5bc2` on 2026-12-15. The original simulation sent a new Oak worker to Auto and dug two chambers through ordinary orders. At 25 minutes, ten workers had seven sugar and 36 seconds to a raid. Today the same opening has 27 sugar at that instant. Preserve the original decision by replaying the archived position under the current rules. The compressed save remains unchanged.
+
+`node tests/heat-story.js` verifies the SHA-256 of the decoded save and checks the setup, then plays all five responses. Auto used to fall below three sugar at +77s. It now holds with a minimum of six and finishes the two-minute replay with 23. Focus on the nearby plum also holds with 23. Go to the distant peach holds with 19. Focusing everyone available on that peach still loses six sugar to Red at +36s. A guard post still costs enough to fail at +2s. Continuing the simulation past the outcome for three minutes total gives 23 deliveries and 29 sugar on Auto against 31 and 39 on peach Focus. The extra fruit arrived too late to protect the pantry.
+
+For historical regeneration, from a checkout with dependencies installed, run the original controller in an isolated copy. This reproduced the decoded save byte for byte.
+
+```sh
+tmp=$(mktemp -d)
+git archive 668b7a87a601c5685ddb6839bc06586182af5bc2 src server tests/heat-story.js package.json | tar -x -C "$tmp"
+ln -s "$PWD/node_modules" "$tmp/node_modules"
+(cd "$tmp" && node tests/heat-story.js --save earned.json)
+gzip -dc src/turns/heat.json.gz | cmp - "$tmp/earned.json"
+```
+
+In a separate Oak 42 campaign replay (`tests/fork-run.js`), the old generalist flight runs with Near and Far first meals spent 81 and 33 seconds empty and both missed heat. They now spend 22 and 8 seconds empty and both hold. Fixed 32 from second 180 still prevents all empty seconds in these two runs. It finishes at 14 and 5 sugar against 1 and 7 for Auto. The earlier reserve can buy a safer launch without guaranteeing higher stores at minute 30.

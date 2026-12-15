@@ -29,7 +29,7 @@ Seed 42 under the oak with Auto enabled for Worker 01. Sampling at whole seconds
 
 ## A full pantry changes the next trip
 
-Run `node tests/crop-run.js /tmp/before.json`. The shared opening fixture earns the first colony. Choose wood ants for the campaign, launch into Pantry Lane, teach the jam route, raise seven workers, contest the Creek, and dig a second chamber. At kitchen age 750, invest in heavy sires, send a queen to the Creek and fund the next flight. There are now 44 sugar, zero protein and one egg. The optional save starts here with Jam focused and Hide at breakfast active.
+Run `node tests/crop-run.js /tmp/before.json`. The shared opening fixture earns the first colony. Choose wood ants for the campaign, launch into Pantry Lane, teach the jam route, raise seven workers, guard all three entrances, and dig a second chamber. Red settled Rose Garden but has yet to send a queen to the Creek. At kitchen age 750, invest in heavy sires, send a queen to the Creek and fund the next flight. There are now 45 sugar, zero protein and one egg. The optional save starts here with Jam focused and Hide at breakfast active.
 
 Open Lineage, expand Full crops and select Respond to full crops. Watch workers meet at the pantry, then watch the nursery. A local returner who meets a sister carrying sugar or recently fed can suspend her own sugar Focus for up to 90 seconds while the reserve is met. Repeat and export packing stay in effect. Other workers can keep going. This is an appetite cue recorded at delivery. No food is created or counted twice. It borrows feedback from the carpenter ant study above. Neither this timing nor these eligibility rules were established for red wood ants.
 
@@ -37,9 +37,9 @@ Seed 42, paired runs with a hatch at +52 seconds and a successful Creek landing 
 
 | Standing orders | First protein stored | Larva fed | Sugar at +150s |
 | --- | ---: | ---: | ---: |
-| Balance with Hide | +39 | +62 | 50 |
-| Jam with Hide | +84 | +93 | 128 |
-| Jam with Hide and full crops | +39 | +63 | 77 |
-| Jam without Hide | +104 | +113 | 109 |
+| Balance with Hide | +40 | +73 | 52 |
+| Jam with Hide | +84 | +93 | 130 |
+| Jam with Hide and full crops | +40 | +62 | 76 |
+| Jam without Hide | +104 | +113 | 111 |
 
-Compared with simply keeping Jam focused through the quiet period, crop feedback gained 30 seconds on feeding but cost 51 sugar. Balance fed one second sooner and stored 27 less sugar. A player worried about a long sugar shortage can prefer the more aggressive harvest. A player preparing the next cohort can let returning workers shift to prey. The comparison covers one scripted opportunity. Other timings can reverse the traffic advantage. A 45-second pause in an earlier experiment synchronized the next wave with breakfast and the jam was wiped out.
+Compared with simply keeping Jam focused through the quiet period, crop feedback gained 31 seconds on feeding but cost 54 sugar. Balance fed 11 seconds later than crop feedback and stored 24 less sugar. A player worried about a long sugar shortage can prefer the more aggressive harvest. A player preparing the next cohort can let returning workers shift to prey. The comparison covers one scripted opportunity. Other timings can reverse the traffic advantage. A 45-second pause in an earlier experiment synchronized the next wave with breakfast and the jam was wiped out.

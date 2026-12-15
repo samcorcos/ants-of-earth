@@ -1,3 +1,4 @@
+import {pioneerReceipt,layClutch,clutchTime} from './founding.js'
 import {cropReceipt,cropPause} from './crop.js'
 import {searchStep,interruptSearch} from './resettle.js'
 import {hidingJam} from './kitchen.js'
@@ -440,6 +441,7 @@ function work(s,a,c,dt){
     credit(a,'delivered')
     c.stats.delivered++
     if(a.haul&&a.haul.source===a.source)a.haul.loads++
+    if(!a.rival&&s.firstClutch)pioneerReceipt(s,a)
     if(s.opening?.lift)pairedReceipt(s,a)
     if(s.hunt)huntReceipt(s,a)
     if(s.border&&a.crossed)recount(s,a)
@@ -490,6 +492,7 @@ function work(s,a,c,dt){
       c.protein--
       credit(a,'fed')
       const note=meal(c,a,larva)
+      if(c.firstClutch&&c.time<=clutchTime&&c.stats.fed)c.firstClutch.fed=true
       if(!a.rival) notify(s,note)
     }
   }else if(!a.rival) notify(s,'Supplies ran out')
@@ -812,6 +815,11 @@ function grow(s,c,dt,workers,last,size=0){
     c.lay=0
     c.brood.push({stage:'egg',progress:0})
     if(c.founding)c.founding.eggs++
+    if(c.firstClutch&&!c.firstClutch.batch){
+      const free=c.capacity-c.brood.length-workers-(c.incoming||0)-(c.outgoing||0)-(c.refuge?.places||0)-(c.welcome||c.harvestSeat?1:0)
+      const count=layClutch(c,free)
+      notify(s,'Second batch · '+count+(count===1?' egg':' eggs'))
+    }
   }
   for(const b of c.brood){
     if(b.stage==='larva') continue

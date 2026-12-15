@@ -118,6 +118,7 @@ function openingAtlas(w,n,next){
 }
 function choices(w,n,next,view){
   const a=site(w),s=a.sim
+  if(n.owner==='us'&&n.sim?.incubation)return desc('The queen has landed. Visit when her first worker emerges.')
   if(n.owner==='us'){
     const at=n===a,route=supplyRoute(w,a.id,n.id)
     const barrier=scentBarrier(w,route)
@@ -174,12 +175,13 @@ function choices(w,n,next,view){
   if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')
   return recovery+'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
     (race?'<p class="alarm">'+race+'</p>':'')+
-    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. Compare budding below.':'Founding is compressed.')+' One worker, a larva and a pupa fill 3/4 places.')+
+    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
     (flightWarning(w,n)?desc(flightWarning(w,n)):'')+
     (locked?'<strong>'+locked+'</strong>'+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
-      mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s,n.id,duration(n)))
+      mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>'<article class="flight plan"><b>'+f.name+'</b><span>'+f.detail+'</span>'+
+        button('guideFound:'+i,'Follow queen','primary')+button('found:'+i,'Delegate founding')+'</article>').join('')+specialHTML(s,n.id,duration(n)))
 }
 export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,summer:true,frontier:false}){
   const map=atlasView(w,view)

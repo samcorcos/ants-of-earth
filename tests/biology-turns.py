@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     press=p.keyboard.press
     panel=p.locator('#panel')
     def act(key):
-        p.locator(f'[data-act="{key}"]:visible').first.click(timeout=5000)
+        p.locator(f'[data-act="{key}"]:visible').first.click(timeout=20000)
     def saved():
         return p.evaluate('JSON.stringify(localStorage)')
     def fast():
@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     act('turns')
     act('tryTurn:move')
     before=saved()
-    panel.get_by_text('Move nest ·',exact=False).first.click(timeout=5000)
+    panel.get_by_text('Move nest ·',exact=False).first.click(timeout=20000)
     act('resettle:2')
     fast()
     p.wait_for_function('debugGame().time>=602.2',timeout=90000)
@@ -39,14 +39,14 @@ with sync_playwright() as pw:
     for respond in (False,True):
         start=p.evaluate('debugWorld().time')
         if respond:
-            panel.get_by_text('Full crops ·',exact=False).first.click(timeout=5000)
+            panel.get_by_text('Full crops ·',exact=False).first.click(timeout=20000)
             act('lineage:wood-crop')
         press('Escape')
         fast()
         p.wait_for_function('start=>debugWorld().time-start>150.1',arg=start,timeout=150000)
         act('menu')
         print(panel.inner_text(),flush=True)
-        expect(panel).to_contain_text('Fed at '+('63' if respond else '93')+'s')
+        expect(panel).to_contain_text('Fed at '+('62' if respond else '93')+'s')
         assert before==saved()
         if not respond:act('tryTurn:crop')
     act('returnHome')

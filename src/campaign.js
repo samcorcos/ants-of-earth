@@ -1,3 +1,4 @@
+import {guide,leaveJourney,seal,chamberStep} from './founding.js'
 import {walkMarkers} from './markers.js'
 import {adaptationProof,adapted} from './adaptation.js'
 import {chamberStatus} from './staffing.js'
@@ -14,6 +15,7 @@ import {broodClock,sendBrood,sweepBrood} from './brood-relief.js'
 import {migrationTime} from './shoreline.js'
 import {advancePacific} from './pacific.js'
 import {initBorder,challenge,trailPermit} from './border.js'
+import {baseSim,eligible,redPlan,prepareFlight,redFlight} from './red-flight.js'
 import {turnedAway,introductions} from './estrangement.js'
 import {closeRefuge,refugeStep,refugeOrder} from './refuge.js'
 import {reliefStep,dedicatedReady} from './relief.js'
@@ -22,7 +24,7 @@ import {caretakerStep,endCaretaking} from './caretaker.js'
 import {scentBarrier} from './scent.js'
 import {successionStep} from './queens.js'
 import {shipmentStops,shipmentReport} from './shipment.js'
-import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed,redFlight,lostFlight} from './red-region.js'
+import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed,lostFlight} from './red-region.js'
 import {recolonize} from './recolonize.js'
 import {severPledges,pledgeStep} from './pledge.js'
 import {seasonStep} from './seasons-long.js'
@@ -75,7 +77,8 @@ function log(w,text,id){
 }
 export function visit(w,id){
   if(id===w.active)return true
-  if(site(w,id)?.owner!=='us')return false
+  if(site(w,id)?.owner!=='us'||site(w,id).sim?.incubation)return false
+  if(w.journey)leaveJourney(w)
   const s=site(w).sim
   if(s&&!s.over){
     const a=s.ants.find(a=>a.id===s.player)
@@ -110,6 +113,13 @@ function send(w,a,n,kind,seconds,extra={}){
     extra.stops=shipmentStops(w,extra.route)
   }
   w.trips.push({from:a.id,to:n.id,kind,start:w.time,duration:seconds,progress:0,...extra})
+}
+export function leadFlight(w,id,index){
+  if(w.journey||index<0||index>2)return 'Choose one regular flight'
+  const count=w.trips.length
+  const message=launch(w,id,index)
+  if(w.trips.length>count)guide(w,w.trips.at(-1))
+  return message
 }
 export function launch(w,id,index,pass=false){
   const a=site(w),s=a.sim,n=site(w,id)
@@ -268,6 +278,7 @@ function arrive(w,t){
   if(t.kinEndpoint)return kinArrival(w,t,n,log)
   if(t.kind==='move')return log(w,settle(a,n,t),n.id)
   if(t.kind==='found'||t.kind==='kin'){
+    if(t.guided&&n.owner!=='wild')delete w.journey
     if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.'+arriveSpecial(a,t,null),a.id)
     n.groundSeed??=t.seed
     const s=createGame(t.seed,'oak',n.groundSeed)
@@ -279,6 +290,7 @@ function arrive(w,t){
     // the bud's two adults physically leave the source colony.
     s.founding={adults:workers(s),brood:s.brood.length,emerged:0,eggs:0,local:0}
     for(const b of s.brood)b.atLanding=true
+    if(t.guided)seal(s,w,t)
     initHistory(s);prepareHabitat(s,n.id)
     if(n.id==='creek'&&w.seed===parkSeed)prepareSunrise(s)
     Object.assign(n,{sim:s,parent:a.id,owner:'us',born:w.time,ready:w.time+150,defense:0})
@@ -289,6 +301,7 @@ function arrive(w,t){
       return log(w,a.name+' founded an independent nest at '+n.name,n.id)
     }
     n.firstRoom=true
+    if(t.guided)return log(w,'Queen digging at '+n.name+' · first worker developing',n.id)
     return log(w,(t.special?.kind==='bud'?'Two sisters at ':'First worker at ')+n.name+' · visit the daughter nest'+report,n.id)
   }
   if(t.kind==='supply'){
@@ -360,28 +373,58 @@ function raiding(w,t){
   if(!t.local)return base.owner==='red'&&(t.redSeed==null||base.redNest?.seed===t.redSeed)
   return base.sim?.seed===t.sourceSeed&&!base.sim.over&&base.sim.ants.some(a=>a.rival&&!a.visiting)
 }
-function red(w){
-  const departures=w.trips.length
-  const home=site(w,'home').sim
+function red(w,shortcut){
+  const yard=site(w,'home')
   const reds=w.nodes.filter(n=>n.owner==='red')
-  const source=reds.find(n=>n.stores>=5&&n.redNest?.ants.length>=2)
-  const base=source||site(w,'home')
-  const target=w.nodes.find(n=>n.owner==='wild'&&adjacent(n.id,base.id)&&n.index<4)
-  if(target&&(source||(!home.over&&home.rival.sugar>=3&&home.ants.some(a=>a.rival)))){
-    const flight=redFlight(base)
-    const eta=duration(target)+(flight.fast?0:15)
-    send(w,base,target,'red',eta,flight)
-    log(w,'Red queens heading for '+target.name+' · '+eta+'s'+(flight.fast?' · spent two extra sugar after losing a race':''),target.id)
-  }else if(reds.length){
-    const raider=reds.find(n=>raidReady(n)&&ours(w).some(a=>adjacent(a.id,n.id)))
-    const victim=raider&&redVictim(raider,ours(w).filter(a=>adjacent(raider.id,a.id)),w.time)
-    if(victim){
-      const team=redDeparture(raider,victim.id,w.time)
-      send(w,raider,victim,'theft',45,{...team,field:true,destSeed:victim.sim.seed})
-      log(w,'Red raiding '+victim.name+' in 45s · '+(team.flank?'last party lost, switching to ':'from ')+team.side+' · guard an entrance',victim.id)
+  const sources=[...reds,yard]
+  // A returning border scout can prompt an early shortcut. A countdown
+  // stays at the origin, so relocating or losing that colony cancels it.
+  let base=sources.find(n=>baseSim(n)?.rival.flight)
+  if(!base&&shortcut&&eligible(yard)){
+    base=yard
+    redPlan(base,site(w,'house'),true)
+  }
+  if(!base&&w.time+1e-6>=w.redAt){
+    w.redAt=w.time+185
+    let destination
+    for(const n of sources){
+      const target=w.nodes.find(t=>t.owner==='wild'&&adjacent(n.id,t.id)&&t.index<4)
+      if(target&&eligible(n)){
+        const r=baseSim(n).rival,price=cost(target)
+        if(r.sugar>=price.sugar&&r.protein>=price.protein){
+          base=n
+          destination=target
+          break
+        }
+        if(!base){base=n;destination=target}
+      }
+    }
+    if(base)redPlan(base,destination)
+    if(!base&&reds.length){
+      const raider=reds.find(n=>raidReady(n)&&ours(w).some(a=>adjacent(a.id,n.id)))
+      const victim=raider&&redVictim(raider,ours(w).filter(a=>adjacent(raider.id,a.id)),w.time)
+      if(victim){
+        const team=redDeparture(raider,victim.id,w.time)
+        send(w,raider,victim,'theft',45,{...team,field:true,destSeed:victim.sim.seed})
+        log(w,'Red raiding '+victim.name+' in 45s · '+(team.flank?'last party lost, switching to ':'from ')+team.side+' · guard an entrance',victim.id)
+      }
     }
   }
-  w.redAt=w.time+(departures===w.trips.length&&target?5:185)
+  if(!base)return
+  const s=baseSim(base),p=s.rival.flight,target=site(w,p.to)
+  if(target.owner!=='wild'||p.shortcut&&!shortcut){
+    delete s.rival.flight
+    return
+  }
+  const price=cost(target)
+  if(!prepareFlight(base,price,surface))return
+  const flight=redFlight(base,price,p.shortcut)
+  if(!flight)return
+  if(p.shortcut){s.border.redLaunch=s.time;s.border.done=true}
+  const eta=p.shortcut?26:duration(target)+(flight.fast?0:15)
+  send(w,base,target,'red',eta,flight)
+  w.redAt=w.time+185
+  log(w,'Red queens heading for '+target.name+' · '+eta+'s'+(flight.fast?' · spent two extra sugar after losing a race':p.shortcut?' · three plum marks':''),target.id)
 }
 export function mission(w){
   const own=ours(w)
@@ -405,10 +448,11 @@ export function mission(w){
 }
 function second(w){
   if(w.path)stepPaths(w,log)
-  challenge(w,send,log)
+  const shortcut=challenge(w)
   seasonStep(w,log)
   recolonize(w,log)
   for(const n of w.nodes){
+    if(n.sim?.incubation)continue
     broodClock(w,n)
     recordFieldNotes(w,n)
     successionStep(w,n,log)
@@ -433,7 +477,7 @@ function second(w){
   reliefStep(w,send)
   refugeStep(w,send,log)
   introductions(w,send,log)
-  if(w.time>=w.redAt&&w.unlocked)red(w)
+  if(w.unlocked||site(w,'home').sim.rival.seen)red(w,shortcut)
   localRaidStep(w,send,log)
   if(!w.unlocked&&ours(w).some(n=>workers(n.sim)>=6)){
     w.unlocked=true
@@ -472,11 +516,17 @@ export function advance(w,dt){
 }
 function advanceTick(w,dt){
   w.tick++;w.time+=dt
+  const j=w.journey
+  if(j)j.wind=(j.wind||0)+(Number(j.scout===3)-(j.wind||0))*Math.min(1,dt*2)
   for(let i=0;i<w.nodes.length;i++){
     const n=w.nodes[i]
     if(n.owner==='red'){redRegionStep(w,n,dt,log);continue}
     const s=n.sim
     if(!s||s.over||n.owner!=='us'&&n.owner!=='kin')continue
+    if(s.incubation){
+      if(chamberStep(w,n))log(w,'First worker at '+n.name+' · the first meals decide her sisters',n.id)
+      continue
+    }
     // The foreground records immediately after step(), before food bonuses,
     // habitat changes or defenses. Use the same heat and pantry sample here.
     if(n.id!==w.active){
@@ -526,8 +576,12 @@ function advanceTick(w,dt){
     }
   }
   if(!site(w).sim||site(w).sim.over){
-    const heir=ours(w)[0]
-    if(heir)w.active=heir.id
+    const heir=ours(w).find(n=>!n.sim.incubation)||ours(w)[0]
+    if(heir){
+      if(heir.sim.incubation)chamberStep(w,heir,true)
+      w.active=heir.id
+      if(w.journey&&w.journey.from!==heir.id)leaveJourney(w)
+    }
   }
   if(w.tick%30===0)second(w)
   // A trial can start between global seconds. Check it after arrivals, on
