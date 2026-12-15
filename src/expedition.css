@@ -6,6 +6,9 @@
 .mapTabs{justify-content:flex-end}
 .mapTabs .chapter{margin-right:auto;background:#f8d68016;color:var(--gold)}
 .places button{font-size:12px;padding:8px}
+.places .beds{color:#cfdaae;font-size:11px}
+.movers{display:flex;gap:6px}
+#panel .dispatch .movers button{justify-content:center;text-align:center;padding:8px 4px}
 .places button:before{content:'';width:7px;height:7px;background:#b0b7a0;border-radius:50%}
 .places button.us:before{background:#bcf488}
 .places button.red:before{background:#ff8164}

@@ -69,3 +69,33 @@ python tests/field3d-route.py --screenshots /tmp/lake-turn
 git show 7dc36d6:src/field3d.js > /tmp/north.js
 python tests/field3d-shore.py --compare /tmp/north.js --screenshots /tmp/lake-pass
 ```
+
+### Software rendering and steering
+
+On Chromium with SwiftShader, even a tiny viewport left much of the frame cost in the draw calls for many small instances. In the reduced software preset the CPU now transforms the same vertices and normals into reusable geometry buffers. Each family of parts, such as legs, shares one mesh. Hardware still uses GPU instancing. Both paths keep the same ground, landmarks, limbs, lighting and camera.
+
+The original oblique angle put the 120-unit lookahead outside the portrait frame on both returns, at 0/76 and 0/33. Trail cam now reduces that angle in portrait only. The table compares instancing with merged geometry at the **same** corrected angle. Each pair alternated draw order on the same worker. Times include waiting for a pixel readback.
+
+| Return | Viewport → buffer | Point in frame | Median triangles, both | Instanced ms | Merged ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Direct | 960 × 540 → 480 × 270 | 76/76 | 12,026 | 64.0 | 40.2 |
+| Detour | 960 × 540 → 480 × 270 | 31/33 | 12,384 | 58.0 | 34.6 |
+| Direct | 390 × 844 → 245 × 530 | 76/76 | 9,928 | 66.5 | 45.4 |
+| Detour | 390 × 844 → 245 × 530 | 29/33 | 10,036 | 89.4 | 51.2 |
+
+Mean absolute channel error on each last rendered frame was below 0.0005 on a 0–255 scale. Switching renderers left both haul times unchanged. The bundled 3D client averaged 23.2 fps during the crossing test with 33.4 ms median frame interval. Switching cameras while paused, turning back in mud with cargo, and completing a haul in WebGL and fallback mode passed. The older table above used different CPU contention. Only compare paired measurements within one test run.
+
+The input probe enters through the menu by touch on a phone-sized Chromium viewport, or with M on desktop. Both use alternating D and A events. It measures from the browser event timestamp through a GPU readback on the first frame with at least one unit of movement. Physical touch delays and display scanout are outside this test. In eight samples per client the median changed from 113 to 91 ms desktop and 52 to 74 ms portrait. Reversing client order with 18 samples each gave 175 to 150 ms desktop and 165 to 68 ms portrait. Individual events still spiked above 700 ms on the busy shared host. The paired render cost is a more reliable signal than these separately scheduled input runs. Keep 3D optional on software.
+
+```sh
+npm run build
+python tests/field3d-shore.py --match
+python tests/field3d-shore.py --match --phone
+python tests/field3d-shore.py --match --phone --legacy-bearing
+python tests/field3d-input.py --samples 18
+python tests/field3d-input.py --samples 18 --phone
+python tests/field3d-route.py --screenshots /tmp/lake-turn
+python tests/field3d-client.py --screenshots /tmp/fps-play
+```
+
+The matched test builds an in-memory reference with the same camera and ordinary instancing. To compare bundled input against a prior build, add `--compare /path/to/previous/dist` to the input test. The pre-change renderer is in commit `1d32464`.

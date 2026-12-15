@@ -355,3 +355,13 @@ Checkpoint 18. Menu → Turning points opens an in-memory campaign and pauses at
 [The full opening comparison](research/tournament.md) observed 1,527 heat passes from 2,048 runs on the earlier pinned build. All had five workers and two chambers at nine minutes under the scripted opening. Across 175 matched reversals, adaptive search won 98 and fixed strategies won 77. No opening extinctions. The early predictability is a design risk.
 
 On the [shared server](server/README.md), a stale order now returns without replaying the unrelated players' orders. Mixed traffic CPU fell 73% at 512 synthetic identities and 70% at 1,024. These were stress fixtures beyond the 256 admission limit, using one machine. No higher cap or public deployment.
+
+### Old trails and new families
+
+Checkpoint 19b. From the Atlas, select a recorded trip and Locate. Replay it on the ground and review the old worker’s route if there is still food at that site. The draft fits at most eight bends and rechecks current terrain, heat, known rivals and webs. The historical worker remains a record. Directing today’s workers requires a separate confirmation. In Fair Oaks Park the green rim took an estimated 27s compared with 49s across the bright clearing. The order reversed with cloud cover. Phone taps canceled and adopted the route at the same paused tick, then reopened it after saving.
+
+On two screen sizes the map distinguished Worker 1 from a failed Pantry Lane settlement and Worker 1 in its successor. The test imposed the first extinction and then paid for a normal flight. A prior shipment could also be traced across a broken supply route. [The optional 3D camera](research/field3d.md) kept matching triangle counts and improved software rendering in paired runs. Input latency remained sensitive to host load.
+
+The first transfer run used the wrong save and had no Visit Pantry Lane control. Regenerating the actual incident with `node tests/review-creek.js --incident` reproduced a destination with three free beds. The phone Move 3 action was 323 pixels above the visible bottom, compared with 723 below in the older layout. The [shared harvest](research/harvest.md) followed a Mojave migrant to the same fruit as a local, reserved a place, reopened the save and followed a second arrival. The colder site favored the local family in upkeep. In the live comparison the two workers delivered equal amounts.
+
+Initial kin horizon check from a three-nest 42 save. The independent Rose Garden branch settled Willow Creek at +97s, Sierra Grove at +1,044s, Mojave Wash at +5,035s and Monterey Dunes at +6,282s. Mojave fell at +6,822s and Sierra at +8,435s. Both sites were later resettled. Earlier builds did not retain journeys under independent control.

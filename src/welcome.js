@@ -1,3 +1,4 @@
+import {harvestHTML} from './harvest.js'
 import {migrationTime,shoreNote} from './shoreline.js'
 // A receiver's view of migration. All constraints and transfers use the
 // ordinary expedition rules. Opening this panel never changes either worker.
@@ -76,7 +77,7 @@ export function welcomeHTML(w,notice=''){
   const neighbors=donors(w,n)
   const arrived=local(s).filter(b=>b.origin)
   const hatch=s.brood.filter(b=>b.stage==='pupa').map(b=>Math.ceil((1-b.progress)*240))
-  const stake=free===1?'The next egg can take this space. An invitation reserves it immediately.':''
+  const stake=!s.harvestSeat&&free===1?'The next egg can take this space. An invitation reserves it immediately.':''
   return `<div class="welcome">
     ${notice?'<p role="status">'+esc(notice)+'</p>':''}
     <p class="welcome-time">Time stops here. Close to let workers finish their jobs. If paused, press Space after closing.</p>
@@ -85,6 +86,7 @@ export function welcomeHTML(w,notice=''){
     <div class="detail">${s.capacity} places · ${s.brood.length} brood · ${(s.incoming||0)+(s.outgoing||0)} held for journeys${hatch.length?' · Worker in ~'+Math.min(...hatch)+'s':''}</div>
     ${stake?'<p class="welcome-risk">'+stake+'</p>':''}
     ${danger(w,n)}${inbound(w,n)}
+    ${harvestHTML(w,n)}
     ${chamber(s)}
     ${neighbors.length?'<p>Each sister moves permanently, bringing her job and experience. The selected worker stays behind.</p>':'<p>Connect a neighboring nest you control to bring workers here.</p>'}
     ${neighbors.map(a=>`<section>

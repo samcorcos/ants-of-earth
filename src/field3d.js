@@ -20,6 +20,79 @@ const turn=2*Math.PI
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
 const v=(x,y,z)=>new Vector3(x,y,z)
 
+// Software drivers can execute each instance as its own draw. Flatten
+// the current instances on the CPU into one indexed batch per geometry.
+// The topology, normals, Phong lighting and source colors stay unchanged.
+function merged(scene,source,material,limit){
+  const {position,normal,color,uv}=source.attributes
+  const xyz=position.array,norm=normal.array,tint=color?.array
+  const n=position.count,index=source.index?.array,m=index?.length??n
+  const matrix=new Matrix4(),identity=new Quaternion(),rgb=new Color()
+  material.vertexColors=true
+  const mesh=new Mesh(new BufferGeometry(),material)
+  mesh.frustumCulled=false
+  scene.add(mesh)
+  let capacity=0,count=0,pos,nor,col
+  function grow(){
+    capacity=Math.min(limit,capacity?capacity*2:32)
+    const data=new BufferGeometry()
+    function attr(name,previous){
+      const a=new Float32BufferAttribute(capacity*n*3,3)
+      if(previous)a.array.set(previous.array)
+      data.setAttribute(name,a)
+      return a
+    }
+    pos=attr('position',pos);nor=attr('normal',nor);col=attr('color',col)
+    if(uv&&material.map){
+      const a=new Float32BufferAttribute(capacity*n*2,2)
+      for(let i=0;i<capacity;i++)a.array.set(uv.array,i*n*2)
+      data.setAttribute('uv',a)
+    }
+    if(index){
+      const indices=new Array(m*capacity)
+      for(let i=0;i<capacity;i++)for(let j=0;j<m;j++)indices[i*m+j]=index[j]+i*n
+      data.setIndex(indices)
+    }
+    mesh.geometry.dispose()
+    mesh.geometry=data
+  }
+  return {
+    begin(){count=0},
+    add(p,rx,ry,rz,value,q){
+      if(count>=limit)return
+      if(count===capacity)grow()
+      rgb.set(value)
+      const t=matrix.makeRotationFromQuaternion(q||identity).elements
+      const P=pos.array,N=nor.array,C=col.array
+      const ix=rx?1/rx:0,iy=ry?1/ry:0,iz=rz?1/rz:0
+      let j=count++*3*n
+      for(let i=0;i<3*n;i+=3,j+=3){
+        const x=xyz[i]*rx,y=xyz[i+1]*ry,z=xyz[i+2]*rz
+        P[j]=t[0]*x+t[4]*y+t[8]*z+p.x
+        P[j+1]=t[1]*x+t[5]*y+t[9]*z+p.y
+        P[j+2]=t[2]*x+t[6]*y+t[10]*z+p.z
+        const a=norm[i]*ix,b=norm[i+1]*iy,c=norm[i+2]*iz
+        N[j]=t[0]*a+t[4]*b+t[8]*c
+        N[j+1]=t[1]*a+t[5]*b+t[9]*c
+        N[j+2]=t[2]*a+t[6]*b+t[10]*c
+        C[j]=rgb.r*(tint?tint[i]:1)
+        C[j+1]=rgb.g*(tint?tint[i+1]:1)
+        C[j+2]=rgb.b*(tint?tint[i+2]:1)
+      }
+    },
+    finish(){
+      mesh.visible=!!count
+      if(!count)return
+      mesh.geometry.setDrawRange(0,count*m)
+      for(const a of [pos,nor,col]){
+        a.clearUpdateRanges()
+        a.addUpdateRange(0,count*n*3)
+        a.needsUpdate=true
+      }
+    }
+  }
+}
+
 // Instancing keeps the number of draws independent of joint and worker counts.
 function batch(scene,mesh,material,limit){
   const instances=new InstancedMesh(mesh,material,limit)
@@ -100,6 +173,7 @@ function start(canvas,reduced){
   const renderer=new WebGLRenderer({canvas,context})
   const camera=new PerspectiveCamera(40,1,5,1300)
   const scene=new Scene()
+  const assemble=reduced?merged:batch
   scene.background=new Color(0xe8e2b3)
   scene.fog=new Fog(0xc5cb92,148,555)
   scene.add(new HemisphereLight(0xfff6dc,0xf0b87e,1.49))
@@ -127,21 +201,21 @@ function start(canvas,reduced){
   alarm.renderOrder=3
   scene.add(alarm)
   const chitin=new MeshPhongMaterial({specular:0x827064,shininess:44})
-  const shell=batch(scene,new SphereGeometry(1,reduced?10:16,reduced?7:10),chitin,900)
+  const shell=assemble(scene,new SphereGeometry(1,reduced?10:16,reduced?7:10),chitin,900)
   const plates=chitin.clone()
   plates.vertexColors=true
-  const abdomen=batch(scene,gaster(reduced?12:18),plates,50)
-  const far=batch(scene,new SphereGeometry(1,7,5),chitin,1200)
-  const limbs=batch(scene,new CylinderGeometry(.75,1,1,6),chitin,1500)
-  const stone=batch(scene,new DodecahedronGeometry(1,0),new MeshLambertMaterial(),1200)
-  const blade=batch(scene,grassBlade(),new MeshLambertMaterial({side:DoubleSide}),1400)
+  const abdomen=assemble(scene,gaster(reduced?12:18),plates,50)
+  const far=assemble(scene,new SphereGeometry(1,7,5),chitin,1200)
+  const limbs=assemble(scene,new CylinderGeometry(.75,1,1,6),chitin,1500)
+  const stone=assemble(scene,new DodecahedronGeometry(1,0),new MeshLambertMaterial(),1200)
+  const blade=assemble(scene,grassBlade(),new MeshLambertMaterial({side:DoubleSide}),1400)
   const disk=document.createElement('canvas')
   disk.width=disk.height=64
   const c=disk.getContext('2d')
   const g=c.createRadialGradient(32,32,0,32,32,32)
   g.addColorStop(0,'#ffffffeb');g.addColorStop(.51,'#ffffff82');g.addColorStop(1,'#ffffff00')
   c.fillStyle=g;c.fillRect(0,0,64,64)
-  const shadow=batch(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
+  const shadow=assemble(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
   return {reduced,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
     far,abdomen,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
@@ -705,7 +779,8 @@ function render(r,canvas,s,a,dt,keys,still,trail){
   r.time=s.time
   const distance=clamp(1/aspect,1,1.85)
   r.bearing=trail&&!driving?trailBearing(a,still&&old?.time!==s.time?null:r.bearing,dt):null
-  const heading=r.bearing==null?0:r.bearing-.57
+  // Leave room for the upcoming trail in a narrow portrait frustum.
+  const heading=r.bearing==null?0:r.bearing-.57*Math.min(1,aspect)
   r.fx=Math.sin(heading)
   r.fz=-Math.cos(heading)
   const offset=r.bearing==null?100:104

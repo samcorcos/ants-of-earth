@@ -1,3 +1,5 @@
+import {retrace} from './old-trail.js'
+import {preparePark} from './park.js'
 import {prepareNatoma} from './natoma.js'
 import {rememberShore} from './shoreline.js'
 import {tripList} from './shipment.js'
@@ -72,7 +74,7 @@ export function recordTrace(w,n){
         worker:a.number??a.id+1,prior:a.career?.delivered??0,
         name:f.name,cargo:a.load,source:{x:f.x,y:f.y},path:[]
       }
-      if(s.mode==='natoma')r.mode=s.mode
+      if(s.mode==='natoma'||s.mode==='park')r.mode=s.mode
       const relay=s.satellite
       if(relay?.source===a.source){
         if(relay.outer===a.id)r.priorDrops=a.career?.relayed||0
@@ -103,7 +105,7 @@ export function recordTrace(w,n){
 function pick(w,id){
   return w.nodes.find(n=>n.id===id)??w.nodes.find(n=>n.id===w.active)
 }
-function replayList(n){
+export function replayList(n){
   const list=tripList(n),pass=n.sim?.shoreCrossing
   if(!pass)return list
   const r=pass.trace
@@ -119,13 +121,15 @@ export function traceHTML(w,id){
     '<input type="range" min="0" max="1000" value="0" aria-label="Distance along the trail">'+
     '<div class="trace-controls"><button data-trace="play">Pause</button><button data-trace="zoom">Follow worker</button><output></output></div>'+
     '<p class="trace-fate" aria-live="polite"></p>'+
+    '<div class="trace-draft"><p></p><button hidden></button></div>'+
     '<p class="trace-note">Recorded surface path · replay speed varies with distance. The first trip stays here as newer memories replace repeated runs.</p>')+
     '<button data-act="site:'+escape(n.id)+'">Back to '+escape(n.name)+'</button></section>'
 }
 
-function snapshot(r){
+export function snapshot(r){
   const s={...terrain(r.groundSeed??r.seed),...r,ants:[],time:0,heat:0}
   if(r.mode==='natoma')prepareNatoma(s)
+  if(r.mode==='park')preparePark(s)
   const image=document.createElement('canvas')
   image.width=3200;image.height=2200
   const c=image.getContext('2d')
@@ -193,6 +197,12 @@ export function mountTrace(panel,w,id,interruption=false){
   }
   function load(){
     r=list[Number(choose.value)]
+    const draft=retrace(n,r)
+    root.querySelector('.trace-draft p').textContent=draft?.note||''
+    const edit=root.querySelector('.trace-draft button')
+    edit.hidden=!draft?.points
+    edit.textContent=(n.id===w.active?'Review':'Visit '+n.name+' and review')+' Worker '+r.worker+'’s trail'
+    edit.dataset.act='oldTrail:'+choose.value
     image=snapshot(r)
     total=0;steps=[0]
     const xx=r.path.map(p=>p.x),yy=r.path.map(p=>p.y)
@@ -208,14 +218,15 @@ export function mountTrace(panel,w,id,interruption=false){
     root.querySelector('.trace-fate').textContent=(r.sampled?'Sampled · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
       (r.pass?' · Rose Garden via '+r.pass.via+' · '+r.pass.seconds+'s':'')+
       (r.destination?' · Packed for '+pick(w,r.destination).name:'')+
-      (n.sim?.seed===r.seed?' · Current generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')
+      (n.sim?.seed===r.seed&&!n.sim.over?' · Current generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')
     ratio=0;close=false;walking=!reduced
     redraw()
   }
   play.onclick=()=>{if(ratio===1)ratio=0;walking=!walking;redraw()}
   zoom.onclick=()=>{close=!close;redraw()}
   slider.oninput=()=>{walking=false;ratio=Number(slider.value)/1000;redraw()}
-  if(interruption&&n.lineBreak?.prior)choose.value=String(list.findIndex(r=>r.end===n.lineBreak.prior.end&&r.worker===n.lineBreak.prior.worker))
+  if(Number.isInteger(interruption?.journey)&&list[interruption.journey])choose.value=String(interruption.journey)
+  else if(interruption&&n.lineBreak?.prior)choose.value=String(list.findIndex(r=>r.end===n.lineBreak.prior.end&&r.worker===n.lineBreak.prior.worker))
   choose.onchange=load
   load()
 }

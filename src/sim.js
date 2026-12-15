@@ -1,3 +1,4 @@
+import {pickedFruit,weighFruit} from './harvest.js'
 import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
@@ -355,6 +356,7 @@ function work(s,a,c,dt){
     if(!a.rival){
       if(s.pulse)homecoming(s,a)
       recordSearch(s,a)
+      if(a.sharedPick)weighFruit(s,a,units)
       const packed=packDeposit(s,a,units)
       notify(s,packed?'Packed '+packed+' '+a.load+' for export':'Stored '+units+' '+a.load,'delivery')
       const f=s.foods[a.source]
@@ -522,6 +524,7 @@ function pick(s,a,f){
   f.amount--
   if(!f.amount&&s.focus===f.id) s.focus=-1
   if(!a.rival){
+    pickedFruit(s,a,f)
     if(s.searchPolicy==='adapt'||a.searchSample)observeHarvest(s,a,f)
     notify(s,'Collected '+f.kind+' · returning home','pickup')
     if(!a.markedTrip&&a.crumbs.length>1&&(!a.auto||!f.line)){
@@ -656,7 +659,7 @@ function grow(s,c,dt){
   }
   if(rival&&c.exodus)return // The queen and any carried brood are between nests.
   c.lay+=dt
-  if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)+(c.refuge?.places||0)+(c.welcome?1:0)<c.capacity&&c.sugar){
+  if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)+(c.refuge?.places||0)+(c.welcome||c.harvestSeat?1:0)<c.capacity&&c.sugar){
     c.lay=0
     c.brood.push({stage:'egg',progress:0})
   }

@@ -1,3 +1,4 @@
+import {pantryTime} from './economy.js'
 import {kinWarning} from './kin-flight.js'
 import {broodAlert} from './brood-relief.js'
 import {scentWarning} from './estrangement.js'
@@ -16,7 +17,26 @@ function logKind(e){
   if(/scattered Red at |Guards repelled Red at |^Red took \d+ sugar from /.test(e.text))return 'result'
 }
 
-export function coveredNotice(e){
+// An announcement shares one slot with first contact, survival and endings.
+// Keep the ordinary hatch sound and card for small workforces. The Workers
+// panel still records every emergence when the nursery gets busy.
+export function birthPriority(s,event){
+  const sister=s.ants.find(a=>!a.rival&&a.id===event.id)
+  if(!sister)return 0
+  if(sister.career?.frame?.raised||sister.career?.nurses?.some(n=>n.hand))return 2
+  return s.ants.filter(a=>!a.rival&&!a.visiting).length<6?1:0
+}
+const wellStocked=s=>s?.sugar>=7&&pantryTime(s,s.ants.filter(a=>!a.rival&&!a.visiting).length)>110
+export function quietFruit(s,event){
+  return event.kind==='info'&&event.text.startsWith('Fruit fell near ')&&wellStocked(s)
+}
+export function coveredNotice(e,w){
+  // Successful repeat shipments stay in field reports. Keep a visible
+  // receipt when a hungry nest needed the food to get back on its feet.
+  if(w&&e?.text.endsWith(' received six sugar')){
+    const s=site(w,e.id)?.sim
+    if(s&&wellStocked({...s,sugar:s.sugar-6}))return true
+  }
   return e&&(!!logKind(e)||e.text.includes(' turned away a carrier from ')||/^(Migration to |Red at |Red raiding |Rivals from .* raiding )/.test(e.text))
 }
 
@@ -56,7 +76,7 @@ function flood(n){
   const s=n.sim,e=s.ecology
   if(!e)return
   const age=e.age%150
-  if(age<55)return
+  if(age<55||e.success&&e.secured&&wellStocked(s))return
   const high=age>=100
   const need=!e.secured&&!high
   const spill=s.events.findLast(event=>event.text.startsWith('Flood reached the lower pantry')&&s.time-event.time<=age-100+1)

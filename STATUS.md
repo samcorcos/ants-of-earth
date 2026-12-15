@@ -42,6 +42,8 @@
 
 - **17:36–17:41 UTC.** 162 minutes of development. [Turning points](PLAYTESTS.md#turning-points) adds four replayable decisions, nutrition-dependent size in leafcutters and a server replay optimization. Frozen build 18 passed 544 checks, both launchers, offline play, all four story switches on two viewports and both nursery branches. The opening tournament finished 1,024 pairs. Next test the invariant early growth and the loss and recolonization of valuable sites.
 
+- **17:41–17:51 UTC.** About 172 minutes active. [Old trails and new families](PLAYTESTS.md#old-trails-and-new-families) covers the live globe, two settlements on one patch, tracing a carrier and adopting her route, migrant lineage choices and the reduced notification load. Checkpoint 19b passed 554 Node checks and both packages plus integrated browser runs. The normal-speed trial has passed one game hour in the live browser. Ongoing tests include a succession crisis, a combined raid and heat decision and an independent offshoot with recurrent regional losses.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

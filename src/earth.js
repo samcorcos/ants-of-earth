@@ -1,3 +1,4 @@
+import {replayList,snapshot} from './tracememory.js'
 import {parkSeed,parkAnchor} from './park.js'
 import {oceanDepth,oceanView,oceanPin,shorePin} from './pacific-atlas.js'
 import {layout} from './pacific-site.js'
@@ -694,7 +695,135 @@ function groundView(ui,c,action,pose){
 // Carry a single sightline through each transition. Never scale the
 // button labels with the landscape. Ground coordinates are registered only
 // at sites with source geography. Other yards converge on their site pin.
+// Journey indices are local to replayList. They stay stable while the atlas
+// is paused, including pinned exports and journeys after a colony falls.
+function historyStrip(ui){
+  ui.strip?.remove()
+  ui.history=null
+  if(!ui.onReplay)return
+  const rows=[]
+  for(const n of ui.world.nodes){
+    replayList(n).forEach((r,index)=>{
+      if(!r.path?.length)return
+      const prior=n.lineBreak?.prior
+      const broken=!n.lineBreak?.restored&&prior?.seed===r.seed&&prior.end===r.end&&prior.worker===r.worker
+      const earlier=n.sim?.over||n.sim?.seed!==r.seed
+      const label=broken?'Last supply run':earlier?'Earlier settlement':r.fate
+      const rank=broken?5:n.id===ui.selected?4:earlier?3:r.fate.endsWith('lost')?2:1
+      const age=earlier?'Earlier settlement':n.sim.lineage?.generation>r.generation?'Earlier generation':'Current settlement'
+      const detail=broken?'Supply halted · '+n.lineBreak.cause:age+' · '+r.fate
+      rows.push({n,r,index,label,rank,detail,broken})
+    })
+  }
+  if(!rows.length)return
+  rows.sort((a,b)=>b.rank-a.rank||b.r.end-a.r.end)
+  const select=ui.strip=document.createElement('select')
+  select.className='earth-records'
+  select.setAttribute('aria-label','Locate a saved journey')
+  const losses=rows.filter(({r})=>r.fate.endsWith('lost')).length
+  const issue=rows.some(row=>row.broken)?' · supply halted':losses?' · '+losses+' lost':''
+  select.add(new Option('Trail memories · '+rows.length+issue))
+  for(const {n,r,label} of rows){
+    const when=Math.floor(r.start/60)+':'+String(Math.floor(r.start%60)).padStart(2,'0')
+    select.add(new Option(n.name+' · Worker '+r.worker+' · '+r.name+' · '+label+' · Gen '+r.generation+' · '+when))
+  }
+  const canvas=ui.canvas,tabs=canvas.previousElementSibling
+  if(tabs?.classList.contains('mapTabs'))tabs.append(select)
+  else canvas.before(select)
+  select.onchange=()=>{
+    if(!select.selectedIndex)return ui.history&&exitHistory(ui)
+    const row=rows[select.selectedIndex-1]
+    const from=viewAnchor(ui)
+    const level=ui.history?.level??(ui.ground?-1:ui.supply||ui.ocean?1:ui.level)
+    ui.history={...row,level:level===2?1:local[row.n.id]?0:1}
+    canvas.focus({preventScroll:true})
+    canvas.scrollIntoView({block:'nearest'})
+    fly(ui,from)
+  }
+}
+function exitHistory(ui){
+  const from=viewAnchor(ui)
+  ui.history=null
+  ui.strip.selectedIndex=0
+  fly(ui,from)
+}
+function historyZoom(ui,dir){
+  const h=ui.history
+  if(h.level===-1&&dir<0)return ui.onReplay(h.n.id,h.index)
+  const from=viewAnchor(ui)
+  h.level=Math.min(2,h.level+dir)
+  if(!local[h.n.id]&&h.level===0)h.level+=dir
+  fly(ui,from)
+}
+function historicalAnchor(ui){
+  const h=ui.history,{n,r,level}=h,id=n.id
+  const map=r.mode==='natoma'?lakeFrame:id==='creek'?fairOaks:null
+  const p=r.path[0]
+  if(level===-1){
+    h.image??=snapshot(r)
+    const xx=r.path.map(p=>p.x),yy=r.path.map(p=>p.y)
+    const left=Math.min(...xx),right=Math.max(...xx),top=Math.min(...yy),bottom=Math.max(...yy)
+    const k=Math.max(.21,Math.min(1.6,540/(right-left+90),245/(bottom-top+90)))
+    const tx=Math.min(0,Math.max(650-3200*k,325-(left+right)*k/2))
+    const ty=Math.min(0,Math.max(460-2200*k,198-(top+bottom)*k/2))
+    return {level,image:h.image,x:tx+p.x*k,y:ty+p.y*k,left:tx,top:ty,w:3200*k,h:2200*k,k}
+  }
+  const [x,y]=level===2?globePoint(id):level===1?regional[id]||regional.creek:
+    r.mode==='park'?parkAnchor(p.x,p.y):map?[map.x+p.x*map.scale,map.y+p.y*map.scale]:
+    id==='home'?homeAnchor(ui.world):local[id]
+  return {level,x,y,image:backdrop(level),left:0,top:0,w:650,h:460,k:level===0?map?.scale:null}
+}
+function historyMap(ui,c,action){
+  const {n,r,level,detail}=ui.history
+  const {image,x,y,left,top,w,h,k}=historicalAnchor(ui)
+  c.drawImage(image,left,top,w,h)
+  const color=r.cargo==='sugar'?gold:red
+  const step=level<0?'Replay':level===0||!local[n.id]?'See trail':level===1?'Fair Oaks':'California'
+  const next=()=>historyZoom(ui,-1)
+  const label=n.name+' · Worker '+r.worker+' · Gen '+r.generation
+  if(level<0){
+    const path=new Path2D()
+    for(const p of r.path)path.lineTo(left+p.x*k,top+p.y*k)
+    c.lineCap='round';c.lineJoin='round'
+    line(c,path,10,ink+'d9')
+    line(c,path,5,color)
+    const last=r.path.at(-1),tx=left+last.x*k,ty=top+last.y*k
+    dot(c,tx,ty,12,ink,color,3)
+    if(r.fate.endsWith('lost'))line(c,'M'+(tx-5)+' '+(ty-5)+'l10 10m0 -10l-10 10',3,red)
+    else dot(c,tx,ty,5,cream)
+    const q=r.path[1]||r.path[0]
+    c.save();c.translate(x,y);c.scale(2,2)
+    drawAnt(c,{id:-1,x:0,y:0,load:r.cargo,angle:Math.atan2(q.y-r.path[0].y,q.x-r.path[0].x)},0)
+    c.restore()
+  }else{
+    dot(c,x,y,19,ink+'ad',color,3)
+    dot(c,x,y,7,color,ink,2)
+    const cx=Math.min(524,Math.max(126,x)),cy=y>255?y-50:y+50
+    plate(c,cx-121,cy-20,242,40,ink,color)
+    text(c,cx,cy+1,n.name+'  ›',color,21)
+    action(cx,cy,242,46,next,step)
+  }
+  action(x,y,62,62,next,step)
+  plate(c,83,12,484,43,ink+'f2',color)
+  text(c,325,35,label,cream,21)
+  plate(c,32,335,586,48,ink+'ef')
+  c.save()
+  c.font='bold 20px Arial';c.textAlign='center';c.fillStyle=color
+  c.fillText(r.name+' · '+detail,325,360,553)
+  c.restore()
+  const chip=(x,w,t,f,bright)=>{
+    plate(c,x,392,w,56,bright?gold:ink+'f4',gold)
+    text(c,x+w/2,421,t,bright?ink:gold,21)
+    action(x+w/2,420,w,58,f,t)
+  }
+  chip(15,172,'Live atlas',()=>exitHistory(ui))
+  if(level<2)chip(199,194,'Zoom out',()=>historyZoom(ui,1))
+  chip(405,230,step+'  ›',next,true)
+  ui.canvas.setAttribute('aria-label','Trail memories · '+['Saved route','Fair Oaks','California','Earth'][level+1]+' · '+label+' · '+r.name+' · '+detail+'. Enter to '+step+'. Minus zooms out. G returns to live atlas.')
+}
+
 function viewAnchor(ui){
+  if(ui.history)return historicalAnchor(ui)
   if(ui.ocean)return ui.ocean
   const n=siteTarget(ui)
   const g=ui.ground,a=remembered(n)
@@ -841,12 +970,13 @@ function draw(ui,pose){
   const c=canvas.getContext('2d')
   if(canvas.width!==1300||canvas.height!==920){canvas.width=1300;canvas.height=920}
   c.setTransform(1,0,0,1,0,0)
-  if(!ui.ground)c.drawImage(ui.supply?atlasGround():backdrop(level),0,0)
+  if(!ui.history&&!ui.ground)c.drawImage(ui.supply?atlasGround():backdrop(level),0,0)
   c.scale(2,2)
   const targets=ui.targets=[]
   function action(x,y,w,h,click,hint){
     targets.push({x,y,w,h,click,hint})
   }
+  if(ui.history)return historyMap(ui,c,action)
   if(ui.ocean){c.drawImage(ui.ocean.image,0,0,650,460);return oceanControls(ui,c,action)}
   const zoom=step=>()=>switchScale(ui,step)
   const names=['Fair Oaks','California','Earth']
@@ -987,7 +1117,7 @@ function toggleSupply(ui){
   draw(ui)
 }
 
-export function drawEarth(canvas,world,selectedId,onSelect,onVisit,onPacific){
+export function drawEarth(canvas,world,selectedId,onSelect,onVisit,onPacific,onReplay){
   let ui=cache.get(canvas)
   if(!ui){
     const suggest=world.nodes.filter(owned).length>=3||world.nodes.some(n=>owned(n)&&n.sim.pledge)
@@ -1003,13 +1133,14 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit,onPacific){
       const {x,y}=locate(e)
       const button=ui.targets.find(t=>Math.abs(t.x-x)<=t.w/2&&Math.abs(t.y-y)<=t.h/2)
       if(button)return button
+      if(ui.history)return
       const a=ui.ground?.nearest(x,y)
       if(a)return {hint:workerName(a)+' · '+(a.load||a.task),
         click:()=>!ui.ground.preview&&ui.ground.focus===a.id&&ui.ground.step>=2?follow(ui):focusWorker(ui,a)}
     }
     canvas.onpointerdown=e=>{
       ui.moved=false
-      if(!ui.ground||e.button||target(e))return
+      if(ui.history||!ui.ground||e.button||target(e))return
       const start=locate(e)
       if(start.y>=frame.h)return
       canvas.setPointerCapture(e.pointerId)
@@ -1034,6 +1165,7 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit,onPacific){
     canvas.onlostpointercapture=canvas.onpointercancel=()=>{ui.drag=null}
     canvas.onclick=e=>{if(!ui.moved)target(e)?.click()}
     const change=(delta,point)=>{
+      if(ui.history)return historyZoom(ui,delta)
       if(ui.ocean)return oceanZoom(ui,ui.ocean.step-delta)
       if(ui.pacificReady&&!ui.ground&&!ui.supply&&ui.level===2&&delta<0&&point&&point.x<180&&point.y>146&&point.y<260)return oceanZoom(ui,1)
       if(ui.ground)return groundZoom(ui,delta,point)
@@ -1043,13 +1175,19 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit,onPacific){
     canvas.onwheel=e=>{
       if(e.ctrlKey||!e.deltaY)return
       const dir=Math.sign(e.deltaY)
-      if(!ui.ocean&&!ui.supply&&!ui.ground&&((ui.level===0&&dir<0&&!owned(siteTarget(ui)))||(ui.level===2&&dir>0)))return
+      if(ui.history&&(dir<0&&ui.history.level===-1||dir>0&&ui.history.level===2))return
+      if(!ui.history&&!ui.ocean&&!ui.supply&&!ui.ground&&((ui.level===0&&dir<0&&!owned(siteTarget(ui)))||(ui.level===2&&dir>0)))return
       e.preventDefault()
       if(e.timeStamp-(ui.lastZoom??-500)>200){change(dir,locate(e));ui.lastZoom=e.timeStamp}
     }
     canvas.onkeydown=e=>{
       if(e.ctrlKey||e.metaKey||e.altKey)return
-      if(e.key.toLowerCase()==='p'&&ui.pacificReady)oceanZoom(ui,1)
+      if(ui.history){
+        if(['Enter','+','='].includes(e.key))historyZoom(ui,-1)
+        else if(e.key==='-')historyZoom(ui,1)
+        else if(e.key.toLowerCase()==='g')exitHistory(ui)
+        else return
+      }else if(e.key.toLowerCase()==='p'&&ui.pacificReady)oceanZoom(ui,1)
       else if(e.key==='Enter'&&ui.ocean)ui.onPacific?.(ui.ocean.id)
       else if(ui.ocean&&['ArrowLeft','ArrowRight'].includes(e.key))change(e.key==='ArrowRight'?-1:1)
       else if(e.key.toLowerCase()==='s')toggleSupply(ui)
@@ -1088,7 +1226,8 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit,onPacific){
     ui.level=local[selectedId]?0:1
     ui.ground=null
   }
-  Object.assign(ui,{world,selected:selectedId,onSelect,onVisit,onPacific})
+  Object.assign(ui,{world,selected:selectedId,onSelect,onVisit,onPacific,onReplay})
+  historyStrip(ui)
   draw(ui)
 }
 

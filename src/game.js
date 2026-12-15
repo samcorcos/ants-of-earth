@@ -1,4 +1,6 @@
+import {retrace} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
+import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {shoreGoal} from './shoreline.js'
@@ -18,7 +20,7 @@ import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
 import {pledgeOrder} from './pledge.js'
 import {seasonOrder} from './seasons-long.js'
-import {coveredNotice,drawDistress,panelDistress,distressHTML,respond} from './distress.js'
+import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distressHTML,respond} from './distress.js'
 import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
@@ -27,7 +29,7 @@ import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName} from './place.js'
 import {archiveRun,archiveHTML,restoreRun} from './archive.js'
-import {traceHTML,mountTrace} from './tracememory.js'
+import {traceHTML,mountTrace,replayList} from './tracememory.js'
 import {endingOrder} from './endings.js'
 import {drawIncursion} from './incursion.js'
 import {drawContact} from './contact.js'
@@ -99,8 +101,10 @@ function trapKeys(e){
   stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
   e.preventDefault()
 }
-let tripUntil=0,birthUntil=0,reportKind
-function report(headline,body,action,label,glyph='journal',duration=14000){
+let tripUntil=0,birthUntil=0,reportKind,reportPriority=0
+function report(headline,body,action,label,glyph='journal',duration=14000,priority=3){
+  if(performance.now()<birthUntil&&priority<reportPriority)return
+  reportPriority=priority
   reportKind=headline
   birthUntil=performance.now()+duration
   html('birth',icon(glyph)+'<span><small>'+headline+'</small>'+body+'</span>'+button(action,label,null,'primary'))
@@ -115,10 +119,13 @@ function cycle(){
   return (hot?'Slab cools in ':'Heat arrives in ')+clock(Math.max(0,left))
 }
 function notifyBirth(e){
-  if(beginHandoff(s,e))return
+  if(beginHandoff(s,e))return true
+  const priority=birthPriority(s,e)
+  if(!priority)return false
   const career=s.ants.find(a=>a.id===e.id)?.career
   const raised=career?.nurses?.some(n=>n.hand)?' · You fed her':''
-  report(career?.frame?.raised?'LARGE WORKER':'NEW WORKER','Worker '+String(e.number).padStart(2,'0')+' emerged'+raised,'watch:'+e.id,'Follow her','ant',16000)
+  report(career?.frame?.raised?'LARGE WORKER':'NEW WORKER','Worker '+String(e.number).padStart(2,'0')+' emerged'+raised,'watch:'+e.id,'Follow her','ant',16000,priority)
+  return true
 }
 const player=()=>s.ants.find(a=>a.id===s.player)
 const sisters=()=>s.ants.filter(a=>!a.rival)
@@ -264,9 +271,9 @@ function tick(){
     report('THE LINEAGE SURVIVES',(lastNest?.name||'Your nest')+' fell. Continue from '+site(realm).name+'.','campaign','Review','map',30000)
     return
   }
-  if(realm.log.at(-1)!==last&&!coveredNotice(realm.log.at(-1))){
+  if(realm.log.at(-1)!==last&&!coveredNotice(realm.log.at(-1),realm)){
     const e=realm.log.at(-1)
-    report(matchMedia('(pointer:coarse)').matches?'ATLAS':'ATLAS · B',e.text,'site:'+e.id,'View','map',16000)
+    report(matchMedia('(pointer:coarse)').matches?'ATLAS':'ATLAS · B',e.text,'site:'+e.id,'View','map',16000,/ received (six sugar|three protein)$/.test(e.text)?1:3)
   }
   const entry=returnSummary(s)
   if(entry&&sisters().length>=2){
@@ -279,7 +286,7 @@ function tick(){
     lastEvent=events.at(-1)
     let urgent=false
     for(const event of events){
-      if(event.kind==='birth')notifyBirth(event)
+      if(quietFruit(s,event)||event.kind==='birth'&&!notifyBirth(event))continue
       if(event.kind==='delivery')tripUntil=0
       sound(event.kind)
       if(event.kind==='alarm')urgent=true
@@ -797,7 +804,7 @@ function openPanel(name,interruption=false){
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
   if(name==='orders')bindAtlas(s)
-  if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id))
+  if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id),(id,journey)=>{selected=id;openPanel('memory',{journey})})
   $('panel').querySelector('button')?.focus({preventScroll:true})
 }
 function closePanel(){
@@ -932,6 +939,12 @@ function action(key){
     return
   }
   if(type==='ending'){const top=arg.startsWith('cut-')?$('panel').scrollTop:0;toast(endingOrder(realm,arg));save();openPanel('missions');$('panel').scrollTop=top;return}
+  if(type==='harvest'){
+    notice=harvestOrder(realm,arg)
+    save()
+    openPanel('welcome')
+    return
+  }
   if(type==='invite'){
     notice=inviteSisters(realm,Number(arg),key.split(':')[2])
     save()
@@ -970,6 +983,15 @@ function action(key){
     $('panel').scrollTop=top
     return
   }
+  if(type==='oldTrail'&&modal==='memory'){
+    const n=site(realm,selected)
+    const draft=retrace(n,replayList(n)[id])
+    if(!draft?.points||!visit(realm,n.id))return
+    closePanel()
+    if(s!==n.sim)inhabit()
+    openRoute(draft.id,draft.points)
+    return
+  }
   if(type==='replayBreak'){selected=arg;openPanel('memory',true);return}
   if(type==='packer'){followAt(arg,Number(key.split(':')[2]));return}
   if(type==='pledge'){notice=pledgeOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
@@ -1006,7 +1028,11 @@ function action(key){
     else if(type==='habitat')notice=ecologyOrder(s,arg)?'Orders updated':'Order unavailable'
     else notice=order(realm,type==='planwork'?'plan':type,arg,type==='chooseMigrant'?Number(key.split(':')[2]):undefined)
     save()
-    openPanel('campaign');return
+    openPanel('campaign')
+    if(type==='site'&&selected!==realm.active&&site(realm,selected)?.owner==='us'&&matchMedia('(max-width:820px)').matches){
+      $('panel').querySelector('.dispatch')?.scrollIntoView({block:'start'})
+    }
+    return
   }
   if(type==='campaign'&& !['lineages','missions','branch'].includes(modal))selected=realm.active
   if(type==='inspect')inspectId=arg==null?s.player:id

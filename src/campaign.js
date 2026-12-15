@@ -1,3 +1,4 @@
+import {sharedStep} from './harvest.js'
 import {kinFlightStep} from './kin-flight.js'
 import {recordFieldNotes} from './fieldnotes.js'
 import {broodClock,sendBrood,sweepBrood} from './brood-relief.js'
@@ -385,6 +386,7 @@ function second(w){
     successionStep(w,n,log)
     caretakerStep(w,n,log)
     if(n.owner==='kin'||n.intent)kinFlightStep(w,n,cost,foundingFlight,log)
+    if(n.sim?.harvestSeat)sharedStep(w,n,order,log)
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
     if(s.pledge)pledgeStep(w,n,send,log)

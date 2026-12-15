@@ -1,3 +1,4 @@
+import {harvestLink} from './harvest.js'
 import {fedBy} from './brood.js'
 import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
@@ -103,7 +104,7 @@ export function inspectorHTML(s, a, button, row) {
     </div>
     ${story ? '<div class="worker-history">'+story+'</div>' : ''}
     ${a.origin&&a.career?.originNumber?'<div class="worker-history">Arrived from '+a.origin+' · originally Worker '+a.career.originNumber+'</div>':''}
-    ${frameHTML(a)}${historyNote}
+    ${frameHTML(a)}${historyNote}${harvestLink(s,a)}
     ${a.career?.nurses?'<div class="worker-history">'+fedBy(a.career)+' in her birth nest.</div>':''}
     <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">

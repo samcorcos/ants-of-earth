@@ -1,3 +1,4 @@
+import {pantryTime} from './economy.js'
 import {kinWarning} from './kin-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {migrationTime,shoreAdvice} from './shoreline.js'
@@ -55,15 +56,35 @@ function selectMigrant(a,n){
   })
   return '<details><summary>Choose which sister to send</summary>'+desc('Spend 1 sugar. Remaining life depends on field work. The sugar estimate includes body size and local climate before weather.')+list.join('')+'</details>'
 }
+function roomLabel(a,n){
+  if(n.owner!=='us'||!adjacent(a.id,n.id)||!n.sim||n.sim.over)return ''
+  const beds=freeSpaces(n.sim)
+  return !n.sim.rooms?'Dig first':beds>0?beds+' free':'Full'
+}
+function placeButton(a,n,selected){
+  const beds=roomLabel(a,n)
+  const label=beds?'<span>'+n.name+'<br><span class="beds">'+beds+'</span></span>':n.name
+  return button('site:'+n.id,label,(n===selected?'active ':'')+n.owner)
+}
 function migration(a,n){
   if(!adjacent(a.id,n.id))return ''
-  return '<hr><small>RELOCATE · '+freeSpaces(n.sim)+(freeSpaces(n.sim)===1?' SPACE':' SPACES')+' FREE</small>'+
-    desc('Adopt related workers permanently. Each carries her experience and eats one sugar en route. '+migrationTime(a,n)+'s to arrive.')+
-    [1,3].map(count=>{
-      const reason=readiness(a,n,count)
-      const left=workers(a.sim)-count
-      return button('move'+count+':'+n.id,reason||('Move '+count+' · '+left+' left here'+(left<6?' · flights stop':'')+' · max raid strength '+(Math.floor(left/3)+a.defense)),'',!!reason)
-    }).join('')+selectMigrant(a,n)
+  const seconds=migrationTime(a,n),s=n.sim
+  const one=readiness(a,n,1),three=readiness(a,n,3)
+  const count=three?1:3
+  // Approximate pantry cover at the enlarged workforce. No credit for
+  // future deliveries or time the newcomers spend crossing the trail.
+  const cover=pantryTime(s,workers(s)+(s.incoming||0)+count)
+  const warn=!one&&cover<=seconds+35?'<p class="detail alarm">With '+count+' more, stores would last ~'+cover+'s. Consider sending sugar first.</p>':''
+  const title='<small>RELOCATE · '+roomLabel(a,n)+' · '+seconds+'s</small>'
+  if(one)return title+desc(one)
+  const moves=[1,3].map(num=>{
+    const left=workers(a.sim)-num
+    if(num===3&&three)return ''
+    const impact=left<6?'Flights stop':'Max raid '+(Math.floor(left/3)+a.defense)
+    return button('move'+num+':'+n.id,'Move '+num+' · '+left+' left<br>'+impact)
+  }).join('')
+  return title+warn+'<div class="movers">'+moves+'</div>'+
+    desc('Permanent · 1 sugar each.'+(three?' '+three+'.':''))+selectMigrant(a,n)
 }
 function openingAtlas(w,n,next){
   const s=n.sim
@@ -101,11 +122,12 @@ function choices(w,n,next){
         button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4)+
         desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
         button('lineages','Traits & adaptations')+(early?'</details>':''):
-        button('visit:'+n.id,'Visit '+n.name,'primary')+desc('Your current worker resumes colony duty while you are away.')+
-        delegateHTML(w,n)+caretakerHTML(w,n)+scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
-        button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
+        button('visit:'+n.id,'Visit '+n.name,'primary')+
+        scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
+        migration(a,n)+desc('Visiting returns your current worker to colony duty.')+
+        delegateHTML(w,n)+caretakerHTML(w,n)+button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
-        pledgeHTML(w,a,n)+migration(a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+button('branch:'+n.id,'Grant independence…'))
+        pledgeHTML(w,a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+button('branch:'+n.id,'Grant independence…'))
   }
   if(n.owner==='kin')return stock(n.sim)+caretakerHTML(w,n)+
     desc('This branch governs itself. With six workers, five brood meals and enough stores to keep 12 sugar and 2 protein, it can settle neighboring sites.')+relayNotice(w,n)+
@@ -140,13 +162,13 @@ export function expeditionHTML(w,id,notice,next){
     '<div class="mapTabs">'+button('missions',w.won?'Campaign complete':!w.unlocked?'Missions':w.qualified?(w.finale?.title||'Choose your finale'):goal?.[1]||'Campaign', 'chapter')+
     (w.unlocked?button('lineages','Lineage')+button('frontier','Frontier'):'')+'</div>'+
     '<canvas id="earth" width="1300" height="920" aria-label="Campaign map"></canvas>'+
-    '<div class="places">'+w.nodes.map(b=>button('site:'+b.id,b.name,(b===n?'active ':'')+b.owner)).join('')+'</div>'+
+    '<div class="places">'+w.nodes.map(b=>placeButton(a,b,n)).join('')+'</div>'+
     '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
     (notice?'<p class="notice">'+notice+'</p>':'')+relayNote(w)+
     (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
       (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+
     w.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
-    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+shoreAdvice(w,n)+reclaimHTML(w,n)+choices(w,n,next)+(n.sim?.stats.delivered?button('memory','Trail memories'):'')+
+    '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+(n.owner==='us'?'':desc(n.detail)))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+shoreAdvice(w,n)+reclaimHTML(w,n)+choices(w,n,next)+(n.sim?.stats.delivered?button('memory','Trail memories'):'')+
     seasonHTML(w)+
     (!w.unlocked&&!w.log.length?'':'<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
     (w.log.length?w.log.slice(-6).reverse().map(e=>link(e.id,clock(e.time)+' · '+e.text)).join(''):desc(w.unlocked?'Send a mating flight to Rose Garden or Pantry Lane before Red arrives.':'Six workers can send a queen to another site.')))+

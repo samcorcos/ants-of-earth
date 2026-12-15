@@ -1,3 +1,4 @@
+import {harvestLink} from './harvest.js'
 import {pantryTime} from './economy.js'
 import {drawAtlas,atlasHit} from './atlas.js'
 import {planRoute} from './trail.js'
@@ -30,7 +31,7 @@ export function ordersHTML(s,button){
     '<div><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
     '<span class="detail">Go yourself, draw a Trail or Focus free carriers here.</span>'+
     '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
-    satelliteHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
+    harvestLink(s)+satelliteHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
 }
 
 export function bindAtlas(s){
