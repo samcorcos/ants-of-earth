@@ -3,9 +3,7 @@
 python tests/client.py [--screenshots /tmp/ants]
 """
 import argparse
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
+from browser_server import game_origin
 from pathlib import Path
 from shutil import which
 
@@ -83,7 +81,7 @@ def play(page, screenshots, url):
     page.keyboard.press("Space")
     expect(page.locator("#pauseLabel")).to_be_visible()
     paused = page.evaluate("debugGame()")
-    page.wait_for_timeout(350)
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
     assert page.evaluate("debugGame().tick") == paused["tick"]
     capture("05-paused")
     page.keyboard.press("Escape")
@@ -106,15 +104,13 @@ def main():
         parser.error("Build missing. Run npm run build first.")
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
-    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
+    with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"), headless=True)
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
         try:
-            play(page, args.screenshots, f"http://127.0.0.1:{server.server_port}/{BUILD.name}")
+            play(page, args.screenshots, f"{origin}/{BUILD.name}")
             assert not errors, errors
         except Exception:
             if args.screenshots:
@@ -124,7 +120,6 @@ def main():
             raise
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == "__main__":

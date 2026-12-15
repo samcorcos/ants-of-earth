@@ -58,7 +58,10 @@ def open_frontier(context, address, html):
     expect(page.locator("#goal")).to_be_visible()
     page.keyboard.press("Escape")
     page.locator('#panel [data-act="frontier"]').click()
-    page.locator('[data-front="manual"]').click()
+    with page.expect_response(lambda r: r.url.endswith('/api/join')) as joined:
+        page.locator('[data-front="manual"]').click()
+    assert joined.value.ok, joined.value.status
+    expect(page.locator('#f-connection')).to_have_text('Connected')
     return page
 
 
@@ -78,9 +81,10 @@ def main():
                 page = open_frontier(profile, address, html)
                 for action in ("defend", "defend", "forage", "nurse", "nurse", "nurse"):
                     button = "yard:" + action
-                    with page.expect_response(lambda r: r.url.endswith(("/api/join", "/api/order"))) as response:
+                    with page.expect_response(lambda r: r.url.endswith("/api/order")) as response:
                         page.locator(f'[data-front="{button}"]').click()
                     assert response.value.ok, response.value.status
+                    expect(page.locator('#f-connection')).to_have_text('Connected')
                 player = response.value.json()["me"]
                 assert player["qualified"]
                 names.append(player["name"])

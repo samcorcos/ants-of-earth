@@ -6,7 +6,7 @@ import subprocess
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGIN = 'http://127.0.0.1:8096'
+from browser_server import fixture_origin as ORIGIN
 FIXTURE = """
 import {createGame,step} from './src/sim.js'
 import {initHistory,recordHistory} from './src/history.js'

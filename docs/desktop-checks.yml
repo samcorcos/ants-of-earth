@@ -1,0 +1,47 @@
+name: Ants of Earth checks
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ants-checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          npm ci
+          python3 -m pip install 'playwright>=1.50,<2'
+          python3 -m playwright install --with-deps chromium
+      - name: Test simulation and desktop controls
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: npm run test:all -- --smoke --logs browser-logs
+      - name: Test simulation and all desktop regression cases
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run test:all -- --logs browser-logs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: desktop-logs
+          path: browser-logs/
+          if-no-files-found: ignore
+          retention-days: 5

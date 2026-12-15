@@ -1,8 +1,6 @@
 """Run after building. Supply tests/campaign-run.js trail --at 0 --save output as argv[1]."""
 from pathlib import Path
-from functools import partial
-from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
-from threading import Thread
+from browser_server import game_origin
 from sys import argv
 from tempfile import TemporaryDirectory
 from shutil import which
@@ -112,10 +110,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         context.close()
         print('PASS menu opt-in, crowded-world landing, worker detour and unchanged solo yard')
     # An ordinary solo launcher serves HTML, without a multiplayer API.
-    files=partial(SimpleHTTPRequestHandler,directory=str(Path(__file__).resolve().parents[1]/'dist'))
-    with ThreadingHTTPServer(('127.0.0.1',0),files) as static:
-        Thread(target=static.serve_forever,daemon=True).start()
-        address='http://127.0.0.1:'+str(static.server_port)
+    with game_origin(Path(__file__).resolve().parents[1]/'dist') as address:
         storage['origins'][0]['origin']=address
         offline=b.new_page(storage_state=storage)
         offline.goto(address+'/Ants-of-Earth.html')
@@ -127,5 +122,4 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         control(offline,'leave').click()
         expect(offline.locator('[data-act="sharedFlight"]')).to_be_visible()
         print('PASS solo launcher instructions and return to the same yard')
-        static.shutdown()
     b.close()

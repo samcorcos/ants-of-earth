@@ -43,8 +43,14 @@ with sync_playwright() as p:
     point=page.evaluate("debugGame().rival.flight.cache")
     m=page.locator('#map').bounding_box()
     page.mouse.click(m['x']+point['x']*m['width']/3200,m['y']+point['y']*m['height']/2200)
-    page.wait_for_function('window.raid')
-    page.wait_for_timeout(500)
+    # Wait for the canvas badge to stop panning after the map jump.
+    page.wait_for_function("""() => {
+        if (!window.raid) return false
+        const before = window.previousRaid
+        window.previousRaid = window.raid
+        return before && before !== window.raid &&
+            Math.hypot(before[0]-window.raid[0], before[1]-window.raid[1]) < 1
+    }""")
     if len(sys.argv)>1:
         page.screenshot(path=sys.argv[1])
     page.mouse.click(*page.evaluate('window.raid'))

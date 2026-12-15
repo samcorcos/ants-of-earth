@@ -1,9 +1,7 @@
 """Run npm run build, then python3 tests/solo-lift.py with Playwright and Chromium."""
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 from pathlib import Path
 from shutil import which
-from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -30,7 +28,12 @@ def play(page):
         wait('#goal', 'Back at the entrance')
         wait(help_button, 'Call')
         # Let the smoothly following camera settle before targeting a scent.
-        page.wait_for_timeout(900)
+        page.wait_for_function("""() => {
+            const s = debugGame()
+            const a = s.ants.find(ant => ant.id === s.player)
+            const p = worldToScreen(a)
+            return a.task === 'idle' && Math.hypot(p.x - innerWidth / 2, p.y - innerHeight / 2) < 1
+        }""")
 
     page.mouse.click(372, 171)  # the other savory scent
     wait('#status', 'Home · protein')
@@ -42,17 +45,14 @@ def play(page):
 def main():
     build = Path(__file__).resolve().parents[1] / 'dist' / 'Ants-of-Earth.html'
     assert build.exists(), 'Run npm run build first'
-    handler = partial(SimpleHTTPRequestHandler, directory=build.parent)
-    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
+    with game_origin(build.parent) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
         try:
             page = browser.new_page(viewport={'width': 1366, 'height': 768})
-            page.goto(f'http://127.0.0.1:{server.server_port}/{build.name}')
+            page.goto(f'{origin}/{build.name}')
             play(page)
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # Shared frontier on one computer
 
-Use Node.js 24. In the extracted game folder, run `node server/index.js` and open the loopback address it prints. In a source checkout, first run `npm ci` and `npm run build`. The server looks for the game in dist and falls back to Ants-of-Earth.html beside the server folder. No separate database service is needed.
+Use Node.js 24 or newer. In the extracted game folder, run `node server/index.js` and open the loopback address it prints. In a source checkout, first run `npm ci` and `npm run build`. The server looks for the game in dist and falls back to Ants-of-Earth.html beside the server folder. No separate database service is needed.
 
 Open the game menu and enter the frontier. To play two colonies, use two separate browser profiles. Tabs of one profile share a session. Keep the same browser profile and hostname for later sessions. Different ports on that hostname share cookies, so use separate profiles for separate databases too. Losing the cookie loses access to this local identity.
 

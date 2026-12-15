@@ -128,7 +128,7 @@ def test_field(browser, tmp, out):
                     n=next(n for n in state['nodes'] if n['id']==3)
                     assert n['detour']['path']==[0]+steps[:i+1]
                     if out:
-                        defender.wait_for_timeout(575)
+                        defender.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
                         capture(defender,branch+'-step'+str(i+1))
                 expect(control(defender,'teach')).to_be_enabled()
                 stock=state['me']['stock']
@@ -138,7 +138,7 @@ def test_field(browser, tmp, out):
                 assert taught['me']['stock']==stock-cost
                 assert nest['guard']==1+add
                 if out:
-                    defender.wait_for_timeout(950)
+                    defender.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
                     capture(defender,branch+'-relief')
                 expect(defender.locator('.ff-status')).to_contain_text('Trail taught')
             defender.close()
@@ -238,7 +238,7 @@ def test_orchard(browser, tmp, out):
         tick(70)
         expect(bluff.locator('.o-passage')).to_contain_text('Honeydew · 10s',timeout=12000)
         if out:
-            bluff.wait_for_timeout(1300)
+            bluff.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
             capture(bluff,'sprint')
         tick(80)
         expect(bluff.locator('.o-card').last).to_contain_text('1/6 honeydew',timeout=12000)
@@ -249,7 +249,7 @@ def test_orchard(browser, tmp, out):
         tick(160)
         expect(mill.locator('.o-passage')).to_contain_text('Prey · 43s',timeout=12000)
         if out:
-            mill.wait_for_timeout(1300)
+            mill.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
             capture(mill,'exchange')
         mill.close()
         bluff.close()

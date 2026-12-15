@@ -6,6 +6,8 @@
   "scripts": {
     "build": "node build.js",
     "test": "node --test tests/*.test.js",
+    "test:browser": "python3 scripts/test-browser.py",
+    "test:all": "npm test && python3 scripts/test-browser.py",
     "bench": "node tests/bench.js",
     "start": "node build.js && node server/index.js",
     "package": "npm run build && python3 scripts/package.py",
@@ -17,5 +19,8 @@
   },
   "dependencies": {
     "three": "0.187.0"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

@@ -11,7 +11,7 @@ parser.add_argument('--screenshots',type=Path)
 args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
 if args.screenshots:args.screenshots.mkdir(exist_ok=True,parents=True)
-origin='http://127.0.0.1:4298'
+from browser_server import fixture_origin as origin
 w=json.loads(args.checkpoint.read_text())['w']
 active=next(n for n in w['nodes'] if n['id']==w['active'])
 fixture=json.dumps({'realm':w,'s':active.pop('sim'),'muted':True,'scents':True},separators=(',',':'))

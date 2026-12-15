@@ -13,7 +13,7 @@ args=parser.parse_args()
 if args.evidence:args.evidence.mkdir(exist_ok=True,parents=True)
 build=(Path(__file__).resolve().parents[1]/'dist/Ants-of-Earth.html').read_bytes()
 print('Build',sha256(build).hexdigest(),flush=True)
-origin='http://127.0.0.1:4567'
+from browser_server import fixture_origin as origin
 storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':args.save.read_text()}]}]}
 errors=[]
 def snap(page,key):

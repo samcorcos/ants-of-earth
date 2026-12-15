@@ -29,7 +29,7 @@ save=check_output(['node','--input-type=module','-e',"""
 """],text=True,cwd=root)
 
 with sync_playwright() as pw:
-    origin='http://127.0.0.1:8066'
+    from browser_server import fixture_origin as origin
     storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':save}]}]}
     browser=pw.chromium.launch(executable_path=which('chromium'))
     p=browser.new_page(viewport={'width':1280,'height':800},storage_state=storage)

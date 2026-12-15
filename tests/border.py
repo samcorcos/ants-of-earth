@@ -29,7 +29,10 @@ with sync_playwright() as pw:
     view.wait_for()
     press('Space')
     view.click()
-    p.wait_for_timeout(300)
+    p.wait_for_function('''() => {
+        const s = debugGame(), target = worldToScreen(s.foods[s.border.food])
+        return s.border.shown && Math.abs(target.x - 640) < 2
+    }''')
     p.mouse.click(640, 434)
     assert p.evaluate('debugGame().focus') == 17
     print('Focused', p.evaluate('debugGame().time'))

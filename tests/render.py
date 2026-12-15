@@ -9,13 +9,11 @@ import argparse
 import json
 import platform
 import subprocess
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 from math import ceil
 from pathlib import Path
 from shutil import which
 from statistics import median
-from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
@@ -122,9 +120,7 @@ def main():
     if not 1 <= args.seconds <= 60:
         parser.error("--seconds must be between 1 and 60")
     save = late_save()
-    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
+    with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"), headless=True)
         print(platform.system(), platform.machine(), "Chromium", browser.version,
               "headless 1280x800 DPR 1, 1x")
@@ -132,7 +128,7 @@ def main():
             page = browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
             errors = []
             page.on("pageerror", lambda err: errors.append(str(err)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/{BUILD.name}")
+            page.goto(f"{origin}/{BUILD.name}")
             page.wait_for_function("debugGame().tick > 0")
             measure(page, "opening surface", False, args.seconds)
             measure(page, "opening cutaway", True, args.seconds)
@@ -151,7 +147,6 @@ def main():
             assert not errors, errors
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ parser.add_argument('--build',type=Path,default=Path(__file__).resolve().parents
 args=parser.parse_args()
 args.folder.mkdir(exist_ok=True,parents=True)
 build=args.build.read_bytes()
-origin='http://127.0.0.1:4678'
+from browser_server import fixture_origin as origin
 storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':args.save.read_text()}]}]}
 def log(event,**data):
     row={'wall':round(monotonic()-started,2),'event':event,**data}

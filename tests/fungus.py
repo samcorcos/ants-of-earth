@@ -17,7 +17,7 @@ with TemporaryDirectory() as d, sync_playwright() as pw:
     fixture=opt.fixture or Path(d)/'earned.json'
     if not opt.fixture:
         run(['node','tests/campaign-run.js','fungus','--at','430','--save',fixture],cwd=root,check=True)
-    origin='http://127.0.0.1:8071'
+    from browser_server import fixture_origin as origin
     storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':fixture.read_text()}]}]}
     browser=pw.chromium.launch(executable_path=which('chromium'))
     p=browser.new_page(viewport={'width':1280,'height':800},storage_state=storage)
@@ -40,7 +40,7 @@ with TemporaryDirectory() as d, sync_playwright() as pw:
         p.locator('#panel [data-act="visit:home"]').first.click()
     assert p.evaluate('debugWorld().active')=='home'
     p.keyboard.press('Tab')
-    p.wait_for_timeout(500)
+    expect(p.locator('#scene')).to_contain_text('View yard')
     snap('ordinary')
     bed()
     order('energy')
@@ -54,7 +54,7 @@ with TemporaryDirectory() as d, sync_playwright() as pw:
     p.keyboard.press('Space')
     p.wait_for_function('debugGame().lineage.economy.deep.mold>57',timeout=120000)
     p.keyboard.press('Space')
-    p.wait_for_timeout(400)
+    expect(p.locator('#pauseLabel')).to_be_visible()
     snap('mold')
     bed()
     p.locator('[data-act="lineage:bed-trim"]').scroll_into_view_if_needed()

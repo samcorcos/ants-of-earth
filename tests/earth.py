@@ -4,14 +4,12 @@ The fixture uses ordinary game objects with controlled stocks, a raid, two
 opposite shipments and a pledge. This isolates the atlas from random hunger.
 """
 import argparse
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 import json
 import re
 from pathlib import Path
 from shutil import which
 from subprocess import check_output
-from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -54,10 +52,7 @@ if args.screenshots:
     args.screenshots.mkdir(exist_ok=True,parents=True)
 save=check_output(['node','--input-type=module','-e',fixture],cwd=ROOT,text=True)
 assert json.loads(save)['realm']['trips'][0]['kind']=='supply'
-handler=partial(SimpleHTTPRequestHandler,directory=args.dist)
-with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
-    Thread(target=server.serve_forever,daemon=True).start()
-    origin=f'http://127.0.0.1:{server.server_port}'
+with game_origin(args.dist) as origin, sync_playwright() as pw:
     state={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':save}]}]}
     browser=pw.chromium.launch(executable_path=which('chromium'))
     page=browser.new_page(viewport={'width':1024,'height':640},storage_state=state)
@@ -76,7 +71,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
 
     def capture(name):
         if args.screenshots:
-            page.wait_for_timeout(650)
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
             page.screenshot(path=args.screenshots/(name+'.png'))
 
     before=page.evaluate('debugWorld()')
@@ -202,5 +197,4 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     assert page.evaluate('debugGame().foods[11].planned.points')==[{'x':910,'y':1230},{'x':910,'y':1590}]
     assert not errors,errors
     browser.close()
-    server.shutdown()
     print('Seven sites, distress, two-way shipments, projections, zoom and worker follow passed')

@@ -1,13 +1,20 @@
 """Build an offline-capable solo site from the packaged game, at any subpath."""
+from argparse import ArgumentParser
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile
 
+parser=ArgumentParser(description=__doc__)
+parser.add_argument('--from-build',action='store_true',help='Use the latest local browser build without replacing the release ZIP')
+args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
 output=root/'dist'/'web'
 output.mkdir(parents=True,exist_ok=True)
-with ZipFile(root/'play'/'Ants-of-Earth.zip') as package:
-    page=package.read('Ants of Earth/Ants-of-Earth.html').decode()
+if args.from_build:
+    page=(root/'dist'/'Ants-of-Earth.html').read_text(encoding='utf-8')
+else:
+    with ZipFile(root/'play'/'Ants-of-Earth.zip') as package:
+        page=package.read('Ants of Earth/Ants-of-Earth.html').decode()
 head='''<meta name="theme-color" content="#162c21">
 <link rel="manifest" href="./app.webmanifest">
 <style>[data-act="frontier"]{display:none!important}</style>

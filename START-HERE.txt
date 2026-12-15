@@ -13,7 +13,7 @@ Python 3.8 or newer. From the extracted folder, run python3 play.py on
 macOS or Linux, or py play.py on Windows. Keep the terminal open while
 you play. Press Ctrl+C there when you're done.
 
-For local multiplayer, start the included frontier with Node.js 24.
+For local multiplayer, use Node.js 24 or newer to run the frontier.
 In the extracted folder run node server/index.js and open the address
 it prints in two separate browser profiles. Stop play.py first.
 In each profile, survive the summer challenge at that address to unlock

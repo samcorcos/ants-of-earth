@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGIN = 'http://127.0.0.1:8088'
+from browser_server import fixture_origin as ORIGIN
 ACTIVE = 'ants-of-earth.1'
 BACKUP = 'ants-of-earth.backup'
 

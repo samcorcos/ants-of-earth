@@ -34,9 +34,9 @@ with TemporaryDirectory() as work,sync_playwright() as pw:
         def hit(x,y):
             size=atlas.bounding_box()
             atlas.click(position={'x':x*size['width']/650,'y':y*size['height']/460})
-        def shot(label,ms=720):
+        def shot(label):
             if not args.screenshots:return
-            p.wait_for_timeout(ms)
+            p.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
             p.screenshot(path=args.screenshots/(name+'-'+label+'.jpg'))
         p.evaluate('()=>{window.before=JSON.stringify(debugWorld())}')
         hit(210,425)
@@ -62,7 +62,7 @@ with TemporaryDirectory() as work,sync_playwright() as pw:
         p.keyboard.press('Space')
         p.wait_for_function('debugWorld().nodes.find(n=>n.id==="creek").memories?.length')
         result=p.evaluate('debugWorld().nodes.find(n=>n.id==="creek").memories[0]')
-        shot('haul',80)
+        shot('haul')
         print(name,plan,result['fate'],flush=True)
         assert result['worker']==1 and 'rise' in result
         assert result['fate']==('Load lost' if age==68 and plan=='direct' else 'Delivered')

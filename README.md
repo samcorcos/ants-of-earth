@@ -6,7 +6,7 @@
 
 **[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Monterey to Hilo and back in 17 seconds](play/atlas-pacific.mp4) · [Atlas to worker tour](play/atlas-tour.mp4) · [First food run](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
 
-Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extracted folder and open the printed address in Chrome. For solo only, run `python3 play.py` or `py play.py` with Python 3.8+. You can also open **Ants-of-Earth.html** directly in browsers that permit local games. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
+Extract the ZIP. With Node.js 24 or newer installed, run `node server/index.js` in the extracted folder and open the printed address in Chrome. For solo only, run `python3 play.py` or `py play.py` with Python 3.8+. You can also open **Ants-of-Earth.html** directly in browsers that permit local games. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
 
 **Browser hosting.** Run `python3 scripts/web.py` to build the static solo game from the verified ZIP. Serve only `dist/web` over HTTPS, at a domain root or a subpath. For a local test, run `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web` and open [the game](http://127.0.0.1:4173/). After the first successful online visit, supported browsers cache the solo game for offline play. Use the same browser profile and address to keep your colony. Clearing site data removes local saves. Multiplayer requires the Node server below. Verify a new deployment bundle with `python3 tests/web.py` before hosting.
 
@@ -65,6 +65,7 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | --- | --- |
 | Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
 | Keep one worker on a route | Shift-click a known patch or press O and hold Send me. Mark a trail first to choose her path. Release her from Orders. |
+| Teach a detour | While carrying fruit, right-click a bend or press Shift + a direction. Once home, open Orders → Teach this detour before the next delivery. Compare travel times and check where Red is now. Only a confirmed trail survives a reload. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
 | Find a route | V fits the whole yard. Scroll to zoom in, WASD to pan. V or F restores your zoom and follows your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |
 | Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. K digs in the nest view. |
@@ -83,7 +84,7 @@ Hover over brood in the nest to see [one worker grow up](research/worker-04.jpg)
 
 ## Development
 
-Tested with Node 24, npm, Python 3 and Chromium on Linux x64. The downloadable game includes all runtime assets. The browser client and the standalone simulation share the same rules.
+Use Node.js 24 or newer and npm to build from source. The local server uses the built-in SQLite API, including transaction state for rollback. Tested with Node.js 24, npm, Python 3 and Chromium on Linux x64. The downloadable game includes all runtime assets. The browser client and the standalone simulation share the same rules.
 
 ```sh
 npm ci
@@ -92,27 +93,15 @@ npm start
 
 Open the address on port 5173 printed by the local server. Alternatively, run `npm run build` followed by `python3 play.py`. Run `npm run package` to regenerate the distributable ZIP after source changes.
 
+For browser checks, install Python Playwright with `python3 -m pip install 'playwright>=1.50,<2'` in a virtual environment. If Chromium is missing, run `python3 -m playwright install --with-deps chromium`.
+
 | Check | Command |
 | --- | --- |
 | Simulation regressions | `npm test` |
-| Staffing tradeoff at the first emergence | `node tests/tradeoff.js` |
-| Five ways to play the summer | `npm run season` |
-| Six strategies × three openings × six seeds | `node tests/policies.js` |
-| Recovery during the next heat wave | `node tests/policies.js --recovery` |
-| Speed, memory and order latency | `npm run bench` and `node --expose-gc tests/scale.js` |
+| Desktop smoke tests | `npm run test:browser -- --smoke` |
+| Simulation and full desktop regression suite | `npm run test:all` |
 
-For optional client tests, install Python Playwright and Chromium, then run the following after a build. The tests use the system `chromium` on PATH or Playwright's Chromium. The tests serve or intercept local requests.
-
-```sh
-python3 tests/client.py
-python3 tests/steering.py
-python3 tests/render.py
-python3 tests/navigation.py
-python3 tests/encounter.py
-python3 tests/playthrough.py --speed 4 --screenshots /tmp/ants
-```
-
-Use `--speed 1` for a real-time half hour. After packaging, stop the local server and run `python3 scripts/check_package.py` to test the extracted game on port 5173. Read [GOAL.md](GOAL.md) and [AGENTS.md](AGENTS.md) before extending the game.
+Browser checks build the game automatically. See [the test guide](tests/README.md) for individual cases, benchmarks, longer playtests and packaging checks. Read [GOAL.md](GOAL.md) and [AGENTS.md](AGENTS.md) before extending the game.
 
 ## Design brief
 

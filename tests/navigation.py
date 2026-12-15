@@ -4,10 +4,8 @@ Run npm run build, then python tests/navigation.py with Playwright and Chromium.
 """
 from earned_tools import show_all
 import re
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 from pathlib import Path
-from threading import Thread
 from shutil import which
 
 from playwright.sync_api import expect, sync_playwright
@@ -29,7 +27,7 @@ def play(page, url):
         )
 
     def click(action):
-        page.locator(f'[data-act="{action}"]:visible').click(timeout=5000)
+        page.locator(f'[data-act="{action}"]:visible').click()
 
     def plan():
         page.keyboard.press("o")
@@ -133,16 +131,13 @@ def play(page, url):
 
 
 if __name__ == "__main__":
-    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
+    with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which("chromium"))
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
-            play(page, f"http://127.0.0.1:{server.server_port}/{BUILD.name}")
+            play(page, f"{origin}/{BUILD.name}")
             assert not errors, errors
         finally:
             browser.close()
-            server.shutdown()

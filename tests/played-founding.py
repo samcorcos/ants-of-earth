@@ -4,13 +4,11 @@ Launch in fresh browser storage with a seed-42 colony grown by mature.js.
 All subsequent changes go through real game controls.
 """
 import argparse
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 import json
 from pathlib import Path
 from shutil import which
 import subprocess
-from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -104,10 +102,7 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     fixture = subprocess.check_output(['node', HERE / 'mature.js'], text=True)
     assert json.loads(fixture)['s']['history']['won']
-    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
-    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
-        origin = f'http://127.0.0.1:{server.server_port}'
+    with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [
             {'name': 'ants-of-earth.1', 'value': fixture}]}]}
         browser = pw.chromium.launch(executable_path=which('chromium'))
@@ -125,7 +120,6 @@ def main():
             raise
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == '__main__':

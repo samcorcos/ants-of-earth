@@ -1,0 +1,164 @@
+"""Run desktop acceptance tests in independent Chromium processes."""
+from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from importlib.util import find_spec
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+ROOT = Path(__file__).resolve().parents[1]
+TESTS = ROOT / 'tests'
+sys.path.insert(0, str(TESTS))
+from browser_server import static_server
+
+# Slow scenarios first. Each worker starts the next case when a browser exits.
+SMOKE = 'opening campaign encounter desktop-repeat client navigation steering desktop-motion desktop-species yard-keys'.split()
+DESKTOP = """
+played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip
+archive bend desktop-orders biology-turns border caretaker earth-lock earth field-sound
+field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
+frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
+frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
+frontier fungus groups handoff intercept kitchen living-road mission-tree nursery-lens
+place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
+rose satellite-start satellite server-honeydew server-landings-browser server-return-browser
+server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
+sunrise ui-ladder web welcome wood-path wood
+""".split()
+
+
+# These cases need a campaign in a particular state. Their own controllers
+# earn the save in an isolated directory on every run, including on CI.
+GENERATED = {
+    'delegate': (['delegation-diff.js', '--fixture', '{tmp}/landing.json'], 'landing.json'),
+    'founding': (['founding-run.js', '42', '{tmp}'], '.'),
+    'frontier-flight': (['campaign-run.js', 'trail', '--at', '0', '--save', '{tmp}/oak.json'], 'oak.json'),
+    'harvester': (['harvester-run.js', '{tmp}/warm', '73'], 'warm-73.json'),
+}
+
+# Deliberately separate from regressions. These are either not desktop
+# scenarios or depend on particular historical exports, timing or hardware.
+MANUAL = {
+    'saved game': '''backup-aid crossing endings family-track founding-plan frontier-practice
+        hopper hunt kin-males pacific-atlas paired queens recovery refuge relief
+        seasons-client seed-rescue shortfall'''.split(),
+    'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter
+        earth-memory exodus fall field3d-client field3d-input field3d-shore fieldbook fork
+        frontier-compact harvest heat-client kin-client kin-race litter mesquite migrant-client
+        mission-review mixed-family nutrition old-trail pacific place-park rescue-story
+        review-beds storeroom touch turns ui-review'''.split(),
+    'benchmark': 'field3d-profile load-browser perf-dialog render'.split(),
+    'long playtest': 'playthrough review-alerts review'.split(),
+    'utility': '''earned_tools browser_server earth_data frontier_landing pacific-data place-park-data
+        sunrise-data tournament-play'''.split(),
+}
+
+
+def commands(name, folder):
+    args = []
+    if name == 'web':
+        yield [sys.executable, ROOT / 'scripts/web.py', '--from-build']
+    if name in GENERATED:
+        recipe, fixture = GENERATED[name]
+        yield ['node', TESTS / recipe[0], *(arg.format(tmp=folder) for arg in recipe[1:])]
+        args.append(folder / fixture)
+    yield [sys.executable, TESTS / (name + '.py'), *args]
+
+
+def invoke(command, output, env, timeout):
+    with subprocess.Popen(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
+                          env=env, start_new_session=True) as process:
+        try:
+            code = process.wait(timeout=timeout)
+            return 'PASS' if not code else f'FAIL {code}'
+        except subprocess.TimeoutExpired:
+            # Also stop the browser driver and auxiliary test servers.
+            if os.name == 'posix':
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            else:
+                process.kill()
+            return 'TIMEOUT'
+
+
+def run_case(name, origin, logs, timeout):
+    started = monotonic()
+    log = logs / (name + '.log')
+    with log.open('wb') as output, TemporaryDirectory(prefix='ants-' + name + '-') as folder:
+        env = dict(os.environ, ANTS_TEST_ORIGIN=origin, PYTHONUNBUFFERED='1', TMPDIR=folder)
+        for command in commands(name, Path(folder)):
+            result = invoke(command, output, env, max(0, timeout - (monotonic() - started)))
+            if result != 'PASS':
+                break
+    return result, monotonic() - started, log
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--smoke', action='store_true', help='Run only the fast acceptance set')
+    parser.add_argument('--inventory', action='store_true', help='Include separate tools, benchmarks and manual scenarios')
+    parser.add_argument('--list', action='store_true', help='List selected cases without building')
+    parser.add_argument('--jobs', type=int, default=4, help='Parallel browsers (default 4)')
+    parser.add_argument('--timeout', type=int, default=600, help='Wall seconds per case')
+    parser.add_argument('--logs', type=Path, help='Keep a log for each case')
+    parser.add_argument('cases', nargs='*', help='Individual names from --list')
+    args = parser.parse_args()
+    if args.jobs < 1 or args.timeout < 1:
+        parser.error('Use positive --jobs and --timeout')
+    if args.inventory and (args.smoke or args.cases):
+        parser.error('--inventory lists every group')
+    if args.smoke and args.cases:
+        parser.error('Choose --smoke or individual names')
+    suite = SMOKE + DESKTOP + list(GENERATED)
+    selected = args.cases or (SMOKE if args.smoke else suite)
+    if len(set(selected)) != len(selected):
+        parser.error('Repeated case in selection')
+    for name in selected:
+        if name not in suite or not (TESTS / (name + '.py')).is_file():
+            parser.error(f'Unknown or missing desktop test {name}')
+    if args.list or args.inventory:
+        for name in selected:
+            group = 'smoke' if name in SMOKE else 'generated' if name in GENERATED else 'desktop'
+            print(f'{name:<26} {group}')
+        if args.inventory:
+            for group, names in MANUAL.items():
+                for name in names:
+                    print(f'{name:<26} {group}')
+            known = set(suite).union(*MANUAL.values())
+            for name in sorted({p.stem for p in TESTS.glob('*.py')} - known):
+                print(f'{name:<26} unclassified')
+        return 0
+    if sys.flags.optimize:
+        parser.error('Disable Python optimization so browser assertions run')
+    if not find_spec('playwright'):
+        parser.error('Install Playwright with python3 -m pip install playwright && python3 -m playwright install chromium')
+    build = subprocess.run(['npm', 'run', 'build'], cwd=ROOT)
+    if build.returncode:
+        return build.returncode
+    failures = []
+    with TemporaryDirectory(prefix='ants-logs-') as temp, static_server(ROOT / 'dist') as origin:
+        logs = args.logs or Path(temp)
+        logs.mkdir(parents=True, exist_ok=True)
+        print(f'{len(selected)} cases · {min(len(selected), args.jobs)} workers · {origin}', flush=True)
+        print(f'{"Case":<27} {"Status":<12}   Seconds', flush=True)
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            futures = {pool.submit(run_case, case, origin, logs, args.timeout): case for case in selected}
+            for future in as_completed(futures):
+                name = futures[future]
+                result, duration, log = future.result()
+                print(f'{name:<27} {result:<12} {duration:8.1f}', flush=True)
+                if result != 'PASS':
+                    failures.append(name)
+                    print(log.read_text(errors='replace'), flush=True)
+    print(f'{len(selected) - len(failures)} passed, {len(failures)} failed', *failures)
+    return int(bool(failures))
+
+
+if __name__ == '__main__':
+    sys.exit(main())

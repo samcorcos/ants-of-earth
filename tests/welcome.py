@@ -6,7 +6,7 @@ import subprocess
 from playwright.sync_api import expect, sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-ORIGIN='http://127.0.0.1:8097'
+from browser_server import fixture_origin as ORIGIN
 
 
 def play(browser, screenshots, race):

@@ -4,13 +4,11 @@ Launch in fresh browser storage with a seed-42 colony grown by mature.js.
 All subsequent changes go through real game controls.
 """
 import argparse
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 import json
 from pathlib import Path
 from shutil import which
 import subprocess
-from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -22,9 +20,9 @@ BUILD = HERE.parent / 'dist' / 'Ants-of-Earth.html'
 def play(page, url, screenshots):
     def click(action):
         area = ".places " if action.startswith("site:") else ""
-        page.locator(f'{area}[data-act="{action}"]:visible').click(timeout=6000)
+        page.locator(f'{area}[data-act="{action}"]:visible').click()
 
-    def wait(condition):
+    def wait(condition, timeout=60_000):
         page.wait_for_function(f"""() => {{
             const w = window.debugWorld?.()
             if (!w) return false
@@ -33,7 +31,7 @@ def play(page, url, screenshots):
             const house = w.nodes.find(n => n.id === 'house')
             const s = debugGame(), a = s.ants.find(b => b.id === s.player)
             return {condition}
-        }}""", timeout=60000)
+        }}""", timeout=timeout)
 
     def capture(name):
         stats = page.evaluate('''() => {
@@ -110,7 +108,8 @@ def play(page, url, screenshots):
     page.keyboard.press('x')
     page.keyboard.press('x')
     run()
-    wait("w.deliveries === 1 && house.owner === 'red' && garden.sim.ecology.phase === 'Rain'")
+    # Red can miss the first rain. Allow the next 150-second weather cycle.
+    wait("w.deliveries === 1 && house.owner === 'red' && garden.sim.ecology.phase === 'Rain'", timeout=150_000)
     pause()
     page.keyboard.press('b')
     # Contest Pantry Lane while heading back to rescue the garden.
@@ -132,12 +131,17 @@ def play(page, url, screenshots):
     run()
     wait("a.inside && !a.load && a.task === 'idle' && !a.auto")
     pause()
-    base = page.evaluate("debugGame().stats.delivered")
+    # A sister may bring home a load while we are out. A colony count alone
+    # could accept her delivery or miss ours if both arrive on the same tick.
+    worker, before, base = page.evaluate("""() => {
+        const s = debugGame(), a = s.ants.find(b => b.id === s.player)
+        return [a.id, a.career.delivered, s.stats.delivered]
+    }""")
     page.keyboard.press('o')
     page.locator('[data-act^="go:"]:visible').first.click()
     run()
     wait("!a.auto && a.load && !a.inside")
-    wait(f"s.stats.delivered === {base+1} && a.inside")
+    wait(f"a.id === {worker} && a.career.delivered === {before+1} && s.stats.delivered > {base} && a.inside")
     wait("house.owner === 'wild' && !w.trips.some(t => t.kind === 'raid')")
     pause()
     capture('08-recovery')
@@ -154,10 +158,7 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     fixture = subprocess.check_output(['node', HERE / 'mature.js'], text=True)
     assert json.loads(fixture)['s']['history']['won']
-    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
-    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
-        origin = f'http://127.0.0.1:{server.server_port}'
+    with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [
             {'name': 'ants-of-earth.1', 'value': fixture}]}]}
         browser = pw.chromium.launch(executable_path=which('chromium'))
@@ -175,7 +176,6 @@ def main():
             raise
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == '__main__':

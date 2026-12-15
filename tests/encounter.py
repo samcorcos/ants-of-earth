@@ -5,11 +5,9 @@ crossing. Only pointer input affects the game. Read state for assertions and
 to locate world-space targets on the canvas.
 """
 import argparse
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 from pathlib import Path
 from shutil import which
-from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -114,15 +112,13 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     if not BUILD.exists():
         parser.error('Build missing. Run npm run build first.')
-    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
-    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever, daemon=True).start()
+    with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'), headless=True)
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         try:
-            play(page, f'http://127.0.0.1:{server.server_port}/{BUILD.name}', args.screenshots)
+            play(page, f'{origin}/{BUILD.name}', args.screenshots)
             assert not errors, errors
         except Exception:
             if args.screenshots:
@@ -131,7 +127,6 @@ def main():
             raise
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == '__main__':

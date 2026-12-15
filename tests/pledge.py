@@ -17,7 +17,7 @@ args.add_argument('--fixture',type=Path)
 args.add_argument('--screenshots',type=Path)
 opt=args.parse_args()
 if opt.screenshots: opt.screenshots.mkdir(exist_ok=True,parents=True)
-origin='http://127.0.0.1:8039'
+from browser_server import fixture_origin as origin
 with TemporaryDirectory() as d, sync_playwright() as pw:
     save=opt.fixture or Path(d)/'save.json'
     if not opt.fixture:

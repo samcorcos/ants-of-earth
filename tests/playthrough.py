@@ -8,11 +8,9 @@ from earned_tools import show_all
 import argparse
 import hashlib
 import time
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from browser_server import game_origin
 from pathlib import Path
 from shutil import which
-from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -118,7 +116,7 @@ def play(page, url, speed, screenshots):
         if not page.locator('#map').is_visible():
             break
         page.mouse.click(box['x']+box['width']*x,box['y']+box['height']*y)
-        page.wait_for_timeout(250)
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
         snap('survey-'+str(int(x*100)))
     press('f')
     at(740)
@@ -160,15 +158,13 @@ def main():
     if args.screenshots:
         args.screenshots.mkdir(parents=True,exist_ok=True)
     print('SHA256',hashlib.sha256(BUILD.read_bytes()).hexdigest(),flush=True)
-    handler = partial(SimpleHTTPRequestHandler,directory=BUILD.parent)
-    with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
-        Thread(target=server.serve_forever,daemon=True).start()
+    with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'),headless=True)
         page = browser.new_page(viewport={'width':1440,'height':900})
         errors = []
         page.on('pageerror',lambda error: errors.append(str(error)))
         try:
-            play(page,f'http://127.0.0.1:{server.server_port}/{BUILD.name}',args.speed,args.screenshots)
+            play(page,f'{origin}/{BUILD.name}',args.speed,args.screenshots)
             assert not errors, errors[:3]
         except Exception:
             if args.screenshots:
@@ -177,7 +173,6 @@ def main():
             raise
         finally:
             browser.close()
-            server.shutdown()
 
 
 if __name__ == '__main__':
