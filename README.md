@@ -1,0 +1,83 @@
+# Ants of Earth
+
+*Start in your backyard. Conquer the world.*
+
+Read the [original design plan](ants-of-earth.md) for the full campaign vision. This companion brief records the decisions we made afterward and the questions we'd like Fable to challenge before implementation.
+
+## The first story we want a player to tell
+
+> I found a fallen peach and carried a piece home. When the second worker headed out, I followed her as far as the cracked flowerpot. She knew the way. I went back to dig.
+>
+> Later I looked up and saw our carriers using a shortcut through the pavement. A red ant came out of that same crack. I moved the food line back to the scraps under the oak and followed her to see where she lived.
+
+The shortcut and the encounter should be possible consequences of the simulation. Another player might empty the peach before the rival ever finds it. **Make the first 30 minutes worth replaying before expanding the world.**
+
+## What we've decided
+
+### Let the player learn biology by making predictions
+
+We want the kind of incidental learning that makes a *Civilization* player curious about history. An observation should help the player make a better decision on the next trip. Give an interested player a way to look up the science afterward. Keep play uninterrupted.
+
+For example, consider a species that recruits along chemical trails. A worker discovers a short route. Frequent successful return trips can reinforce it, while an unused trail fades. A player who sees that happen might predict that the colony will keep searching a depleted patch for a while. Now there's a reason to watch the junction.
+
+- If the old patch still has fruit and the shortcut looks exposed, let the established line keep working.
+- If loaded carriers have stopped coming back and a scout has found fresh food, spend time redirecting the line. That means putting off the nursery excavation.
+
+An optional field note could explain pheromone reinforcement and decay, identify the species, cite the evidence, and describe how we've compressed time. Check the biology before committing to rules. Recruitment, diet, founding, queen number and caste development vary across species. Even the opening needs care. A meal can feed a larva while an older pupa is already close to emergence. Show both stages so the player sees what the meal actually changed.
+
+### Earn the freedom to leave
+
+Workers use local information to explore, recruit, respond to shortages and find their way around congestion. Explicit orders need reliable execution, visible acknowledgment and an explanation when something blocks them. After the job, the worker resumes useful colony work.
+
+A healthy colony should keep feeding itself while the player is elsewhere. Eventually several nests will need to do that at once. The player can spot an opportunity the local workers can't see, commit labor to a risky expansion, or step in when conditions change.
+
+Construction follows the same progression. Dig a tunnel yourself, draw a plan for workers to excavate, then delegate nest layout. Keep the option to return and intervene at every stage.
+
+### Enter a living place
+
+Start with real geography in Fair Oaks, California. Aim for the feel of navigating a 3D map, with colony activity overlaid on the landscape. Zoom down to a recognizable feature that changes a route. A fence with one passable gap is a useful first test. Use appropriately licensed geographic data and generate plausible detail below its resolution. Choosing an exact childhood address is optional.
+
+The terrain can be visible from above. Discover colonies, traffic and threats through exploration. A rival may already have a thriving nest when the player arrives. Give the starting colony a viable foothold and let curiosity determine how soon the player meets trouble.
+
+Predators, rain, seasons and human activity should follow their own patterns. A spider might occupy a profitable route because prey passes there. A player who notices it can take a detour or accept the risk. Start with one readable interaction and see whether it changes anyone's plans.
+
+## Pacing to test
+
+These are playtest hypotheses. Let a curious player get ahead of them.
+
+| Elapsed time | What to watch for |
+| --- | --- |
+| First 2 minutes | Can someone find a promising food source and choose a route without coaching? |
+| Around 5 minutes | Do they recognize the second worker and notice her taking over a familiar job? |
+| First 15 minutes or longer | Can they secure the nest, deliver food, inspect brood, dig and find their way home? |
+| By roughly 30 minutes | Have they chosen between joining the harvest, scouting and expanding underground? Does a sign of a rival change their plan? |
+| Next hour or more | Can staffing, storage, nursery space and route safety sustain interesting colony management decisions? |
+
+Allow solo pause and experiment with acceleration. The eventual shared world should reward thousands of hours of play. Campaign length and the relationship between biological time and real time remain open.
+
+After an uncoached session, ask what the player thought would happen when they left the nest, what surprised them when they came back, and what they'd try differently. Then watch a second attempt.
+
+## What survives a loss
+
+- When a worker dies, take over another living worker. Offer a quick restart if the founding colony fails.
+- If a nest falls, continue through a surviving daughter colony. Total lineage extinction ends the solo campaign. Keep a historical record of its rise and losses.
+- A private backyard is safe from other players. Winning against AI there earns the option to send a founder into contested territory. A complete solo campaign remains available.
+- AI colonies compete in the frontier even when no other human is nearby. Other players can take frontier holdings. Defeat there leaves the private yard intact so the player can try again. Choose a public starting region independently and keep home locations private.
+
+## Technical direction to evaluate
+
+Prioritize a downloadable desktop game and fast simulation. Start with simplified naturalistic 3D. Browser play is welcome if it preserves simulation quality and desktop performance.
+
+Rust for a standalone simulation and Bevy for rendering are candidates. Before committing, run the same colony scenario with and without graphics. Measure simulated time per wall-clock second, memory use and order latency as worker counts rise. Check that moving the camera away leaves the colony's behavior intact. Longer term, run thousands of unattended games to find starvation loops, dominant strategies and implausible outcomes.
+
+Keep simulation decisions independent of display so an authoritative server could run them later. The first milestone is a playable solo patch of grass and an inhabited underground nest. Global coverage, production art and multiplayer infrastructure can wait.
+
+## Questions for Fable
+
+1. **Where might the opening drag?** If a player follows the second worker home and then feels finished, what unresolved choice would draw them back out?
+2. **Which species fits Fair Oaks and this opening?** Where would its actual biology contradict our story, especially founding, trail recruitment and daughter nests?
+3. **Where should local behavior yield to player intent?** What should a carrier do when an explicit order sends her down a route she has just learned is dangerous?
+4. **How little real geography can prove the idea?** Which feature would a player recognize from above and then exploit at ground level?
+5. **What could invalidate the technical direction?** Suggest a small benchmark or playable experiment that could change our choice of simulation architecture.
+
+Please prioritize the two biggest risks. For each, describe what a player would experience, the smallest change you'd try, and what we'd observe if it worked. What would you cut from the first prototype to make room?
