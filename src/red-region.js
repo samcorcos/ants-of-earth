@@ -212,14 +212,18 @@ function observeTrail(s,scout,carrier){
   scout.observed.push(signal)
   if(scout.observed.length>8)scout.observed.shift()
   // Players see their own exposed carrier, never a hidden scout's memory.
+  // A third sighting can overlap the second after the first ring fades.
+  // Match the visible encounters only, never the rival's delivered reports.
   const watch=s.redWatch
-  if(!watch||!recent(s,watch)){
-    const source=s.foods[carrier.source]
-    s.redWatch={...signal,number:carrier.number}
-    if(source?.seen&&close(source,scout))s.redWatch.patch=source.name
-    return true
-  }
-  if(close(watch,signal)&&watch.key!==key)watch.repeat=true
+  const marks=(s.redSightings??(watch?[watch]:[])).filter(o=>recent(s,o))
+  if(marks.some(o=>o.key===key))return
+  const repeat=marks.some(o=>close(o,signal))
+  s.redSightings=[...marks,signal].slice(-12)
+  if(!repeat&&watch?.repeat&&recent(s,watch))return
+  const source=s.foods[carrier.source]
+  s.redWatch={...signal,number:carrier.number,repeat}
+  if(source?.seen&&close(source,scout))s.redWatch.patch=source.name+' #'+(source.id+1)
+  return !watch||!recent(s,watch)||watch.repeat!==repeat
 }
 
 function scoutTraffic(s,team){
@@ -278,6 +282,7 @@ export function localRaidStep(w,send,log){
     s.ants=s.ants.filter(a=>!party.includes(a))
     r.intel.crossings=[]
     delete s.redWatch
+    delete s.redSightings
     w.nextLocal=w.time+185
     send(w,n,n,'theft',45,{field:true,local:true,sourceSeed:s.seed,destSeed:s.seed,
       redTeam:party,approach:point(signal)})

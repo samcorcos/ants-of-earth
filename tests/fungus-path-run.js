@@ -1,15 +1,15 @@
 // Earn the midgame option in the first two nests using ordinary commands.
 import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
 import {mature} from './mature.js'
 import {advance,campaign,launch,order,ours,site,visit} from '../src/campaign.js'
 import {step,command} from '../src/sim.js'
 import {recordHistory} from '../src/history.js'
 import {lineageOrder} from '../src/lineage.js'
-import {describePath} from "../src/fungus-path.js"
-import {choosePath} from "../src/paths.js"
+import {describePath} from '../src/fungus-path.js'
+import {choosePath} from '../src/paths.js'
 
-const save=mature(42)
-for(const branch of ['terrace','cuttings']){
+export function train(save,branch,verbose=false){
   const w=campaign(structuredClone(save.s),'fungus')
   choosePath(w,branch)
   const p=w.path
@@ -33,7 +33,7 @@ for(const branch of ['terrace','cuttings']){
           if(trainee)command(s,{type:'role',id:trainee.id,role:'nurse'})
         }
         if(paired){
-          if(!e.terrace&&!e.deep&&e.garden>=3)lineageOrder(s,'bed-start')
+          if(!(n.id==='home'?e.intact:e.terrace)&&!e.deep&&e.garden>=3)lineageOrder(s,'bed-start')
         }else{
           const worker=crew.find(a=>a.id===s.player)
           if(e.clippings?.ready||e.starter){
@@ -55,8 +55,14 @@ for(const branch of ['terrace','cuttings']){
       advance(w,1/30)
     }
     const hint=describePath(w,p)
-    if(hint!==current)console.log(t,current=hint)
+    if(verbose&&hint!==current)console.log(t,current=hint)
   }
   assert.ok(p.completed,'Expected '+branch+' to be earned')
   console.log(branch,Math.round(p.completed-p.started),...ours(w).map(n=>n.sim.lineage.economy[paired?'terrace':'starter']))
+  return w
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const save=mature(42)
+  for(const branch of ['terrace','cuttings'])train(save,branch,true)
 }

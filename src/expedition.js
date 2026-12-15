@@ -1,3 +1,6 @@
+import {missionTree,trainingAction,adaptationResult} from './mission-tree.js'
+import {adaptationAdvice} from './adaptation.js'
+import {chamberStatus,roseDuty} from './staffing.js'
 import {rushAvailable} from './trail-path.js'
 import {studySite} from './fieldnotes.js'
 import {pathsHTML} from './paths.js'
@@ -42,7 +45,9 @@ function stock(s){
 export function ecologyHTML(s){
   const e=ecologyView(s)
   if(!e)return ''
-  return '<div class="habitat"><small>'+ (s.ecology.success?'HABITAT MASTERED':'HABITAT ORDERS')+'</small><h2>'+e.title+'</h2>'+desc(e.detail)+'<div class="choices">'+e.actions.map(a=>button('habitat:'+a.id,a.label,'',a.disabled)).join('')+'</div></div>'
+  const duty=s.habitat==='garden'&&s.ecology.policy&&roseDuty(s)
+  if(duty?.waiting)e.actions.find(a=>a.id==='policy').label='Cancel tender order'
+  return '<div class="habitat"><small>'+ (s.ecology.success?'HABITAT MASTERED':'HABITAT ORDERS')+'</small><h2>'+e.title+'</h2>'+desc(e.detail)+(duty?desc(duty.text):'')+'<div class="choices">'+e.actions.map(a=>button('habitat:'+a.id,a.label,'',a.disabled)).join('')+'</div></div>'
 }
 function selectMigrant(a,n){
   if(readiness(a,n,1))return ''
@@ -122,6 +127,7 @@ function choices(w,n,next){
         reliefHTML(w,a)+delegateHTML(w,a)+
         button('reserve:'+a.id,s.reserve===32?'Target 32 sugar · restore balance':'Stockpile 32 sugar',s.reserve===32?'active':'')+
         (s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar',s.buildTo>s.rooms?'active':''):'')+
+        (s.buildTo>s.rooms?desc(chamberStatus(s)):'')+
         button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4)+
         desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
         button('lineages','Traits & adaptations')+(early?'</details>':''):
@@ -192,14 +198,15 @@ export function missionsHTML(w){
     'Enter Pantry Lane from the oak or garden. Manage traffic before humans notice.',
     'Reach the creek from the house or garden. Prepare for floods to open the region.',
     'From Willow Creek choose two of three habitats. A cooler lineage might find refuge in the Sierra.',
-    'Choose Lineage. Advance an established population through two periods of selection.',
+    w.achieved.adapt?adaptationResult(w):adaptationAdvice(w),
     {trail:'Draw a route through Orders and keep carriers using it.',guard:'Assign guards to accompany loaded carriers.',seed:'Have workers collect grain before the heat.',fungus:'Keep nurse labor available to tend the fungus.'}[w.species],
     'Send supplies or enable automatic relief. Use two different pairs of nests. Each leg takes 25s and needs an open trail through your territory.'
   ]
-  const history=mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+
+  const goals=mission(w)
+  const history=goals.map(([id,title],i)=>'<div class="milestone"><small>'+
     (w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(id==='practice'?'See your colony practice above.':hints[i])+'</div>').join('')
   return (w.won?'<h2>Your lineage spans California</h2><p>Keep playing, try another lineage, or compete on the frontier.</p>':'')+
-    (w.qualified?endingsHTML(w)+pathsHTML(w,endingTitle)+pacificHTML(w)+'<details><summary>Completed chapters</summary>'+history+'</details>':pathsHTML(w,endingTitle)+history)+
+    (w.qualified?endingsHTML(w)+pathsHTML(w,endingTitle)+pacificHTML(w)+'<details><summary>Completed chapters</summary>'+history+'</details>':missionTree(w,goals,pathsHTML(w,endingTitle,trainingAction(w)),history))+
     button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){

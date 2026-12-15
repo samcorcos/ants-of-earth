@@ -39,7 +39,7 @@ An independent branch can now open a shift after observing spoilage when at leas
 
 ```sh
 node --test tests/litter.test.js tests/ecology.test.js tests/caretaker.test.js tests/kitchen.test.js
-node tests/campaign-run.js guard --seed 42 --at 1662 --save /tmp/arrival.json
+node tests/campaign-run.js guard --seed 42 --legacy-start --at 1662 --save /tmp/arrival.json
 node tests/litter-run.js /tmp/arrival.json /tmp/bloom.json
 npm run build
 python3 tests/litter.py /tmp/bloom.json --screenshots /tmp/litter

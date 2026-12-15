@@ -75,7 +75,8 @@ export function recruitSense(s,a){
     const explore=mode==='discovery'&&!note&&!local
     const score=local?4:mode==='old'?Math.min(14,signal*6):explore?5:Math.min(2,signal)
     const why=local?'Food in reach':explore?'Checking an untested patch':
-      signal>=.5?'Following fresh scent':signal>0?'Checking a fading trail':note?'Remembering a harvest':'Checking an untested patch'
+      signal>=.5?'Following fresh scent':signal>0?'Checking a fading trail':
+      !note?'Checking an untested patch':note===own?'Remembering my visit':'Following a nest report'
     clues.set(f.id,{amount,score,why:why+' · '+f.name})
   }
   return clues

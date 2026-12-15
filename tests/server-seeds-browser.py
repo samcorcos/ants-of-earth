@@ -52,6 +52,7 @@ def test(browser,tmp):
         control(c,'site:6').click()
         control(c,'ground:6').click()
         expect(c.locator('.sf-meadow')).to_contain_text('standing crop')
+        expect(c.locator('.sf-meadow')).to_contain_text('elaiosome')
         forage(c,'[data-scatter]')
         forage(c,'[data-food="2"]')
         tick(122)

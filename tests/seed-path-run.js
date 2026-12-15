@@ -1,5 +1,6 @@
 // node tests/seed-path-run.js
 // Both branches start from the same earned desktop expansion start.
+import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {mature} from './mature.js'
 import {advance,site,visit,order,campaign,launch} from '../src/campaign.js'
@@ -9,7 +10,7 @@ import {recordHistory} from '../src/history.js'
 import {describePath} from '../src/seed-path.js'
 import {choosePath} from '../src/paths.js'
 
-function run(id){
+export function run(id){
   const w=campaign(mature(42).s,'seed')
   const sim=k=>site(w,k).sim
   const home=sim('home'),departure=w.tick
@@ -97,5 +98,8 @@ function run(id){
   }
   assert.ok(w.path.completed)
   console.log(id,'reward verified')
+  return w
 }
-for(const id of ['keepers','runners'])run(id)
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  for(const id of ['keepers','runners'])run(id)
+}

@@ -1154,6 +1154,16 @@ function action(key){
     openPanel('groupPanel')
     return
   }
+  if(type==='familyVisit'&&arg){
+    if(realm.active!==arg){
+      if(!visit(realm,arg))return
+      inhabit()
+    }
+    openPanel('lineages')
+    const era=$('panel').querySelector('[data-act="lineage:era"]:enabled')
+    era?.scrollIntoView({block:'center'})
+    return
+  }
   if(type==='visit'&&arg){if(visit(realm,arg)){closePanel();inhabit()}return}
   if(type==='encounter'||type==='welcomeWorker'){
     const meeting=realm.encounters?.[id]

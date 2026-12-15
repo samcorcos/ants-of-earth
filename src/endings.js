@@ -1,3 +1,5 @@
+import {rescueChoice,selectStore,readyStores,rescueStatus,rescueBoard} from './seed-rescue.js'
+import {climateSide} from './adaptation.js'
 import {cuttingLeaves,showerLoss} from './fungus-path.js'
 import {wash,stake,watchStatus,closeWatch,watchOrder,watchChoice,watchBoard} from './mesquite.js'
 import {rationStatus,rationOrder,rationBoard,rationChoice} from './storeroom.js'
@@ -50,6 +52,18 @@ const chapters={
       story:'Three cuttings took root in clean chambers. New gardens are growing across the settlements.',
       reward:'Every nest receives six fresh leaves, up to twelve, and three sugar.'}
   ]
+}
+
+// A regional watch is fixed at launch. In-progress older saves retain
+// their original eight loads from any two nests, even if adaptation changes.
+const shelter={
+  goal:'Escort four loads home in wet territory and four in dry. Only managed branches count. Oak Hollow can send aid.',
+  tip:'Use Shelter in Lineage and assign a Guard in Workers on each side. If the pantry is full, send sugar away or focus a food source in Orders.'
+}
+function escortScore(rows){
+  const sum=side=>rows.reduce((total,r)=>total+(climateSide(r.n.id)===side?r.count:0),0)
+  const wet=sum('wet'),dry=sum('dry')
+  return {wet,dry,ready:wet>=4&&dry>=4,label:wet+'/4 wet · '+dry+'/4 dry'}
 }
 
 const interval=40
@@ -145,7 +159,15 @@ export function endingOrder(w,action){
     if(typeof action==='string'&&action.startsWith('cut-'))return donate(w,action.slice(4))
     return 'Finish or withdraw from the current trial first'
   }
-  let relay,bloom
+  let relay,bloom,stores
+  if(w.species==='seed'&&w.adaptationRecord&&typeof action==='string'){
+    if(action.startsWith('store-'))return selectStore(w,branches(w),action.slice(6))
+    if(action==='sow'||action.startsWith('sow-')){
+      stores=readyStores(action,branches(w))
+      if(!stores)return 'Choose two different granaries with four dry seeds each'
+      action='sow'
+    }
+  }
   if(w.species==='fungus'&&hasRegion(w)&&(action==='garden'||action==='garden-wet')){
     bloom=plantBloom(w,action==='garden'?'dry':'wet')
     if(typeof bloom==='string')return bloom
@@ -168,7 +190,7 @@ export function endingOrder(w,action){
     if(typeof watch==='string')return watch
   }
   if(c.id==='sow'){
-    const pair=ranked(w,'sow').slice(0,2)
+    const pair=stores||ranked(w,'sow').slice(0,2)
     if(pair.some(n=>economy(n).reserve<4))return 'Gather four seeds at each of two nests first'
     for(const n of pair)economy(n).reserve-=4
   }
@@ -176,6 +198,11 @@ export function endingOrder(w,action){
     round:0,events:[],donors:[],deliveries:w.deliveries||0,
     attempt:(w.finale?.attempt||0)+1,
     baseline:sites.map(n=>({id:n.id,seed:n.sim.seed,count:tally(n,c)}))}
+  if(stores){
+    w.finale.stores=stores.map(n=>({id:n.id,seed:n.sim.seed,name:n.name}))
+    delete w.firstStore
+  }
+  if(c.id==='escort'&&w.adaptationRecord)w.finale.climates=true
   if(c.id==='mill'&&hasRegion(w)){
     w.finale.title='The damp shelf'
     w.finale.rations={run:w.tick+'-'+w.finale.attempt,slots:[]}
@@ -218,6 +245,18 @@ function checkpoint(w,c){
       if(pair.some(n=>n.sim.sugar<5))return fail(w,'Two relay nests needed five sugar each')
       report(w,'Crossing held by '+names+' · '+plural(arrived(w),'convoy'))
     }
+  }else if(f.stores){
+    const score=rescueStatus(f,rows)
+    if(score.lost)return fail(w,score.lost)
+    if(last&&!score.ready)return fail(w,score.label+' · choose longer cool windows or focus two Carriers on fruit')
+    if(!last)report(w,score.label)
+  }else if(f.climates){
+    const score=escortScore(rows)
+    if(last&&!score.ready){
+      const side=score.wet<4?'wet':'dry'
+      return fail(w,score.label+' · focus the '+side+' branch on food with a Guard under Shelter')
+    }
+    if(!last)report(w,c.title+' · '+score.label)
   }else if(!last)report(w,c.title+' · '+count+'/'+c.target+' '+c.unit+' · '+plural(sites,'qualifying nest'))
   f.round++
   if(!last)return
@@ -226,7 +265,7 @@ function checkpoint(w,c){
   f.status='won'
   w.won=true
   f.winners=rows.map(({n})=>n.name)
-  f.record=c.field?count+' '+c.unit+' · '+plural(sites,'qualifying nest'):
+  f.record=f.stores?rescueStatus(f,rows).label+' fresh seeds':f.climates?escortScore(rows).label+' sheltered loads':c.field?count+' '+c.unit+' · '+plural(sites,'qualifying nest'):
     c.id==='relay'?plural(arrived(w),'convoy')+' received':c.id==='guard'?'Three waves repelled':
     c.id==='mill'?'Eighteen seeds shared':'Three gardens preserved'
   for(const {n} of rows)reward(n,c.id)
@@ -247,7 +286,12 @@ export function endingStep(w){
       f.record='Mojave Wash · '+held+'s defended · '+repelled+' driven off'
       return report(w,'Campaign complete · '+f.record)
     }
-    if(f.elapsed>=f.duration)return fail(w,'The watch ended without enough defended time, aphids or repelled hunters')
+    if(f.elapsed>=f.duration){
+      const last=wash(w)?.mesquite?.report
+      const sighting=last?'Last count '+last.aphids+' aphids':'No scout saw the stem'
+      const next=!held?'Assign a Guard and send her to the stem':!repelled?'Post two Guards or collect early':'Keep the stem guarded until five aphids survive'
+      return fail(w,held+'s held · '+repelled+' driven off · '+sighting+'. '+next)
+    }
     return
   }
   if(f.rations){
@@ -311,23 +355,24 @@ function board(w,c){
       '<button data-act="campaign">Open Atlas</button>'+button('withdraw','Withdraw and regroup')
   }
   const {rows,count,sites}=progress(w,c)
-  const score=c.field?count+'/'+c.target+' '+c.unit+' · '+plural(sites,'qualifying nest'):
+  if(f.stores)return rescueBoard(w,rows)
+  const score=f.climates?escortScore(rows).label:c.field?count+'/'+c.target+' '+c.unit+' · '+plural(sites,'qualifying nest'):
     c.id==='relay'?arrived(w)+'/3 convoys arrived':c.id==='graft'?f.donors.length+'/3 cuttings':'Wave '+(f.round+1)+' of 3'
-  const ledger=rows.map(({n,count,donated})=>{
+  const ledger=rows.filter(({n})=>!f.climates||climateSide(n.id)).map(({n,count,donated})=>{
     const e=economy(n)
     const detail={
       relay:n.sim.sugar+' sugar',guard:n.defense+' defense',mill:e.reserve+' seeds',
       sow:count+' fresh · '+(n.sim.heat<.4?'cool':'hot'),garden:count+' crops · '+e.garden+' leaves',
-      roads:count+' trips · '+n.sim.sugar+' sugar',escort:count+' loads · '+(e.policy==='shelter'?'Shelter':'Patrol'),
+      roads:count+' trips · '+n.sim.sugar+' sugar',escort:(f.climates?climateSide(n.id)+' · ':'')+count+' loads · '+(e.policy==='shelter'?'Shelter':'Patrol'),
       graft:e.garden+' leaves · '+n.sim.sugar+' sugar'+(cuttingLeaves(n.sim)===2?' · starter saves 2 leaves':'')
     }[c.id]
-    const action=c.id!=='graft'?'':donated?'<strong>Saved</strong>':
+    const action=f.climates&&n.id!==w.active?'<button data-act="visit:'+n.id+'">Visit</button>':c.id!=='graft'?'':donated?'<strong>Saved</strong>':
       button('cut-'+n.id,'Save cutting','',e.garden<cuttingLeaves(n.sim)||n.sim.sugar<3||f.donors.length>f.round)
     return '<div><span>'+n.name+'<small>'+detail+'</small></span>'+action+'</div>'
   }).join('')
   return '<div class="ending-time"><b>'+score+'</b><strong>'+remaining(f)+'s to next check</strong></div>'+
     '<progress value="'+f.elapsed+'" max="120"></progress>'+
-    '<p>'+c.goal+'</p><div class="ending-ledger">'+ledger+'</div><p>'+c.tip+'</p>'+
+    '<p>'+(f.climates?shelter:c).goal+'</p><div class="ending-ledger">'+ledger+'</div><p>'+(f.climates?shelter:c).tip+'</p>'+
     '<p>'+f.events.at(-1)+'</p>'+button('withdraw','Withdraw and regroup')
 }
 
@@ -340,6 +385,10 @@ function outlook(w,c){
     garden:n=>economy(n).garden&&n.sim.ants.some(a=>!a.rival&&a.auto&&a.role==='nurse'),
     graft:n=>economy(n).garden>=cuttingLeaves(n.sim)&&n.sim.sugar>=3
   }[c.id]
+  if(c.id==='escort'&&w.adaptationRecord){
+    const staffed=side=>live.filter(n=>climateSide(n.id)===side&&available(n)).length
+    return '<span class="ending-outlook">Guards under Shelter · '+staffed('wet')+' wet nests · '+staffed('dry')+' dry nests</span>'
+  }
   const description={
     relay:'with five sugar',roads:'with a marked food source',guard:'with guard posts',escort:'with Guards on Shelter duty',
     mill:'with grain for one wind',sow:'cool with four seeds',garden:'with leaf matter and Nurses',graft:'able to spare a cutting'
@@ -372,7 +421,7 @@ export function endingsHTML(w){
         '<strong>Before drought, prepare a shelf in Lineage. In drought six seeds take 160s. A neighboring convoy takes 25s. Mill dry grain for immediate relief and let the shelf feed workers later.</strong>':
         f.relay?'<p>Two trail crews found a route around Willow Creek. Each spent six sugar to open the way.</p>'+
         '<strong>Supply convoys can cross directly in 25 seconds. The creek bank is open again.</strong>':
-        '<p>'+c.story+'</p><strong>'+c.reward+'</strong>'+(f.bloom?'<p>Founding queens carry the garden with them. Keep the extra Nurse where climates differ or replant in Lineage for two leaves.</p>':''))+'<p>'+f.winners.join(' · ')+'</p>'+
+        '<p>'+(f.stores?'Workers carried wet seeds outside and refilled both stores. A discarded seed may sprout if it stays intact.':c.story)+'</p><strong>'+c.reward+'</strong>'+(f.bloom?'<p>Founding queens carry the garden with them. Keep the extra Nurse where climates differ or replant in Lineage. Two trained terrace Nurses can replant for one leaf.</p>':''))+'<p>'+f.winners.join(' · ')+'</p>'+
       '<p>Your nests continue to live and grow. Keep playing freely.</p>'
   }else if(w.won)return ''
   else if(f?.status==='running'){
@@ -382,12 +431,13 @@ export function endingsHTML(w){
     body='<small>FINAL CHAPTER · CHOOSE A PATH</small>'+failure+
       (w.species==='trail'&&hasRegion(w)?'<p>Open a supply link or earn protein on marked trails.</p>':
         w.species==='guard'&&hasRegion(w)?'<p>Hold a living outpost or escort carriers home. Close the panel to resume play.</p>':
-        w.species==='seed'&&hasRegion(w)?'<p>Use stored seeds to feed workers or sow a new crop. Close the panel to resume play.</p>':
+        w.species==='seed'&&hasRegion(w)?'<p>Use stored seeds to feed workers or rescue flooded granaries. Close the panel to resume play.</p>':
         w.species==='fungus'&&hasRegion(w)?'<p>Grow a shared crop or save three cuttings. Close the panel to resume play.</p>':
         '<p>Two minutes. Three checks at 40, 80 and 120 seconds. Keep at least two colonies alive. Close the panel to resume play.</p>')+
-      chapters[w.species].map(choice=>choice.id==='relay'&&hasRegion(w)?
+      chapters[w.species].map(c=>c.id==='escort'&&w.adaptationRecord?{...c,...shelter}:c).map(choice=>choice.id==='relay'&&hasRegion(w)?
         '<article><h2>'+choice.title+'</h2>'+relayChoice(w)+'</article>':
         choice.id==='guard'&&hasRegion(w)?'<article><h2>The wild stem</h2>'+watchChoice(w)+'</article>':
+        choice.id==='sow'&&w.adaptationRecord?'<article><h2>'+choice.title+'</h2>'+rescueChoice(w,branches(w))+'<p>'+choice.reward+'</p></article>':
         choice.id==='mill'&&hasRegion(w)?'<article><h2>The damp shelf</h2>'+rationChoice(w)+'</article>':
         choice.id==='garden'&&hasRegion(w)?'<article><h2>'+choice.title+'</h2>'+bloomChoice(w)+'</article>':
         '<article><h2>'+choice.title+'</h2><p>'+(['roads','graft','sow','escort'].includes(choice.id)?'Checks at 40, 80 and 120 seconds. ':'')+choice.goal+'</p>'+

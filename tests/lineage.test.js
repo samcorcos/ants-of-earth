@@ -236,7 +236,7 @@ test('isolated descendants retain their local mating pool and history through a 
   for(let i=0;i<5;i++)lineageOrder(s,'era')
   const parent=JSON.parse(JSON.stringify(s.lineage))
   const daughter=inherit(parent,'forest','shade',101)
-  const flexible=inherit({...parent,speciated:false},'forest','shade',101)
+  const flexible=inherit({...parent,speciated:false,corridor:true},'forest','shade',101)
   assert.ok(daughter.genes.climate>flexible.genes.climate)
   assert.equal(daughter.speciated,true)
   assert.equal(daughter.eras,5)

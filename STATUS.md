@@ -56,6 +56,8 @@
 
 - **18:26–18:42 UTC.** Eight species practices replace a common chapter by choice. One worker can repeat a route. Leafcutter larvae now depend on cultivated fungus. Inspect a developing worker, compare real study sites and see what the model leaves out. Local shared players can earn two different shifts. 676 tests and desktop checks passed. AI biological review only. Next verify successful adaptation in living branches and raise the stakes of easy finales.
 
+- **18:42–18:59 UTC.** Playable mission tree, earned wet and dry adaptation with an actual emerging worker, regional Wood escorts, flooded granaries, family comparison and server-verified succession at worker posts. Replayed the first 30 minutes at normal speed and matched the kitchen setback. Four-season desktop continuation finished seven sites with five reopens. 696 automated tests passed. Next repair camera-sensitive care, require evidence of a working road and replace invented local Atlas terrain with a georeferenced satellite layer.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

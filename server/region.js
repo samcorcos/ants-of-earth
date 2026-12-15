@@ -444,7 +444,7 @@ function remember(w,p,topic,text,n) {
 function endDuty(w,p,reason) {
   const {to,calls}=p.duty
   const n=w.nodes[to-1]
-  remember(w,p,'duty',n.name+' · '+reason+'. Nurses raised '+(2*calls)+' guards for '+(12+calls*5)+' stock.',n)
+  remember(w,p,'duty',n.name+' · '+reason+'. Nurses called '+(2*calls)+' reserve guards for '+(12+calls*5)+' stock.',n)
   delete p.duty
 }
 
@@ -567,6 +567,7 @@ function clearBed(w,n){
 }
 
 function breakWatch(w,n) {
+  delete n.family
   n.occupation=(n.occupation??0)+1
   for(const r of w.routes)if(r.type==='trade' && (r.from===n.id || r.to===n.id))r.broken=true
   clearBed(w,n)
@@ -652,6 +653,38 @@ function privateShifts(w,p,me){
   } else delete me.job
 }
 
+// An optional compressed reproductive generation. A field role proves
+// provisioning ability. No learned path, honor or work order alters the draw.
+function rear(w,p,n,c){
+  requireRule(n.owner===p.id && patchKind(n),'Choose your own worker ground.')
+  requireRule(Object.values(p.skill??{}).some(k=>k.from===n.id && current(w,p,k)),
+    'Complete an automatic delivery or a trade here first.')
+  requireRule(['sun','shade','mixed'].includes(c.source),'Choose a mating population.')
+  requireRule(n.readyAt<=w.tick && !n.family?.brood,'Wait for a mature nest without a pending daughter.')
+  requireRule(p.stock>=8 && n.guard>=3,'Rearing costs 8 stock and 2 guards. Leave one on duty.')
+  const family=n.family??={generation:0,bias:0,history:[]}
+  const generation=family.generation+1
+  // One fixed, small sampling difference per occupation and generation.
+  // No climate or timing input. Reloading cannot reroll the offspring.
+  let key=(w.seed^Math.imul(n.id,0x9e3779b1)^Math.imul(n.occupation??0,0x45d9f3b)^Math.imul(generation,0x7feb352d))
+  key=Math.imul(key^(key>>>16),0x846ca68b)
+  const draw=((key^(key>>>16))>>>0)%5-2
+  const mate={sun:100,shade:-100,mixed:0}[c.source]
+  const bias=Math.max(-100,Math.min(100,Math.round((family.bias+mate)/2)+draw))
+  family.brood={generation,mother:family.bias,mate,draw,bias,born:Math.ceil(w.tick/15)*15+60}
+  p.stock-=8
+  n.guard-=2
+  remember(w,p,'brood',n.name+' · Supported a mated daughter with 8 stock and 2 guards.',n)
+}
+function succession(w,n){
+  const family=n.family, cohort=family.brood
+  family.history=[cohort,...family.history].slice(0,4)
+  family.generation=cohort.generation
+  family.bias=cohort.bias
+  delete family.brood
+  remember(w,w.players[n.owner-1],'brood',n.name+' · Generation '+cohort.generation+' takes the next trip. Field workers already out finish their own journeys.',n)
+}
+
 export function apply(w,p,c) {
   if (c.type==='yard') {
     train(p,c.action)
@@ -711,6 +744,7 @@ export function apply(w,p,c) {
 
   const target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
+  if(c.type==='rear')return rear(w,p,target,c)
   if(c.type==='duty') return changeDuty(w,p,target,c.action)
   if(c.type==='sweep') return sweep(w,p,target)
   if(c.type==='forage') {
@@ -826,7 +860,7 @@ function arrive(w,r) {
     if(!friendly || n.owner!==r.partner)return dispatch('Seed party lost access. No guards returned.')
     if(!sow(w,n))return dispatch('The ground had already recovered or been seeded.')
     remember(w,p,'seed',n.name+' · Sent five guards with seed. The next crop stays with the site.',n)
-    log(w,p.name+' at '+n.name+' · A seed party planted the disturbed margin.',[p.id,n.owner],n.region)
+    log(w,p.name+' at '+n.name+' · Workers scattered seeds on the disturbed margin.',[p.id,n.owner],n.region)
     return
   }
   if (r.type==='trade') {
@@ -937,6 +971,7 @@ function income(w) {
   const demand=w.players.map(()=>0)
   const bloom=w.regions.map(r=>season(r,w.tick)==='Bloom')
   for(const n of w.nodes) {
+    if(n.family?.brood?.born<=w.tick)succession(w,n)
     if(n.bed?.until<=w.tick)clearBed(w,n)
     if(n.ground)recover(n,w)
     if(!n.owner)continue

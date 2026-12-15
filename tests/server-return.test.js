@@ -48,7 +48,7 @@ test('a nurse shift spends real food under siege and cannot borrow the protected
   assert.equal(w.routes.some(r=>r.owner===a.id),false)
   assert.ok(w.nodes[3].siegeUntil>w.tick)
   apply(w,a,stop)
-  assert.match(a.milestones.duty.text,/2 guards for 17 stock/)
+  assert.match(a.milestones.duty.text,/2 reserve guards for 17 stock/)
   assert.throws(()=>apply(w,a,start),/world day/)
   apply(w,a,{type:'policy',policy:'harvest'})
 })

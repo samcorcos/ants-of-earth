@@ -171,7 +171,7 @@ export function soilReport(n,tick){
   const t=g.until-tick
   const left=t<120?t+'s':t<3600?Math.ceil(t/60)+' min':Math.floor(t/3600)+'h '+Math.floor(t%3600/60)+'m'
   if(g.base===1)return 'Lean margin · yield stays at 1. '+(g.sown?'Seeded. Exports resume at germination in '+left+'.':
-    'Supplies for planting are unavailable. Recover to export seeds. '+(g.pending?'Standing crop lasts '+left+'.':'Natural recovery in '+left+'. Poor ground draws fewer rivals.'))
+    'Recover before sending seeds elsewhere. '+(g.pending?'Standing crop lasts '+left+'.':'Natural recovery in '+left+'. Poor ground draws fewer rivals.'))
   if(g.sown)return 'Seeded · '+left+' to germination. '+(g.pending?'Current yield protected.':'Forage returns one layer at a time.')
   if(g.pending)return 'Repeated takeovers · '+left+' until the standing crop runs out. Next yield '+Math.max(1,n.yield-1)+'. Scatter seeds to protect it.'
   return 'Trampled · '+n.yield+' of '+g.base+' yield. Regrowth in '+left+'. Poor ground attracts fewer invasions. Guards need food immediately after capture.'
@@ -200,6 +200,10 @@ function paint(v,now) {
     const saved=[f.gates[i],...mine.route]
     trail(c,saved,'#33200988',9)
     trail(c,saved,mine.auto?'#b2e595':'#ffeeaf',3,[6,4])
+  }
+  if(v.family.open&&!v.family.hidden&&v.example){
+    trail(c,v.example,'#232914a8',5)
+    trail(c,v.example,'#fff',3,[3,6])
   }
   if(mine?.away&&mine.steps) trail(c,[f.gates[i],...mine.steps,pose(v,i,now)],'#ffe67a',3)
   f.crops.forEach((p,j)=>{
@@ -253,6 +257,45 @@ export const forager=(s,id)=>{
   const f=workerField(s,id)
   return f?.workers[f.sites.indexOf(id)]
 }
+// Compare the same clear path in both seasons. The light trace is only
+// a forecast. It does not teach a route or reveal the neighbor's plans.
+function familyPanel(content,s,n,v,worker) {
+  const panel=content.querySelector('.sf-family')
+  const f=n.family, brood=f?.brood, gen=f?.generation??0, bias=f?.bias??0
+  const proof=Object.values(s.me.skill??{}).some(k=>k.from===n.id)
+  panel.hidden=!f&&!proof
+  if(panel.hidden)return
+  const {i,f:field}=v
+  const gate=field.gates[i],fruit=field.crops[0]
+  const path=[gate]
+  if(!(field.coast&&i===1))path.push({x:field.pools[i].x,y:60})
+  path.push(fruit)
+  v.example=path
+  const legs=path.slice(1).map((p,j)=>Math.hypot(p.x-path[j].x,p.y-path[j].y))
+  const trip=b=>legs.reduce((time,d)=>time+Math.ceil(d/(48*(1+Math.max(-.2,Math.min(.2,b*.0068))))),0)
+  const pair=b=>trip(-b)+'s wet · '+trip(b)+'s dry'
+  const source=b=>b>0?'Sun':b<0?'Shade':'Mixed'
+  const title=gen?'Generation '+gen+' · '+pair(bias):'Raise a daughter · 8 stock + 2 guards'
+  panel.querySelector('summary').textContent=brood?
+    source(brood.mate)+' daughter · '+(brood.born-s.tick)+'s to generation '+brood.generation+' · '+pair(brood.bias):title
+  const history=(f?.history??[]).map(h=>'G'+h.generation+' '+source(h.mate)).reverse().join(' → ')
+  const working=worker?.away&&(worker.cohort?.generation??0)<gen
+  panel.querySelector('.sf-line').textContent=(history?history+'. ':'')+
+    (working?'The previous worker finishes her trip first. ':'')+
+    (brood?'Spent 8 stock and 2 guards. Her workers take over on the next departure after maturity.':
+      'White dots show the same path to the '+fruit.name.toLowerCase()+' in both seasons. Now '+pair(bias)+'.')
+  const reason=!proof?'Teach a trail and let a worker deliver food, or complete a trade here to raise another daughter.':
+    n.readyAt>s.tick?'Let the nest mature first.':n.guard<3||s.me.stock<8?'Keep one guard home. You need 3 guards and 8 stock.':''
+  panel.querySelector('.sf-stake').textContent=brood?'If this nest falls, the family is lost.':reason||
+    'Choose a mate population. Spend 8 stock and 2 guards now. Losing this nest ends the line.'
+  panel.querySelector('.sf-mates').hidden=!!brood
+  for(const b of panel.querySelectorAll('[data-mate]')){
+    const mate={shade:-100,mixed:0,sun:100}[b.dataset.mate]
+    b.disabled=!!reason||!!brood
+    b.lastElementChild.textContent=pair(Math.round((bias+mate)/2))
+  }
+}
+
 export function sharedField(content,s,id,v,esc,send) {
   const n=s.nodes.find(p=>p.id===id), f=workerField(s,id)
   if(!f||n?.owner!==s.me.id) {
@@ -266,12 +309,20 @@ export function sharedField(content,s,id,v,esc,send) {
       <button data-front="fieldBack">Back to region</button></div>
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
+      <details class="sf-family" hidden><summary></summary><p class="sf-line"></p><p class="sf-stake"></p>
+      <div class="sf-mates">
+        <button data-mate="shade">Shade<span></span></button>
+        <button data-mate="mixed">Mixed<span></span></button>
+        <button data-mate="sun">Sun<span></span></button>
+      </div>
+      <p>Times assume steady weather. Our model averages the parents’ traits with a little variation. A generation takes 60–74 seconds.</p></details>
+      <div class="f-options" data-shifts></div>
       <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. Take a turn on dry soil to skirt a pool. H returns home. T teaches the last delivery.</p>
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">${f.coast?"Berry":"Fig"}</button><button data-food="${i+1}">Seed</button><button data-home>Home</button></div>
       <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
-      <p>Some plants attach a fatty morsel to each seed. Eat that and leave the seed intact. Give up 1 stock to rescue a crop or restore one layer at rain. A taught seed trail repeats this as needed.</p></div>
+      <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, forgo 1 stock to protect a crop or restore one layer at rain. Taught trails repeat this as needed.</p></div>
       <div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>
       <div class="ff-body"><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
       <button data-duty aria-pressed="false">Follow colony policy</button><div class="sf-orders ff-instructions"></div>
@@ -280,7 +331,13 @@ export function sharedField(content,s,id,v,esc,send) {
     const canvas=content.querySelector('canvas')
     const c=canvas.getContext('2d')
     c.scale(2,2)
-    v={canvas,c,i,send,updated:[0,0]}
+    v={canvas,c,i,send,updated:[0,0],family:content.querySelector('.sf-family')}
+    for(const b of v.family.querySelectorAll('[data-mate]')) b.onclick=()=>send({type:'rear',source:b.dataset.mate})
+    v.family.ontoggle=()=>{
+      if(v.family.open)v.family.scrollIntoView({block:'nearest'})
+      cancelAnimationFrame(v.frame)
+      paint(v,performance.now())
+    }
     canvas.onclick=e=>{
       const box=canvas.getBoundingClientRect()
       const x=Math.round((e.clientX-box.left)*width/box.width),y=Math.round((e.clientY-box.top)*height/box.height)
@@ -309,6 +366,7 @@ export function sharedField(content,s,id,v,esc,send) {
   }
   const plots=f.sites.map(id=>s.nodes.find(n=>n.id===id)?.ground)
   Object.assign(v,{f,tick:s.tick,allowed:true,plots})
+  familyPanel(content,s,n,v,worker)
   const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
   garden.hidden=!n.ground&&!worker?.scatter
   garden.querySelector('p').textContent=soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'

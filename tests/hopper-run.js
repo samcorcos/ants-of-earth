@@ -1,4 +1,4 @@
-// node tests/campaign-run.js guard --seed 42 --at 1800 --save /tmp/coast.json
+// node tests/campaign-run.js guard --seed 42 --legacy-start --at 1800 --save /tmp/coast.json
 // node tests/hopper-run.js /tmp/coast.json /tmp/wrack.json
 import {readFileSync,writeFileSync} from 'node:fs'
 import {command,step} from '../src/sim.js'

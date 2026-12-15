@@ -6,7 +6,7 @@ A foundress carries some of her maternal cultivar. Her workers collect plant fra
 
 Staff Oak Hollow with two Nurses. Bring three leaves from fruit and start a deep bed in Lineage. One Nurse can grow it, but without a weeder the third crop at Oak is at risk. Trimming keeps the first crops while forfeiting this batch as proof. Try again on a fresh bed. Have two Nurses underground when a deep crop matures in a second nest.
 
-Once learned, a weeding partner halves the normal staffed rate of mold accumulation. At the White bloom ending, two Nurses underground save one leaf from each spore shower at their nest. Weeding keeps labor off the trails.
+Once learned, a weeding partner halves the normal staffed rate of mold accumulation. At the regional White bloom ending, two Nurses underground can replant a garden for one leaf instead of two. The same cost applies to the local Lineage controls. During a nonregional trial the pair can save one leaf from a spore shower. Weeding keeps labor off the trails.
 
 ## Living cuttings
 
@@ -41,3 +41,16 @@ Run `node tests/fungus-first.js` to try three fresh starts. The only orders are 
 | 73 | 527 | 708 | 6 | 14 | 54 | 13 |
 
 The 54-second pause ended when a General grew a crop. In a matched earlier build seed 42 reached the same worker count and feedings without growing a single crop. The extra duty now takes about 301 worker-seconds at this start. In a separate test assigning one Nurse when the workforce reached three, the garden yielded 17 crops and temporary shifts were unnecessary.
+
+## From training to the final harvest
+
+Run `node tests/fungus-mastery.js` for two entire seed 42 campaigns, or add `terrace` or `cuttings` as an argument for one. The controller trains in the first two gardens and continues in the same world. It selects for dry conditions at Pantry Lane, leaves room for a new worker and waits for a productive wet branch. It verifies that the selection and training chapters are both earned, holds seven nests and meets all six habitat challenges. The main trial fails deliberately, then retries without a reload. A copy of the earned pre-trial save takes the other ending.
+
+The first integrated runs produced these elapsed seconds since the post-heat start.
+
+| Practice | Learned | Pantry selection | All sites ready | Failed attempt | Successful retry | Other ending |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| White terraces | 334 | 1,049 | 2,245 | 2,250 | 2,295 | 2,365 |
+| Living cuttings | 667 | 1,107 | 2,263 | 2,303 | 2,423 | 2,326 |
+
+Both dry selections reduced modeled upkeep by 7%. Pantry Lane raised Worker 8 in the first run and Worker 7 in the second. Rose Garden supplied the other branch with 6% lower upkeep. The terrace run paid the reduced planting price at least once, then lost White bloom by replanting Mojave Wash during the trial. It recovered by growing the same culture in Mojave and Sierra. The cuttings run missed the first spore deadline. Its retry used a real starter in each of three donor nests. Each donor paid two loose leaves in addition to the two previously banked. The matched campaigns also verified that learning a practice leaves the other ending available.

@@ -3,6 +3,7 @@
 // the uncommitted branch can be compared directly.
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {mature} from './mature.js'
 import {campaign,site,order,advance,visit,launch} from '../src/campaign.js'
@@ -13,7 +14,7 @@ import {choosePath} from '../src/paths.js'
 import {describePath} from '../src/wood-path.js'
 import {recordHistory} from '../src/history.js'
 
-function run(w,seconds){
+export function run(w,seconds){
   for(let i=0;i<seconds*30;i++){
     const s=site(w).sim
     step(s)
@@ -35,8 +36,8 @@ function commit(w,id){
   assert.equal(w.path.id,id)
 }
 
-const start=mature(42).s
-for(const id of ['stem','traveling']){
+export function train(start,id){
+  assert.ok(['stem','traveling'].includes(id))
   const w=campaign(structuredClone(start),'guard')
   if(!fixtures)commit(w,id)
   const begun=w.time
@@ -90,4 +91,10 @@ for(const id of ['stem','traveling']){
   assert.ok(s.pathEarned)
   assert.ok(site(w,'home').sim.pathEarned)
   console.log(id,Math.round(w.path.completed-begun),'seconds',describePath(w,w.path))
+  return w
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const start=mature(42).s
+  for(const id of ['stem','traveling'])train(start,id)
 }

@@ -97,17 +97,20 @@ function describe(upkeep) {
   return Math.abs(upkeep)+'% '+(upkeep<0?'lower':'higher')+' upkeep'
 }
 
-// After the flight windows separate, mates are sampled from the new local
-// population. It still has variation, but the old extremes are harder to reach.
+// In a closed pool even the warm and cool ends of available variation
+// stay near the local mean. Leave room for sampling within ±.07.
+const localPool=l=>l?.speciated||l?.corridor===false
 function offspring(parent,bias) {
   const mean=parent?.genes?.climate??0
-  return mean+(bias-mean)*(parent?.speciated ? .18 : .5)
+  return localPool(parent)?clamp(mean+bias*.04,-1,1):(mean+bias)/2
 }
+const localNames={sun:'Local · warmer',shade:'Local · cooler',mixed:'Local · middle'}
 export function founders(s,habitat='home') {
+  const local=localPool(s.lineage)
   return mates.map(({id,name,bias})=>{
     const prediction=offspring(s.lineage,bias)
-    return {id,name,upkeep:cost(prediction,habitat),detail:(s.lineage?.speciated?'Local mates only. ':'')+'Expected on '+place(habitat)+' ground · '+describe(cost(prediction,habitat))+
-      '. '+(bias===1?'Favors arid sites.':bias===-1?'Favors wet sites.':'Softens strong specializations.')}
+    return {id,name:local?localNames[id]:name,upkeep:cost(prediction,habitat),detail:(local?'Local mates only. ':'')+'Expected on '+place(habitat)+' ground · '+describe(cost(prediction,habitat))+
+      (local?'. Narrow variation around this colony’s climate preference.':'. '+(bias===1?'Favors arid sites.':bias===-1?'Favors wet sites.':'Softens strong specializations.'))}
   })
 }
 
@@ -123,14 +126,14 @@ export function inherit(parentLineage,habitat,choice,seed=42) {
   const key=seed^Math.imul(child.generation,0x9e3779b9)
   // Simplified quantitative inheritance and founder sampling. Habitat affects
   // survival costs, never a directed change to inherited climate preference.
-  child.genes.climate=clamp(offspring(parent,mate.bias)+.14*variation(key),-1,1)
+  child.genes.climate=clamp(offspring(parent,mate.bias)+(localPool(parent)?.03:.14)*variation(key),-1,1)
   child.genes.marker=clamp(parent.genes.marker+.25*variation(key^0x297a2d39),-1,1)
   child.origin=parent.origin
   child.divergence=Math.round(48*Math.abs(child.genes.climate)+26*Math.abs(child.genes.marker-child.origin))
   // A sampled odor overlap is distinct from inherited genetic distance.
   child.recognition=clamp(Math.round(parent.recognition-5+13*variation(key^0xab9347)),0,100)
   child.history=[...parent.history,{
-    generation:child.generation,habitat:destination,choice:mate.id,climate:child.genes.climate,
+    generation:child.generation,habitat:destination,choice:mate.id,local:localPool(parent),climate:child.genes.climate,
     marker:child.genes.marker,divergence:child.divergence,recognition:child.recognition
   }]
   foundFamily(parent,child,seed)
@@ -183,6 +186,9 @@ function advance(s) {
   s.protein--
   // An era models a new population occupying the same jobs.
   for(const a of s.ants)if(!a.rival&&a.career)delete a.career.inherited
+  // Brood in progress is also represented by the descendant population.
+  // Ordinary single-generation succession still preserves the egg's parents.
+  for(const b of s.brood||[])delete b.natal
   l.eras=(l.eras??0)+1
   for(const key of ['generation','season','isolation','speciated','divergence','corridor'])l[key]=next[key]
   l.genes={climate:next.climate,marker:next.marker}
@@ -356,7 +362,7 @@ function eraHTML(s) {
     '<p>Flight season offset from ancestors · '+(l.isolation??0)+'% → '+next.isolation+'%<br>Next era here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
     '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Advance '+span+' generations · 4 sugar + 1 protein</button>'+
     (blocked?'<p>'+blocked+'.</p>':'')+
-    '<p>Each era models 250 generations of selection in this population. Worker numbers and jobs represent descendants after the jump. Real ants do not live across generations. We use separated mating seasons as a game threshold for speciation. In nature the timing and evidence vary.</p>'
+    '<p>Each era models 250 generations of selection in this population. Workers and brood represent descendants after the jump. Their numbers and jobs carry over. Real ants do not live across generations. We use separated mating seasons as a game threshold for speciation. In nature the timing and evidence vary.</p>'
 }
 
 export function lineageHTML(s) {
@@ -368,7 +374,7 @@ export function lineageHTML(s) {
       (h.split?' · Model split':h.corridor?' · Gene flow':' · Isolated')+
       '<span>'+h.isolation+'% flight offset · '+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'
     const mate=mates.find(m=>m.id===h.choice)
-    return '<li>Generation '+h.generation+' · '+place(h.habitat)+' · '+mate.name+
+    return '<li>Generation '+h.generation+' · '+place(h.habitat)+' · '+(h.local?localNames[mate.id]:mate.name)+
       '<span>'+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'
   })
   const buttons=model.policy.map(([id,name,detail])=>'<button data-act="lineage:'+id+'" aria-pressed="'+(l.economy.policy===id)+'"><b>'+name+'</b><span>'+detail+'</span></button>').join('')

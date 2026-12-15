@@ -60,7 +60,11 @@ function position(a,tick) {
 // Test the segment, not just its endpoints. Wet hollows break the trail.
 // Workers that encounter water return empty along their own track.
 function walk(a,to,tick) {
-  const duration=Math.max(1,Math.ceil(dist(a,to)/(a.load?34:48)))
+  // Pace is chosen at the start of each outward leg, including taught
+  // paths. A returning worker's load and movement rules are unchanged.
+  const fit=(wet(tick,a.coast)?-1:1)*(a.cohort?.bias??0)
+  const pace=a.returning?1:1+Math.max(-.2,Math.min(.2,fit*.0068))
+  const duration=Math.max(1,Math.ceil(dist(a,to)/((a.load?34:48)*pace)))
   let first=1
   const dx=to.x-a.x,dy=to.y-a.y
   for(const p of a.coast?channels:pools) {
@@ -82,6 +86,10 @@ function walk(a,to,tick) {
 }
 
 function start(w,n,a,path) {
+  // This is a rotating work post. Only change the worker at the gate.
+  if(n.family?.generation && n.family.generation!==a.cohort?.generation){
+    a.cohort={generation:n.family.generation,bias:n.family.bias,firstTrip:w.tick}
+  }
   n.guard--
   a.away=true
   a.retreat=false

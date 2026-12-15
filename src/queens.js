@@ -1,3 +1,4 @@
+import {livingFamilies} from './family-track.js'
 import {eggWindow} from './brood.js'
 import {invitations,canInvite,payInvitation,pedigree} from './kin-males.js'
 import {rememberBrood} from './natal.js'
@@ -125,8 +126,7 @@ export function queenHTML(w,n){
     (s.queenPlan==='local'?'':'<button data-act="queen:local">Delegate · best climate fit</button>')+
     (frugal?'':'<button data-act="queen:frugal">Delegate · least sugar per worker</button>')+'</div>'
   const current=cost(l.genes.climate,n.id)
-  const veterans=s.ants.filter(a=>!a.rival&&!a.visiting&&a.career?.inherited)
-  const retained=veterans.length?'<p>'+veterans.length+' of '+adults(s)+' workers still follow an earlier family. Inspect one to see her inherited scouting and climate costs. Orders can change how she scouts.</p>':''
+  const retained=livingFamilies(w,n)
   const text=automatic?'At 16 sugar and 4 protein, sisters choose '+(frugal?'the lowest average sugar demand, including body size':'the best climate fit, ignoring size')+'. Ties favor familiar scent. They wait out closures.':
     'Keep the current queen as long as you like. Replacing her costs 4 sugar and 2 protein and keeps at least 6 sugar and 1 protein here.'
   const options=ready(s)&&n.owner==='us'?successors(s):[]
@@ -144,9 +144,10 @@ export function queenHTML(w,n){
     options.length&&w.nodes.some(d=>d.owner==='kin')?'<details><summary>Why no males from independent nests?</summary><p>A neighbor needs six adults, five meals since its last flight, 16 sugar, 5 protein and no launch planned. Both branches need open corridors, overlapping flight seasons and open weather.</p></details>':''
   return '<section class="lineage-pane"><h2>Next queen · '+Math.min(cohort,fed(s))+'/'+cohort+' larvae fed</h2>'+
     '<p>'+text+' A cohort needs ten meals and four adult workers. Current climate cost '+pct(current)+
-    ' · scent '+l.recognition+'. An outside mate shifts flight timing halfway toward his population’s season. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+retained+
+    ' · scent '+l.recognition+'.</p>'+retained+
     (line&&eggWindow(s).full?'<p><b>Full chambers</b> · The new family must wait for a vacancy. Existing brood keep their parents.</p>':'')+
     (line?'<p>Average sugar per new worker includes climate and size. Small sisters carry food more slowly. Large sisters can lift beetles alone. Each birth is a new draw.</p><div class="lineage-policies">'+line+'</div>':'')+invite+control+
-    (history?'<details><summary>'+l.replacements+' replacements here · first and latest queens</summary><ol>'+history+'</ol></details>':'')+
+    (history?'<details><summary>Queen replacements here · '+l.replacements+' total</summary><ol>'+history+'</ol></details>':'')+
+    '<p>An outside mate shifts flight timing halfway toward his population’s season. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+
     '<p>One generation passes for the breeding population. Living workers keep their size, climate tolerance and scouting tendency. Only eggs laid after succession inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
 }

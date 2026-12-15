@@ -1,3 +1,5 @@
+import {hidingJam} from './kitchen.js'
+import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
 import {releaseRoute,startRoute,haulStep} from './haul.js'
@@ -536,6 +538,7 @@ function auto(s,a,c){
   for(const f of s.foods){
     const clue=signals?.get(f.id),amount=clue?.amount??(a.rival?0:f.amount)
     if(!amount||(a.rival?!clue:!f.seen))continue
+    if(!a.rival&&f.id===0&&c.focus===0&&hidingJam(s))continue
     const thinRose=!a.rival&&s.habitat==='garden'&&c.focus<0&&c.ecology?.rose?.thin&&
       f.id===3&&f.amount>=4&&!routes.get(f.id)&&!(f.alarm>s.time)
     const collect=!a.rival&&f.perennial&&s.mesquite?.thin&&c.focus<0&&f.amount>=4&&
@@ -740,7 +743,7 @@ function grow(s,c,dt,workers,last,size=0){
     }else{
       b.stage='born'
       const born=worker(s,rival,b)
-      if(!rival)rememberMeal(born,b)
+      if(!rival){rememberMeal(born,b);recordCohort(s,b,born)}
       succeedWorker(s,born)
       if(!rival){
         notify(s,'Worker '+born.number+' emerges','birth')

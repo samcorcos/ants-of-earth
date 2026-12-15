@@ -166,3 +166,40 @@ test('switching to Shelter after an escort cannot claim earlier Patrol bonuses a
   assert.equal(w.won,false)
   assert.match(w.finale.reason,/0\/8 sheltered loads/)
 })
+
+test('regional Shelter escorts count managed wet and dry branches separately',()=>{
+  const w=world('guard')
+  w.adaptationRecord={time:0}
+  assert.match(endingsHTML(w),/four loads home in wet territory/)
+  endingOrder(w,'escort')
+  const [oak,dry,wet]=w.nodes
+  stock(oak).escorts+=12
+  stock(dry).escorts+=5
+  stock(dry).bonus+=2
+  stock(wet).escorts+=5
+  seconds(w,40)
+  assert.match(endingsHTML(w),/5\/4 wet · 3\/4 dry/)
+  assert.match(endingsHTML(w),/data-act="visit:house"/)
+  const recovered=JSON.parse(JSON.stringify(w))
+  seconds(w,80)
+  assert.equal(w.finale.status,'failed')
+  assert.match(w.finale.reason,/dry branch/)
+  stock(recovered.nodes[1]).escorts++
+  seconds(recovered,80)
+  assert.equal(recovered.won,true)
+  assert.match(recovered.finale.record,/5\/4 wet · 4\/4 dry/)
+  endingOrder(w,'escort')
+  for(const branch of [wet,dry])stock(branch).escorts+=4
+  seconds(w,120)
+  assert.equal(w.won,true)
+})
+
+test('a legacy Shelter run keeps its original conditions across updates',()=>{
+  const w=world('guard')
+  endingOrder(w,'escort')
+  w.adaptationRecord={time:1}
+  stock(w.nodes[0]).escorts+=7
+  stock(w.nodes[1]).escorts++
+  seconds(w,120)
+  assert.equal(w.won,true)
+})

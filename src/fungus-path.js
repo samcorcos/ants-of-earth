@@ -3,7 +3,7 @@ import {nurses} from './culture.js'
 export const paths=[
   {id:'terrace',title:'White terraces',ending:'garden',
    goal:'Finish an untrimmed deep bed at Oak Hollow (any nest if Oak falls). Harvest a deep crop with two Nurses in a second nest. Training composts excess growth above 12 protein.',
-   reward:'A weeding partner halves mold growth. Two Nurses save a leaf per spore shower.'},
+   reward:'A weeding partner halves mold growth. Two Nurses save one leaf when replanting or clearing a spore shower.'},
   {id:'cuttings',title:'Living cuttings',ending:'graft',
    goal:'At Oak and another nest (any two if Oak falls), guide one worker to two fruits. Grow a fresh crop with two spare leaves. Switching discards starters. Training composts excess growth above 12 protein.',
    reward:'Auto banks two leaves in a living starter. A cutting then costs two more leaves.'}

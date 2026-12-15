@@ -1,3 +1,5 @@
+import {adaptationProof,adapted} from './adaptation.js'
+import {chamberStatus} from './staffing.js'
 import {rushAvailable} from './trail-path.js'
 import {practiceGoal,stepPaths} from './paths.js'
 import {parkSeed} from './park.js'
@@ -186,7 +188,7 @@ export function order(w,kind,id,pick){
   }
   if(kind==='plan'){
     s.buildTo=s.buildTo?0:Math.min(4,s.rooms+1)
-    return s.buildTo?'Sisters will dig the next chamber with five sugar and one space left.':'Digging left to you.'
+    return s.buildTo?chamberStatus(s):'Digging left to you.'
   }
   if(kind==='defend'){
     if(a.defense>=3)return 'All three entrances guarded'
@@ -382,7 +384,7 @@ export function mission(w){
     ['house','Supply Pantry Lane safely',site(w,'house').sim?.ecology?.success],
     ['creek','Survive Willow Creek',site(w,'creek').sim?.ecology?.success],
     ['regions','Adapt in two distant regions',own.filter(n=>n.index>=4&&n.sim.ecology?.success).length>=2],
-    ['adapt','Guide selection through two eras',own.some(n=>n.sim.lineage.eras>=2)],
+    ['adapt','Raise wet and dry branches',adapted(w)],
     practiceGoal(w)||['legacy',label+' · '+count+'/'+goal,count>=goal],
     ['network','Deliver three convoys · '+(w.deliveries||0)+'/3 · '+(w.routes?.length||0)+'/2 routes',w.deliveries>=3&&w.routes?.length>=2]
   ]
@@ -428,6 +430,7 @@ function second(w){
     }
   }
   const goals=mission(w)
+  if(!w.achieved.adapt&&goals.find(([id])=>id==='adapt')[2])w.adaptationRecord=adaptationProof(w)
   for(const [id,,met] of goals)if(met)w.achieved[id]=true
   if(!w.won&&!w.qualified&&goals.every(([id])=>w.achieved[id])){
     w.qualified=true

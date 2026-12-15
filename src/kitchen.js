@@ -114,7 +114,8 @@ export function kitchenOrders(s,actions){
       actions.push({id:side,label:(selected?'✓ ':'')+pretty(side)+' trail',disabled:selected})
     }
   }
-  const status=e.harvest+(e.harvest===1?' jam load':' jam loads')+' · exposure '+e.exposure+'%. '
+  const off=e.policy&&s.focus===0?(hidingJam(s)?'Focus paused. Resumes at 115s. ':t<47?'Jam focus pauses at 47s for breakfast. ':''):''
+  const status=off+e.harvest+(e.harvest===1?' jam load':' jam loads')+' · exposure '+e.exposure+'%. '
   if(t>=115)return status+'Inspection over. Quiet returns in '+(150-t)+'s.'
   const goal=e.success||e.harvest>=3||e.breakfast?'Keep the jam until 115s. ':'Bring 3 loads or 1 at breakfast (65–115s) without a wipe. '
   if(k?.next)return status+(k.watched?pretty(k.watched)+' watched now. ':'')+pretty(k.next)+' edge watched in '+(k.at-t)+'s. Shift '+opposite(k.next)+' for toast. '+goal
@@ -193,4 +194,12 @@ export function drawKitchen(c,s,zoom){
     }
   }
   c.restore()
+}
+
+// With a standing Jam focus, stop launching new trips early enough for
+// existing loads to clear the watched counter. Hand-directed trips remain legal.
+export function hidingJam(s){
+  if(s.habitat!=='house'||!s.ecology?.policy)return false
+  const t=s.ecology.age%150
+  return t>=47&&t<115
 }

@@ -62,21 +62,22 @@ export function practiceGoal(w){
   return current&&['practice','Learn '+current.title,w.path.completed!=null]
 }
 
-export function pathsHTML(w,title){
-  if(!w.path&&!established(w))return '<p>Raise a second worker to compare two colony practices.</p>'
+export function pathsHTML(w,title,play){
+  const locked=!w.path&&!established(w)
   const current=selected(w),done=w.path?.completed!=null
   const choices=known(w).filter(x=>!done||x===current)
   const detail=current?schools[w.species].describePath(w,w.path):''
   return '<section class="practices"><small>'+(optional(w)?'OPTIONAL PRACTICE':'CHAPTER 8')+' · '+(done?'LEARNED':current?'IN TRAINING':'SPECIALIZE')+'</small>'+
-    '<h3>'+(current?current.title:'What will your workers learn?')+'</h3>'+
+    '<h3>'+(current?current.title:locked?'A second worker unlocks training':w.qualified?'What will your workers learn?':'Or teach one practice to every nest')+'</h3>'+
     (detail?'<p class="practice-progress">'+detail+'</p>':'')+
     '<div class="practices-grid">'+choices.map(x=>
-      '<article><small>Helps with '+title(w.species,x.ending)+'</small>'+
+      '<article'+(x===current?' class="training"':'')+'><small>Helps with '+title(w.species,x.ending)+'</small>'+
       (done?'':'<b>'+x.title+'</b><p>'+x.goal+'</p>')+
       '<p><strong>Once learned</strong> · '+x.reward+'</p>'+
-      (x===current?'':'<button data-act="path:'+x.id+'">'+(current?'Switch to ':'Learn ')+x.title+'</button>')+'</article>'
+      (x===current?(play&&!done?'<button class="primary" data-act="'+play[0]+'">'+play[1]+' →</button>':''):
+        locked?'':'<button data-act="path:'+x.id+'">'+(current?'Switch to ':'Learn ')+x.title+'</button>')+'</article>'
     ).join('')+'</div>'+
     (done?'<p>All your nests share this practice. Either ending is still open.</p>':
-      '<p>'+(w.qualified?'Training is optional.':'Training replaces the usual eighth chapter.')+' Switching resets training. Once learned, the practice stays with every nest. Either ending is possible.</p>'+
+      '<p>'+(w.qualified?'Training is optional.':'Training replaces chapter 8.')+' Switching resets progress. Learned practices are permanent. Either finale remains open.</p>'+
       (current?'<button data-act="path:leave">Stop training</button>':''))+'</section>'
 }

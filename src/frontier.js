@@ -112,13 +112,13 @@ function sanctuary(s,mentor,following){
     <p>Finish six turns with at least <b>3 brood</b> and <b>2 guards</b> to send a founder across the creek.</p>
     <div class="f-meters">${meter('sugar',h.sugar,'sugar')}${meter('brood',h.brood+'/3','brood')}${meter('workers',h.guards+'/2','guards')}</div>
     <div class="f-pressure ${risk?'f-danger':''}">${icon('ant')}<span><b>Red raids after turns 3 and 6</b><br>
-      ${risk?'Next attack in '+until+' turn'+(until===1?'':'s')+'. Two guards prevent the theft of 2 sugar.':'The entrance is defended. Put spare sugar into brood.'}</span></div>
+      ${risk?'Next attack in '+until+' turn'+(until===1?'':'s')+'. Two guards prevent the theft of 2 sugar.':'The entrance is defended. Send nurses to the brood.'}</span></div>
     <div class="f-actions">
       ${task('forage','Forage','Collect 3 sugar',0)}
-      ${task('nurse','Nurse','Raise 1 brood for 2 sugar',2)}
-      ${task('defend','Defend','Raise 1 guard for 1 sugar',1)}
+      ${task('nurse','Nurse','Tend 1 brood for 2 sugar',2)}
+      ${task('defend','Defend','Post 1 guard for 1 sugar',1)}
     </div>
-    <p>Each order spends one turn. The yard waits for you. If Red wins you can try again.</p>
+    <p>Sugar fuels workers here. Larval food is already stocked. Each order takes one turn. If Red wins, try again.</p>
   </article>`
 }
 
@@ -207,12 +207,12 @@ function privateHistory(s){
 function nurseShift(s,n) {
   const shift=s.me.duty
   if(shift)return '<p><b>Nurses at '+esc(node(s,shift.to)?.name)+'</b> · '+elapsed(shift.until-s.tick)+' left. '+
-    2*shift.calls+' guards raised for '+(12+5*shift.calls)+' total stock. Expansion, raids and Harvest paused.</p>'+
+    2*shift.calls+' reserve guards called for '+(12+5*shift.calls)+' total stock. Expansion, raids and Harvest paused.</p>'+
     button('duty:stop:'+shift.to,'Stand down')+'<p class="f-brief">Next call · '+stamp(s.me.dutyReady)+'</p>'
   if(s.me.policy!=='guard'||!n)return ''
   if(s.me.dutyReady>s.tick)return '<p>Nurses rest until '+stamp(s.me.dutyReady)+'.</p>'
   const wait=Math.max(0,n.readyAt-s.tick)
-  return '<p><b>Nurse shift · '+esc(n.name)+'</b> · 8 hours, once per world day. Pauses expansion, raids and Harvest. Under siege below 9 guards, spend 5 stock per harvest for 2 guards while leaving 12 in store.</p>'+
+  return '<p><b>Nurse shift · '+esc(n.name)+'</b> · 8 hours, once per world day. Pauses expansion, raids and Harvest. Under siege below 9 guards, spend 5 stock per harvest to call 2 reserve guards while leaving 12 in store.</p>'+
     button('duty:start:'+n.id,wait?'Nest matures in '+wait+'s':'Call nurses · 12 stock',false,wait>0||s.me.stock<12)
 }
 
@@ -259,7 +259,7 @@ function plans(s,from,to){
         const value=ocean(from,to)?8:4
         const gain=to.owner===s.me.id?2*value+' stock for your colony':value+' stock each'
         const forecast=arrivalSeason(s,to,distance(from,to))
-        const bonus=ocean(from,to)?' Each end raises 1 more guard per site each harvest for 90s. Arrival season · '+esc(forecast)+'.':''
+        const bonus=ocean(from,to)?' Each end calls 1 extra reserve guard per site each harvest for 90s. Arrival season · '+esc(forecast)+'.':''
         const treaty=s.deals.find(d=>d.accepted&&(d.from===to.owner||d.to===to.owner))
         const expires=treaty && treaty.expires<=s.tick+distance(from,to)
         orders='<p>Send 3 guards for '+gain+' if both ends remain friendly and unchanged on arrival.'+bonus+'</p>'+
@@ -274,7 +274,7 @@ function plans(s,from,to){
       if(to.ground && !to.ground.sown){
         const busy=s.routes.some(r=>r.type==='reseed'&&r.owner===s.me.id&&r.to===to.id)
         orders+=busy?'<p>A seed party is already on its way.</p>':from.ground?'<p>Send seeds from healthy ground.</p>':
-          '<p>Give up 5 guards to restore one layer of forage at rain. The same colony must still hold the site with access on arrival. A rival planting first wastes the trip.</p>'+order('reseed','Send seed party',5)
+          '<p>Send 5 guards to scatter seeds. Here, rain restores one layer of forage. The trip fails if access or ownership changes or another party scatters first.</p>'+order('reseed','Send seed party',5)
       }
       orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
     }else{
@@ -600,7 +600,7 @@ function shared(s,from,to,region,global,role) {
     ${s.me.corridor?'':relief}
     ${card('STANDING ORDERS',`
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards||!!s.me.duty)}</div>
-      <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
+      <p>${guards?'Each site calls 2 reserve guards and brings in its yield.':'Each site calls 1 reserve guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
       ${guards?'<p>Last site only · After maturity (2 min or advance relief) and a full garrison, a repelled attack leaving fewer than 5 guards spends 12 stock to restore all 12 and lift the siege. <strong>Relief teams left · '+(s.me.relief??2)+'/2</strong></p>':''}
       ${pantry(s)}
       ${shifts(s,role,esc,button)}
@@ -759,7 +759,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           const info=content.querySelector('.ff-layout')
           if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
           content.querySelector('.ff-goal').textContent=s.me.job?.job==='roads' && s.me.job.from===fieldId?
-            'Reserve shift · Finish the current trip, then hold at 24 stock. Planting and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f.coast)
+            'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f.coast)
         }
       }
       else if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc,distance)
@@ -852,7 +852,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         else if(request?.type==='practice')notice.textContent=s.me.job?'Shift started. Switching replaces it.':'Shift stopped. Trips already underway will finish.'
         else if(request?.type==='tend')notice.textContent='Worker sent. Spent 1 guard and 5 stock.'
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
-        else if(['scout','teach','recall','orchard','forage'].includes(request?.type))notice.textContent=''
+        else if(['scout','teach','recall','orchard','forage','rear'].includes(request?.type))notice.textContent=''
         else if(request?.type==='compact'&&request.action==='keep')notice.textContent='You will keep the fig if it reaches your nest.'
         else if(request?.type==='corridor'||request?.type==='compact')notice.textContent=s.me.chronicle[0]||''
         else if(request?.type==='outpost')notice.textContent=s.me.outpost?'Automatic outpost trips enabled.':'Automatic outpost trips stopped.'

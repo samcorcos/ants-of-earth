@@ -18,14 +18,14 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCH = """
 import {createFrontier} from './server/index.js'
 import {readFileSync} from 'node:fs'
-const {server}=createFrontier({seed:42, now:()=>Number(readFileSync(process.env.CLOCK,'utf8'))})
+const {server}=createFrontier({seed:Number(process.env.WORLD_SEED), now:()=>Number(readFileSync(process.env.CLOCK,'utf8'))})
 server.listen(Number(process.env.PORT),'127.0.0.1',()=>console.log(server.address().port))
 """
 
 
 @contextmanager
-def server(tmp, port=0):
-    env = dict(os.environ, CLOCK=str(tmp/'clock'), ANTS_DB=str(tmp/'region.db'), PORT=str(port))
+def server(tmp, port=0, seed=42):
+    env = dict(os.environ, CLOCK=str(tmp/'clock'), ANTS_DB=str(tmp/'region.db'), PORT=str(port), WORLD_SEED=str(seed))
     proc = Popen(['node', '--input-type=module', '-e', LAUNCH], env=env, cwd=ROOT, stdout=PIPE)
     try:
         yield int(proc.stdout.readline())
@@ -58,6 +58,8 @@ def frontier(context, port, errors):
 
 def qualify(page, site, region=0):
     order(page, 'join')
+    expect(control(page, 'yard:nurse')).to_contain_text('Tend 1 brood')
+    expect(control(page, 'yard:defend')).to_contain_text('Post 1 guard')
     for action in ['defend', 'defend', 'forage', 'nurse', 'nurse', 'nurse']:
         order(page, 'yard:'+action)
     if region:

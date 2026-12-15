@@ -57,3 +57,11 @@
   .ff-layout aside{padding:12px}
   .ff-field .f-split{margin-bottom:8px}
 }
+.sf-family{margin:10px 0;border:1px solid #ffda8055;border-radius:11px;background:#14221c;padding:10px 13px}
+.sf-family summary{color:var(--gold);cursor:pointer;font-size:15px}
+#frontier .sf-family p{margin:6px 0;font-size:13px}
+#frontier .sf-family p:last-child{margin-bottom:0;color:#b9c3b4;font-size:12px}
+#frontier .sf-family .sf-stake{color:#ffdea1}
+.sf-mates:not([hidden]){display:flex;gap:8px}
+#frontier .sf-mates button{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;padding:7px;color:var(--milk)}
+.sf-mates span{font-size:13px;color:#c1d9bf}

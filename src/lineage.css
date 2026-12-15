@@ -17,3 +17,6 @@
 .climate-scale div { position:relative; flex:1; background:linear-gradient(90deg,#72c69d,#fff1cb,#eca34f); height:4px; border-radius:3px }
 .climate-scale i { position:absolute; top:-5px; width:14px; height:14px; border-radius:50%; background:#172218; border:3px solid white; transform:translateX(-50%) }
 @media(max-width:430px){.lineage-policies { grid-template-columns:1fr }}
+.living-family {border-block:1px solid var(--line);padding:12px 0;margin:12px 0}
+.living-family svg {display:block;width:100%;height:auto;margin-top:5px;font:13px Arial,sans-serif;dominant-baseline:middle}
+.living-family .lineage-policies {margin-top:8px;align-items:center}

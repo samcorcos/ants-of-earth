@@ -69,6 +69,42 @@ test('a worker must return to share the news of a depleted patch',()=>{
   assert.equal(recruitSense(s,b).get(0).amount,1)
 })
 
+test('an empty-handed scout shares a visit at the gate without giving a newborn personal memories',()=>{
+  // Both sites are visible on the colony map. The old plum report expires
+  // before Worker 02 emerges. Only the scout's return time varies.
+  for(const back of [169,178]){
+    const s=createGame(42),scout=s.ants[0]
+    recruitOrder(s,'old')
+    command(s,{type:'move',x:315,y:1173})
+    run(s,10)
+    command(s,{type:'home'})
+    run(s,149)
+    command(s,{type:'move',x:1460,y:1060})
+    run(s,back-159)
+    command(s,{type:'home'})
+    run(s,179-back)
+    assert.equal(s.stats.delivered,0)
+    assert.deepEqual(s.recruit.cells,{})
+    assert.equal(s.recruit.memory[scout.id][0].amount,11)
+    assert.equal(s.recruit.reports[0]?.amount,back===169?11:undefined)
+    for(const mode of ['old','discovery']){
+      const copy=JSON.parse(JSON.stringify(s))
+      recruitOrder(copy,mode)
+      run(copy,2)
+      const sister=copy.ants.find(a=>!a.rival&&a.number===2)
+      const probePlum=mode==='discovery'&&back===169
+      assert.equal(sister.source,probePlum?3:0)
+      assert.equal(sister.reason,back===178?'Checking an untested patch · Peach':
+        probePlum?'Checking an untested patch · Plum':'Following a nest report · Peach')
+      assert.deepEqual(copy.recruit.memory[sister.id],{})
+    }
+    if(back===169){
+      command(s,{type:'auto'})
+      assert.equal(recruitSense(s,scout).get(0).why,'Remembering my visit · Peach')
+    }
+  }
+})
+
 test('a real first sister reverses the best choice if distant food disappears',t=>{
   for(const dry of [false,true]){
     const base=checkpoint(dry)

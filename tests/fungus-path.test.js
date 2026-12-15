@@ -204,3 +204,23 @@ for(const id of ['cuttings','terrace']){
     assert.ok(!w.path.story.includes('Oak'))
   })
 }
+
+test('a trained pair spends one loose leaf for White bloom, including regional checks and replant controls',async()=>{
+  const {plantBloom,bloomChoice,cultureHTML,cultivate}=await import('../src/culture.js')
+  const w={nodes:['forest','desert'].map(id=>({id,name:id,owner:'us',sim:nest(id,'terrace')}))}
+  for(const {sim:s} of w.nodes){
+    s.pathEarned=true
+    s.lineage.economy.garden=1
+    s.lineage.economy.harvest=1
+  }
+  const forest=w.nodes[0].sim
+  forest.ants.at(-1).inside=false
+  assert.match(plantBloom(w,'dry'),/two loose leaves/)
+  assert.equal(w.nodes[1].sim.lineage.economy.garden,1)
+  forest.ants.at(-1).inside=true
+  assert.match(bloomChoice(w),/replant 1 leaf/)
+  assert.match(cultureHTML(forest),/Plant Dry · 1 leaf/)
+  assert.equal(plantBloom(w,'dry').line,'dry')
+  for(const {sim:s} of w.nodes)assert.equal(s.lineage.economy.garden,0)
+  assert.match(cultivate(forest,'wet'),/one loose leaf/)
+})

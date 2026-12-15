@@ -16,13 +16,20 @@ export function mismatch(s,line=economy(s).culture){
 export function growers(s,staff){
   return Math.max(0,staff-(mismatch(s)?1:0))
 }
+// Trained pairs salvage clean plant fragments when transferring the crop.
+// A helper who is only covering one feeding shift has not been trained.
+export function plantingCost(s){
+  return s.pathId==='terrace'&&s.pathEarned&&nurses(s)>=2?1:2
+}
+const costText=s=>plantingCost(s)===1?'1 leaf':'2 leaves'
+const missing=s=>plantingCost(s)===1?'Need one loose leaf':'Need two loose leaves'
 export function cultivate(s,type){
   const e=economy(s)
   if(!['dry','wet','mixed'].includes(type))return 'Unknown crop'
   if(e.deep)return 'Finish this bed first'
   if(type===(e.culture||'mixed'))return 'Already growing'
-  if(e.garden<2)return 'Need two loose leaves'
-  e.garden-=2
+  if(e.garden<plantingCost(s))return missing(s)
+  e.garden-=plantingCost(s)
   e.progress=0
   e.planting=(e.planting||0)+1
   if(type==='mixed')delete e.culture
@@ -36,7 +43,7 @@ export function cultureHTML(s){
   const action=mismatch(s)?'One Nurse must '+(line==='wet'?'keep the bed moist':'air the bed')+'. '+
     (nurses(s)<2?'<strong>Growth stopped. Assign '+(nurses(s)===1?'a second Nurse':'two Nurses')+' in Workers and wait for both to come inside.</strong>':''):''
   const options=Object.keys(label).filter(t=>t!==line).map(t=>
-    '<button data-act="lineage:bed-line-'+t+'"'+(e.deep||e.garden<2?' disabled':'')+'>Plant '+label[t]+' · 2 leaves</button>').join('')
+    '<button data-act="lineage:bed-line-'+t+'"'+(e.deep||e.garden<plantingCost(s)?' disabled':'')+'>Plant '+label[t]+' · '+costText(s)+'</button>').join('')
   return (action?'<p>'+action+'</p>':'')+
     '<details><summary>'+label[line]+' garden · '+bedClimate(s)+' chamber · change crop</summary>'+
     '<p>Leafcutter queens carry a bit of their mother’s fungus when they leave. Daughters inherit this garden variety.</p>'+
@@ -55,7 +62,7 @@ function obstacle(pair,line){
   for(const n of pair){
     const e=economy(n.sim)
     if(e.deep)return 'Finish the deep bed at '+n.name
-    if(e.culture!==line&&e.garden<2)return 'Need two loose leaves at '+n.name
+    if(e.culture!==line&&e.garden<plantingCost(n.sim))return missing(n.sim)+' at '+n.name
   }
 }
 
@@ -99,8 +106,8 @@ export function bloomChoice(w){
   const pair=bloomPair(w)
   if(pair.length<2)return '<p>Hold Mojave Wash or Pantry Lane and one wet nest at Sierra Grove, Monterey Dunes or Willow Creek.</p>'
   return '<p>Harvest the same fungus in both chambers within 120s. One Nurse tends moisture full time in the opposite climate. A matching crop grows twice as fast with one Nurse.</p>'+
-    '<div class="ending-ledger">'+pair.map(n=>ledger(w,n,bedClimate(n.sim)+' · '+nurses(n.sim)+(nurses(n.sim)===1?' Nurse':' Nurses')+' inside · '+label[economy(n.sim).culture||'mixed']+' garden')).join('')+'</div>'+
-    '<p>Each garden you change spends two leaves and resets growth. Both gardens keep the chosen variety even on failure. Win four protein per nest.</p>'+
+    '<div class="ending-ledger">'+pair.map(n=>ledger(w,n,bedClimate(n.sim)+' · '+nurses(n.sim)+(nurses(n.sim)===1?' Nurse':' Nurses')+' inside · '+label[economy(n.sim).culture||'mixed']+' garden · replant '+costText(n.sim))).join('')+'</div>'+
+    '<p>Changing the crop resets growth. Two trained Nurses save one leaf when replanting. Both gardens keep the chosen variety even on failure. Win four protein per nest.</p>'+
     ['dry','wet'].map((line,i)=>{
       const problem=obstacle(pair,line)
       return '<button class="primary" style="margin-bottom:6px" data-act="ending:garden'+(i?'-wet':'')+'"'+(problem?' disabled':'')+'>'+

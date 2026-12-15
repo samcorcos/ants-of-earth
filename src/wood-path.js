@@ -1,3 +1,4 @@
+import {roseDuty} from './staffing.js'
 import {dist} from './terrain.js'
 
 // A player can reuse an assignment across branches. These rules don't
@@ -57,9 +58,10 @@ export function describePath(w,p){
     if(!s)return 'Establish Rose Garden. Send or raise a second worker there.'
     const e=s.ecology,r=e.rose
     if(!e.policy)return 'Enable aphid protection in Rose Garden habitat orders.'
-    if(!s.ants.some(a=>a.id===e.staff&&a.errand))return 'Leave a General or Carrier on Auto to tend aphids.'
+    const duty=roseDuty(s)
+    if(duty.waiting)return duty.text
     if(r?.beetle?.pair&&!r.beetle.retreat)return 'Pair at the rose! Stand beside the tender with empty jaws.'
-    return 'Leave honeydew to build up. Focus fruit elsewhere and post a Guard on Honeydew in Tree patrol.'
+    return 'Leave honeydew to build up. Focus other fruit. Post a Guard on Honeydew in Workers → Wood ant patrol.'
   }
   let choice
   for(const n of w.nodes){

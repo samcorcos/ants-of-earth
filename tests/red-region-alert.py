@@ -21,32 +21,32 @@ def play(browser, fixture, change, folder):
     page.goto(ORIGIN + '/yard')
     expect(page.locator('#pauseLabel')).to_be_visible()
     press = page.keyboard.press
-    if page.evaluate("debugWorld().active!=='house'"):
+    if page.evaluate("debugWorld().active!=='creek'"):
         press('b')
-        page.locator('.places [data-act="site:house"]').click()
-        page.locator('#panel [data-act="visit:house"]').click()
+        page.locator('.places [data-act="site:creek"]').click()
+        page.locator('#panel [data-act="visit:creek"]').click()
     expect(page.get_by_text('Your trail was spotted')).to_be_visible()
-    expect(page.get_by_text('Focus another source', exact=False).first).to_be_visible()
+    expect(page.get_by_text('Peach #11. Focus another source', exact=False).first).to_be_visible()
     if folder:
         page.screenshot(path=folder / 'warning.png')
     if change:
         press('o')
-        page.locator('#panel [data-act="focus:0"]').click()
+        page.locator('#panel [data-act="focus:8"]').click()
         if page.locator('#panel').is_visible():
             press('Escape')
-        assert page.evaluate('debugGame().focus') == 0
+        assert page.evaluate('debugGame().focus') == 8
     press('x')
     press('x')
     press('Space')
-    page.wait_for_function('debugGame().time>1632', timeout=90000)
+    page.wait_for_function('debugGame().time>912', timeout=90000)
     press('Space')
     if folder:
-        page.screenshot(path=folder / ('jam.png' if change else 'idle.png'))
-    raids = page.evaluate("""debugWorld().trips.filter(t=>t.kind==='theft' && t.to==='house')
+        page.screenshot(path=folder / ('detour.png' if change else 'idle.png'))
+    raids = page.evaluate("""debugWorld().trips.filter(t=>t.kind==='theft' && t.to==='creek')
         .map(t=>t.redTeam.map(a=>a.number))""")
-    assert raids == ([] if change else [[1, 2, 3]]), raids
+    assert raids == ([] if change else [[1, 4, 5]]), raids
     assert not errors, errors
-    print('Switched to Jam' if change else 'Held trail', '· local parties', raids, flush=True)
+    print('Switched to Plum #9' if change else 'Held trail', '· local parties', raids, flush=True)
     page.close()
 
 
@@ -58,7 +58,7 @@ if __name__ == '__main__':
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as directory:
         snapshot = Path(directory) / 'local.json'
-        run(['node', ROOT / 'tests/campaign-run.js', 'guard', '--seed', '42', '--at', '1630',
+        run(['node', ROOT / 'tests/campaign-run.js', 'trail', '--seed', '42', '--at', '1574',
              '--save', snapshot], check=True)
         fixture = snapshot.read_text()
     with sync_playwright() as pw:

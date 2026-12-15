@@ -1,4 +1,4 @@
-// node tests/campaign-run.js guard --seed 42 --at 1662 --save /tmp/arrival.json
+// node tests/campaign-run.js guard --seed 42 --legacy-start --at 1662 --save /tmp/arrival.json
 // node tests/litter-run.js /tmp/arrival.json /tmp/bloom.json
 import {readFileSync,writeFileSync} from 'node:fs'
 import {site,visit,advance,workers} from '../src/campaign.js'

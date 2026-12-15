@@ -1,5 +1,6 @@
-// node tests/campaign-run.js [trail|guard|seed|fungus] [--seed 42] [--at seconds] [--save file.json] [--qualified|--alternate] [--isolate] [--verbose]
+// node tests/campaign-run.js [trail|guard|seed|fungus] [--seed 42] [--at seconds [--legacy-start]] [--save file.json] [--qualified|--alternate] [--isolate] [--verbose]
 // --at stops at a whole second after expansion starts, before issuing the next orders.
+// --legacy-start with --at replays the old Oak-only selection orders for earlier scenario fixtures.
 // --hold-creek leaves the junction for a kin race. Use with --at 1450.
 // --qualified stops after every habitat succeeds, ready for a player to pick the ending.
 // --isolate closes gene flow at Oak Hollow and maintains selection for five eras.
@@ -13,6 +14,7 @@ import {advance, blocked, campaign, launch, mission, order, ours, site, visit, w
 import {command, step} from '../src/sim.js'
 import {ecologyOrder} from '../src/ecology.js'
 import {bloomPair,mismatch} from '../src/culture.js'
+import {coolSeconds} from '../src/seed-rescue.js'
 import {endingOrder} from '../src/endings.js'
 import {recordHistory} from '../src/history.js'
 import {cost, lineageOrder} from '../src/lineage.js'
@@ -20,12 +22,13 @@ import {cost, lineageOrder} from '../src/lineage.js'
 const {values, positionals} = parseArgs({
   allowPositionals:true, options:{
     save:{type:'string'}, at:{type:'string'}, verbose:{type:'boolean'}, qualified:{type:'boolean'},
-    'hold-creek':{type:'boolean'},alternate:{type:'boolean'}, isolate:{type:'boolean'},seed:{type:'string',default:'42'}
+    'legacy-start':{type:'boolean'},'hold-creek':{type:'boolean'},alternate:{type:'boolean'}, isolate:{type:'boolean'},seed:{type:'string',default:'42'}
   }
 })
 assert.ok(!values.qualified || !values.alternate,'Pick either --qualified or --alternate')
 const at=values.at===undefined?null:Number(values.at)
 assert.ok(at===null||Number.isInteger(at)&&at>=0&&at<=3600,'Use --at with whole seconds from 0 to 3600')
+assert.ok(!values['legacy-start']||at!==null,'Use --legacy-start with --at to reproduce a checkpoint')
 const species = positionals[0] ?? 'trail'
 const seed=Number(values.seed)
 assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'Use a valid unsigned 32-bit seed')
@@ -67,7 +70,23 @@ function manage({sim:s,id}){
       command(s,{type:'role',role,id:worker.id})
     }
   }
-  if(id==='home' && elapsed()>=200 && s.lineage.eras<(values.isolate?5:2) && s.sugar>=16 && s.protein>=3){
+  // Give the dry branch time to raise a local worker alongside the wet
+  // garden. With all beds full, excavate room for the next generation.
+  if(!values['legacy-start'] && id==='house' && !w.achieved.adapt && count>=6){
+    if(!s.lineage.eras && s.sugar>=12 && s.protein>=3){
+      here()
+      lineageOrder(s,'close')
+      lineageOrder(s,'dune')
+      const result=lineageOrder(s,'era')
+      console.log(elapsed(), 'Pantry Lane', result)
+    }
+    if(s.lineage.eras && count>=s.capacity && s.rooms<4 && !s.buildTo){
+      here()
+      order(w,'plan',id)
+    }
+  }
+  if((values.isolate||values['legacy-start']) && id==='home' && elapsed()>=200 &&
+     s.lineage.eras<(values.isolate?5:2) && s.sugar>=16 && s.protein>=3){
     here()
     if(values.isolate && s.lineage.corridor)lineageOrder(s,'close')
     lineageOrder(s,'canopy')
@@ -156,20 +175,34 @@ function finish(){
     }
   }
   if(choice==='escort'){
-    for(const id of ['home','house','garden']){
+    for(const id of ['garden','house','creek']){
       visit(w,id)
-      lineageOrder(site(w).sim,'shelter')
+      const s=site(w).sim
+      lineageOrder(s,'shelter')
+      // The pantry has a full reserve. Use quiet time to escort jam
+      // before the household starts moving through the kitchen again.
+      if(id==='house'&&s.foods[0].seen&&s.foods[0].amount)command(s,{type:'assign',id:0})
     }
   }
+  let trial=choice
   if(choice==='sow'){
-    // Sowing empties the two richest granaries. A hot donor cannot refill
-    // hers yet. Dig extra storage at cool nests so fresh grain counts too.
-    for(const n of ours(w)){
-      const s = n.sim
-      if(s.heat>=.4 || s.buildTo || s.rooms>=4 || workers(s)<s.capacity-1)continue
-      visit(w,n.id)
-      order(w,'plan',n.id)
+    // Choose cool, well staffed nests with enough fruit for four short trips.
+    const options=[]
+    for(const {id,sim:s} of ours(w)){
+      if(s.lineage.economy.reserve<4||workers(s)<4)continue
+      const distance=f=>Math.hypot(f.x-s.home.x,f.y-s.home.y)
+      const fruit=s.foods.filter(f=>f.seen&&f.kind==='sugar'&&f.amount>=4&&!(f.alarm>s.time))
+        .sort((a,b)=>distance(a)-distance(b))[0]
+      if(fruit)options.push({id,fruit:fruit.id,cool:coolSeconds(s),distance:distance(fruit)})
     }
+    const pair=options.sort((a,b)=>b.cool-a.cool||a.distance-b.distance).slice(0,2)
+    if(pair.length<2||pair[1].cool<75)return
+    for(const {id,fruit} of pair){
+      assert.ok(visit(w,id))
+      command(site(w).sim,{type:'assign',id:fruit})
+    }
+    endingOrder(w,'store-'+pair[0].id)
+    trial='sow-'+pair[0].id+'-'+pair[1].id
   }
   if(choice==='garden'){
     const pair=bloomPair(w)
@@ -187,10 +220,10 @@ function finish(){
       if(needed)return
     }
   }
-  const result = endingOrder(w,choice)
+  const result = endingOrder(w,trial)
   assert.equal(w.finale?.status,'running',String(result))
   started = elapsed()
-  console.log(started, 'Started', choice)
+  console.log(started, 'Started', trial)
   if(choice==='guard'){
     endingOrder(w,'watch-1')
     endingOrder(w,'watch-harvest')
@@ -209,7 +242,7 @@ function finish(){
       order(w,'supply',to)
       assert.ok(pending('supply',to))
     }
-  }else if(['roads','escort','sow'].includes(choice)){
+  }else if(choice==='roads'){
     // Create real foraging demand before the deadline. The oldest three
     // colonies can send surplus sugar while replacements are gathered.
     for(const [id,a,b] of [['home','house','garden'],['house','garden','creek'],['garden','house','creek']]){
@@ -223,6 +256,7 @@ function finish(){
 for(let i=0; i<3600 && ours(w).length && !complete(); i++){
   if(at!==null&&elapsed()>=at)break
   if(i%5===0)play()
+  const adapted=w.achieved.adapt
   if(ready() && !w.finale && !values.qualified)finish()
   if(choice==='graft' && started!==undefined){
     const donor = {0:'home',40:'garden',80:'house'}[elapsed()-started]
@@ -236,6 +270,7 @@ for(let i=0; i<3600 && ours(w).length && !complete(); i++){
     recordHistory(s)
     advance(w,1/30)
   }
+  if(!adapted&&w.achieved.adapt)console.log(elapsed(),mission(w).find(([id])=>id==='adapt')[1])
 }
 if(at!==null)assert.equal(elapsed(),at,'The campaign ended before this checkpoint')
 for(const event of w.log){

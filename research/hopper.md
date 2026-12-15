@@ -24,7 +24,7 @@ a documented local predator–prey pair or abundance.
 ## Trial
 
 ```sh
-node tests/campaign-run.js guard --seed 42 --at 1800 --save /tmp/coast.json
+node tests/campaign-run.js guard --seed 42 --legacy-start --at 1800 --save /tmp/coast.json
 node tests/hopper-run.js /tmp/coast.json /tmp/wrack.json
 node --test tests/hopper.test.js
 python3 tests/hopper.py /tmp/wrack.json /tmp

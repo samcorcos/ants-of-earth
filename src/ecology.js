@@ -1,3 +1,4 @@
+import {freeTender} from './staffing.js'
 import {ledge,sweep,drawSunrise} from './sunrise.js'
 import {pullStep,dropLeaf,drawLitter,vent} from './litter.js'
 import {watchStep,drawWatch} from './mesquite.js'
@@ -131,9 +132,7 @@ function staff(s,ants,target,description){
     return false
   }
   if(!a){
-    a=ants.find(b=>b.auto&&!b.haul&&!b.inside&&!b.load&&
-      (!b.role||['general','carrier'].includes(b.role))&&
-      ['idle','scout','forage'].includes(b.task))
+    a=ants.find(freeTender)
     if(!a)return false
     e.staff=a.id
     Object.assign(a,{source:-1,task:'move',target:point(target),path:route(s,a,target),

@@ -102,3 +102,19 @@ test('a crumb riding a worker survives a save but pays only on a deposit',()=>{
   assert.equal(saved.sugar,dropped.sugar+1)
   assert.equal(saved.sugar,s.sugar)
 })
+
+test('Hide at breakfast pauses a focused jam crew while loaded trips clear, then resumes the order',()=>{
+  const busy=prepare('north',4)
+  const sheltered=restored(busy)
+  ecologyOrder(sheltered,'policy')
+  assert.match(ecologyView(sheltered).detail,/Focus paused/)
+  play(busy,69)
+  play(sheltered,69)
+  assert.ok(busy.ecology.swept)
+  assert.equal(sheltered.focus,0)
+  assert.ok(!sheltered.ecology.swept)
+  assert.ok(sheltered.ecology.success)
+  const loads=sheltered.ecology.harvest
+  play(sheltered,32)
+  assert.ok(sheltered.ecology.harvest>loads)
+})

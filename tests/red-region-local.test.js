@@ -171,3 +171,30 @@ test('a local raid drains an export pantry, pausing a neighboring shipment until
   assert.equal(site(guarded).sim.rival.stats.lost,1)
   assert.equal(site(guarded).defense,0)
 })
+
+test('visible encounters name the patch and keep the second sighting after the first fades',()=>{
+  let w=setup(),s=w.nodes[0].sim
+  s.rival.intel={}
+  const observe=(time,delivery)=>{
+    s.time=w.time=time
+    const a=s.ants[0],f=s.foods[0]
+    const position={x:f.x,y:f.y,inside:false}
+    Object.assign(a,position,{source:f.id,load:'sugar'})
+    a.career.delivered=delivery
+    for(const scout of s.ants.filter(a=>a.rival).slice(0,2))
+      Object.assign(scout,position,{visible:true})
+    localRaidStep(w,send,log)
+  }
+  observe(0,0)
+  // Two scouts seeing the same trip is still just one exposed run.
+  assert.ok(localRaidNote(s).includes(s.foods[0].name+' #1. Focus another source'))
+  observe(85,1)
+  assert.match(localRaidNote(s),/Two fruit runs/)
+  w=JSON.parse(JSON.stringify(w))
+  s=w.nodes[0].sim
+  observe(125,2)
+  assert.match(localRaidNote(s),/Post a guard/)
+  assert.equal(w.trips.length,0,'the scouts have not returned')
+  observe(220,3)
+  assert.match(localRaidNote(s),/Focus another source/)
+})
