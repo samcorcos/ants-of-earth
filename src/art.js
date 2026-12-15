@@ -3,19 +3,22 @@ import { frameScale } from './descent.js'
 const tau = 2 * Math.PI;
 const sprites = new Map();
 
-function stamp(c, key, width, resolution, paint) {
+// Tight bounds matter at close zoom. Both halves of an articulated ant
+// turn around the same pivot and only occupy a small part of its square.
+function stamp(c, key, width, resolution, paint, left=-width/2, top=-width/2, height=width) {
   let sprite = sprites.get(key);
   if (!sprite) {
     sprite = document.createElement('canvas');
-    sprite.width = sprite.height = width * resolution;
+    sprite.width = width * resolution;
+    sprite.height = height * resolution;
     const g = sprite.getContext('2d');
     g.scale(resolution, resolution);
-    g.translate(width / 2, width / 2);
+    g.translate(-left, -top);
     g.lineJoin = g.lineCap = 'round';
     paint(g);
     sprites.set(key, sprite);
   }
-  c.drawImage(sprite, -width / 2, -width / 2, width, width);
+  c.drawImage(sprite, left, top, width, height);
 }
 
 function oval(c, x, y, w, h, fill, angle = 0) {
@@ -49,47 +52,153 @@ const chestnut = ['#ffb66d', '#c6542c', '#982c1c', '#632511', '#2d0e0a', '#571a1
 const amber = ['#fffedc', '#ffdf69', '#f99622', '#dc5b0c', '#8d380e'];
 const meat = ['#fff8e0', '#ffc39b', '#eb7d68', '#b84134', '#702416'];
 
-function antShell(c, queen, rival) {
-  const shell = rival ? chestnut : black;
-  const x = queen ? -16 : -12;
-  const w = queen ? 11 : 7.5, h = queen ? 8.6 : 5.7;
-  line(c, ink, 3, x, 0, 14, 0);
-  ball(c, x, 0, w, h, shell);
+// Dorsal field marks. Use broader patches of reflected color for overview
+// and keep the cuticle seams, eye facets and small teeth for a closer look.
+const bronze = ['#ffe3a9','#cc7d3d','#93401a','#5f210e','#32130b','#190e08'];
+const russet = ['#ffc88b','#bd5324','#9f2c12','#782612','#40150c','#1d0e0c'];
+const umber = ['#c9996c','#824122','#5c2c17','#451b10','#25120e','#130c0b'];
+const slate = ['#d1d6d0','#74777c','#39343a','#241a19','#190f0c','#0c0a0a'];
+const forms = {
+  trail:{body:black,back:slate,face:black,leg:'#ab6430',wide:5.56,club:true},
+  guard:{body:russet,back:slate,face:umber,leg:'#bc6431',wide:4.85},
+  seed:{body:bronze,back:russet,face:bronze,leg:'#cc752e',wide:6.09},
+  fungus:{body:umber,back:umber,face:bronze,leg:'#b15f30',wide:5.92},
+  rival:{body:chestnut,back:chestnut,face:chestnut,leg:'#d47941',wide:5,club:true}
+}
+function enamel(c, path, x, y, radius, palette) {
+  const shade = c.createRadialGradient(x-.27*radius,y-.5*radius,0,x,y,radius);
+  palette.forEach((color,i)=>shade.addColorStop(i/(palette.length-1),color));
+  c.fillStyle = shade;
+  c.fill(path);
+  c.strokeStyle = ink;
+  c.lineWidth = .65;
+  c.stroke(path);
+}
+function antShell(c, queen, kind) {
+  const {body,back} = forms[kind];
+  const wood = kind==='guard';
+  const cutter = kind==='fungus';
+  const x = queen ? -16.6 : wood ? -12.7 : -13.25;
+  const w = queen ? 11.1 : wood ? 8.5 : 7.65;
+  const h = queen ? 8.65 : cutter ? 5.38 : 5.91;
+  line(c, ink, 2.29, x, 0, 14, 0);
+  // Broad first tergite with a tapered end, thin reflected edges on each plate.
   c.save();
-  oval(c, x, 0, w, h, '#0000');
+  c.translate(x,0);
+  c.scale(w,h);
+  c.beginPath();
+  c.moveTo(-1.04,0);
+  c.bezierCurveTo(-1,-.53,-.54,-1.04,.06,-1.02);
+  c.bezierCurveTo(.75,-1.03,1.02,-.65,1.02,0);
+  c.bezierCurveTo(1.02,.65,.75,1.03,.06,1.02);
+  c.bezierCurveTo(-.54,1.04,-1,.53,-1.04,0);
+  c.closePath();
+  c.lineWidth=.12; c.strokeStyle=ink; c.stroke();
   c.clip();
-  for (let i = -2; i <= 1; i++) {
-    const bx = x + i * w * .36;
-    for (const offset of [0, .48]) {
+  ball(c,.03,0,1.1,1.08,back);
+  c.scale(1/w,1/h);
+  for(const f of [-.66,-.35,.04,.47]){
+    for(const offset of [0,.45]){
+      const bx = w*f+offset;
       c.beginPath();
-      c.moveTo(bx + offset, -h);
-      c.quadraticCurveTo(bx - 4 + offset, 0, bx + offset, h);
-      c.strokeStyle = offset ? (queen ? '#ffbf7099' : '#ffdfb630') : '#0b050685';
-      c.lineWidth = offset ? .48 : .68;
+      c.moveTo(bx+1,-h);
+      c.quadraticCurveTo(bx-3.2,0,bx+1,h);
+      c.strokeStyle = offset ? (queen?'#ffcb79b0':'#ffdeb648') : '#160809b5';
+      c.lineWidth = offset ? .46 : .79;
       c.stroke();
     }
   }
-  oval(c, x + .5, -h * .59, w * .36, h * .11, '#fff6d34d');
+  oval(c,.36,-h*.58,w*.38,h*.1,'#fff2d75f',-.06);
+  oval(c,.83,h*.73,w*.48,h*.08,'#ae755334',-.06);
   c.restore();
-  // Two waist nodes and an enlarged flight-muscle case on the queen.
-  ball(c, -5.2, 0, 1.85, 2.2, shell);
-  ball(c, -2.6, 0, 1.55, 1.85, shell);
-  ball(c, .1, 0, 2.6, 3.25, shell);
-  ball(c, 4.4, 0, queen ? 6.4 : 3.9, queen ? 5 : 3.45, shell);
+  if(wood)ball(c,-3.55,0,1.46,2.88,body);
+  else{
+    ball(c,-5.33,0,1.72,2.46,body);
+    ball(c,-2.33,0,1.48,1.95,body);
+  }
+  if(!queen&&(cutter||kind==='trail')){
+    // Spines lie behind the middle body. The smaller pavement teeth sit
+    // at the rear. The leafcutter has three pairs.
+    for(const d of [-1,1])for(const [bx,dx,dy] of (cutter ?
+      [[.25,-2.31,4.39],[3.29,.67,5.34],[6.23,4.24,6.23]] : [[.24,-1.61,3.67]])){
+      const tooth = new Path2D();
+      tooth.moveTo(bx-1.26,d*1.42);
+      tooth.lineTo(dx,d*dy);
+      tooth.lineTo(bx+1.15,d*1.55);
+      enamel(c,tooth,bx,d*2,3,body);
+      line(c,'#ffd594ad',.35,bx,d*2.4,dx,d*dy);
+    }
+  }
+  const shape = new Path2D(queen ?
+    'M-1.73 0 C-1.67 -4 -.22 -5.23 3.4 -5.23 C7 -5.23 9 -3.21 9 0 C9 3.21 7 5.23 3.4 5.23 C-.22 5.23 -1.67 4 -1.73 0Z' :
+    'M-1.39 0 Q-1.36 -3 .94 -2.67 C2.27 -2.43 3.1 -3.97 5.36 -3.74 C7.72 -3.68 8.41 -1.78 8.41 0 C8.41 1.78 7.72 3.68 5.36 3.74 C3.1 3.97 2.27 2.43 .94 2.67 Q-1.36 3 -1.39 0Z');
+  enamel(c,shape,3.85,0,queen?6:5.3,body);
+  if(queen){
+    // Wing bases on a dealate queen. She remains in the nest.
+    for(const d of [-1,1]){
+      oval(c,2.1,3.91*d,1.68,.74,ink,-.45*d);
+      line(c,'#eaaf62aa',.41,.9,4.09*d,3.25,3.2*d);
+    }
+    line(c,'#120b09a0',.7,1,-3.7,1.6,0,1,3.7);
+  }else{
+    line(c,'#1f100aac',.42,2.31,-2.36,2.9,0,2.31,2.36);
+    line(c,'#b6886269',.34,3.99,-3.2,3.47,0,3.99,3.2);
+  }
+  oval(c,5.41,-2.13,1.33,.36,'#ffeec355');
 }
 
-function head(c, rival) {
-  const shell = rival ? chestnut : black;
-  for (const sign of [-1, 1]) {
-    line(c, ink, 1.65, 16, sign * 2.1, 18.7, sign * 1.9, 19.9, sign * .4);
-    line(c, '#b57036', .5, 18.8, sign * 1.9, 19.9, sign * .4);
+function head(c,kind,large) {
+  const {face} = forms[kind];
+  const cutter = kind==='fungus';
+  const wide = large?7.62:forms[kind].wide;
+  for(const d of [-1,1]){
+    const jaw = new Path2D();
+    jaw.moveTo(15.7,d*2.83);
+    jaw.quadraticCurveTo(19.5,d*3.41,20.1,d*.2);
+    jaw.lineTo(18.96,d*.93); jaw.lineTo(18.9,d*.4); jaw.lineTo(16.1,d*1.22);
+    enamel(c,jaw,17.33,d*2.2,2.46,umber);
+    line(c,'#ffd18c99',.34,17.96,d*2.49,19.32,d*1.43);
   }
-  ball(c, 12.4, 0, 5.75, 5, shell);
-  for (const sign of [-1, 1]) {
-    ball(c, 13.6, sign * 4.42, 1.55, 1.09, ['#726253','#000','#191212']);
-    oval(c, 13.85, sign * 4.42 - .35, .37, .3, '#fffbd2');
+  c.save();
+  c.scale(1,wide/5.5);
+  const shape = new Path2D(cutter ?
+    'M9.22 0 C4.12 -3.45 8.5 -6.98 13.54 -5.12 Q18.5 -3.75 18.1 0 Q18.5 3.75 13.54 5.12 C8.5 6.98 4.12 3.45 9.22 0Z':
+    'M7.46 0 C6.49 -5.16 8.18 -5.52 10.27 -5.45 C15.32 -5.78 18.59 -4.43 18.02 0 C18.59 4.43 15.32 5.78 10.27 5.45 C8.18 5.52 6.49 5.16 7.46 0Z');
+  enamel(c,shape,12.74,0,6.5,face);
+  c.clip(shape);
+  if(kind==='trail'||kind==='seed'){
+    for(let i=-3;i<=3;i++){
+      c.beginPath(); c.moveTo(8.31,i*1.37); c.quadraticCurveTo(13,i*.91,16.91,i*1.16);
+      c.lineWidth=.32;c.strokeStyle='#100a0969';c.stroke();
+    }
   }
-  oval(c, 11.9, -3.1, 1.75, .39, '#fff5d754');
+  if(cutter){
+    line(c,'#461808a1',.55,8.25,0,11.3,0,14.75,0);
+    oval(c,10.04,2.59,1.74,.73,'#f2b06744',-.15);
+  }
+  oval(c,11.8,-3.35,2.21,.55,'#fff5d74d',-.08);
+  c.restore();
+  for(const d of [-1,1]){
+    ball(c,13.53,d*wide*.91,1.49,1.08,['#7d736b','#000','#130b08']);
+    oval(c,13.79,d*wide*.91-.37,.33,.3,'#fffbd2');
+  }
+}
+// The fungus garden receives one clipping alongside a deposited sugar
+// load. Preserve the amber food cue while the leaf rocks around the jaws.
+function clipping(c) {
+  const cut = new Path2D('M-3 0 Q-2 -7 3.2 -10.65 L4 -9.6 L4.74 -11.5 Q9 -14 13.6 -13 Q16 -8 10.9 -4.6 L9 -4.72 L9.2 -3.67 Q4 0 -3 0Z');
+  const shade = c.createLinearGradient(1,-12,11,-4);
+  shade.addColorStop(0,'#bfdc51');
+  shade.addColorStop(.5,'#73ae3d');
+  shade.addColorStop(1,'#38571a');
+  c.fillStyle = shade;
+  c.fill(cut);
+  c.lineWidth = .53;
+  c.strokeStyle = '#243017';
+  c.stroke(cut);
+  line(c,'#f8f2a5c9',.47,-3,0,3,-6,10,-11);
+  line(c,'#f3edaa96',.34,3.8,-9.45,3.7,-6.59,9.36,-6.62);
+  line(c,'#f3edaa96',.32,6.8,-11.74,6.44,-8.62,12.33,-9.53);
 }
 
 // Transient presentation only. The simulation owns position and intent.
@@ -153,7 +262,10 @@ export function surfacePose(s, a, fraction) {
     effort:mix('effort'), turn:mix('turn')};
 }
 
-export function drawAnt(c, a, time = 0, spot = a) {
+export function drawAnt(c, a, time = 0, spot = a, species = a.species) {
+  const kind = a.rival?'rival':Object.hasOwn(forms,species)?species:'trail';
+  const form = forms[kind];
+  const large = !a.queen&&kind==='fungus'&&a.career?.frame?.size===1;
   c.save();
   c.translate(spot.x, spot.y);
   if (a.career?.frame) c.scale(frameScale(a), frameScale(a));
@@ -178,8 +290,8 @@ export function drawAnt(c, a, time = 0, spot = a) {
       const reach = active * (swing ? -Math.cos(swing * Math.PI) : 1 - 2 * step / stance);
       const lift = active * Math.sin(Math.PI * swing);
       const hip = 2.4 + 3.3 * j;
-      const kneeX = hip + j * 6 + reach * 2;
-      const kneeY = sign * (9.8 + lift - j);
+      const kneeX = hip + j * (j===1?4.83:6) + reach * 2;
+      const kneeY = sign * (9.8 + lift - j + (large&&j===1?1.56:0));
       const foot = (j < 0 ? -15 : j ? 15 : -.6) + reachLength * reach;
       const footY = sign * (16 - j * 2.3 - lift * 4);
       const tip = foot + (j || -.7) * 3;
@@ -187,28 +299,36 @@ export function drawAnt(c, a, time = 0, spot = a) {
       line(c, ink, 2.05, hip, sign, kneeX, kneeY);
       line(c, '#32190f', 1.32, kneeX, kneeY, foot, footY);
       line(c, ink, .96, foot, footY, tip, footY + sign * 2);
-      line(c, a.rival ? '#d47941' : '#a15f34', .56, hip, sign, kneeX, kneeY - .4, foot, footY - .4);
+      line(c, form.leg, .56, hip, sign, kneeX, kneeY - .4, foot, footY - .4);
     }
   }
   // Rock the body above the planted tripod, not the tips on the ground.
   c.rotate(.012 * active * Math.sin(phase) + .043 * (1-active) * scan);
-  stamp(c, 'ant-' + !!a.queen + '-' + !!a.rival, 58, 4, g => antShell(g, a.queen, a.rival));
+  stamp(c, 'ant-' + !!a.queen + '-' + kind, a.queen?45:39, 4,
+    g => antShell(g, a.queen, kind), a.queen?-29:-23, a.queen?-10:-7, a.queen?20:14);
   c.translate(8, 0);
   c.rotate(.38 * (sample?.turn ?? 0) + (a.load ? .025 : .17 - active*.12) * scan);
   c.translate(-8, 0);
   for (const sign of [-1, 1]) {
     const t = time * (5.1 + .59 * sign) + seed + sign * 2;
-    const elbow = 8 + 1.5 * Math.cos(t);
-    const probe = Math.sin(t * 1.22) * (.65 + .35 * Math.sin(t * .42));
-    const tipY = sign * (elbow + (a.load ? 2.6 : 1) + 5 * probe);
-    const tipX = 31 - 1.6 * probe * probe;
-    line(c, ink, 1.09, 15, sign * 2.4, 21, sign * elbow, tipX, tipY);
-    line(c, '#452113', 1.45, tipX, tipY, tipX + 2, tipY + Math.cos(t));
+    const angle = .87+.23*Math.cos(t)+(a.load ? .14 : 0);
+    const sweep = .21+.74*Math.sin(t*1.22) + (a.load ? .16 : 0);
+    const x = 15 + 8.45*Math.cos(angle), y = sign*(2.51+8.45*Math.sin(angle));
+    const dx = Math.cos(sweep), dy = sign*Math.sin(sweep);
+    const tipX = x+8.74*dx, tipY = y+8.74*dy;
+    line(c,ink,.99,15,sign*2.51,x,y,tipX,tipY);
+    line(c,form.club?'#32190f':'#31170b',form.club?1.62:.84,tipX,tipY,tipX+2.41*dx,tipY+2.41*dy);
   }
-  stamp(c, 'head-' + !!a.rival, 52, 4, g => head(g, a.rival));
+  stamp(c, 'head-' + kind + '-' + large, 17, 4, g => head(g, kind, large), 5, -9, 18);
   if (a.load) {
     c.translate(22.6, 0);
     c.rotate(.15 * active * Math.sin(phase));
+    if(kind==='fungus'&&a.load==='sugar'&&a.source>=0&&a.tripRecord?.kind==='sugar'){
+      c.save();
+      c.rotate(.09*Math.sin(time*4.3+seed));
+      stamp(c,'clipping',21,4,clipping,-5,-15,17);
+      c.restore();
+    }
     stamp(c, 'load-' + a.load, 17, 4, g => {
       const colors = a.load === 'protein' ? meat : amber;
       ball(g, 0, 0, 5, 5.6, colors);

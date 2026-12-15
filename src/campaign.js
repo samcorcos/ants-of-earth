@@ -1,3 +1,4 @@
+import {walkMarkers} from './markers.js'
 import {adaptationProof,adapted} from './adaptation.js'
 import {chamberStatus} from './staffing.js'
 import {rushAvailable} from './trail-path.js'
@@ -34,7 +35,7 @@ import {readiness,relocate,settle} from './migration.js'
 import {stepGroup} from './groups.js'
 // The atlas owns one ordinary simulation per inhabited patch. No simulation
 // holds a reference back to the atlas, so a save is a plain JSON tree.
-import {createGame,step} from './sim.js'
+import {createGame,step,surface} from './sim.js'
 import {initHistory,recordHistory} from './history.js'
 import {prepareHabitat,tickHabitat} from './ecology.js'
 import {createLineage,founders,inherit,traits} from './lineage.js'
@@ -413,7 +414,7 @@ function second(w){
     if(n.sim?.harvestSeat)sharedStep(w,n,order,log)
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
-    if(s.pledge)pledgeStep(w,n,send,log)
+    if(s.pledge)pledgeStep(w,n,send,log,surface)
     if(n.aid&&dedicatedReady(w,n,target)){
       const route=supplyRoute(w,n.id,n.aid)
       if(route){
@@ -478,6 +479,7 @@ function advanceTick(w,dt){
       step(s,dt)
       recordHistory(s)
     }
+    if(s.pledge?.washout)walkMarkers(w,s.pledge.washout,s,surface)
     stepGroup(s,dt)
     recordTrace(w,n)
     traits(s,dt)

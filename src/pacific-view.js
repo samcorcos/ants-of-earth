@@ -205,7 +205,7 @@ export function openPacific(w,api,chosen){
       c.strokeStyle=key==='road'?'#cbf58d':'#ffd66a';c.lineWidth=4/scale;c.stroke();c.setLineDash([])
     }
     if(s.foods[0].amount)drawFood(c,s.foods[0],s.time)
-    for(const ant of s.ants)if(!ant.inside&&!ant.rival)drawAnt(c,ant,s.time)
+    for(const ant of s.ants)if(!ant.inside&&!ant.rival)drawAnt(c,ant,s.time,ant,s.lineage?.species)
     c.restore()
     const loc=q=>({x:x0+q.x*scale,y:y0+q.y*scale})
     if(t<1){

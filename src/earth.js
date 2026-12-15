@@ -630,7 +630,7 @@ function groundView(ui,c,action,pose){
   for(const a of s.ants){
     if(a.inside||a.rival&&!a.visible)continue
     if(k<.5)dot(c,a.x,a.y,4/k,a.rival?red:a.load?cargoColor(a.load):mint,ink,1.4/k)
-    else drawAnt(c,a,s.time+.00001)
+    else drawAnt(c,a,s.time+.00001,a,s.lineage?.species)
   }
   const spot=workerSpot(s,focus)
   const radius=Math.max(12/k,25)
@@ -785,7 +785,7 @@ function historyMap(ui,c,action){
     else dot(c,tx,ty,5,cream)
     const q=r.path[1]||r.path[0]
     c.save();c.translate(x,y);c.scale(2,2)
-    drawAnt(c,{id:-1,x:0,y:0,load:r.cargo,angle:Math.atan2(q.y-r.path[0].y,q.x-r.path[0].x)},0)
+    drawAnt(c,{id:-1,species:ui.world.species,x:0,y:0,load:r.cargo,angle:Math.atan2(q.y-r.path[0].y,q.x-r.path[0].x)},0)
     c.restore()
   }else{
     dot(c,x,y,19,ink+'ad',color,3)
@@ -944,7 +944,7 @@ function sunMap(ui,c,action){
     const x=tx+p.x*k,y=ty+p.y*k
     if(x>12&&x<638&&y>50&&y<335){
       dot(c,x,y,16,ink+'cf',gold,2.5)
-      c.save();c.translate(x,y);drawAnt(c,{...a,x:0,y:0},s.time);c.restore()
+      c.save();c.translate(x,y);drawAnt(c,{...a,species:s.lineage?.species,x:0,y:0},s.time);c.restore()
     }
     tag(164,33,306,worker);action(164,33,306,48,watch,worker)
     tag(479,33,316,detail)

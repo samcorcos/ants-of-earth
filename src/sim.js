@@ -102,7 +102,7 @@ function walkNest(a,path,job,reason){
   a.destination=path
 }
 
-function surface(s,a,to,job,reason,via=null){
+export function surface(s,a,to,job,reason,via=null){
   if(a.inside){
     const east=!via&&job==='forage'&&gate(s,a,to)===s.shaft
     walkNest(a,east?shaftPath:[entrance],'exit',east?'Leaving through the east shaft':'Returning to daylight')

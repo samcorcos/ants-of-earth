@@ -185,6 +185,14 @@ function landingAdvice(s,selected) {
     (selected===n.id?'':button('landing:'+n.id+':'+n.region,'Inspect '+esc(n.name),true))
 }
 
+function scoutOption(s,n){
+  if(n.owner)return ''
+  const region=s.regions.find(r=>r.id===n.region)
+  if(region.wild<=1)return '<p>No other openings in this region. For early defense, teach the relief trail via Pebbles → Root → Stores.</p>'
+  return button('scouted','Scout '+esc(region.name)+' and settle · 8 stock',false,s.me.stock<8)+
+    '<p>Let scouts choose a wild site in this region. They avoid approaching claims when possible. If all are threatened, they still settle.</p>'
+}
+
 function advanceRelief(s,n) {
   if(!s.me.recovering || n.owner)return ''
   return '<p>Spend one relief team now to start with 12 guards and one team left. Guards need food immediately. A regular landing keeps both teams and two minutes of provisions.</p>'+
@@ -243,7 +251,7 @@ function plans(s,from,to){
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
-    return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+advanceRelief(s,picked)+landingAdvice(s,picked.id))
+    return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+scoutOption(s,picked)+advanceRelief(s,picked)+landingAdvice(s,picked.id))
   }
   if(!from||!to)return card('DEPARTURE',heading+(crowdAdvice(s,from)||'<p>Choose a linked destination to expand, raid or send help. Leave at least one guard behind.</p>'))
   const adjacent=from.links.includes(to.id)
@@ -854,6 +862,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         if(s.me.qualified && !prior?.me.qualified && !holdings(s).length) notice.textContent='Sanctuary safe. Choose a wild site to settle.'
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='duty')notice.textContent=request.action==='start'?'Nurses mobilized.':'Nurses stood down.'
+        else if(request?.type==='found'&&request.scouted&&holdings(s).length)notice.textContent='Scouts settled '+holdings(s)[0].name+'. Check for incoming claims before sending a worker.'
         else if(request?.type==='found'&&request.rally)notice.textContent='Landed with 12 guards. One relief team remains.'
         else if(request?.type==='practice')notice.textContent=s.me.job?'Shift started. Switching replaces it.':'Shift stopped. Trips already underway will finish.'
         else if(request?.type==='tend')notice.textContent='Worker sent. Spent 1 guard and 5 stock.'
@@ -1046,6 +1055,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(type==='offer'||type==='accept')order.to=Number(arg)
     if(type==='settle')Object.assign(order,{type:'found',to:Number(arg)})
     if(type==='found')order.to=target
+    if(type==='scouted')Object.assign(order,{type:'found',to:target,scouted:true})
     if(type==='rally')Object.assign(order,{type:'found',to:target,rally:true})
     if(type==='duty')Object.assign(order,{action:arg,to:Number(extra)})
     if(type==='sweep')order.to=Number(arg)

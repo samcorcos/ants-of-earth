@@ -59,9 +59,9 @@ function film(ctx,s,a){
     for(const f of s.foods)if(f.seen&&Math.hypot(a.x-f.x,a.y-f.y)<195)drawFood(ctx,f,s.time)
     for(const b of s.ants){
       if(b===a||b.inside||(b.rival&&!b.visible)||Math.hypot(a.x-b.x,a.y-b.y)>155)continue
-      drawAnt(ctx,b,s.time)
+      drawAnt(ctx,b,s.time,b,s.lineage?.species)
     }
-    drawAnt(ctx,a,s.time)
+    drawAnt(ctx,a,s.time,a,s.lineage?.species)
   }
   ctx.restore()
   const shade=ctx.createRadialGradient(224,96,52,224,96,238)

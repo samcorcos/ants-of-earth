@@ -190,7 +190,7 @@ export function mountTrace(panel,w,id,interruption=false){
     ctx.strokeStyle=r.cargo==='sugar'?'#ffda72':'#ff9676';ctx.lineWidth=5/z;ctx.stroke()
     ctx.beginPath();ctx.arc(x,y,Math.max(18/z,27),0,2*Math.PI)
     ctx.strokeStyle='#fff5cf';ctx.lineWidth=2.5/z;ctx.stroke()
-    drawAnt(ctx,{id:-1,x,y,angle:Math.atan2(b.y-a.y,b.x-a.x),load:r.cargo,moving:walking},distance/70)
+    drawAnt(ctx,{id:-1,species:w.species,x,y,angle:Math.atan2(b.y-a.y,b.x-a.x),load:r.cargo,moving:walking},distance/70)
     slider.value=Math.round(ratio*1000)
     play.textContent=walking?'Pause':ratio===1?'Replay':'Play'
     zoom.textContent=close?'Full route':'Follow worker'

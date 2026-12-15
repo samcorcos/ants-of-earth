@@ -478,3 +478,21 @@ On the older 1× live game, a last-store Canopy flight from Rose landed in Willo
 The 250-generation switch now tests a climate projection on the current family. Verified a veteran under model generation 250 and a current worker under model generation 501 in desktop Chromium. A real queen replacement preserves existing parentage. Individual histories, migrant traits and earlier eggs no longer become current just by projecting.
 
 Desktop profiles on a live local SQLite server with a controlled clock found a one-second difference when a ground beetle competed for food. Departing at 65 paid zero versus two at 66. Across six races with a rival leaving one second earlier, the first Sun generation returned 15, the second 30. The extra succession was costly against simultaneous starts and failed against a three-second lead. See [shared inheritance](research/shared-inheritance.md). The day-long challenge remains open.
+
+### Dec 15 · 19:26 UTC · The missing convoy
+
+On the first drought after a seven-site victory at second 3519, Willow's fourth patch ran dry at 4549. The shipment was only 2/6 full. Left alone, the pledge was in reserve for 617 seconds and Mojave lost its last worker at 5324. Inspecting the route identifies a larger problem than the recipient's stock alone. The sender itself is running out. Enable an additional source of emergency aid in the sugar watch.
+
+From the same earlier checkpoint with the same weather and orders, tests/first-drought.js recorded these forks on 1cb2cd6. The choice remains a standing order and any other nest can make the earlier call.
+
+| Additional donor | Start | Mojave seconds empty by 5999 | Mojave losses | Donor sugar sent across the network |
+|---|---:|---:|---:|---:|
+| Sierra | 4550 | 389 | 3 | 78 |
+| Rose | 4550 | 188 | 0 | 216 |
+| Rose | 4659 | 247 | 0 | 144 |
+| Rose | 4849 | 256 | 0 | 180 |
+| Rose | 4969 | 373 | 2 | 120 |
+
+Sierra's 25s bypass was fast, but the closer nest itself went empty for 92s. Rose's 50s trip worked here despite the distance. The desktop panel showed both options and the retained two units after a reload. During rain, assigning real workers to restore washed-out trails changes when long prepared shipments can leave. Nearby emergency orders can travel while preparation is unfinished.
+
+The integrated build passed 743 tests, both launchers, offline restore and the desktop scenarios. [Compare overhead sisters, the queen and a real load](research/overhead-workers.jpg). Frame slip 0.0001 world units, 0.16px follow jitter. In the [late landing](research/late-arrival.md) desktop test an exact choice lost site 148 before 75s. Committing to a scouted region from the same public view retained 153. The scout can also choose poorly.

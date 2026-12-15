@@ -38,3 +38,6 @@ body:has(#distress:not([hidden])) #trip{display:none}
   header:has(#stockWatch:not([hidden])) #stores button{gap:4px;padding-inline:4px}
   header:has(#stockWatch:not([hidden])) #clock button{padding-inline:6px}
 }
+.aid-warning{border-left:3px solid #dfaa59;background:#dfaa5910;padding:10px 14px;margin-bottom:16px;font-size:14px;line-height:1.45}
+.aid-warning small{color:var(--gold)}
+#panel .aid-warning button{display:block;margin-top:9px}

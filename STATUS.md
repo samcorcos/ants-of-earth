@@ -68,6 +68,8 @@
 
 - **19:19–19:25 UTC.** Added first-sire probabilities, individual heavy prey trips and explicit evolutionary projections. Added native visitors to contested district fields and changed how climate bias affects movement after successive queens. 733 Node tests, desktop projection, creature and player races and packaging passed. A 1× opening continued to 50m52s with 28 workers and four home sites. A second long desktop session continues through post-victory seasons.
 
+- **19:25–19:26 UTC.** Integrated backup relief, paid route marking during storms, desktop worker distinctions and an optional scouted landing. Ran 743 checks, launcher and offline tests, desktop cache and motion checks and two SQLite arrival branches. Recovery at seven sites depends on a donor with spare capacity. The 25s route underperformed a 50s route in a matched drought. Next compare a real scouting decision against keeping the original gate.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

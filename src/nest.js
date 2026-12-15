@@ -446,7 +446,7 @@ export function drawNest(c,s,w,h,time,hover,clean=false) {
   construction(c,s,time,clean)
   granary(c,s)
   drawFungus(c,s,time)
-  drawAnt(c,{id:-1,x:queen.x-43,y:queen.y-4,angle:.09*Math.sin(.8*time),queen:true},time)
+  drawAnt(c,{id:-1,species:s.lineage?.species,x:queen.x-43,y:queen.y-4,angle:.09*Math.sin(.8*time),queen:true},time)
   const slots=[]
   function item(x,y,b){
     slots.push({x:layout.x+x*layout.k,y:layout.y+y*layout.k,r:17*layout.k,b})
@@ -475,7 +475,7 @@ export function drawNest(c,s,w,h,time,hover,clean=false) {
       c.strokeStyle='#ffec98'
       c.stroke()
     }
-    drawAnt(c,{...a,x,y,angle:a.task==='feed'?0:a.angle,moving:a.moving||a.task==='dig'},time)
+    drawAnt(c,{...a,species:s.lineage?.species,x,y,angle:a.task==='feed'?0:a.angle,moving:a.moving||a.task==='dig'},time)
     if (!clean&&a.progress>0) {
       c.beginPath()
       c.arc(x,y,29,-PI/2,-PI/2+tau*a.progress)

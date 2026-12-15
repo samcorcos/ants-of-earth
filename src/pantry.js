@@ -1,3 +1,4 @@
+import {interruption,warningHTML,backupOffers} from './backup-aid.js'
 import {order,site,packing,convoyMin} from './campaign.js'
 import {shareMin,aidBelow,trigger,runway,reliefChoice,dedicatedReady} from './relief.js'
 import {supplyRoute,supplyTime} from './supply.js'
@@ -38,6 +39,13 @@ export function drawPantry(w,modal){
   el.hidden=rows.length<2
   if(el.hidden)return
   const {n,left,empty,due,loss,needs}=rows.find(x=>x.n.id!==w.active)
+  const gap=!needs&&interruption(w)
+  if(gap){
+    el.className='low'
+    el.innerHTML='<b>'+esc(gap.n.name)+' · supply</b><span>'+esc(gap.a.name)+' stalled</span>'
+    el.title='Review stalled shipments and urgent aid'
+    return
+  }
   const count=carriers(n.sim)
   const note=due?'+'+amount(due)+' in '+arrival(due)+'s':count?count+' carrying':''
   const timing=empty?'Loss in '+loss+'s':left?'~'+clock(left):'Sugar depleted'
@@ -89,7 +97,7 @@ export function pantryHTML(w,notice,target){
   const rows=rank(w)
   const lead=rows.find(x=>x.n.id===target)||rows.find(x=>x.n.id!==w.active)||rows[0]
   return '<section class="sugar-view">'+(notice?'<p role="status">'+esc(notice)+'</p>':'')+
-    '<small>PAUSED · TIME TO EMPTY WITHOUT DELIVERIES</small>'+rows.map(r=>{
+    warningHTML(w)+'<small>PAUSED · TIME TO EMPTY WITHOUT DELIVERIES</small>'+rows.map(r=>{
       const {n,empty,left,due,loss,sprouts}=r
       const count=carriers(n.sim)
       const label=esc(n.name)+' · '+n.sim.sugar+' sugar'+(sprouts?' + '+sprouts+' sprouts extra':'')+' · '+(empty?'worker loss in '+loss+'s':'~'+clock(left))
@@ -103,6 +111,12 @@ export function pantryOrder(w,key){
   const [,mode,to,from]=key.split(':')
   const row=rank(w).find(r=>r.n.id===to)
   if(!row)return 'That nest is unavailable.'
+  if(mode==='backup'||mode==='unback'){
+    const gap=interruption(w)
+    const offer=gap&&gap.n===row.n&&backupOffers(w,gap).find(x=>x.b.id===from)
+    if(!offer||offer.b.id!==from||!!offer.b.respond!==(mode==='unback'))return 'The route has changed.'
+    return order({...w,active:from},'respond',from)
+  }
   if(mode==='delegate')return order(w,'delegate',to)
   const offer=delivery(w,row.n)
   if(!offer||row.due||offer.a.id!==from||!['send','aid','respond'].includes(mode))return 'The route has changed.'

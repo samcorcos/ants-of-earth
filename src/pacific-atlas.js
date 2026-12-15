@@ -57,7 +57,7 @@ export function oceanView(ui,id,step){
       c.strokeStyle=key==='road'?'#cbf58d':'#ffd66a';c.lineWidth=2/k;c.stroke();c.setLineDash([])
     }
     if(sim.foods[0].amount)drawFood(c,sim.foods[0],sim.time)
-    if(s)for(const ant of s.ants)if(!ant.inside&&!ant.rival)drawAnt(c,ant,s.time)
+    if(s)for(const ant of s.ants)if(!ant.inside&&!ant.rival)drawAnt(c,ant,s.time,ant,s.lineage?.species)
   }
   return {...view,x:tx+a.x*k,y:ty+a.y*k,k}
 }

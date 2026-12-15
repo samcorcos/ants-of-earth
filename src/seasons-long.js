@@ -1,3 +1,4 @@
+import {warnRain,floodHTML} from './markers.js'
 import {meanBias} from './worker-traits.js'
 import {pantryTime} from './economy.js'
 
@@ -84,9 +85,10 @@ export function seasonStep(w,log){
     if(time<first-lead)return
     w.climateStart=time+lead
   }
-  const {t,basin,event}=windowAt(w)
+  const {t,basin,event,start}=windowAt(w)
   const exposed=w.nodes.find(n=>n.id===basin)
   if(t===-lead&&exposed)log(w,'In ten minutes · '+event+' at '+exposed.name+' · prepare in Atlas',basin)
+  if(event==='rain'&&t>=-lead&&t<=peak-90)warnRain(w,exposed,start,start+recede,log)
   if(t===0&&exposed)log(w,'Regional '+event+' · '+exposed.name+' has six minutes before peak',basin)
   if(t===peak&&exposed)log(w,'Peak '+event+' at '+exposed.name+' · exposed fruit gone for nine minutes',basin)
   if(t===recede&&exposed)log(w,'Peak passed at '+exposed.name+' · fruit can fall again',basin)
@@ -169,7 +171,7 @@ export function seasonHTML(w){
   const relief=donors.length?'<p>Sugar pledged from '+donors.map(m=>m.name).join(', ')+'.</p>':''
   const send=n.owner==='us'&&n.id!==w.active?'<button data-act="site:'+n.id+'">Review supply options · '+n.name+'</button>':''
   const prepare=n.owner==='us'&&!f.prepared&&f.peakIn?'<button data-act="climate:prepare:'+n.id+'" '+(n.sim.sugar<8||n.sim.protein<2?'disabled':'')+'>Shelter plum · 8 sugar + 2 protein</button>':''
-  return '<h2>'+headline+' · '+n.name+' · '+timing+'</h2>'+stake+relief+send+prepare+
+  return '<h2>'+headline+' · '+n.name+' · '+timing+'</h2>'+stake+relief+send+prepare+floodHTML(w,n)+
     (others.length?'<p>Smaller crops and extra upkeep · '+others.join(', ')+'</p>':'')+
     (refuges.length?'<div class="detail">Refuges · '+refuges.join(', ')+'</div>':'')
 }

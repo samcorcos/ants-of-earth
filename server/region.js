@@ -686,6 +686,16 @@ function succession(w,n){
   remember(w,w.players[n.owner-1],'brood',n.name+' · Generation '+cohort.generation+' takes the next trip. Field workers already out finish their own journeys.',n)
 }
 
+// A scout chooses within one district after the player pays for a flight.
+// Never use nonpublic traffic in landing(), snapshot(), or a rejection.
+// When every clearing is exposed we still land, with ordinary defenses.
+function scoutLanding(w,p,region){
+  const incoming=new Set(w.routes.filter(r=>r.type==='claim'&&!r.outpost&&r.arrival<=w.tick+75&&
+    r.owner!==p.id&&!allied(w,p.id,r.owner)).map(r=>r.to))
+  const score=n=>(incoming.has(n.id)?-100:0)-10*n.links.filter(id=>w.nodes[id-1].owner).length+n.yield
+  return w.nodes.filter(n=>n.region===region&&!n.owner).sort((a,b)=>score(b)-score(a)||a.id-b.id)[0]
+}
+
 export function apply(w,p,c) {
   if (c.type==='yard') {
     train(p,c.action)
@@ -742,7 +752,7 @@ export function apply(w,p,c) {
     return
   }
 
-  const target=Number.isInteger(c.to) && w.nodes[c.to-1]
+  let target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
   if(c.type==='rear')return rear(w,p,target,c)
   if(c.type==='duty') return changeDuty(w,p,target,c.action)
@@ -765,7 +775,9 @@ export function apply(w,p,c) {
     const rally=c.rally===true
     requireRule(!rally || (p.relief!=null && p.policy==='guard' && p.stock>=20),
       'Advance relief needs a lost foothold, Guard and 20 stock.')
+    requireRule(!rally||!c.scouted,'Choose a scouted flight or advance relief.')
     p.stock-=rally?20:8
+    if(c.scouted===true)target=scoutLanding(w,p,target.region)
     p.relief=rally?1:2
     delete p.recovering
     target.owner=p.id

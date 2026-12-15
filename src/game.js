@@ -1,3 +1,4 @@
+import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
 import {prompt as hopperPrompt,wrackHint,drawWrack,drawCatch} from './hopper.js'
@@ -452,9 +453,10 @@ function surface(){
       circle(spot,28,gold,1.6/zoom)
     }else if(!lens)circle(spot,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     if(ant.emigrating)drawExodus(ctx,s,ant,drawAnt)
-    drawAnt(ctx,ant,time,spot)
+    drawAnt(ctx,ant,time,spot,s.lineage?.species)
   }
   if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(!lens&&!editing)drawMarkers(ctx,realm,s,zoom)
   if(scents&&!lens&&!editing)drawContact(ctx,s,zoom)
   drawAir(ctx,s,time)
   if(editing){drawLocalWatch(ctx,s,zoom);drawPlan(ctx,s,editing.plan,zoom)}
@@ -1164,6 +1166,7 @@ function action(key){
   }
   if(type==='replayBreak'){selected=arg;openPanel('memory',true);return}
   if(type==='packer'){followAt(arg,Number(key.split(':')[2]));return}
+  if(type==='markers'){notice=markerOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
   if(type==='pledge'){notice=pledgeOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
   if(type==='climate'){notice=seasonOrder(realm,arg,key.split(':')[2]);save();openPanel('campaign');return}
   if(type==='nutrition'){send('nutrition',{plan:arg});save();openPanel('stores');return}

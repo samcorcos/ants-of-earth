@@ -1,0 +1,147 @@
+// Rain breaks exposed scent lines. The two forks and timing are a game
+// abstraction. A marker must actually reach dry ground and renew the trail.
+import {dist,passable} from './terrain.js'
+const forks=[{x:1575,y:925},{x:1650,y:1160}]
+const delay=75,hold=18
+const local=a=>!a.rival&&!a.visiting
+const lookup=(w,id)=>w.nodes.find(n=>n.id===id)
+const alive=n=>n?.owner==='us'&&n.sim&&!n.sim.over
+const warned=(w,n)=>n?.wetTrail?.until>w.time&&n.wetTrail.seed===n.sim?.seed
+const sugar=n=>alive(n)&&n.sim.pledge?.kind==='sugar'
+const routeText='At peak, packed sugar pledges over two or more legs wait up to 75s for washed-out scent trails. Enable emergency sharing at a nearby nest while lanes are open.'
+const waiting='Renewing a washed-out trail'
+
+// A previous save first loaded at peak gets no surprise penalty. A replanted
+// colony also needs its own notice. Four survivors is the exposed minimum.
+export function warnRain(w,n,start,until,log){
+  if(!w.won||!alive(n)||warned(w,n))return
+  n.wetTrail={seed:n.sim.seed,start,until}
+  log(w,n.name+' · peak rain adds up to 75s to long sugar pledges. Assign trail markers in Atlas.',n.id)
+}
+
+export function markerOrder(w,id,size){
+  const n=lookup(w,id)
+  if(!w.won||!sugar(n)||!Number.isInteger(size)||size<0||size>2)return 'Choose a sugar pledge after victory'
+  n.sim.pledge.markers=size
+  return n.name+(size?' · up to '+size+' markers from the next flooded run. One sugar each.':' · no markers on future runs')
+}
+
+const ready=(s,a)=>local(a)&&a.auto&&!a.errand&&!a.load&&!a.haul&&!a.afterDrop&&
+  (a.role==='general'||a.role==='carrier')&&a.task==='idle'&&a.health>=.8&&
+  !s.group?.members.some(m=>m.id===a.id)&&s.satellite?.outer!==a.id&&(a.inside||dist(a,s.home)<75)
+
+function markRun(w,from,to,p,walk,log){
+  const s=from.sim,free=s.ants.filter(a=>ready(s,a))
+  const size=Math.floor(Math.max(0,Math.min(2,p.markers||0,free.length,s.sugar-8,s.ants.filter(local).length-3)))
+  const run=p.washout={workers:[],saved:0}
+  for(const a of free.slice(0,size)){
+    const target=passable(s,forks[run.workers.length])
+    run.workers.push({id:a.id,number:a.number,target})
+    s.sugar--
+    a.errand='marker'
+    walk(s,a,target,'move','Marking dry ground for the convoy')
+  }
+  const crew=size?size+' marking · '+size+' sugar spent':'no markers'
+  log(w,from.name+' → '+to.name+' · washed-out trail · '+crew,from.id)
+}
+
+export function stopMarkers(s){
+  const p=s.pledge
+  if(!p?.washout)return
+  for(const m of p.washout.workers)if(!m.done)finish(m,s.ants.find(a=>a.id===m.id))
+  delete p.washout
+}
+
+// Work can begin with the first packed load. The delay starts only when
+// fully packed. Until departure, urgent aid still has the ordinary lanes.
+export function waitForTrail(w,from,to,p,route,walk,log){
+  const s=from.sim
+  if(p.kind!=='sugar'||!warned(w,to)||!to.sim?.climate?.closed||
+    to.sim.ants.filter(local).length<4||route?.length<3){
+    stopMarkers(s)
+    return false
+  }
+  if(!p.washout&&route&&p.packed)markRun(w,from,to,p,walk,log)
+  const run=p.washout
+  if(!run)return false
+  if(p.packed<p.needed)return false
+  run.start??=w.time
+  if(remaining(w,run))return true
+  if(route){
+    p.lastRain={wait:delay-run.saved,saved:run.saved}
+    stopMarkers(s)
+  }
+  return false
+}
+
+const remaining=(w,run)=>Math.max(0,Math.floor(delay-run.saved-(w.time-run.start)+1e-6))
+
+function finish(m,a){
+  m.done=true
+  if(a?.errand!=='marker')return
+  delete a.errand
+  if(a.reason===waiting)a.wait=0
+}
+
+export function walkMarkers(w,run,s,walk){
+  for(const m of run.workers){
+    if(m.done)continue
+    const a=s.ants.find(x=>x.id===m.id)
+    if(a?.errand!=='marker'||!a.auto||a.load||a.haul||
+      !['idle','move','tunnel'].includes(a.task)){finish(m,a);continue}
+    if(a.task!=='idle'||a.inside)continue
+    if(m.back||dist(a,m.target)>5){finish(m,a);continue}
+    if(m.until==null){
+      m.until=w.time+hold
+      a.reason=waiting
+      a.wait=hold+1
+    }
+    if(w.time<m.until)continue
+    const saved=Math.min(38,run.start==null?delay-run.saved:remaining(w,run))
+    run.saved+=saved
+    m.back=true
+    walk(s,a,s.home,'move','Trail renewed · returning')
+  }
+}
+
+export function markerHTML(w,n,forecast=false){
+  if(!w.won||!sugar(n)||(!forecast&&warned(w,lookup(w,n.sim.pledge.to))))return ''
+  const p=n.sim.pledge,run=p.washout
+  const status=run?'<p>Flood detour · '+run.saved+'s saved · '+
+    (run.start==null?'packing':remaining(w,run)+'s to clear')+
+    (run.workers.length?' · '+run.workers.map(m=>'#'+m.number).join(' & '):' · unmarked')+'</p>':
+    p.lastRain?'<p>Last flood run · '+p.lastRain.wait+'s extra wait · '+p.lastRain.saved+'s saved</p>':''
+  const controls=['None','One','Two'].map((name,i)=>'<button data-act="markers:'+n.id+':'+i+'"'+
+    (i===(p.markers||0)?' class="active" aria-pressed="true"':'')+'>'+name+'</button>').join('')
+  return '<p><b>'+n.name+' · flood markers</b> · '+(p.markers||0)+' pledged<br>'+
+    'On future trips of 2+ legs into peak rain, send idle Auto generalists or carriers to mark dry forks for 18s. '+
+    'Each costs 1 sugar and saves up to 38s. Keep 8 sugar and 3 other workers in reserve.</p>'+controls+status
+}
+
+export function floodHTML(w,n){
+  if(!warned(w,n))return ''
+  const donors=w.nodes.filter(d=>sugar(d)&&d.sim.pledge.to===n.id)
+  return '<p>'+routeText+' Nests under four workers get priority passage.</p>'+donors.map(d=>markerHTML(w,d,true)).join('')
+}
+
+export function drawMarkers(ctx,w,s,zoom){
+  if(!w.won||!s.pledge?.washout)return
+  for(const m of s.pledge.washout.workers){
+    if(m.done||m.back)continue
+    ctx.save()
+    ctx.translate(m.target.x,m.target.y)
+    ctx.scale(1/zoom,1/zoom)
+    ctx.lineWidth=2
+    ctx.strokeStyle='#87dbfe'
+    ctx.fillStyle='#102633'
+    ctx.beginPath();ctx.arc(0,0,11,0,2*Math.PI);ctx.fill();ctx.stroke()
+    const text=m.until==null?'#'+m.number+' · Mark trail':'#'+m.number+' · '+Math.max(0,Math.ceil(m.until-w.time))+'s'
+    ctx.font='600 12px system-ui'
+    ctx.textAlign='center'
+    const width=ctx.measureText(text).width+16
+    ctx.fillRect(-width/2,-41,width,21)
+    ctx.fillStyle='#b4ebff'
+    ctx.fillText(text,0,-26)
+    ctx.restore()
+  }
+}

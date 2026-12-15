@@ -49,7 +49,7 @@ const ecology = {
   },
   fungus:{
     animal:'Atta cephalotes',color:'#b7df9f',
-    note:'Leafcutter larvae depend on a fungus grown on vegetation. The queen brings the living cultivar. You start with four servings. Protein represents other nursery supplies in the game. Real Atta do not need to hunt prey for their larvae.',
+    note:'Leafcutter larvae depend on a fungus grown on vegetation. The queen brings the living cultivar. You start with four servings. As a game shortcut, a worker collecting sugar from a peach or other fruit also brings a leaf clipping for the garden. Protein represents other nursery supplies in the game. Real Atta do not need to hunt prey for their larvae.',
     source:'https://github.com/fernandoGarcia21/Atta-Realized-Niche-Breadth',reference:'Leafcutter habitat study',
     policy:[
       ['brood','Brood crop','Fruit brings leaves. A Nurse grows two fungal servings and up to two protein per leaf.'],

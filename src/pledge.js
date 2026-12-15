@@ -1,3 +1,4 @@
+import {markerHTML,stopMarkers,waitForTrail} from './markers.js'
 import {rememberPacker,lineBreak,lineReport} from './shipment.js'
 // A standing shipment is assembled at the pantry from actual returning loads.
 // Goods in the basket cannot be spent locally or pledged a second time.
@@ -13,6 +14,7 @@ function release(s){
   const p=s.pledge
   if(!p)return
   s[p.kind]+=p.packed
+  stopMarkers(s)
   delete s.pledge
 }
 export function severPledges(w,id){
@@ -75,7 +77,7 @@ function assess(w,a,p){
   }
   return {state:'packing'}
 }
-export function pledgeStep(w,a,send,log){
+export function pledgeStep(w,a,send,log,walk){
   const s=a.sim,p=s.pledge
   if(!p)return
   const n=node(w,p.to)
@@ -90,6 +92,10 @@ export function pledgeStep(w,a,send,log){
     lineBreak(w,a,n.id,p.kind,cause)
   }
   if(state!==old&&['blocked','dry'].includes(state))log(w,a.name+' → '+n.name+' · '+describe(p),a.id)
+  if(w.won&&p.kind==='sugar'&&(p.washout||p.packed&&state==='packing')){
+    const path=route??(state==='packing'?supplyRoute(w,a.id,p.to):null)
+    if(waitForTrail(w,a,n,p,path,walk,log))return
+  }
   if(!route)return
   send(w,a,n,'supply',supplyTime(route),{route,cargo:p.kind,packedBy:p.last?.number})
   p.packed=0
@@ -115,7 +121,7 @@ export function pledgeHTML(w,a,n){
     const f=s.foods[p.source]
     html+='<hr><small>SUPPLY LINE · '+node(w,p.to).name+'</small><p>'+named(f)+' · '+describe(p)+
       '<br>'+p.packed+'/'+p.needed+' '+p.kind+' packed · '+p.sent+' sent'+
-      (p.last?'<br>Last load by Worker '+p.last.number:'')+'</p><button data-act="pledge:stop">Stop · unpack '+p.packed+'</button>'+followLine(a)
+      (p.last?'<br>Last load by Worker '+p.last.number:'')+'</p><button data-act="pledge:stop">Stop · unpack '+p.packed+'</button>'+followLine(a)+markerHTML(w,a)
   }
   if(a===n){
     for(const donor of w.nodes.filter(d=>open(d)&&d.sim.pledge?.to===a.id)){
