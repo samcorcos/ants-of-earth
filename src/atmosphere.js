@@ -1,3 +1,4 @@
+import {farSweet} from './border.js'
 // World-space ambient motion. All time arguments are seconds; no simulation RNG.
 const stamps = new Map()
 function sprite(name) {
@@ -78,9 +79,10 @@ export function drawScents(ctx,s,time=s.time) {
     if(food.amount<=0)continue
     const dx = ant.x-food.x, dy = ant.y-food.y
     const length = Math.hypot(dx,dy)
-    if(length>550 || length<74)continue
+    const far=farSweet(s,food,ant)
+    if(length>(far?1100:550) || length<74)continue
     const reach = length-62
-    const strength = Math.min(1,(550-length)/33,reach/78)*(food.seen ? .48 : .84)
+    const strength = Math.min(far?.57:1,((far?1100:550)-length)/33,reach/78)*(food.seen ? .48 : .84)
     const phase = food.id*1.627 - time*.86
     const wave = u=>Math.sin(u*Math.PI)*(26*Math.sin(phase+6*u)+9*Math.cos(phase*1.3+10*u))
     const dot = sprite(food.kind)

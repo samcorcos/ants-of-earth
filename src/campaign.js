@@ -1,3 +1,4 @@
+import {recordFieldNotes} from './fieldnotes.js'
 import {broodClock,sendBrood} from './brood-relief.js'
 import {migrationTime} from './shoreline.js'
 import {advancePacific} from './pacific.js'
@@ -355,6 +356,7 @@ function second(w){
   recolonize(w,log)
   for(const n of w.nodes){
     broodClock(w,n)
+    recordFieldNotes(w,n)
     successionStep(w,n,log)
     caretakerStep(w,n,log)
     if(n.owner!=='us')continue

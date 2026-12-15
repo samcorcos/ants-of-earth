@@ -32,6 +32,8 @@
 
 - **17:01–17:13 UTC.** About 134 minutes of active work. All eight scripted campaign endings passed on 920256b. Added the [Natoma crossing, lifetime guides, brood alarm, Pacific Atlas, grain shelves and overnight defense](PLAYTESTS.md#who-keeps-the-crossing-open). Staged builds passed 496 and 506 Node tests, both launchers and offline Chromium. The real-time client reopened the first half-hour save with matching stores, populations, clock and deliveries. Next reproduce Rose Garden's late protein collapse, repeat the eight endings and test choosing the first trail before reaching the nearer scent.
 
+- **17:13–17:19 UTC.** 140 minutes since start. [First fork and field observations](PLAYTESTS.md#first-fork-and-field-observations) passed on the frozen build with 511 checks, both launchers, offline mode, three opening layouts and a 3D route replay. [Watch the Pacific trip](play/atlas-pacific.mp4). Testing whether a player can reverse a late brood collapse before the last workers die. Extended live season trial and paired opening tournament still running.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {trackMotion,legPose,passingSpot} from '../src/field3d.js'
+import {trackMotion,legPose,passingSpot,trailBearing} from '../src/field3d.js'
 
 const almost=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b)
 test('six articulated legs keep their lengths and hold the same foothold through a turn',()=>{
@@ -80,4 +80,19 @@ test('two couriers using the same centerline pass in separate lanes in the lens'
   b.rival=true
   b.x=a.x
   assert.equal(passingSpot(lanes,a,b,160).y,b.y)
+})
+
+test('trail camera looks around a bend, holds at rest and turns the short way across south',()=>{
+  const a={x:0,y:0,angle:0,path:[{x:0,y:0},{x:0,y:-40},{x:100,y:-40}]}
+  almost(trailBearing(a,null,1/30),Math.PI/4)
+  a.path=[]
+  almost(trailBearing(a,1.5,1/30),1.5)
+  a.path=[{x:-1,y:100}]
+  const south=Math.PI-.01,turned=trailBearing(a,south,1/30)
+  assert.ok(turned>south&&turned<Math.PI+.01)
+  const first=trailBearing(a,0,1/30)
+  assert.ok(first<0&&Math.abs(first)<=2.55/30)
+  let heading=first
+  for(let i=0;i<120;i++)heading=trailBearing(a,heading,1/30)
+  almost(heading,Math.atan2(-1,-100))
 })

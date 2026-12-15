@@ -86,6 +86,8 @@ export function handoffMessage(s,a,record){
   const player=s.ants.find(b=>b.id===s.player)
   const digging=player?.task==='dig'||player?.task==='tunnel'&&player.job==='dig'
   const needSugar=s.sugar===0 && a.load!=='sugar' && player?.load!=='sugar'
+  if(a.load&&s.border&&a.source===s.border.food&&s.border.ours?.number===1)
+    return 'She followed Worker 01’s plum trail. Three marks can open an early flight.'
   if(a.load){
     if(a.inside)return 'She’s taking '+a.load+' to the pantry.'
     const ending=needSugar?'. Find sugar now.':digging?' while you dig.':'. You can keep exploring.'

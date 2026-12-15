@@ -4,7 +4,7 @@
 
 ## Play the campaign
 
-**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Atlas to worker tour](play/atlas-tour.mp4) · [First food run](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
+**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Monterey to Hilo and back in 17 seconds](play/atlas-pacific.mp4) · [Atlas to worker tour](play/atlas-tour.mp4) · [First food run](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
 
 Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extracted folder and open the printed address in Chrome. For solo only, run `python3 play.py` or `py play.py` with Python 3.8+. You can also open **Ants-of-Earth.html** directly in browsers that permit local games. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
 

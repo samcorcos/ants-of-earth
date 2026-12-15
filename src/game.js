@@ -9,7 +9,7 @@ import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
-import {markRing,passText,inboundSugar} from './border.js'
+import {markRing,passText,inboundSugar,openingFork,farSweet} from './border.js'
 import {daughterAction} from './daughter.js'
 import {drawOpening,openingOrder,openingHTML} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
@@ -115,7 +115,7 @@ function notifyBirth(e){
 }
 const player=()=>s.ants.find(a=>a.id===s.player)
 const sisters=()=>s.ants.filter(a=>!a.rival)
-const visible=f=>f.seen||(!player()?.inside&&player()&&dist(f,player())<530)
+const visible=f=>f.seen||(!player()?.inside&&player()&&(dist(f,player())<530||farSweet(s,f,player())))
 function size(){
   w=innerWidth; h=innerHeight; dpr=Math.min(devicePixelRatio,2)
   canvas.width=w*dpr;canvas.height=h*dpr
@@ -292,7 +292,8 @@ function badge(p,offset,text,color,cmd){
   ctx.font='bold 13px Arial'
   const width=ctx.measureText(text).width+26
   // Pull a scented clue along its bearing if a panel covers the source.
-  if(cmd.type==='food'&&follow&&dist(p,player())<550){
+  const farther=cmd.type==='food'&&farSweet(s,p,player())
+  if(cmd.type==='food'&&follow&&(farther||dist(p,player())<550)){
     const origin=screen(player())
     const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
       (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)
@@ -305,7 +306,7 @@ function badge(p,offset,text,color,cmd){
     }
   }
   if(x<-width||x>w+width||Y<0||Y>h)return
-  for(const l of labels)if(Math.abs(l.x-x)<(width+l.width)*.5&&Math.abs(l.y-Y)<32)Y=l.y-33
+  for(const l of labels)if(Math.abs(l.x-x)<(width+l.width)*.5&&Math.abs(l.y-Y)<(farther?46:32))Y=l.y+(farther?46:-33)
   const isOver=Math.abs(hover.x-x)<width/2&&Math.abs(hover.y-Y)<16
   ctx.fillStyle=isOver?'#253525':'#141d17eb';ctx.strokeStyle=color+(isOver?'ff':'85')
   ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x-width/2,Y-14,width,28,14);ctx.fill();ctx.stroke()
@@ -387,7 +388,8 @@ function surface(){
     if(!f.seen&&!scents)continue
 
     const waiting=a.task==='waiting'&&a.source===f.id
-    const text=f.seen?f.name+' · '+f.amount+(f.heavy?' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):(sweet?'Sweet scent':'Savory scent')
+    const scent=farSweet(s,f,a)?'Far sweet scent':f.id===0&&openingFork(s,a)?'Near sweet scent':sweet?'Sweet scent':'Savory scent'
+    const text=f.seen?f.name+' · '+f.amount+(f.heavy?' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):scent
     badge(f,f.seen?-Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
   const border=passText(s)
@@ -412,7 +414,7 @@ function hit(p){
   if(scents&&!a.load&&dist(a,q)>65){
     for(const f of s.foods){
       const d=dist(a,f)
-      if(!f.amount||d>550||d<74)continue
+      if(!f.amount||d>(farSweet(s,f,a)?1100:550)||d<74)continue
       const ux=(a.x-f.x)/d,uy=(a.y-f.y)/d
       const dx=q.x-f.x,dy=q.y-f.y
       const along=dx*ux+dy*uy-32
@@ -507,10 +509,16 @@ function objective(a){
     return ['Habitat secured','Open Atlas to check supplies, guide selection or plan the next flight.']
   }
   if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
+  if(a.load&&s.border&&!s.stats.delivered){
+    if(a.source===s.border.food)return ['Your first plum','Your sisters learn this trail when you return. Three marks can open an early queen flight.']
+    if(a.source===0)return ['A quick meal','Return to teach this trail. A savory scent northwest of home leads to food for the brood.']
+  }
   if(a.load&&(!a.auto||!s.stats.delivered))return ['Carry it home','Follow your load to the pantry. Use Nest to return if you get sidetracked.']
   if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
   if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
+  if(scents&&openingFork(s,a))return ['Find the first meal',
+    (matchMedia('(pointer:coarse)').matches?'Tap':'Click')+' gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.']
   if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
   if(s.history.won&&s.sugar>1)return ['Beyond the oak','Use Atlas to visit a daughter nest, send settlers or guard the gates. Menu → Missions tracks your campaign.']
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
@@ -648,11 +656,11 @@ function openPanel(name,interruption=false){
       break
     case 'notes':
       title='Field notes'
-      body=notesHTML(s)
+      body=notesHTML(s,realm)
       break
     case 'journal':
       title='Field journal'
-      body=btn('notes','Field notes · '+noteCount(s)+'/6','guide')+'<p>'+objective(player()).join('. ')+'</p><strong>'+cycle()+'</strong>'+trendsHTML(s)+journalHTML(s)+'<h2>Along the trail</h2>'+s.events.slice(-12).reverse().map(e=>row(e.text,clock(e.time))).join('')
+      body=btn('notes','Field notes · '+noteCount(s)+'/6'+(realm.observations?' · '+Object.keys(realm.observations).length+' regional':''),'guide')+'<p>'+objective(player()).join('. ')+'</p><strong>'+cycle()+'</strong>'+trendsHTML(s)+journalHTML(s)+'<h2>Along the trail</h2>'+s.events.slice(-12).reverse().map(e=>row(e.text,clock(e.time))).join('')
       break
     case 'groupPanel':
       title='Field party'

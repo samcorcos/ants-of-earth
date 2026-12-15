@@ -89,7 +89,7 @@ export function noteCount(s) {
   return observations(s).filter(([found])=>found).length
 }
 
-export function notesHTML(s) {
+export function notesHTML(s,w) {
   const all = observations(s)
   const unlocked = all.filter(([found])=>found)
   const last = unlocked.at(-1)
@@ -102,7 +102,78 @@ export function notesHTML(s) {
       ${art()}<p>${bio}</p><p class="detail"><strong>In this yard</strong> · ${rule}</p>
     </details>`
   })
-  return `<p><strong>${unlocked.length} of ${all.length} plates</strong> · ${unlocked.length===all.length ? 'Collection complete. Open any plate to revisit it.' : 'Explore, feed the brood and watch the colony to fill this notebook.'}</p>
+  return fieldBook(w)+`<p><strong>${unlocked.length} of ${all.length} plates</strong> · ${unlocked.length===all.length ? 'Yard plates complete. New encounters can add notes across your colonies.' : 'Explore, feed the brood and watch the colony to fill this notebook.'}</p>
     ${entries.join('')}
-    <p class="detail" style="border-top:1px solid var(--line);padding-top:12px"><em>Pavement ants</em> inspired this colony. Its behavior draws on several species. The setting is imagined, and the local species identification is unconfirmed.</p>`
+    <p class="detail" style="border-top:1px solid var(--line);padding-top:12px">This game draws on several ant species. The setting is imagined, and the local species identification is unconfirmed.</p>`
+}
+
+// Beyond the first yard, keep the observed event even after the parent
+// colony disappears. Numbers refer to that occasion, never to a new nest.
+function honeydewPlate(){
+  return plate('A tending ant, sap-feeding aphids and a ladybird on a rose stem',
+    sketch('M0 82Q175 58 340 72L340 81Q173 68 0 92Z',fern,1.6,'#8b9d60')+
+    sketch('M157 69Q180 5 250 12Q240 66 157 69ZM157 69L249 13M181 54l12-23m10 9 23-1',fern,1.4,'#a1ab65')+
+    repeat(3,i=>'<g transform="translate('+(114+i*32)+' '+(53-i*2)+')">'+
+      sketch('M-8 6l-8 10M0 8l-2 9M8 3l8 13M8-4l5-12M4-7l3-12',ink,1.5)+
+      sketch('M-10 0Q-6-14 7-9Q19-3 10 7Q0 15-10 6Z',ink,1.3,'#94a546')+
+      '<circle cx="-10" cy="3" r="4" fill="#645533"/></g>')+
+    ant(57,57,1.12,-12)+sketch('M93 43q-10-7 0-16 10 13 0 16',rust,1,'#d19224')+
+    '<g transform="rotate(12 287 48)"><ellipse cx="267" cy="48" rx="12" ry="14" fill="#403421"/>'+
+    '<ellipse cx="291" cy="48" rx="27" ry="21" stroke="#403421" stroke-width="2" fill="#b54424"/>'+
+    sketch('M264 48H318M263 39l-7-8m7 26-7 8M281 29l-5-8m6 46-7 8M302 29l9-6m-9 43 9 7')+
+    repeat(6,i=>'<circle cx="'+(276+14*(i%3))+'" cy="'+(i<3?39:57)+'" r="4" fill="#33271b"/>')+'</g>')
+}
+function silkPlate(){
+  return plate('A tangle of silk crosses the busiest trail',
+    repeat(11,i=>sketch('M'+(85+17*i)+' 5 Q'+(121+14*i)+' '+(30+4*i)+' '+(207+7*i)+' 95','#796146',.9))+
+    repeat(7,i=>sketch('M100 '+(9+6*i)+' Q187 '+(16+13*i)+' 259 '+(10+13*i),'#796146',.8))+
+    ant(43,67,.88,-14)+ant(119,54,.9,2)+ant(298,76,.95,21)+
+    '<g transform="translate(199 32) rotate(-24)">'+
+    repeat(2,i=>'<g transform="scale(1 '+(i?-1:1)+')">'+
+      sketch('M6 0L31 10 41 4M4 0L22 18 41 24M1 0L1 24 16 32M0 0L-22 20 -31 35',ink,2.1)+'</g>')+
+    '<ellipse cx="-11" cy="0" rx="15" ry="11" fill="#77462a"/><circle cx="7" r="8" fill="#403421"/>'+
+    sketch('M-22 0l6-5 6 5 5-6','#edcb89',2)+'</g>')
+}
+const discoveries={
+  aphids:['A trade in droplets',honeydewPlate,
+    'Aphids tap plant sap and excrete sugar-rich honeydew. Some ants defend them from predators in return. Both partners can benefit. Ecologists call this mutualism.',
+    r=>r.count+' aphids were on the stem during a ladybird visit. One tender can chase a single beetle here. Watch for a pair when honeydew sits uncollected.'],
+  silk:['Where the carriers converge',silkPlate,
+    'Some spiders attach sticky silk to the ground. An ant can blunder into it even without walking into a visible sheet of webbing.',
+    r=>r.count+' loaded passages crossed this patch. In this garden, the spider follows traffic. Route the next load around the silk or stand on the web to clear it.'],
+  sisters:['Same nest, different families',()=>plate('An older, larger worker beside two smaller sisters',ant(76,62,1.54,-15)+ant(189,47,1.04,15)+ant(265,65,.88,-20)),
+    'A daughter usually gets half her genetic material from the queen and half from one male. Sisters may have different fathers. Nutrition during development also shapes real workers.',
+    r=>'Worker '+r.count+' was still alive when the next family emerged. Compare their food needs in Workers. The four size loci and the exact sugar costs are game rules.'],
+  delay:['The missing generation',brood,
+    'Adults can keep running on sugar while larvae lack the protein they need to grow. Even a thriving trail can hide a failing nursery.',
+    r=>r.count+' larvae were waiting after 90 seconds with no protein in store. Check Alerts for a one-time delivery. For a lasting fix, teach a line from a colony that brings prey home.']
+}
+export function recordFieldNotes(w,n){
+  const s=n.sim
+  if(n.owner!=='us'||!s||s.over)return
+  const capture=(key,count)=>{
+    const book=w.observations??={}
+    book[key]??={id:n.id,seed:s.seed,time:Math.floor(w.time),count}
+  }
+  const rose=s.ecology?.rose
+  if(rose?.beetle&&!w.observations?.aphids)capture('aphids',rose.aphids)
+  if(s.web&&!w.observations?.silk)capture('silk',s.web.visits)
+  if(s.shortSince!=null&&w.time-s.shortSince>=90&&!w.observations?.delay)capture('delay',s.larvae)
+  if(s.lineage?.replacements&&!w.observations?.sisters){
+    const elder=s.ants.find(a=>!a.rival&&!a.visiting&&a.career?.inherited)
+    if(elder&&s.ants.some(a=>!a.rival&&!a.visiting&&!a.career?.inherited))capture('sisters',elder.number)
+  }
+}
+function fieldBook(w){
+  const rows=Object.entries(w?.observations||{}).filter(([k])=>Object.hasOwn(discoveries,k))
+  if(!rows.length)return ''
+  return '<h2>Across your colonies</h2>'+rows.reverse().map(([key,r],i)=>{
+    const [title,art,biology,example]=discoveries[key]
+    const n=w.nodes.find(n=>n.id===r.id)
+    if(!n)return ''
+    const stamp=Math.floor(r.time/60)+':'+String(r.time%60).padStart(2,'0')
+    const link=n?.sim?.seed===r.seed&&n.owner==='us'?'<button data-act="site:'+n.id+'">Find '+n.name+' in Atlas</button>':''
+    return '<details '+(i?'':'open')+'><summary style="color:var(--gold);padding:10px 0;cursor:pointer">'+title+'</summary>'+
+      '<small>'+n.name+' · '+stamp+'</small>'+art()+'<p>'+biology+'</p><p class="detail">'+example(r)+'</p>'+link+'</details>'
+  }).join('')+'<h2>In this yard</h2>'
 }

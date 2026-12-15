@@ -6,6 +6,7 @@ import {
   MeshLambertMaterial, MeshBasicMaterial, RingGeometry, PlaneGeometry, DodecahedronGeometry,
   SphereGeometry, CylinderGeometry, BufferGeometry, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
 } from 'three'
+import {muddy,shore} from './natoma.js'
 import {drawYard} from './yard.js'
 import {drawBiome} from './biomes.js'
 import {drawHabitat} from './ecology.js'
@@ -390,10 +391,62 @@ function waterways(r,s,x,z){
   }
 }
 
+// Place reed clumps directly along NHD segments, leaving the playable
+// point and nest bare. Bend stems away from the center of the view.
+function margin(r,s,a){
+  for(let i=1;i<shore.length;i++){
+    const [x,z]=shore[i-1],[u,w]=shore[i]
+    const n=Math.ceil(Math.hypot(u-x,w-z)/40)
+    for(let j=0;j<n;j++){
+      const t=(j+.51+.25*Math.sin(3*i+42*j))/n
+      const X=x+(u-x)*t,Z=z+(w-z)*t
+      if(Math.hypot(X-1600,Z-775)<90||Math.hypot(X-1150,Z-1200)<105||
+         Math.hypot(X-a.x,Z-a.y)>255||!visible(r,X,26,Z,50))continue
+      const fade=clamp((Math.abs((X-a.x)*r.fz-(Z-a.y)*r.fx)-24)/34,0,1)
+      if(fade<.16)continue
+      const h=(42+14*Math.cos(2*i+j*3.7))*fade
+      const root=v(X,0,Z),tip=v(X+4*fade*Math.sin(i+s.time),h,Z+h*.06)
+      stick(r.limbs,root,tip,.85,0x889339)
+      const end=tip.clone().add(v(0,h*.31,0))
+      stick(r.limbs,tip,end,1.85,0x6f391c,2.15)
+      for(let k=0;k<(r.low?4:7);k++){
+        const arc=(k*2.4+i+j)
+        const H=h*(.5+.37*Math.cos(k+i))
+        const leaf=v(X+Math.sin(arc)*H*.8,H,Z+Math.cos(arc)*H*.8)
+        const axis=leaf.clone().sub(root)
+        const bend=new Quaternion().setFromUnitVectors(up,axis.clone().normalize())
+        bend.multiply(new Quaternion().setFromAxisAngle(up,arc))
+        r.blade.add(root.clone().lerp(leaf,.5),2,axis.length(),2,k%2?0xa1a239:0x7c842b,bend)
+      }
+      shadowAt(r,X,Z,11*fade,9*fade)
+    }
+  }
+  // Tarsal impressions sample actual stance contacts. Each fades in
+  // simulated time. Pausing the camera must not stamp the same leg twice.
+  const marks=r.marks,pose=r.poses.get(a)
+  if(r.stamp!==pose.time){
+    for(const {claw} of pose.feet){
+      if(claw.y>.3||!muddy(claw.x,claw.z)||marks.some(p=>p.claw===claw))continue
+      marks.push({claw,time:pose.time})
+    }
+    r.stamp=pose.time
+    while(marks.length>90||marks.length&&pose.time-marks[0].time>7)marks.shift()
+  }
+  for(const {claw:p,time} of marks){
+    const k=clamp(1-(pose.time-time)/7,0,1)
+    shadowAt(r,p.x,p.z,4*k,3*k)
+    r.stone.add(v(p.x-.35,.02,p.z-.7),1.37*k,.24,.35*k,0x938160)
+  }
+}
+
 function landscape(r,s,a){
   const x=a.x,z=a.y
-  r.base.visible=x<520||z<520||x>2680||z>2040
+  const {fx,fz}=r
+  const across=(X,Z)=>Math.abs((Z-z)*fx-(X-x)*fz)
+  const ahead=(X,Z)=>(X-x)*fx+(Z-z)*fz
+  r.base.visible=x<520||z<520||x>2680||z>1680
   waterways(r,s,x,z)
+  if(s.mode==='natoma')margin(r,s,a)
   r.alarm.visible=!!s.incursion
   if(s.incursion){
     const entry=s.incursion.entry
@@ -403,7 +456,7 @@ function landscape(r,s,a){
   const house=s.habitat==='house'
   for(const o of s.obstacles){
     if(Math.hypot(x-o.x,z-o.y)>o.r+510||!visible(r,o.x,0,o.y,o.r*1.58))continue
-    const height=o.r*(house ? .23 : .56)*clamp((Math.abs(o.x-x)+Math.max(0,z-o.y)-o.r*.56)/(o.r*.49),.12,1)
+    const height=o.r*(house ? .23 : .56)*clamp((across(o.x,o.y)+Math.max(0,ahead(o.x,o.y))-o.r*.56)/(o.r*.49),.12,1)
     r.stone.add(v(o.x,-height*.22,o.y),o.r,height,o.r,house?0xab8551:0x887660)
     shadowAt(r,o.x+o.r*.13,o.y-o.r*.14,o.r*1.38,o.r*1.23)
   }
@@ -418,16 +471,19 @@ function landscape(r,s,a){
       r.stone.add(v(p.x+radius*Math.cos(angle),.38,p.y+radius*Math.sin(angle)),size,size*(.9+.46*Math.cos(i*6)),size,i%2?0xb97539:0x98502b)
     }
   }
-  for(let i=Math.floor(x/24)-14;i<Math.floor(x/24)+15;i++){
-    for(let j=Math.floor(z/24)-19;j<Math.floor(z/24)+6;j++){
+  const range=r.low?14:19,span=r.bearing==null?14:range
+  const south=r.bearing==null?6:range+1
+  for(let i=Math.floor(x/24)-span;i<=Math.floor(x/24)+span;i++){
+    for(let j=Math.floor(z/24)-range;j<Math.floor(z/24)+south;j++){
       let rng=(Math.imul(i,7347339)^Math.imul(j,2383317)^s.seed)
       const rand=()=>((rng=Math.imul(rng,1664525)+1013904223|0)>>>0)/4294967296
       const X=i*24+rand()*22,Z=j*24+rand()*22
       const d=Math.hypot(X-x,Z-z)
-      if(d>(r.low?310:436) || Z>z+70 || Math.abs(X-x)>(z-Z)*.82+114 ||
+      if(d>(r.low?310:436) || ahead(X,Z)<-70 || across(X,Z)>ahead(X,Z)*.82+114 ||
         gates.some(p=>Math.hypot(X-p.x,Z-p.y)<40))continue
       // Keep the driftwood crossing clear of procedural stones and reeds.
       if(s.habitat==='creek'&&Math.abs(X-910)<38&&Math.abs(Z-1410)<180)continue
+      if(s.mode==='natoma'&&muddy(X,Z))continue
       const gravel=rand()
       if(gravel<.77&&(!r.low||d<175)&&visible(r,X,0,Z,9)){
         const size=.29+rand()**3*3.5
@@ -437,7 +493,7 @@ function landscape(r,s,a){
       if(house||(X>1820&&X<2280)||gravel<.82||
          (s.habitat==='coast'&&beach({x:X,y:Z}))||
          (s.habitat==='creek'&&riverWet({x:X,y:Z})))continue
-      const tall=clamp((Math.abs(X-x)+Math.max(0,z-Z)-48)/82,0,1)
+      const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-48)/82,0,1)
       if(tall<.07||!visible(r,X,34,Z,67)||
         s.obstacles.some(o=>(X-o.x)**2+(Z-o.y)**2<(o.r+3)**2))continue
       const arid=s.habitat==='desert'||s.habitat==='coast'
@@ -461,12 +517,59 @@ function landscape(r,s,a){
   }
 }
 
+// At worker scale the cached overhead painted reeds lie flat. Replace the
+// interior with damp earth and reflected light between the actual banks.
+function wetGround(c,seed){
+  let rng=seed
+  const rand=()=>((rng=Math.imul(rng,1664525)+1013904223|0)>>>0)/4294967296
+  const edge=new Path2D()
+  for(const [x,z] of shore)edge.lineTo(x,z)
+  c.save()
+  c.clip(edge)
+  const mud=c.createLinearGradient(840,740,1460,930)
+  mud.addColorStop(0,'#383324e0')
+  mud.addColorStop(.58,'#433429ed')
+  mud.addColorStop(1,'#543d2bdd')
+  c.fillStyle=mud
+  c.fillRect(0,0,1700,2200)
+  c.lineJoin='round'
+  for(const [w,hue] of [[128,'#c598502a'],[52,'#ad81482e'],[21,'#a683484b']]){
+    c.lineWidth=w;c.strokeStyle=hue;c.stroke(edge)
+  }
+  for(let i=0;i<15000;i++){
+    const x=rand()*1600,z=720+rand()*1480
+    if(!muddy(x,z))continue
+    const a=rand()*Math.PI,r=.45+rand()**3*3
+    c.beginPath()
+    c.ellipse(x,z,r,r*.57,a,0,turn)
+    c.fillStyle=i%3?'#221b187a':'#aa916435'
+    c.fill()
+    if(i%9)continue
+    const width=r*4
+    const sky=c.createRadialGradient(x,z,.2,x,z,width)
+    sky.addColorStop(0,'#b8d2d598')
+    sky.addColorStop(.6,'#849fb472')
+    sky.addColorStop(1,'#352b21')
+    c.fillStyle=sky
+    c.beginPath()
+    c.ellipse(x,z,width,r*1.8,a,0,turn)
+    c.fill()
+    c.lineWidth=.7
+    c.strokeStyle='#2218139b';c.stroke()
+    c.beginPath()
+    c.ellipse(x,z,width,r*1.84,a,.14*turn,.42*turn)
+    c.strokeStyle='#ded2ac8f';c.stroke()
+  }
+  c.restore()
+}
+
 function refreshGround(r,s){
-  const state=[s.seed,s.mode,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,Math.round(s.heat*5)].join('/')
+  const state=[s.seed,s.mode,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,s.mode==='natoma'?0:Math.round(s.heat*5)].join('/')
   if(state===r.state)return
   const c=r.map.image.getContext('2d')
   if(r.reduced)c.setTransform(.5,0,0,.5,0,0)
   drawYard(c,s)
+  if(s.mode==='natoma')wetGround(c,s.seed)
   drawBiome(c,s)
   drawShaft(c,s)
   if(s.ecology&&s.habitat!=='coast'&&s.habitat!=='creek')drawHabitat(c,s,p=>p,1)
@@ -537,7 +640,26 @@ export function passingSpot(lanes,a,b,time){
   return {x:b.x+lane.x*offset,y:b.y+lane.z*offset,time}
 }
 
-function render(r,canvas,s,a,dt,keys,still){
+// Aim along the next stretch of the actual path. Looking into a bend
+// avoids an abrupt half-turn precisely as the worker crosses a waypoint.
+export function trailBearing(a,previous,dt){
+  let x=a.x,z=a.y,remaining=80
+  for(const q of a.path||[]){
+    const length=Math.hypot(q.x-x,q.y-z)
+    if(!length)continue
+    const t=Math.min(1,remaining/length)
+    x+=(q.x-x)*t;z+=(q.y-z)*t
+    remaining-=length
+    if(remaining<=0)break
+  }
+  const next=Math.hypot(x-a.x,z-a.y)>4?Math.atan2(x-a.x,a.y-z):previous??(a.angle+Math.PI/2)
+  if(previous==null)return next
+  const delta=Math.atan2(Math.sin(next-previous),Math.cos(next-previous))
+  const cap=2.55*Math.min(dt,.12)
+  return previous+clamp(delta*(1-Math.exp(-dt*6)),-cap,cap)
+}
+
+function render(r,canvas,s,a,dt,keys,still,trail){
   quality(r,dt)
   const aspect=(canvas.clientWidth||960)/(canvas.clientHeight||540)
   // Spend a single high-resolution frame when pausing to study the animal.
@@ -555,12 +677,15 @@ function render(r,canvas,s,a,dt,keys,still){
     r.follow=a
     r.poses=new WeakMap()
     r.motion={}
+    r.bearing=null
+    r.marks=[]
+    r.stamp=null
     r.lanes=new WeakMap()
     r.lead=v(0,0,0)
   }
   const driving=keys&&['w','a','s','d'].some(k=>keys.has(k))
-  // Look a short distance down the actual path. Keep the world axes fixed
-  // for steering and bound drift through reversals or accelerated travel.
+  // Lead short movements and bound drift through reversals or accelerated travel.
+  // Steering always restores a fixed north-up camera.
   const old=r.poses.get(a)
   const at=trackMotion(r.motion,a,s.time,dt,still)
   const aim=v(at.x,7,at.y)
@@ -573,7 +698,12 @@ function render(r,canvas,s,a,dt,keys,still){
   r.track.sub(aim).clampLength(0,13).add(aim)
   r.time=s.time
   const distance=clamp(1/aspect,1,1.85)
-  r.camera.position.copy(r.track).add(v(0,48*distance,100*distance))
+  r.bearing=trail&&!driving?trailBearing(a,still&&old?.time!==s.time?null:r.bearing,dt):null
+  const heading=r.bearing==null?0:r.bearing-.57
+  r.fx=Math.sin(heading)
+  r.fz=-Math.cos(heading)
+  const offset=r.bearing==null?100:104
+  r.camera.position.copy(r.track).add(v(-r.fx*offset*distance,(trail?59:48)*distance,-r.fz*offset*distance))
   r.camera.lookAt(r.track)
   r.camera.updateMatrixWorld()
   r.frustum.setFromProjectionMatrix(r.projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse))
@@ -589,14 +719,14 @@ function render(r,canvas,s,a,dt,keys,still){
   r.renderer.render(r.scene,r.camera)
 }
 
-export function field3D(canvas,s,dt,keys,reduced=false,still=false){
+export function field3D(canvas,s,dt,keys,reduced=false,still=false,trail=false){
   const a=s.ants.find(p=>p.id===s.player)
   if(!a||a.inside||!canvas)return false
   try{
     if(!cameras.has(canvas))cameras.set(canvas,start(canvas,reduced))
     const r=cameras.get(canvas)
     if(!r||r.renderer.getContext().isContextLost())return false
-    render(r,canvas,s,a,dt,keys,still)
+    render(r,canvas,s,a,dt,keys,still,trail)
     return true
   }catch(error){
     console.warn('3D unavailable, using overhead view',error)

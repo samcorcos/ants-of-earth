@@ -1,3 +1,4 @@
+import {marshPace} from './natoma.js'
 import {field3D} from './field3d.js'
 import {dist,exposed} from './terrain.js'
 import {beach,riverWet} from './locality.js'
@@ -21,7 +22,7 @@ function hardware(){
 const buttons=[
   ['sugar','Collect fruit'],['protein','Collect prey'],['help','Call a sister for this beetle'],
   ['auto','Change control of this worker'],['next','Return this worker to Auto and follow the next sister'],
-  ['pause','Pause or resume play'],['mode','Switch between perspective and overhead'],['back','Return to the colony view']
+  ['pause','Pause or resume play'],['trail','Look along the route or lock north. Steering locks north.'],['mode','Switch between perspective and overhead'],['back','Return to the colony view']
 ]
 let controls
 function create(){
@@ -35,7 +36,10 @@ function create(){
     b.dataset.film=id
     b.title=title
     b.onclick=()=>{
-      if(id==='mode'){
+      if(id==='trail'){
+        nodes.session.trail=!nodes.session.trail
+        nodes.session.still=null
+      }else if(id==='mode'){
         nodes.session.side=!nodes.session.side
         nodes.session.manual=true
         nodes.session.opening=nodes.session.side
@@ -56,6 +60,17 @@ function write(el,label,action){
 
 function terrain(s,a){
   if(a.inside)return 'Nest'
+  if(s.mode==='natoma'){
+    const pace=marshPace(a.x,a.y,a.load)
+    if(pace<1)return 'Mud · '+Math.round(pace*100)+'% speed'
+    const q=a.path?.[0]
+    if(q){
+      const d=dist(a,q)
+      for(let n=4;n<=Math.min(120,d);n+=4){
+        if(marshPace(a.x+(q.x-a.x)*n/d,a.y+(q.y-a.y)*n/d,a.load)<1)return 'Mud ahead'
+      }
+    }
+  }
   if(s.habitat==='creek'&&riverWet(a))return s.ecology.phase==='Flood'?'Flood':'Riverbed'
   if(s.habitat==='coast'&&beach(a))return s.ecology.phase==='High tide'?'High tide':'Beach'
   if(exposed(a.x,a.y))return s.heat>=.4?'Hot slab':'Pavement'
@@ -96,6 +111,7 @@ function caption(s,a,lens,paused,action){
   write(ui.auto,a.auto?'Take over':'Auto','auto')
   write(ui.next,next!==a?'Follow '+String(next.number).padStart(2,'0'):'','watch:'+next.id)
   write(ui.pause,paused?'Play':'Pause','pause')
+  write(ui.trail,lens.side&&!a.inside&&!lens.failed&&!lens.opening?(lens.trail?'Lock north':'Trail cam'):'')
   write(ui.mode,a.inside?'':lens.opening?'Focusing…':lens.failed?'2D only':lens.side?'Overhead':'3D')
   ui.mode.disabled=!!lens.failed
   write(ui.back,'Back','lens')
@@ -115,8 +131,9 @@ export function documentary(canvas,s,dt,keys,lens,paused,action){
   if(!a.inside&&lens.side){
     // A paused frame already lives on the canvas. Leave it alone unless
     // viewport, worker or camera changes while planning the next order.
-    const stamp=paused?[s.player,s.tick,innerWidth,innerHeight].join('/'):null
-    shown=!!stamp&&lens.still===stamp||field3D(canvas,s,dt,keys,!default3D,paused)
+    if(lens.trail&&['w','a','s','d'].some(k=>keys.has(k)))lens.trail=false
+    const stamp=paused?[s.player,s.tick,innerWidth,innerHeight,lens.trail].join('/'):null
+    shown=!!stamp&&lens.still===stamp||field3D(canvas,s,dt,keys,!default3D,paused,lens.trail)
     lens.still=stamp
     if(!shown){lens.failed=true;lens.side=false}
     else if(!lens.manual){

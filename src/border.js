@@ -145,3 +145,16 @@ export function borderHTML(w,n){
       '<p>'+(w.nodes[0].ready>w.time?'Next queen in '+Math.ceil(w.nodes[0].ready-w.time)+'s.':'Needs 4 workers, 10 sugar and 2 protein.')+'</p>')+
     '</section><small>Regular flights</small>'
 }
+
+// An unusually ripe plum on the first outing. Its faint scent reaches the
+// entrance, but the colony learns nothing about the patch until a visit.
+export function openingFork(s,a){
+  return s.border&&!s.border.done&&!s.stats.delivered&&a?.number===1&&
+    !a.load&&!a.inside&&dist(a,s.home)<140&&!s.foods[s.border.food].seen
+}
+
+export function farSweet(s,f,a){
+  if(!s.border||s.border.food!==f.id||f.seen||a.inside||a.load)return false
+  return openingFork(s,a)||!s.stats.delivered&&a.number===1&&
+    a.task==='move'&&a.target&&dist(a.target,f)<1
+}

@@ -40,3 +40,32 @@ npm run build
 python tests/field3d-client.py --screenshots /tmp/carry
 python tests/field3d-client.py --passing --screenshots /tmp/carry
 ```
+
+## Can you see the next bank?
+
+Start at Lake Natoma and bring sugar south from the north peach. Open **M**, switch to **3D** if needed, and try **Trail cam**. The default north view keeps the peach visible after pickup. The trail view looks ahead to where the carrier will put her feet. **Lock north** switches back. WASD also restores north before steering so W still takes her toward the peach.
+
+The trail view looks 80 world units along the worker's actual path. This spans short legs around a corner. A slight side angle keeps the animal in profile, and the camera takes the shorter rotation around a bend. The reeds mark the same [mapped shoreline](natoma.md) as in overhead view. The small wet footprints sample this worker's tarsal contacts and fade within seven simulation seconds. They have no effect on routing. The reeds, moisture and exposed silt are artistic interpretations of a fictional low-water event. The soil contact plane remains flat.
+
+The macro caption checks the first 120 units of the current path segment for mud. Entering the mapped silt shows 42% of dry speed for an empty worker, or 12% with cargo. These game multipliers explain a real choice. In matched scouting and delivery runs, following the direct trail took 62.07 seconds. Detouring east to stay dry took 51.73 seconds.
+
+### Matched camera measurements
+
+The test projected a ground point 120 units down the active path during the loaded return. Samples too close to a waypoint to contain that point were excluded. The counts measure whether the point is inside the camera frustum. They cannot detect every occlusion by another worker or plant. In the bundled client test, pausing at tick 802 and switching cameras brought the approaching bank into view without changing the game. After entering mud and seeing the slowdown, the same worker turned north under manual control and returned toward the peach with her sugar.
+
+| Return | Camera | Point in frame | Median triangles | Median synchronized ms |
+| --- | --- | ---: | ---: | ---: |
+| Straight through mud | Previous north | 0/76 | 12,438 | 138.3 |
+| Straight through mud | Trail | 76/76 | 12,026 | 152.8 |
+| Around the point | Previous north | 0/33 | 12,318 | 66.1 |
+| Around the point | Trail | 31/33 | 12,384 | 63.4 |
+
+The paired test alternated draw order on the same simulation state with 480 × 270 SwiftShader canvases. Each sample advanced 12 ticks to model a 10 Hz display at 4× speed. The direct trail took 14.5 ms more per measured frame on this run, while the detour took 2.7 ms less. Shared CPU load varies and the trail camera remains optional.
+
+```sh
+npm run build
+node --test tests/field3d-motion.test.js
+python tests/field3d-route.py --screenshots /tmp/lake-turn
+git show 7dc36d6:src/field3d.js > /tmp/north.js
+python tests/field3d-shore.py --compare /tmp/north.js --screenshots /tmp/lake-pass
+```
