@@ -1,3 +1,4 @@
+import {invitation,landings,firstTrip} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
 import {mentorHTML,nextLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
@@ -612,17 +613,16 @@ function monitor(id){
   poll()
 }
 
-export function openFrontier(onClose,mentor=null) {
+export function openFrontier(onClose,mentor=null,flight=null) {
+  let choosing=!!flight
   let lesson=null
   if(document.querySelector('#frontier'))return
-  stopMonitor?.()
-  stopMonitor=null
   const popup=document.createElement('dialog')
   popup.id='frontier'
   popup.setAttribute('aria-labelledby','f-heading')
   popup.innerHTML=`<div class="f-top">${icon('ant')}<div>
     <small id="f-heading">SHARED FRONTIER</small><span id="f-who">Private yard</span>
-    </div><div id="f-connection">Connecting…</div>${button('leave','Back to solo')}</div>
+    </div><div id="f-connection">Connecting…</div>${button('leave',flight?'Back to yard':'Back to solo')}</div>
     <div class="f-notice" role="status"></div><main></main>`
   document.body.append(popup)
   popup.showModal()
@@ -677,14 +677,24 @@ export function openFrontier(onClose,mentor=null) {
     const focus=document.activeElement?.dataset.front
     const scroll=[...content.querySelectorAll('ul,.f-list div,.f-index')].map(el=>el.scrollTop)
     const expanded=content.querySelector('details')?.open
-    if(!s)content.innerHTML=welcome()
+    if(!s)content.innerHTML=flight?invitation(flight,landscape+icon('ant'),button):welcome()
+    else if(flight && lesson!==null)content.innerHTML='<article class="f-intro"><h2>Preparing the flight</h2><p>'+s.me.home.turn+' of 6 nursery orders confirmed.</p></article>'
+    else if(choosing && s.me.qualified && !s.me.recovering && !holdings(s).length)
+      content.innerHTML=landings(s,esc,button)
     else if(!s.me.qualified)content.innerHTML=sanctuary(s,mentor,lesson!==null)
     else{
       const owned=holdings(s)
       if(!owned.some(n=>n.id===origin))origin=owned[0]?.id??null
       if(origin===target)target=null
       if(region===null)region=s.region??regionOf(node(s,origin))
-      if(global==='forage')field=sharedField(content,s,fieldId,field,esc,sendForage)
+      if(global==='forage'){
+        field=sharedField(content,s,fieldId,field,esc,sendForage)
+        if(flight && field){
+          const info=content.querySelector('.ff-layout')
+          if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
+          content.querySelector('.ff-goal').textContent=firstTrip(forager(s,fieldId),field.f.coast)
+        }
+      }
       else if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc)
       else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
       else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
@@ -706,15 +716,18 @@ export function openFrontier(onClose,mentor=null) {
   function unavailable(){
     content.innerHTML=`<article class="f-intro">
       <small>LOCAL MULTIPLAYER</small><h2>Start the shared server</h2>
+      ${flight?'<p>Your yard is safe and paused. Return to your yard to keep playing. A different address or browser has its own local saves.</p>':''}
       <p>Solo play works on its own. For shared play, install Node.js 24 and open a terminal in the extracted game folder. Run this command.</p>
       <code>node server/index.js</code>
       <p>Working from the source repository? Run these two commands instead.</p>
       <code>npm ci<br>npm start</code>
       <p>Use the address printed by that server. Stop any solo launcher on the same port first.</p>
-      ${button('refresh','Check again')}</article>`
+      ${location.protocol==='file:'?'':button(flight?'join':'refresh',flight?'Retry connection and nursery orders':'Check again')}</article>`
   }
   async function update(request=null){
     if(done||busy)return
+    stopMonitor?.()
+    stopMonitor=null
     clearTimeout(timer)
     busy=request?'posting':'polling'
     const ctrl=new AbortController()
@@ -750,9 +763,10 @@ export function openFrontier(onClose,mentor=null) {
         if(response.status>=500)throw Error()
         pending=null
         lesson=null
-        refresh=snapshot.code==='stale_order'
+        refresh=snapshot.code==='stale_order'||request?.type==='found'
         notice.textContent=snapshot.error||'Order declined. Check your stores.'
         status.textContent='Connected'
+        if(flight && s)render()
         return
       }
       if(!snapshot.me)throw Error()
@@ -788,12 +802,25 @@ export function openFrontier(onClose,mentor=null) {
         notice.textContent='Title earned · '+earned.title+' at '+earned.site+' · Recorded in local honors'
       }
       if(s.me.qualified&&(request?.type==='found'||request?.type==='claim'))target=null
-      if(lesson!==null&&request){
-        const next=nextLesson(mentor,s.me,++lesson)
+      if(join && flight && !s.me.qualified){
+        queued=nextLesson(flight,s.me,s.me.home.turn)
+        if(queued)lesson=s.me.home.turn
+        else notice.textContent='Different nursery orders are in progress. Finish them here.'
+      }else if(lesson!==null&&request){
+        const next=nextLesson(flight||mentor,s.me,++lesson)
         if(next)queued=next
         else{
           if(!s.me.qualified)notice.textContent='Nursery orders changed. Finish the remaining turns here.'
           lesson=null
+        }
+      }
+      if(choosing && s.me.qualified && (holdings(s).length||s.me.recovering)){
+        choosing=false
+        popup.scrollTop=0
+        const nest=holdings(s).find(n=>workerField(s,n.id))
+        if(nest && (join||request?.type==='found') && !threats(s).length){
+          origin=fieldId=nest.id
+          global='forage'
         }
       }
       if(request||!prior||s.me.qualified||prior.me.qualified||s.me.home.turn!==prior.me.home.turn)render()
@@ -821,6 +848,11 @@ export function openFrontier(onClose,mentor=null) {
     const [type,arg,extra]=key.replace(/^via:/,'region:').split(':')
     if(type==='leave')return close()
     if(type==='refresh')return update()
+    if(type==='browse'){
+      choosing=false
+      region=s.region
+      return render()
+    }
     if(type==='ground'){
       global='forage'
       fieldId=Number(arg)
@@ -922,6 +954,7 @@ export function openFrontier(onClose,mentor=null) {
     if(type==='orchard')Object.assign(order,{to:Number(arg),mode:extra})
     if(type==='charter')order.species=arg
     if(type==='offer'||type==='accept')order.to=Number(arg)
+    if(type==='settle')Object.assign(order,{type:'found',to:Number(arg)})
     if(type==='found')order.to=target
     if(type==='rally')Object.assign(order,{type:'found',to:target,rally:true})
     if(type==='duty')Object.assign(order,{action:arg,to:Number(extra)})
@@ -931,5 +964,12 @@ export function openFrontier(onClose,mentor=null) {
     if(busy)queued=order
     else update(order)
   })
-  update()
+  if(!flight)update()
+  else if(location.protocol==='file:'){
+    status.textContent='Offline'
+    unavailable()
+  }else{
+    status.textContent='Yard paused'
+    render()
+  }
 }

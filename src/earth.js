@@ -1,3 +1,4 @@
+import {parkSeed,parkAnchor} from './park.js'
 import {oceanDepth,oceanView,oceanPin,shorePin} from './pacific-atlas.js'
 import {layout} from './pacific-site.js'
 import {islandReady as pacificReady} from './pacific-world.js'
@@ -13,7 +14,7 @@ import {fairOaks,homeAnchor as riverHome,projected,riverPlan,riverOverlay} from 
 import {shorePlan,shoreOverlay} from './shore-plan.js'
 import {lakeFrame,lakeSeed} from './natoma.js'
 const lakeAnchor=[lakeFrame.x+1150*lakeFrame.scale,lakeFrame.y+1200*lakeFrame.scale]
-const homeAnchor=w=>w.seed===lakeSeed?lakeAnchor:riverHome(w)
+const homeAnchor=w=>w.seed===parkSeed?parkAnchor():w.seed===lakeSeed?lakeAnchor:riverHome(w)
 import {placeName} from './place.js'
 // Regional and global outlines are derived from Natural Earth (research/atlas.md).
 const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d201a'
@@ -708,6 +709,7 @@ function viewAnchor(ui){
   if(supply)point=stations[selected]||[325,210]
   else if(level===2)point=globePoint(selected)
   else if(level===1)point=regional[selected]||regional.creek
+  else if(n?.sim?.mode==='park'&&spot)point=parkAnchor(spot.x,spot.y)
   else if(map&&spot)point=[map.x+spot.x*map.scale,map.y+spot.y*map.scale]
   else point=selected==='home'?homeAnchor(ui.world):local[selected]||[325,210]
   return {level:supply?3:level,x:point[0],y:point[1],image:supply?atlasGround():backdrop(level),
@@ -890,7 +892,8 @@ function draw(ui,pose){
       const select=hub?zoom(0):()=>onSelect(id)
       const title=hub?'Zoom to the neighborhood':id==='home'&&placeName(world.seed)?n.name+' · '+placeName(world.seed):n.name
       const w=Math.max(110,label.length*8.3+30)
-      const [cx,cy]=level===0?[x,id==='creek'?y-41:y+41]:({
+      const park=level===0&&world.seed===parkSeed&&id==='home'
+      const [cx,cy]=park?[x-99,y+23]:level===0?[x,id==='creek'?y-41:y+41]:({
         creek:[171,171],coast:[155,265],forest:[391,153],desert:[500,295]
       })[id]
       if(chosen)dot(c,x,y,22,'#ffcc592e',gold,2.4)
@@ -911,7 +914,7 @@ function draw(ui,pose){
     }
     if(level===0){
       const name=placeName(world.seed)
-      if(name)text(c,sites.home[0],sites.home[1]+69,name,cream,14)
+      if(name)text(c,sites.home[0]-(world.seed===parkSeed?99:0),sites.home[1]+(world.seed===parkSeed?52:69),name,cream,14)
       plate(c,460,31,175,32,ink+'df',gold)
       text(c,547,48,'Beyond the creek',gold,15)
       action(547,47,175,36,zoom(1),'View regional sites')
@@ -944,10 +947,11 @@ function draw(ui,pose){
   const a=allowed&&remembered(destination)
   const returning=a&&!ground&&!ui.supply
   if(returning){
+    const returnY=level===0&&world.seed===parkSeed?377:29
     const label=destination.name+' · '+workerName(a)
-    plate(c,213,11,234,36,ink+'f0',gold)
-    text(c,330,30,label+'  ›',gold,15)
-    action(330,29,234,36,()=>openGround(ui,true),'Locate '+label)
+    plate(c,213,returnY-18,234,36,ink+'f0',gold)
+    text(c,330,returnY+1,label+'  ›',gold,15)
+    action(330,returnY,234,36,()=>openGround(ui,true),'Locate '+label)
   }
   plate(c,15,406,121,42,ground?gold:ink+'ea',allowed?gold:ink)
   text(c,75,428,ground?'Back · G':'Ground · G',ground?ink:allowed?gold:'#a6a790',15)

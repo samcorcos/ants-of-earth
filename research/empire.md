@@ -140,3 +140,25 @@ No assisted run suffered another starvation death after hour two. The repeated d
 A separate check at `2f5378c` loaded the frozen seed 73 pledged save at second 4,499. I visited every site, called `queenOrder(w,'local')` and returned to Oak Hollow without advancing the clock. Then I ran ten hours with the same endurance runner. All seven sites survived with 49 workers. The network had issued 343 new worker identities and had 340 old-age deaths. The local queens changed 7, 5, 4, 5, 5, 4 and 4 times in Atlas order. The 34 transitions left every site with different inherited markers from its original ones. Final search tendencies were Retrace in the yard and house, Fan out in the garden and coast, and Roam at the three remaining sites.
 
 The save peaked at 518 KiB and ended at 457 KiB. The final snapshot had no stale inbound entries and none of the other checked references were missing. This version includes both succession and cleanup of dead carriers. Its balance also differs in other respects from the frozen study. Use `tests/queen-comparison.js` with one build and one starting save for a direct comparison of queen choices.
+
+## When sugar is not the shortage
+
+The first site loss on a pledged network came after 21 hours on seed 73. Rose Garden's last two workers died of old age at elapsed second 76,198 while the nest still held thirteen sugar. The final six larvae had no protein. Other nests received assistance, and every lane carried sugar. Rose Garden stayed above the emergency sugar threshold throughout its life and accumulated 5,220 seconds with larvae waiting at zero protein.
+
+The episode can be reconstructed using the frozen source and the original pledged save with `tests/empire-replay.js`. Reproduce the runner's reloads at campaign seconds 11,699 and 40,499 before advancing to the desired second. For this investigation a single pass recorded every snapshot below. Rose Garden's sugar, protein and cumulative feedings matched the long run at **every** five-minute checkpoint through elapsed second 76,200.
+
+| Elapsed seconds | Atlas seconds | Observation |
+| ---: | ---: | --- |
+| 67,500 | 71,999 | Seven workers. Two protein in the pantry. |
+| 68,700 | 73,199 | Five workers. First interval with a larva waiting at zero protein. |
+| 69,900 | 74,399 | Seven workers again, with one protein during peak drought. |
+| 70,500 | 74,999 | The drought has eased. Seven workers, zero protein, five scouting. Red is absent. |
+| 71,100 | 75,599 | Red has returned. All seven workers are generalists. One tends the rose, two are bringing sugar home, four scout. The only remaining prey patch is undiscovered. |
+| 71,700 | 76,199 | Six workers. One hungry larva. No prey anywhere. |
+| 72,000 | 76,499 | Twenty-nine sugar. Three of six workers are scouting. The larva waited at zero protein throughout the five-minute interval. |
+| 72,600 | 77,099 | Four workers, two hungry larvae. Another feeding had succeeded but no prey remains. This is the final feeding in the run. |
+| 74,700 | 79,199 | Five hungry larvae. Worker 108 tends the stem. Worker 109 forages. One unseen prey patch remains. |
+| 75,900 | 80,399 | Worker 109 is bringing sugar to a pantry with 15 and a target of 32. Worker 108 is still guarding. Two patches now hold unseen prey. |
+| 76,200 | 80,699 | The last two workers have died. Three unseen prey patches hold one meal each. |
+
+The early shortage was real even when many sisters searched. By the late stage their usual duties occupied the survivors. The regional log announced the weather, raids and Red's return. It did not flag failed brood replacement. A useful warning would distinguish running out of known prey with time to scout from having no available worker to follow a new scent. These findings concern the frozen run. Newer builds can change its outcome.

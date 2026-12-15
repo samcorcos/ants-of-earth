@@ -10,7 +10,7 @@ import {borderHTML} from "./border.js"
 import {crossingLinks} from './estrangement.js'
 import {refugeHTML} from './refuge.js'
 import {reliefHTML} from './relief.js'
-import {caretakerHTML} from './caretaker.js'
+import {caretakerHTML,delegateHTML} from './caretaker.js'
 import {scentBarrier,scentAdvice} from './scent.js'
 import {queenHTML} from './queens.js'
 import {redRegionHTML,redRaceNote} from './red-region.js'
@@ -95,14 +95,14 @@ function choices(w,n,next){
         (early?'<details><summary>Standing orders</summary>':'<small>STANDING ORDERS</small>')+
         (s.welcome?desc('One nursery space held for a worker from '+site(w,s.welcome.from).name+'. Open Lineage to review the introduction.'):'')+
         (s.refuge?desc('Holding '+s.refuge.places+' spaces for '+site(w,s.refuge.from).name+' as the nursery empties.')+button('freeRefuge:'+a.id,'Reopen the nursery'):'')+
-        reliefHTML(w,a)+
+        reliefHTML(w,a)+delegateHTML(w,a)+
         button('reserve:'+a.id,s.reserve===32?'Target 32 sugar · restore balance':'Stockpile 32 sugar',s.reserve===32?'active':'')+
         (s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar',s.buildTo>s.rooms?'active':''):'')+
         button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4)+
         desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
         button('lineages','Traits & adaptations')+(early?'</details>':''):
         button('visit:'+n.id,'Visit '+n.name,'primary')+desc('Your current worker resumes colony duty while you are away.')+
-        scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
+        delegateHTML(w,n)+caretakerHTML(w,n)+scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
         button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
         pledgeHTML(w,a,n)+migration(a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+button('branch:'+n.id,'Grant independence…'))

@@ -1,3 +1,4 @@
+import {preparePark} from './park.js'
 import {prepareNatoma} from './natoma.js'
 // Same yard, different falls of fruit and prey. The index is the patch ID
 // from terrain.js. Keep the species, camera landmarks and physics unchanged.
@@ -21,6 +22,7 @@ const crossing = [
 ]
 
 export function configureScenario(s,mode){
+  if(mode==='park')return preparePark(s)
   if(mode==='natoma')return prepareNatoma(s)
   s.mode=mode==='lean'||mode==='crossing'?mode:'oak'
   if(s.mode==='oak') return

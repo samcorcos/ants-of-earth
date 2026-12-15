@@ -1,12 +1,14 @@
 import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
+import {parkPace} from './park.js'
 import {marshPace} from './natoma.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {stamp,witness,recount} from './border.js'
 import {advanceOpening,releaseShift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
+import {migrationSense,proposeMove} from './exodus.js'
 import {redGoal,redReceipt} from './red-reserve.js'
 import {packDeposit} from './pledge.js'
 import {woodEscort} from './wood.js'
@@ -347,7 +349,7 @@ function work(s,a,c,dt){
     credit(a,'delivered')
     c.stats.delivered++
     if(s.border&&a.crossed)recount(s,a)
-    if(a.rival)redReceipt(s,a)
+    if(a.rival){redReceipt(s,a);proposeMove(s,a)}
     if(!a.rival){
       if(s.pulse)homecoming(s,a)
       recordSearch(s,a)
@@ -611,6 +613,7 @@ function travel(s,a,dt){
   const speed=(driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const d=dist(a,p)
   const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
+    s.mode==='park'&&a.x<=1590?parkPace(a.x,a.y,s.time):
     exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
   a.angle=Math.atan2(p.y-a.y,p.x-a.x)
@@ -651,6 +654,7 @@ function grow(s,c,dt){
     lose(s,last,c,'sugar exhausted')
     c.hungry=60
   }
+  if(rival&&c.exodus)return // The queen and any carried brood are between nests.
   c.lay+=dt
   if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)+(c.refuge?.places||0)+(c.welcome?1:0)<c.capacity&&c.sugar){
     c.lay=0
@@ -694,7 +698,7 @@ function perceive(s){
       if(s.searchPolicy==='adapt')(a.sweep??={})[cell]=s.time
       if(!s.rival.seen&&dist(a,s.rival)<210){
         s.rival.seen=true
-        notify(s,'A rival nest under the slab','alarm')
+        notify(s,s.rival.moved?'Red settled a new entrance by the fruit':'A rival nest under the slab','alarm')
       }
       for(const b of s.ants) if(b.rival&&!b.inside&&dist(a,b)<380){
         b.visible=true
@@ -803,6 +807,7 @@ export function step(s,dt=1/30){
   if(s.tick%6===0){
     perceive(s)
     rivalObserve(s)
+    migrationSense(s,surface,notify)
     if(s.border)witness(s)
     sampleTrails(s)
     if(s.habitat==='garden')stepWeb(s)

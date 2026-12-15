@@ -1,6 +1,6 @@
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -1078,6 +1078,8 @@ export function snapshot(w,p,scope) {
       // Allow-list geography. Never spread future private site fields.
       const {id,name,x,y,owner,links,region}=n
       const site={id,name,x,y,owner,links,region,yield:n.yield}
+      const patch=patchKind(n)
+      if(!owner && patch) site.patch=patch
       const contact=contacts.has(id)||allies.has(owner)
       if(!owner || contact) site.guard=n.guard
       if(contact) {

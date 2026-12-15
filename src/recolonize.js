@@ -17,6 +17,11 @@ function clearNest(s){
   const r=s.rival
   Object.assign(r,{sugar:0,protein:0,brood:[],larvae:0,pupae:0,energy:0,lay:0,hungry:0,focus:-1})
   delete r.intel
+  delete r.exodus
+  delete r.moved
+  delete r.deferred
+  delete r.diversions
+  r.previousDeliveries=r.stats.delivered
   for(const f of s.foods){
     f.known=false
     delete f.redAlarm

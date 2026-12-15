@@ -6,6 +6,7 @@ import {
   MeshLambertMaterial, MeshBasicMaterial, RingGeometry, PlaneGeometry, DodecahedronGeometry,
   SphereGeometry, CylinderGeometry, BufferGeometry, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
 } from 'three'
+import {parkLight} from './park.js'
 import {muddy,shore} from './natoma.js'
 import {drawYard} from './yard.js'
 import {drawBiome} from './biomes.js'
@@ -447,6 +448,11 @@ function landscape(r,s,a){
   r.base.visible=x<520||z<520||x>2680||z>1680
   waterways(r,s,x,z)
   if(s.mode==='natoma')margin(r,s,a)
+  if(s.mode==='park'){
+    // Cast the passing cloud in perspective without rebaking the map.
+    const width=540*(1-parkLight(s.time))
+    if(width>1)r.shadow.add(v(1350,.08,1210),width,1,width*.7,0x0b2737)
+  }
   r.alarm.visible=!!s.incursion
   if(s.incursion){
     const entry=s.incursion.entry
@@ -568,7 +574,7 @@ function refreshGround(r,s){
   if(state===r.state)return
   const c=r.map.image.getContext('2d')
   if(r.reduced)c.setTransform(.5,0,0,.5,0,0)
-  drawYard(c,s)
+  drawYard(c,s,false)
   if(s.mode==='natoma')wetGround(c,s.seed)
   drawBiome(c,s)
   drawShaft(c,s)

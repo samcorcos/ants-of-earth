@@ -70,6 +70,7 @@ export function visit(w,id){
     const a=s.ants.find(a=>a.id===s.player)
     if(a)a.auto=true
   }
+  endCaretaking(site(w,id))
   w.active=id
   return true
 }
@@ -136,6 +137,8 @@ function independent(w,n){
   closeRefuge(w,n)
   severPledges(w,n.id)
   for(const other of w.nodes)if(other.aid===n.id)other.aid=null
+  endCaretaking(n)
+  delete n.delegated
   n.owner='kin'
   n.aid=null
   delete n.respond
@@ -161,7 +164,13 @@ export function order(w,kind,id,pick){
     if(named)return log(w,'Worker '+party.party[0].number+' leaves '+a.name+' for '+n.name+' · '+seconds+'s',n.id)
     return log(w,'Migration to '+n.name+' · '+count+' on the way'+(seconds<40?' · '+seconds+'s':''),n.id)
   }
+  if(kind==='delegate'&&n.owner==='us'&&!n.sim.over&&w.unlocked){
+    n.delegated=!n.delegated
+    if(!n.delegated)endCaretaking(n)
+    return log(w,n.name+(n.delegated?' · sisters manage the nest while you are away':' · no new care orders. Sisters finish their current jobs.'),n.id)
+  }
   if(kind==='reserve'){
+    if(s.care)s.care.stocking=false
     s.reserve=s.reserve===32?12:32
     return s.reserve===32?'Build a 32 sugar reserve. More carriers will leave the nest.':'Gather up to 12 sugar. Spare labor returns to other duties.'
   }
@@ -461,6 +470,7 @@ function advanceTick(w,dt){
     if(n.sim?.over&&['us','kin'].includes(n.owner)){
       severPledges(w,n.id)
       closeRefuge(w,n)
+      delete n.delegated
       n.owner='wild';n.defense=0
       let entry=w.ledger.find(l=>l.id===n.id&&l.seed===n.sim.seed&&!l.ended)
       if(!entry){

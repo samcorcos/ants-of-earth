@@ -61,11 +61,11 @@ function weather(w,n,s,team,f){
     return 'Sheltered a beach carrier before high tide · spent 3 sugar'
 }
 
-export function caretakerStep(w,n,log,enabled=n.owner==='kin'){
+export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n.delegated){
   const s=n.sim
   if(!enabled||!s||s.over||w.active===n.id)return endCaretaking(n)
   const time=Math.round(w.time)
-  if(!s.care?.active)s.care=begin(s,time)
+  if(!s.care?.active)s.care={...begin(s,time),delegated:n.owner==='us'}
   const c=s.care
   if(time<c.next)return
   c.next=time+9
@@ -154,10 +154,20 @@ export function caretakerHTML(w,n){
   const s=n.sim,c=s?.care
   if(!c)return n.owner==='kin'?'<p class="detail">Independent workers are checking their stores.</p>':''
   const items=c.history.map(e=>'<li>'+clock(e.time)+' · '+escape(e.text)+'</li>').join('')
-  const summary=c.active?'Independent decisions':'Last independent period'
+  const summary=c.delegated?(c.active?'While you are away':'Last time away'):
+    c.active?'Independent decisions':'Last independent period'
   return '<section class="habitat"><small>'+summary+'</small>'+
     (c.active?'<b>'+escape(c.priority)+'</b><p class="detail">'+clock(pantryTime(s,residents(s).length))+
       ' of sugar at current staffing · target '+(s.reserve||12)+'</p>':'')+
     '<details><summary>Since '+clock(c.start)+' · '+(c.outcome||changes(s,c))+'</summary>'+
     (items?'<ul>'+items+'</ul>':'<p>Workers kept their existing duties.</p>')+'</details></section>'
+}
+
+export function delegateHTML(w,n){
+  if(!w.unlocked||n.owner!=='us'||!n.sim||n.sim.over)return ''
+  const active=n.id===w.active
+  const status=active?'Starts when you leave.':'Until your next visit.'
+  return '<section class="habitat"><small>Nest care · '+(n.delegated?(active?'on standby':'delegated'):'your orders')+'</small>'+
+    '<p class="detail">'+status+' Free workers may interrupt a trip to feed brood or dig the first two chambers. They can spend local food on weather protection. You keep control of flights and shipments.</p>'+
+    '<button data-act="delegate:'+n.id+'">'+(n.delegated?'Stop delegated care':'Delegate care while away')+'</button></section>'
 }

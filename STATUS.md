@@ -38,6 +38,8 @@
 
 - **17:24–17:32 UTC.** About 153 minutes active. [Kin competition and late nursery failure](PLAYTESTS.md#kin-competition-and-late-nursery-failure) covers six independent colonies and six matched player controls. Management explained the workforce gap better than ancestry. Verified immediate intervention in a 21-hour shortage. Frozen build 16 passed 526 Node checks, desktop launchers and offline mode. Two phone automation problems were corrected and both choices passed on each save. Testing opt-in care, the transition to a shared site and quick access to real campaign decisions.
 
+- **17:32–17:36 UTC.** About 157 minutes active. [A delegation decision and a shared landing](PLAYTESTS.md#a-delegation-decision-and-a-shared-landing) covers six paired starts, Red emigration, Fair Oaks Park and a first visit to the shared field. Frozen build 17 passed 537 checks, both launchers, offline mode, the real park controls and both forms of interception. Testing quick-play branches without changing the player's save.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

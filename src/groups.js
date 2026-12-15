@@ -232,7 +232,7 @@ export function groupHTML(s){
     button('retreat','Fall back')+button('dismiss','Release to work')+'</div></section>':''
   const patrols=s.foods.filter(f=>f.seen&&f.amount).map(f=>button('defend-'+f.id,(f.id+1)+' · '+f.name+' · '+f.amount+' left · '+Math.round(dist(f,s.home)/100)+' strides',!freeCount)).join('')
   const enemies=s.ants.filter(b=>b.rival&&b.visible&&!b.inside)
-    .map(b=>button('intercept-'+b.id,'Intercept '+(b.load?'carrier':'scout')+' · '+Math.round(dist(b,lead)/100)+' strides',!freeCount)).join('')
+    .map(b=>button('intercept-'+b.id,'Intercept '+(b.emigrating?b.emigrating+' escort':b.load?'carrier':'scout')+' · '+Math.round(dist(b,lead)/100)+' strides',!freeCount)).join('')
   const alarm=threatened(s)?'<section><small>RAID · '+doorName(s,s.incursion.entry).toUpperCase()+' · '+Math.ceil(s.incursion.ends-s.time)+'s LEFT</small>'+
     '<p>'+(east(s,s.incursion.entry)?'Send four if you can. The east shaft lacks the main entrance’s protection. ':'')+
     'Sisters return to work when the raid ends.</p>'+

@@ -1,5 +1,6 @@
 // The markers are public river vertices, never players' or households'
 // coordinates. Each vertex's rounded latitude in microdegrees is its seed.
+import {parkMap,parkSeed} from './park.js'
 import {shore,lakeSeed} from './natoma.js'
 import {river} from './locality.js'
 
@@ -10,6 +11,8 @@ const sites=[
    detail:'Start with two sugar in storage. The peach to the west holds just two loads. Scout for another supply before it runs out.'},
   {id:'reach',name:'Upper Reach',vertex:44,seed:38633778,mode:'crossing',
    detail:'The rival nest sits closer to the pavement. A rich peach lies at the crossing. Bring company or find a quieter trail.'},
+  {id:'park',name:'Fair Oaks Park',mode:'park',seed:parkSeed,
+   detail:'A belt of summer growth curls around an opening. Try the longer green rim in sun and cut straight across under clouds. Click the peach to compare.'},
   {id:'natoma',name:'Lake Natoma',mode:'natoma',seed:lakeSeed}
 ]
 
@@ -80,6 +83,10 @@ export function placeHTML(species='trail'){
         return `<label for="place-${id}" style="left:${(x-70)/32.2}%;top:${(y-480)/17.8}%"><b>${name}</b></label>`
       }).join('')}
     </div>
+    <label class="lake-pin park-pin" for="place-park">
+      ${parkMap()}
+      <span><b>Fair Oaks Park</b><br>North of the river · summer shade</span>
+    </label>
     <label class="lake-pin" for="place-natoma">
       <svg viewBox="0 0 3200 2200" aria-label="North up. A trail curves around two wet banks.">
         <rect width="3200" height="2200" fill="#99965a"/>
@@ -96,6 +103,6 @@ export function placeHTML(species='trail'){
       <button class="primary" data-act="settleHere:selected">${sites.map(p=>`<span class="place-${p.id}">Start at ${p.name}</span>`).join('')}</button>
       <button data-act="settleHere:random">Random site</button>
     </div>
-    <p class="place-foot">Pick a pin to preview your solo start. Starting replaces this save. River and lake outlines follow public NHD mapping. Soil, plants and water levels are imagined.</p>
+    <p class="place-foot">Pick a pin to preview your solo start. Starting replaces this save. NHD waterways and USGS Landsat 8 greenness from June 2021. Shade, soil and trails are imagined.</p>
   </div>`
 }

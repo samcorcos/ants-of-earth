@@ -1,6 +1,7 @@
 // Reports live on individual workers. A sister must reach the gate to share
 // what she saw. No worker reads remote food amounts or a player's orders.
 import {dist} from './terrain.js'
+import {briefScout} from './exodus.js'
 import {redReserveNote} from './red-reserve.js'
 
 const home=(s,a)=>a.inside||dist(a,s.rival)<80
@@ -17,6 +18,7 @@ export function initRival(s){
 function exchange(s,a){
   const board=initRival(s).board
   if(!home(s,a))return
+  briefScout(s,a)
   for(const id in a.reports){
     const update=a.reports[id],prior=board[id]
     if(!prior){board[id]=update;continue}
@@ -189,6 +191,7 @@ export function drawRivals(ctx,s,zoom){
 // Leave one body length between partners at departure. Both still reach
 // the patch under their own power and stay close enough to offer support.
 export function rivalPace(s,a){
+  if(a.emigrating)return .49
   if(a.task!=='forage'||a.raidMate==null||a.raidMate>=a.id)return 1
   const leader=s.ants.find(b=>b.id===a.raidMate)
   return leader?.raidMate===a.id&&leader.task==='forage'&&dist(a,leader)<41 ? .45 : 1

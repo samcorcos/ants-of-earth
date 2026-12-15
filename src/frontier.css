@@ -166,3 +166,11 @@
 .f-crest svg{width:18px;height:18px}
 #frontier [data-front^="compact:keep:"]{color:#ffb798}
 #frontier .f-compact button{width:100%;white-space:normal}
+
+.f-flight{max-width:980px;margin:4vh auto}
+.f-flight>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;margin:18px 0}
+.f-flight section{background:#182520ae;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column}
+.f-flight h3{margin:8px 0;font:22px Georgia,serif}
+.f-flight section button{margin-top:auto}
+.f-flight>button{margin:4px 5px 4px 0}
+#frontier .ff-goal{color:var(--gold);font-size:15px}

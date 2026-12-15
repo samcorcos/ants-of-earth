@@ -21,6 +21,7 @@ const berries=[
 const port=n=>n.region===4?ports.indexOf(n.name):-1
 const host=(w,n)=>n.region===4?w.shore:w.field
 const index=n=>n.id===5||n.id===6?n.id-5:port(n)
+export const patchKind=n=>index(n)<0?null:n.region===4?'shore':'fig'
 const worker=(w,n)=>host(w,n)?.workers[index(n)]
 const ids=(w,coast)=>coast?w.shore?.ids??ports.map(name=>w.nodes.find(n=>n.region===4&&n.name===name).id):[5,6]
 const plants=a=>a.coast?berries:crops

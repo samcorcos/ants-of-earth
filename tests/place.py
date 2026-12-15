@@ -21,14 +21,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.locator(f'[data-act="{action}"]:visible').first.click()
 
     for pin, name, mode in [('bend','West Bend','oak'), ('hook','South Hook','lean'),
-                            ('reach','Upper Reach','crossing'), ('natoma','Lake Natoma','natoma'), ('random',None,None)]:
+                            ('reach','Upper Reach','crossing'), ('natoma','Lake Natoma','natoma'), ('park','Fair Oaks Park','park'), ('random',None,None)]:
         seed = page.evaluate('debugWorld().seed')
         page.keyboard.press('Escape')
         click('restart')
         click('place')
         if pin == 'random':
             click('settleHere:random')
-            assert page.evaluate('debugWorld().seed') in (38628406,38620524,38633778,38642723)
+            assert page.evaluate('debugWorld().seed') in (38628406,38620524,38633778,38642723,38661476)
             continue
         page.locator(f'label[for="place-{pin}"]').click()
         expect(page.locator('.place-picker .primary')).to_have_text('Start at '+name, use_inner_text=True)
@@ -73,4 +73,4 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     assert not errors, errors
     browser.close()
     server.shutdown()
-    print('All four river and lake openings, reload and random selection passed')
+    print('All five river, park and lake openings, reload and random selection passed')

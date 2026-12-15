@@ -1,3 +1,4 @@
+import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {shoreGoal} from './shoreline.js'
 import {openPacific} from './pacific-view.js'
@@ -30,11 +31,13 @@ import {endingOrder} from './endings.js'
 import {drawIncursion} from './incursion.js'
 import {drawContact} from './contact.js'
 import {documentary} from './documentary.js'
+import {moveHint,drawExodus} from './exodus.js'
 import {groupHTML,groupOrder,drawGroup} from './groups.js'
 import {gate,drawShaft} from './entrances.js'
 import {drawBiome} from './biomes.js'
 import {campaign,site,advance,visit,order,launch,blocked,adjacent} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
+import {parkLight,parkWay,parkWeather} from './park.js'
 import {drawEarth,descendNatoma} from './earth.js'
 import {ecologyOrder,ecologyView,drawHabitat} from './ecology.js'
 import {lineageOrder} from './lineage.js'
@@ -188,6 +191,10 @@ function selectFood(id){
   const f=s.foods.find(f=>f.id===id)
   if(!f)return
   if(player()?.load){toast('Already carrying food · return to the nest');return}
+  if(s.mode==='park'&&id===0&&f.amount&&!f.taught&&!f.planned&&!lens){
+    openRoute(id,[],true)
+    return
+  }
   if(f.seen){act('food',{id});return}
   act('move',{x:f.x,y:f.y});pendingFood=id
   toast('Following the '+(f.kind==='sugar'?'sweet':'savory')+' scent…')
@@ -354,6 +361,7 @@ function surface(){
       circle(ant,28,'#29190dab',3/zoom)
       circle(ant,28,gold,1.6/zoom)
     }else if(!lens)circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
+    if(ant.emigrating)drawExodus(ctx,s,ant,drawAnt)
     drawAnt(ctx,ant,time)
   }
   if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
@@ -378,8 +386,8 @@ function surface(){
   if(s.shaft)badge(s.shaft,48,'East entrance',cream,{type:'home',east:true})
   const shadowable=s.ants.filter(b=>b.rival&&b.visible&&!b.inside&&dist(a,b)<380)
   if(shadowable.length&&!a.load&&!a.inside){
-    const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.load)||shadowable[0]
-    badge(target,-Math.max(33,36*zoom),target.id===a.shadowId?'Following rival':'Shadow rival',coral,{type:'shadow',id:target.id})
+    const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.emigrating)||shadowable.find(b=>b.load)||shadowable[0]
+    badge(target,-Math.max(33,36*zoom),target.id===a.shadowId?'Following rival':target.emigrating?'Shadow escort':'Shadow rival',coral,{type:'shadow',id:target.id})
   }
   if(s.rival.seen)badge(s.rival,-54*zoom,'Rival nest',coral,{type:'move',...s.rival})
   for(const f of s.foods){
@@ -493,6 +501,8 @@ function objective(a){
   }
   const shore=shoreGoal(s,a)
   if(shore)return shore
+  const movement=moveHint(s)
+  if(movement)return movement
   if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us')){
@@ -562,10 +572,14 @@ function hud(){
   ].map(([name,n,color])=>button(name==='workers'?'workers':'stores',`<span style="color:${color}">${icon(name)}</span><span>${n}<small>${name.toUpperCase()}</small></span>`)).join(''))
   $('trip').hidden=!inside||w<=900||performance.now()>tripUntil
   $('birth').hidden=performance.now()>birthUntil
-  const [title,hint]=objective(a)
+  let [title,hint]=objective(a)
+  if(s.mode==='park'&&!inside&&!s.stats.delivered&&!a.load&&a.task==='idle'){
+    title=parkLight(s.time)>.4?'Sun on the clearing':'Clouds over the park'
+    hint='Choose the peach east of home. Compare the direct crossing with the green rim.'
+  }
   const pupa=s.brood.find(b=>b.stage==='pupa')
   const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
-  const danger=exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
+  const danger=s.mode==='park'&&!inside&&Math.hypot(a.x-1350,a.y-1240)<430?'<div class="eta">'+parkWeather(s.time)+' · Edit in Orders</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
   const firstFlight=realm.active==='home'&&realm.unlocked&&!s.history.won&&!realm.achieved.flight&&!realm.trips.some(t=>t.kind==='found')
   const next=firstFlight&&!s.hungry&&!s.incursion?'Choose a daughter nest':title
   html('goal',inside?'<small>ATLAS '+icon('map')+'</small><b>'+next+'</b><span>'+cycle()+'</span>':'<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
@@ -577,12 +591,12 @@ function hud(){
 }
 function htmlToastClear(){if($('toast').textContent)$('toast').textContent=''}
 let inspectId, editing
-function openRoute(id,points){
+function openRoute(id,points,gather=false){
   const food=s.foods.find(f=>f.id===id)
   if(!food?.seen||!food.amount)return
-  editing={food,points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
+  editing={food,gather,points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
   cam={x:(s.home.x+food.x)/2,y:(s.home.y+food.y)/2}
-  zoom=Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
+  zoom=s.mode==='park'&&id===0?Math.min(1.4,(w-50)/560,Math.max(.35,(h-235)/440)):Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
   follow=false;survey=true;keys.clear();htmlToastClear()
   updateRoute()
 }
@@ -591,6 +605,12 @@ function updateRoute(){
   const plan=editing.plan=planRoute(s,food,points)
   const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.mud?' · Slow mud':'')+(plan.risk?' · Rival nearby':'')+(webRisk(s,plan.path)?' · Crosses web':''):'Unreachable waypoint'
   html('routeTitle','<small>TRAIL PLANNING · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.</span>')
+  if(s.mode==='park'&&food.id===0){
+    const duration=path=>planRoute(s,food,path).seconds
+    html('routeTitle','<small>FAIR OAKS PARK · '+parkWeather(s.time)+' · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Green cover shelters workers. Carrier times assume the light stays the same.</span>')
+    html('routeTools',button('undo','Undo')+button('resetpath','Direct · '+duration([])+'s')+button('parkWay','Green rim · '+duration(parkWay)+'s')+(editing.gather?'':button('release','Let ants choose'))+button('discard','Cancel')+button('apply',editing.gather?'Gather':'Set trail',null,'primary'))
+    return
+  }
   html('routeTools',button('undo','Undo')+button('resetpath','Direct')+button('release','Let ants choose')+button('discard','Cancel')+button('apply','Set trail',null,'primary'))
 }
 function finishRoute(type){
@@ -598,7 +618,9 @@ function finishRoute(type){
   if(type==='apply'&&!editing.plan.path.length)return
   if(type!=='discard')send('trail',{id:editing.food.id,points:type==='release'?null:editing.points})
   ;({zoom,cam,follow,survey}=editing.previous)
+  const gather=editing.gather&&type==='apply'
   editing=null;keys.clear()
+  if(gather)act('food',{id:0})
 }
 
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
@@ -616,6 +638,7 @@ function openPanel(name,interruption=false){
     case 'campaign':
       title='Colony atlas'
       body=expeditionHTML(realm,selected,notice,objective(player()))
+      if(departure(realm))body+=btn('sharedFlight','Send a founder beyond the yard','map')
       notice='';atlasRead=realm.log.at(-1)
       break
     case 'place':
@@ -700,7 +723,7 @@ function openPanel(name,interruption=false){
       break
     default:
       title='Ants of Earth'
-      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign',matchMedia('(pointer:coarse)').matches?'Atlas':'Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
+      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore',park:'The sunny clearing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign',matchMedia('(pointer:coarse)').matches?'Atlas':'Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<footer>'+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'+
         '<details><summary>Controls and field guide</summary><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
@@ -753,6 +776,7 @@ function action(key){
   const [type,arg]=key.split(':'),id=Number(arg)
   if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over},arg)}
   if(editing){
+    if(type==='parkWay')editing.points=parkWay.slice()
     if(type==='undo')editing.points.pop()
     if(type==='resetpath')editing.points=[]
     if(['apply','release','discard'].includes(type))finishRoute(type)
@@ -831,6 +855,7 @@ function action(key){
     else toast('Could not restore · current colony unchanged')
     return
   }
+  if(type==='sharedFlight'){keys.clear();openFrontier(undefined,veterans(realm),departure(realm));return}
   if(type==='frontier'){keys.clear();openFrontier(undefined,veterans(realm));return}
   if(type==='established'){start(42,false,'oak',true);openPanel('campaign');return}
   if(type==='species'){
@@ -914,7 +939,7 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
-  if(['site','found','habitat','planwork','refuge','freeRefuge','respond','reserve','move1','move3','chooseMigrant','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
+  if(['site','found','habitat','delegate','planwork','refuge','freeRefuge','respond','reserve','move1','move3','chooseMigrant','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg
     else if(type==='found')notice=launch(realm,selected,id)
     else if(type==='habitat')notice=ecologyOrder(s,arg)?'Orders updated':'Order unavailable'

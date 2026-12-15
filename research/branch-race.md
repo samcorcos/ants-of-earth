@@ -29,3 +29,14 @@ Probe on the initial flight build. The table shows workers and deliveries at Wil
 | 17 | Pantry Lane | −9% | 10 / 147 | 4 / 67 |
 
 For a Rose Garden founding, either let the branch run or immediately back the new nest and return to the oak. For a Pantry Lane founding, race with a canopy queen and either keep the creek or release it. No subsequent orders. Both independent families settled Sierra Grove on all three seeds. The comparison includes autonomous reproduction, flood preparation, chamber construction and ownership of the other sites. It identified lack of independent chamber construction as a problem for the player. It did not demonstrate genetic superiority.
+
+## Keep control and delegate
+
+Once settled, open the Atlas, choose Willow Creek and select **Delegate care while away**. This branch may spend its own food preparing for weather, feed its larvae, dig its first two chambers and stock up for a larger workforce. Visit to take control in person, or stop remotely. No queen flies without you. The choice can be made from the other side of the map.
+
+```sh
+node tests/care-run.js /tmp/creek-race-landing.json /tmp/creek-back-landing.json
+python3 tests/delegate.py /tmp/creek-race-landing.json
+```
+
+First 40 minutes after landing. Delegating on the six saves above resulted in nine or ten workers. The junction reached the population, supply and mission prerequisites for its next flight in 759–1,013 seconds. Ordinary Auto never reached them. Three delegated runs spent 52, 144 and 194 seconds without sugar. Those three starts and the remaining three had zero empty seconds under ordinary Auto. One delegated nest lost a worker. Larger families can consume their safety margin at exactly the time a new flight looks affordable.
