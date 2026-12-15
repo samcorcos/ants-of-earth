@@ -92,6 +92,8 @@
 
 - **20:36–20:40 UTC.** Versioned local saves and archives, kept old colonies loadable and protected unreadable saves. Reduced early shortcut clutter and warned about risky digs. Verified 825 tests, desktop recovery and both packages. Next check route teaching and whether bad nested data can still strand a colony.
 
+- **20:40 UTC.** First part of #8. Hopper, litter, kitchen and rose use fixed-order hooks. Separated drawing and moved long Atlas paths to data. Matched state and drawing traces, passed 828 tests and desktop trips. Remaining site hooks still need migration.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |
