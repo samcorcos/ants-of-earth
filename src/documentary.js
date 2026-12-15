@@ -62,8 +62,8 @@ function write(el,label,action){
 
 function terrain(s,a){
   if(a.inside)return 'Nest'
-  if(s.mode==='park'&&green(a.x,a.y)!=null){
-    const pace=parkPace(a.x,a.y,s.time)
+  if(s.mode==='park'&&green(a.x,a.y,s.seed)!=null){
+    const pace=parkPace(a.x,a.y,s.time,s.seed)
     return pace<1?'Sun · '+Math.round(pace*100)+'% speed':'In shade'
   }
   if(s.mode==='natoma'){

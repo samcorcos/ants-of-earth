@@ -58,7 +58,7 @@ function branch(a,row){
   return '<details class="branch"><summary><span class="branch-title">'+row.name+
     ' <em>'+state+'</em></span><span class="branch-generation">Gen '+l.generation+'</span>'+
     '<span class="branch-stats">'+stat('Divergence',l.divergence??0)+stat('Scent',l.recognition??100)+
-    stat('Isolation',(l.isolation??0)+'%')+stat('Upkeep',pct(upkeep))+'</span></summary>'+
+    stat('Isolation',(l.isolation??0)+'%'+(l.season>0?' early':l.season<0?' late':''))+stat('Upkeep',pct(upkeep))+'</span></summary>'+
     '<div class="branch-body">'+changes(row)+(queens?'<p>Local queen succession · '+l.replacements+'</p><ol>'+queens+'</ol>':'')+details+'</div></details>'
 }
 
@@ -86,7 +86,7 @@ export function ancestryHTML(w){
   }
   if(living.length<2&&!lost.length)return ''
   return '<section class="ancestry"><h2>Compare branches</h2>'+
-    '<p>Divergence measures genetic distance from the first queen. Scent governs adoption. Both score out of 100. Isolation measures the shift from ancestral flight dates. At 100%, those seasons no longer overlap. Upkeep shows the local energy change.</p>'+
+    '<p>Divergence tracks climate preference and one neutral marker since founding. Size genes are separate. Scent governs adoption. Both score out of 100. Isolation measures the shift from ancestral flight dates. At 100%, those seasons no longer overlap. Upkeep shows the local energy change.</p>'+
     living.map(row=>branch(a,row)).join('')+
     (lost.length?'<details class="branch-archive"><summary>Lost nests · '+lost.length+'</summary>'+
       lost.sort((x,y)=>(y.ended||0)-(x.ended||0)).map(row=>branch(a,row)).join('')+'</details>':'')+

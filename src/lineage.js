@@ -209,6 +209,10 @@ export function lineageOrder(s,action) {
     l.breeding=action
     return action==='canopy'?'Wet breeding grounds':'Dry breeding grounds'
   }
+  if(l?.speciated&&action==='neighbors'){
+    l.neighbors=!l.neighbors
+    return l.neighbors?'Neighbor flights allowed when seasons overlap':'Neighbor flights closed'
+  }
   if(l&&(action==='open'||action==='close')){
     if(l.speciated)return 'Flight seasons no longer overlap'
     l.corridor=action==='open'
@@ -355,14 +359,16 @@ function climateBar(bias) {
 
 function eraHTML(s) {
   const l=s.lineage,next=project(s),blocked=barrier(s)
+  const offset=h=>(h.isolation??0)+'%'+(h.season>0?' early':h.season<0?' late':'')
   const option=(id,label,on)=>'<button data-act="lineage:'+id+'" aria-pressed="'+on+'">'+label+'</button>'
   return '<h2>Breeding grounds · '+(l.eras??0)+' era'+(l.eras===1?'':'s')+'</h2>'+
     '<p>Choose which habitat produces more descendants. In this model wet ground favors rain tolerance and later flights. Dry ground favors heat tolerance and earlier flights.</p>'+
     '<div class="lineage-policies">'+option('canopy','Wet canopy',next.breeding==='canopy')+option('dune','Dry ridge',next.breeding==='dune')+'</div>'+
-    (l.speciated?'<p><strong>New species in this model</strong> · Flights no longer overlap with the ancestral season. Local mates offer less variation, slowing adaptation in new habitats.</p>':
-      '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. Once the two flight windows stop overlapping, only local mates remain.</p>'+
+    (l.speciated?'<p><strong>New species in this model</strong> · This branch flies '+(l.season>0?'earlier':'later')+' than the ancestors. Their flight windows no longer overlap. You can still meet neighbors flying at the same time. Set both nests before granting independence.</p>'+
+      '<div class="lineage-policies">'+option('neighbors','Allow neighbor flights',!!l.neighbors)+'</div>':
+      '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. A split closes access to ancestral males. Neighbors may still fly together.</p>'+
       '<div class="lineage-policies">'+option('open','Allow gene flow',next.corridor)+option('close','Isolate',!next.corridor)+'</div>')+
-    '<p>Flight season offset from ancestors · '+(l.isolation??0)+'% → '+next.isolation+'%<br>Next era here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
+    '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Next era here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
     '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Advance '+span+' generations · 4 sugar + 1 protein</button>'+
     (blocked?'<p>'+blocked+'.</p>':'')+
     '<p>Each era models 250 generations of selection in this population. Workers and brood represent descendants after the jump. Their numbers and jobs carry over. Real ants do not live across generations. We use separated mating seasons as a game threshold for speciation. In nature the timing and evidence vary.</p>'
@@ -392,7 +398,7 @@ export function lineageHTML(s) {
     '<details><summary>Ancestry · '+flights+' founding flight'+(flights===1?'':'s')+'</summary>'+
     '<p>Each flight skips a reproductive generation. Choose a mate’s population before departure. Offspring inherit an average climate preference with some variation. The marker can drift by chance without affecting survival.</p>'+
     '<ol><li>Oak Hollow · founding queen<span>Marker '+l.origin.toFixed(2)+'</span></li>'+generations.join('')+'</ol>'+
-    '<p>Modeled genetic distance from the founder · '+l.divergence+'/100. Shared colony scent · '+l.recognition+'/100. These separate estimates cannot establish a new species.</p></details>'+
+    '<p>Divergence from the founder (climate and neutral marker only) · '+l.divergence+'/100. Shared colony scent · '+l.recognition+'/100. These separate estimates cannot establish a new species.</p></details>'+
     '<details><summary>Field note · '+kind.name+'</summary><p>'+model.note+' Geography is hypothetical. These are comparative models, with a shared opening and compressed founding.</p>'+
     '<a target="_blank" rel="noopener noreferrer" href="'+model.source+'">'+model.reference+' ↗</a></details></section>'
 }

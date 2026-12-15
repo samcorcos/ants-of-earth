@@ -4,7 +4,9 @@ import {son,varying,broodOdds} from './descent.js'
 import {links} from './supply.js'
 import {cost} from './lineage.js'
 
-const open=l=>l&&!l.speciated&&l.corridor!==false
+// Isolation from the ancestor and overlap with a neighbor are different.
+// A split leaves exchanges closed until that nest explicitly allows them.
+const open=l=>l&&(l.speciated?l.neighbors===true:l.corridor!==false)
 const clamp=x=>Math.max(-1,Math.min(1,x))
 const binary=h=>h.toString(2).padStart(4,'0')
 const eligible=(n,d)=>{
@@ -28,11 +30,15 @@ export function invitations(w,n,valley){
     // Same daughter as the valley flight, same Mendelian draw. Replace her
     // mate. Climate is a population mean, independent of the four size loci.
     const c=structuredClone(valley.candidate)
-    c.family={...c.family,sires:[male],choice:'kin',source}
-    c.genes.climate=clamp(c.genes.climate+r.genes.climate/2)
+    c.family={...c.family,local:false,sires:[male],choice:'kin',source}
+    // The local baseline includes both parents' climate contribution.
+    // An open Valley baseline already assumes a neutral father.
+    const prior=l.speciated?l.genes.climate:0
+    c.genes.climate=clamp(c.genes.climate+(r.genes.climate-prior)/2)
     c.divergence=Math.round(48*Math.abs(c.genes.climate)+26*Math.abs(c.genes.marker-l.origin))
     c.season=((l.season||0)+(r.season||0))/2
     c.isolation=Math.floor(100*Math.abs(c.season))
+    c.speciated=c.isolation===100
     const odds=broodOdds(c.family),upkeep=cost(c.genes.climate,s.habitat)
     return {i:['kin',d.id,b.seed,r.generation,batch,n.id,s.seed,l.generation].join('-'),candidate:c,
       title:d.name+' male',upkeep,odds,expected:upkeep+odds.adjustment,donor:d}

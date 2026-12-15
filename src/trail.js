@@ -44,7 +44,7 @@ export function planRoute(s,f,waypoints=[]) {
       const sun=s.heat>0&&exposed((from.x+to.x)/2,(from.y+to.y)/2)
       const wet=s.mode==='natoma'&&muddy((from.x+to.x)/2,(from.y+to.y)/2)
       const danger=rivals.some(p=>nearSegment(p,from,to))
-      const pace=s.mode==='park'?parkPace((from.x+to.x)/2,(from.y+to.y)/2,s.time):1
+      const pace=s.mode==='park'?parkPace((from.x+to.x)/2,(from.y+to.y)/2,s.time,s.seed):1
       const slow=sun&&s.heat>=.4||pace<.704
       seconds+=(wet?1/(70*wetEmpty)+1/(53*wetLoaded):carrierPace)*length/n/(sun?1-.65*s.heat:pace)
       mud ||= wet

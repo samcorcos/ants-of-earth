@@ -81,6 +81,25 @@ export function eggWindow(s){
   return {label,tip,dig,detail,full,working}
 }
 
+// Count emergence events, not today's roster. Migration, losses and a
+// change of queen cannot turn an existing pupa into a newly laid egg.
+export function foundingStatus(s){
+  const r=s.founding
+  if(!r)return ''
+  const start=r.adults+(r.adults===1?' adult':' adults')+' at landing'
+  const early=r.emerged+'/'+r.brood+' founding brood emerged'
+  const local=r.eggs+(r.eggs===1?' egg':' eggs')+' laid here · '+r.local+' reached adulthood'
+  return start+' · '+early+'<br>'+local
+}
+
+export function foundingGoal(s){
+  if(!s.founding||s.founding.eggs||!s.sugar)return
+  const room=eggWindow(s)
+  if(!room.full||s.rooms>=4)return
+  if(room.working)return ['Making room for eggs',room.tip]
+  return ['First egg needs space',room.label+'. Brood keep their places as adults. Open Brood to dig.']
+}
+
 export function nurseryHTML(s,row){
   const marked=s.brood.find(b=>b.extra)
   const hungry=s.brood.find(b=>b.stage==='larva')
@@ -91,9 +110,14 @@ export function nurseryHTML(s,row){
     const remaining=Math.ceil((1-b.progress)*(b.stage==='egg'?55:b.stage==='growing'?45:240))
     const next=b.stage==='egg'?' to hatch':b.stage==='growing'?' to pupate':' to emerge'
     const label=b.stage==='larva'?(b.nurses?.length?'1 more meal':b.extra?'2 meals':!fungalMeals(s)?'Needs fungus':'Needs protein'):remaining+'s'+next
-    return row(title+(b.extra?' · extra meal':'')+(b.nurses?.length?'<br>'+fedBy(b):''),label)
+    return row(title+(b.atLanding?' · founding brood':'')+(b.extra?' · extra meal':'')+(b.nurses?.length?'<br>'+fedBy(b):''),label)
   }).join('')
-  return '<h2>Nursery</h2>'+nurseryProvision(s)+'<p>'+eggWindow(s).detail+'</p>'+list+
+  const room=eggWindow(s)
+  const worker=s.ants.find(a=>a.id===s.player&&!a.visiting)
+  const dig=worker&&s.founding&&room.full&&!room.working&&s.rooms<4&&s.sugar?
+    '<button data-act="dig:brood">Dig with Worker '+worker.number+' · 1 sugar</button>'+(worker.auto?'<p class="detail">Use Auto after digging to return her to work.</p>':''):''
+  return '<h2>Nursery</h2>'+(s.founding?'<p>'+foundingStatus(s)+'</p>':'')+
+    nurseryProvision(s)+'<p>'+room.detail+'</p>'+dig+list+
     (hungry&&s.protein&&fungalMeals(s)?'<button data-act="feed">Feed '+(marked===hungry&&marked.nurses?.length?'again':'a larva')+' · 1 protein</button>':'')+
     (option?'<p>In leafcutters, larval nutrition helps determine worker size. Here a second meal adds 45s of growth. A large sister lifts beetles alone but needs 22% more sugar.</p>'+
       (marked?'<p>'+(marked.nurses?.length?'One meal served. Keep it at one to pupate now.':'Auto or Feed will serve both meals when food is ready.')+'</p><button data-act="nutrition:ordinary">Keep to one meal</button>':

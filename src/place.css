@@ -21,3 +21,10 @@
 #place-park:checked~.place-park,#place-park:checked~.row .place-park{display:block}
 #place-park:checked~.park-pin{border-color:var(--gold);color:var(--gold);background:#ffdf9a12}
 #place-natoma:checked~.park-pin{border-color:#ffdf9a45;color:#e1dfbf;background:none}
+.start-map{display:grid;grid-template-columns:minmax(0,1fr) 276px;gap:22px;align-items:center}
+.start-map canvas{width:100%;border-radius:14px;cursor:crosshair}
+.start-map canvas:focus-visible{outline:2px solid #ffe692}
+.start-map h2{font:24px Georgia,serif;margin:4px 0 10px}
+.start-map svg{display:block;width:86%;height:auto;border-radius:8px}
+#panel .start-map p{font-size:13px;line-height:1.55;margin:9px 0}
+#panel .start-map button{padding:9px;font-size:13px}

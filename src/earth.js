@@ -1,3 +1,4 @@
+import {isWindow} from './cover.js'
 import {localRelief} from './landsat.js'
 import {pantryTime,lowSugarTime,starvationTime} from './economy.js'
 import {view as sunPose,spanPoint,park as parkNorth} from './sunrise-map.js'
@@ -19,7 +20,7 @@ import {fairOaks,homeAnchor as riverHome,projected,riverPlan,riverOverlay} from 
 import {shorePlan,shoreOverlay} from './shore-plan.js'
 import {lakeFrame,lakeSeed} from './natoma.js'
 const lakeAnchor=[lakeFrame.x+1150*lakeFrame.scale,lakeFrame.y+1200*lakeFrame.scale]
-const homeAnchor=w=>w.seed===parkSeed?parkAnchor():w.seed===lakeSeed?lakeAnchor:riverHome(w)
+const homeAnchor=w=>isWindow(w.seed)?parkAnchor(1150,1200,w.seed):w.seed===parkSeed?parkAnchor():w.seed===lakeSeed?lakeAnchor:riverHome(w)
 import {placeName} from './place.js'
 // Regional and global outlines are derived from Natural Earth (research/atlas.md).
 const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d201a'
@@ -27,6 +28,17 @@ const tau=Math.PI*2
 // Project the actual Willow Creek nest and river landmarks, so the pin
 // stays over the entrance as the creek board comes into focus.
 const local={home:homeAnchor({}),garden:[278,97],house:[325,312],creek:projected(1150,1200)}
+function localSites(world){
+  const sites={...local,home:homeAnchor(world)}
+  // Rose and Pantry are fictional sites. When the player chooses a start
+  // near a marker, put that simulated neighbor clear of the selected land.
+  if(isWindow(world.seed)){
+    const [x,y]=sites.home
+    if(Math.abs(x-278)<125&&y<185)sites.garden=x>333?[110,103]:[480,103]
+    if(Math.abs(x-325)<125&&y>218)sites.house=x<245?[397,309]:[83,308]
+  }
+  return sites
+}
 const regional={creek:[264,181],coast:[246,250],forest:[313,179],desert:[423,308]}
 import {freightLinks,supplyRoute} from './supply.js'
 import {currentRelay,sealed,sameEdge,linkName} from './relay.js'
@@ -749,8 +761,8 @@ function historicalAnchor(ui){
     return {level,image:h.image,x:tx+p.x*k,y:ty+p.y*k,left:tx,top:ty,w:3200*k,h:2200*k,k}
   }
   const [x,y]=level===2?globePoint(id):level===1?regional[id]||regional.creek:
-    r.mode==='park'?parkAnchor(p.x,p.y):map?[map.x+p.x*map.scale,map.y+p.y*map.scale]:
-    id==='home'?homeAnchor(ui.world):local[id]
+    r.mode==='park'?parkAnchor(p.x,p.y,r.seed):map?[map.x+p.x*map.scale,map.y+p.y*map.scale]:
+    localSites(ui.world)[id]
   return {level,x,y,image:backdrop(level),left:0,top:0,w:650,h:460,k:level===0?map?.scale:null}
 }
 function historyMap(ui,c,action){
@@ -971,9 +983,9 @@ function viewAnchor(ui){
   if(supply)point=stations[selected]||[325,210]
   else if(level===2)point=globePoint(selected)
   else if(level===1)point=regional[selected]||regional.creek
-  else if(n?.sim?.mode==='park'&&spot)point=parkAnchor(spot.x,spot.y)
+  else if(n?.sim?.mode==='park'&&spot)point=parkAnchor(spot.x,spot.y,n.sim.seed)
   else if(map&&spot)point=[map.x+spot.x*map.scale,map.y+spot.y*map.scale]
-  else point=selected==='home'?homeAnchor(ui.world):local[selected]||[325,210]
+  else point=localSites(ui.world)[selected]||[325,210]
   return {level:supply?3:level,x:point[0],y:point[1],image:supply?atlasGround():backdrop(level),
     left:0,top:0,w:650,h:460,k:!supply&&level===0?map?.scale:null}
 }
@@ -1137,7 +1149,7 @@ function draw(ui,pose){
   if(ui.ocean){c.drawImage(ui.ocean.image,0,0,650,460);return oceanControls(ui,c,action)}
   const zoom=step=>()=>switchScale(ui,step)
   const names=['Fair Oaks','California','Earth']
-  const sites=level===0?{...local,home:homeAnchor(world)}:regional
+  const sites=level===0?localSites(world):regional
   const node=id=>world.nodes.find(n=>n.id===id)
   const tint=n=>n?.owner==='us'?mint:n?.owner==='red'?red:cream
   const region=id=>level===1&&local[id]?'creek':id

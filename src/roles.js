@@ -29,7 +29,8 @@ function history(a) {
     ['escapes', 'survived', 'scare', 'scares']
   ].filter(([key])=> c[key]>0)
   const born = Number.isFinite(c.born) ? Math.floor(c.born) : null
-  const start = a.origin ? 'Migrated from '+a.origin : a.number===1 ? 'First worker' : born===null ? '' :
+  const start = a.origin ? 'Migrated from '+a.origin : a.number===1 ? 'First worker' : c.brood==='founding' ? 'Emerged from founding brood' :
+    c.brood==='local' ? 'Raised from an egg laid here' : born===null ? '' :
     'Emerged at '+Math.floor(born/60)+':'+String(born%60).padStart(2,'0')
   const count = ([key,,one,many]) => c[key]+' '+(c[key]===1 ? one : many)
   const verbs = facts.map(f => f[1]+' '+count(f))

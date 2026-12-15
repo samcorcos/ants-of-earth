@@ -38,3 +38,32 @@ To reproduce, use `campaign(mature(42).s,'guard')`, matching the game's establis
 - I inspected the University of York team's [2019 wood ant workbook](https://github.com/DanFranksYork/wood-ant-analysis/blob/353a2f617303c01acc51cf2deb066baf8d5b680f/data/wood_ant_data.xlsx), especially the Information and trails sheets. In colony 2a, N2 links to N3, N4 and N8. N3 and N8 have recorded foraging trails to T1, and N4 to T2. The [analysis methods](https://github.com/DanFranksYork/wood-ant-analysis/blob/353a2f617303c01acc51cf2deb066baf8d5b680f/Statistical_methods.md) distinguish nests from colonies. This is a concrete example of **polydomy**, one colony occupying multiple nests. It cannot tell us how these particular nests were founded or prove a specific *Formica rufa* host association.
 - The [Small Republics presentation](https://github.com/Gchism94/talks/blob/97329c3235c4b92cec05190e576a45c2046dc15c/docs/small-republics/index.html) identifies the captive takeover example as *Lasius orientalis* with *L. flavus*, citing [Shimada and colleagues](https://doi.org/10.1016/j.cub.2025.09.037). I checked the captions and credits. A chemical takeover in that example cannot justify giving the same tactic to a *Formica* queen.
 - The [Formica phylogeny](https://doi.org/10.1073/pnas.2026029118) and [dependent founding review](https://doi.org/10.1146/annurev-ento-120811-153643) remain reading leads. I could not verify the full texts here. Confirm species-specific host identity, queen behavior and founding pathways before implementing a host mission. The tested bud decision already works without those assumptions.
+
+## Follow-up playtest with the live nursery
+
+The Atlas now previews the two starts. Ordinary flights begin with **three of four places** occupied. In the red wood ant model, this skips the process of obtaining worker help. A bud starts **full at four of four**. The queen travels with two actual adults who leave the parent workforce. Both starts include a larva and a pupa in the compressed founding period. The game does not deduct that immature brood from Oak Hollow.
+
+Select **Brood** in the header. The nursery tracks how many workers emerged from brood present at arrival, how many eggs were laid afterward and how many of those eggs produced adults. These counts are cumulative. Deaths and migrations change today's workforce separately. Earlier saves without an observed landing retain the usual nursery view. Inspect a worker who emerged at the new nest to see which group she belonged to.
+
+In the same seed 42 start, the difference persisted through 680 seconds after launch. Times for the first worker from a new egg use local nest age and are rounded to seconds.
+
+| Rose Garden decision | Adults remaining at Oak on departure | First worker from a new egg | Total adults at Rose | Adults from new eggs |
+| --- | ---: | ---: | ---: | ---: |
+| Valley flight, dig after success | 10 | 615 s | 5 | 2 |
+| Bud, leave nursery full | 8 | None | 4 | 0 |
+| Bud, dig immediately | 8 | 507 s | 7 | 3 |
+| Bud, dig after success | 8 | 506 s | 7 | 3 |
+| Bud, plan chamber on arrival | 8 | 507 s | 7 | 3 |
+
+With a bud, **Plan next chamber** on arrival achieved the same worker count as the manual dig. It put a generalist to work early, delaying garden success to 75 seconds. Waiting for the first honeydew delivery before taking over a worker to dig let Rose secure the stem at 46 seconds. Both plans allowed the first egg at 100 seconds. Food mattered for the next step. The new larvae still needed protein and nursing.
+
+To replay the five branches and try the three desktop checkpoints, run these commands from the repository root after installing dependencies. The last command uses Python Playwright and Chromium.
+
+```sh
+npm run build
+saves=$(mktemp -d)
+node tests/founding-run.js 42 "$saves"
+python3 tests/founding.py "$saves"
+```
+
+The desktop check uses a real launch click, inspects the stalled nursery after both founding workers have emerged, then replays the moment the garden succeeds. **Dig with Worker 1** opens a chamber. The next egg brings occupancy to five of seven. In continued play, return the digger to **Auto** and watch for protein shortages.

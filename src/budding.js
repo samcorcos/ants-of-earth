@@ -30,12 +30,14 @@ export function departureBlock(s){
   return 'This species uses a regular founding flight.'
 }
 
-export function specialHTML(s){
+export function specialHTML(s,destination,seconds){
   if(!['guard','fungus'].includes(s.lineage?.species))return ''
   const reason=departureBlock(s)
   const wood=s.lineage.species==='guard'
   const detail=wood?
-    'The ordinary flights above simplify wood ant founding. In a bud, a queen walks with workers from her old nest. The trip takes 15 seconds longer. Both sisters leave your workforce to start the new nest together. If the site is taken, they can return to a surviving parent nest.':
+    'Regular flights simplify wood ant founding. In a bud the queen walks with two sisters · '+(seconds?seconds+15+'s':'15s longer')+'. '+
+    (destination==='garden'?'One can protect aphids while the other forages. ':'')+
+    'Both can return if beaten to the site. 4/4 places filled. Dig for the first egg.':
     'Leafcutter queens carry a tiny piece of their home fungus. Spend three leaves from a staffed garden to tend the crop before departure. The daughter starts with one crop 75% grown. Assign a Nurse there to finish it.'
   const preview=wood&&!reason?'Workers '+sisters(s).map(a=>a.number).join(' and ')+' depart · '+
     (s.ants.filter(a=>!a.rival).length-2)+' stay':wood?'Send two sisters':'Spend three leaves'
@@ -91,5 +93,5 @@ export function arriveSpecial(a,t,s){
         originKey:migrant.career?.originKey??b.sourceSeed+'/'+migrant.id},reason:'Budded from '+b.origin
     })
   })
-  return '. Dig a chamber to make room for more brood.'
+  return '. Full at 4/4 · dig to let the queen lay.'
 }

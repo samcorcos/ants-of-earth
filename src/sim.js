@@ -689,7 +689,7 @@ function travel(s,a,dt){
   const speed=(s.ecology?.hauling&&s.ecology.pull===a.id&&a.task==='move'?18:driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const d=dist(a,p)
   const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
-    s.mode==='park'&&a.x<=1590?parkPace(a.x,a.y,s.time):
+    s.mode==='park'&&a.x<=1590?parkPace(a.x,a.y,s.time,s.seed):
     exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed*meshPace(s,a)/d)
   a.angle=Math.atan2(p.y-a.y,p.x-a.x)
@@ -729,6 +729,7 @@ function grow(s,c,dt,workers,last,size=0){
   if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)+(c.refuge?.places||0)+(c.welcome||c.harvestSeat?1:0)<c.capacity&&c.sugar){
     c.lay=0
     c.brood.push({stage:'egg',progress:0})
+    if(c.founding)c.founding.eggs++
   }
   for(const b of c.brood){
     if(b.stage==='larva') continue
@@ -743,6 +744,11 @@ function grow(s,c,dt,workers,last,size=0){
     }else{
       b.stage='born'
       const born=worker(s,rival,b)
+      if(c.founding){
+        born.career.brood=b.atLanding?'founding':'local'
+        if(b.atLanding)c.founding.emerged++
+        else c.founding.local++
+      }
       if(!rival){rememberMeal(born,b);recordCohort(s,b,born)}
       succeedWorker(s,born)
       if(!rival){

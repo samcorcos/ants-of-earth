@@ -1,3 +1,4 @@
+import {frameScale} from './descent.js'
 import {ledge,drawSunrise} from './sunrise.js'
 // The camera observes the same authoritative worker positions as the plan view.
 // All animated poses, geometry and lights are transient, outside saved state.
@@ -5,7 +6,7 @@ import {
   DataTexture, RepeatWrapping, LinearFilter, LinearMipmapNearestFilter, WebGLRenderer, PerspectiveCamera, Scene, Color, Fog, HemisphereLight, DirectionalLight,
   Vector3, Quaternion, Frustum, Matrix4, Sphere, Object3D, InstancedMesh, Mesh, MeshPhongMaterial,
   MeshLambertMaterial, MeshBasicMaterial, RingGeometry, PlaneGeometry, DodecahedronGeometry,
-  SphereGeometry, CylinderGeometry, BufferGeometry, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
+  SphereGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, Uint32BufferAttribute, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
 } from 'three'
 import {parkLight} from './park.js'
 import {muddy,shore} from './natoma.js'
@@ -22,18 +23,17 @@ const clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
 const v=(x,y,z)=>new Vector3(x,y,z)
 
 // Software drivers can execute each instance as its own draw. Flatten
-// the current instances on the CPU into one indexed batch per geometry.
+// instances on the CPU into one indexed batch for each material.
 // The topology, normals, Phong lighting and source colors stay unchanged.
-function merged(scene,source,material,limit){
-  const {position,normal,color,uv}=source.attributes
-  const xyz=position.array,norm=normal.array,tint=color?.array
+function merged(scene,source,material,limit,mixed=false){
+  const {position,uv}=source.attributes
   const n=position.count,index=source.index?.array,m=index?.length??n
   const matrix=new Matrix4(),identity=new Quaternion(),rgb=new Color()
   material.vertexColors=true
   const mesh=new Mesh(new BufferGeometry(),material)
   mesh.frustumCulled=false
   scene.add(mesh)
-  let capacity=0,count=0,pos,nor,col
+  let capacity=0,count=0,used=0,pos,nor,col
   function grow(){
     capacity=Math.min(limit,capacity?capacity*2:32)
     const data=new BufferGeometry()
@@ -49,7 +49,12 @@ function merged(scene,source,material,limit){
       for(let i=0;i<capacity;i++)a.array.set(uv.array,i*n*2)
       data.setAttribute('uv',a)
     }
-    if(index){
+    if(mixed){
+      // Each of the indexed worker meshes uses at most six indices per vertex.
+      const indices=new Uint32BufferAttribute(capacity*n*6,1)
+      if(mesh.geometry.index)indices.array.set(mesh.geometry.index.array)
+      data.setIndex(indices)
+    }else if(index){
       const indices=new Array(m*capacity)
       for(let i=0;i<capacity;i++)for(let j=0;j<m;j++)indices[i*m+j]=index[j]+i*n
       data.setIndex(indices)
@@ -58,16 +63,24 @@ function merged(scene,source,material,limit){
     mesh.geometry=data
   }
   return {
-    begin(){count=0},
-    add(p,rx,ry,rz,value,q){
-      if(count>=limit)return
-      if(count===capacity)grow()
+    begin(){count=0;used=0},
+    add(p,rx,ry,rz,value,q,shape=source){
+      const {position,normal,color}=shape.attributes
+      const xyz=position.array,norm=normal.array,tint=color?.array
+      const end=count+position.count
+      if(end>limit*n)return
+      while(end>capacity*n)grow()
+      if(mixed){
+        const faces=shape.index.array,out=mesh.geometry.index.array
+        for(let i=0;i<faces.length;i++)out[used++]=faces[i]+count
+      }else used+=m
       rgb.set(value)
       const t=matrix.makeRotationFromQuaternion(q||identity).elements
       const P=pos.array,N=nor.array,C=col.array
       const ix=rx?1/rx:0,iy=ry?1/ry:0,iz=rz?1/rz:0
-      let j=count++*3*n
-      for(let i=0;i<3*n;i+=3,j+=3){
+      let j=count*3
+      count=end
+      for(let i=0;i<xyz.length;i+=3,j+=3){
         const x=xyz[i]*rx,y=xyz[i+1]*ry,z=xyz[i+2]*rz
         P[j]=t[0]*x+t[4]*y+t[8]*z+p.x
         P[j+1]=t[1]*x+t[5]*y+t[9]*z+p.y
@@ -84,10 +97,16 @@ function merged(scene,source,material,limit){
     finish(){
       mesh.visible=!!count
       if(!count)return
-      mesh.geometry.setDrawRange(0,count*m)
+      mesh.geometry.setDrawRange(0,used)
+      if(mixed){
+        const index=mesh.geometry.index
+        index.clearUpdateRanges()
+        index.addUpdateRange(0,used)
+        index.needsUpdate=true
+      }
       for(const a of [pos,nor,col]){
         a.clearUpdateRanges()
-        a.addUpdateRange(0,count*n*3)
+        a.addUpdateRange(0,count*3)
         a.needsUpdate=true
       }
     }
@@ -141,18 +160,28 @@ function grassBlade(){
   return geometry
 }
 
-// A continuous, slightly tapered abdomen. Shallow ridges separate the
+// A continuous mesosoma and a slightly tapered gaster. Shallow ridges separate the
 // tergites. Shared normals keep a highlight moving across the plated shell.
-function gaster(detail){
+const middleBody=[
+  // Longitudinal station, vertical radius, transverse radius, center height.
+  [-2.57,.68,.71,-.51],[-2.05,1.32,1.38,-.39],[-1.26,2.21,2.04,-.19],
+  [-.38,2.78,2.52,-.06],[.57,2.73,2.58,-.04],[1.44,2.51,2.37,-.17],
+  [1.82,2.36,2.29,-.15],[2.35,2.87,2.76,.06],[3.1,3.18,3.18,.28],
+  [4.08,3.39,3.35,.39],[4.42,3.29,3.28,.37],[4.64,3.45,3.46,.39],
+  [5.69,3.31,3.38,.51],[6.41,2.97,3.03,.59],[7.11,2.27,2.33,.56],
+  [7.7,1.62,1.68,.45],[8.39,1.29,1.28,.35]
+]
+function bodyMesh(detail,middle=false){
   const pos=[],indices=[],colors=[]
-  const shape=[[-1,.02],[-.94,.31],[-.79,.57],[-.67,.705],[-.64,.682],[-.61,.742],
+  const shape=middle?middleBody:[[-1,.02],[-.94,.31],[-.79,.57],[-.67,.705],[-.64,.682],[-.61,.742],
     [-.38,.9],[-.28,.947],[-.25,.912],[-.22,.97],[.01,.997],[.16,1],[.19,.96],[.22,.997],
     [.39,.949],[.57,.86],[.6,.81],[.63,.816],[.8,.639],[.93,.386],[1,.035]]
   for(let i=0;i<shape.length;i++){
-    const [x,r]=shape[i],edge=[4,8,12,16].includes(i)
+    const [x,r,width=r,center=-.085*x]=shape[i]
+    const edge=middle?(i===6||i===10):[4,8,12,16].includes(i)
     for(let j=0;j<detail;j++){
       const a=turn*j/detail
-      pos.push(x,Math.cos(a)*r-.085*x,Math.sin(a)*r)
+      pos.push(x,Math.cos(a)*r+center,Math.sin(a)*width)
       colors.push(...(edge?[.75,.61,.5]:[1,1,1]))
       if(i){
         const u=i*detail+j,b=i*detail+(j+1)%detail
@@ -317,13 +346,21 @@ function start(canvas,reduced){
   alarm.rotation.x=-Math.PI/2
   alarm.renderOrder=3
   scene.add(alarm)
-  const chitin=new MeshPhongMaterial({specular:0x827064,shininess:44})
-  const shell=assemble(scene,new SphereGeometry(1,reduced?10:16,reduced?7:10),chitin,900)
+  const chitin=new MeshPhongMaterial({specular:0x79675c,shininess:39})
+  // All of the worker's parts use the same Phong lighting. Pack their
+  // different indexed meshes into one draw on a software renderer.
+  const sphere=new SphereGeometry(1,reduced?10:16,reduced?7:10)
+  const packed=assemble===merged
+  const shell=packed?merged(scene,sphere,chitin,3200,true):batch(scene,sphere,chitin,900)
   const plates=chitin.clone()
   plates.vertexColors=true
-  const abdomen=assemble(scene,gaster(reduced?12:18),plates,50)
-  const far=assemble(scene,new SphereGeometry(1,7,5),chitin,1200)
-  const limbs=assemble(scene,new CylinderGeometry(.75,1,1,6),chitin,1500)
+  const part=(shape,material,limit)=>packed?
+    {add:(p,w,h,d,color,q)=>shell.add(p,w,h,d,color,q,shape)}:batch(scene,shape,material,limit)
+  const abdomen=part(bodyMesh(reduced?12:18),plates,50)
+  const middle=part(bodyMesh(reduced?10:14,true),plates,50)
+  const far=part(new SphereGeometry(1,7,5),chitin,1200)
+  const limbs=part(new CylinderGeometry(.75,1,1,6),chitin,1500)
+  const points=part(new ConeGeometry(1,1,7),chitin,400)
   const rock=new DodecahedronGeometry(1,0)
   const contacts=footholds(rock)
   const stone=assemble(scene,rock,mineral(new MeshLambertMaterial(),grit,true),1200)
@@ -336,9 +373,9 @@ function start(canvas,reduced){
   c.fillStyle=g;c.fillRect(0,0,64,64)
   const shadow=assemble(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
-  return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
-    far,abdomen,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
-    groups:[shell,limbs,stone,blade,shadow,far,abdomen],poses:new WeakMap(),track:new Vector3()}
+  return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,points,
+    far,abdomen,middle,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
+    groups:packed?[shell,stone,blade,shadow]:[shell,limbs,stone,blade,shadow,far,abdomen,points,middle],poses:new WeakMap(),track:new Vector3()}
 }
 
 function shadowAt(r,x,z,w,d,yaw){
@@ -362,25 +399,25 @@ function visible(r,x,y,z,radius){
 // while slowing down or turning. A large turn, missed step or unreachable
 // foothold starts a new contact instead of stretching the limb.
 const segmentLengths=[[12.1,13.1],[8.2,10.1],[9.7,11.9]]
-export function legPose(P,h,pair,side,gait,effort,last,top){
+export function legPose(P,h,pair,side,gait,effort,last,top,scale=1){
   const phase=(gait+(side*(pair===0?-1:1)>0 ? .5 : 0))%1
   const swing=clamp((phase-.6)/.4,0,1)
   const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*phase)
   const lift=effort*Math.sin(Math.PI*swing)
   const hip=P(2.25+2.53*pair,h-1.24,side*1.16)
   const coxa=P(2.45+3.5*pair,h-2.58,side*4.25)
-  const [femur,tibia]=segmentLengths[pair+1]
+  const femur=segmentLengths[pair+1][0]*scale,tibia=segmentLengths[pair+1][1]*scale
   const x=pair*14.52+stride,z=side*(15-1.75*pair-2.11*lift)
   let foot=P(x,.62+3.55*lift,z)
   let claw=P(x+(pair||-.7)*3.2,.26+3.66*lift,z+side*2.33)
   if(top){
     const touch=top(claw.x,claw.z)
-    claw.y=Math.max(claw.y,touch+.26)
+    claw.y=Math.max(claw.y,touch+.26*scale)
     const ankle=Math.max(touch*.76,top(foot.x,foot.z),top((foot.x+claw.x)/2,(foot.z+claw.z)/2)*.88)
-    foot.y=Math.max(foot.y,ankle+.62)
+    foot.y=Math.max(foot.y,ankle+.62*scale)
   }
-  if(last&&phase<=.6&&last.phase<=phase&&last.foot.distanceToSquared(foot)<16&&
-    last.foot.distanceToSquared(coxa)<(femur+tibia-.2)**2){
+  if(last&&phase<=.6&&last.phase<=phase&&last.foot.distanceToSquared(foot)<16*scale*scale&&
+    last.foot.distanceToSquared(coxa)<(femur+tibia-.2*scale)**2){
     foot=last.foot
     claw=last.claw
   }
@@ -391,9 +428,27 @@ export function legPose(P,h,pair,side,gait,effort,last,top){
   axis.multiplyScalar(1/d)
   const along=(d*d+femur*femur-tibia*tibia)/(2*d)
   const bend=up.clone().addScaledVector(axis,-axis.y).normalize()
+  // Rotate the front knee outward, away from the eye. The hinge still
+  // lies on the same intersection, preserving both leg segment lengths.
+  if(pair===1)bend.applyAxisAngle(axis,.56*side)
   const knee=coxa.clone().addScaledVector(axis,along)
     .addScaledVector(bend,Math.sqrt(Math.max(0,femur*femur-along*along)))
   return {hip,coxa,knee,foot,claw,phase}
+}
+
+// Distinctive field marks at a common viewing scale. These proportions
+// are for the lens, not measurements or a species identification key.
+// A role change or mate choice cannot turn a worker into another species.
+const profiles={
+  trail:{shell:0x241512,thorax:0x3d2418,head:0x291816,leg:0x442411,width:1.09,height:1,gaster:1,club:true,spines:1},
+  guard:{shell:0x211914,thorax:0x873c18,head:0x522216,leg:0x542811,width:.94,height:.9,gaster:1.09,single:true},
+  seed:{shell:0x733813,thorax:0x8f4017,head:0x863616,leg:0x643111,width:1.09,height:1.05,gaster:.98,beard:true},
+  fungus:{shell:0x482012,thorax:0x6f3616,head:0x8d4219,leg:0x532711,width:1.09,height:1.02,gaster:.91,spines:3,lobes:true},
+  rival:{shell:0x8b311c,thorax:0x923b19,head:0x8b311c,leg:0x802710,width:1,height:1,gaster:1,club:true}
+}
+export function fieldMarks(s,a){
+  const species=s.lineage?.species
+  return a.rival?profiles.rival:Object.hasOwn(profiles,species)?profiles[species]:profiles.trail
 }
 
 function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
@@ -403,82 +458,119 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const travel=live?Math.hypot(spot.x-old.x,spot.y-old.y):0
   const angle=live?old.angle+clamp(Math.atan2(Math.sin(a.angle-old.angle),Math.cos(a.angle-old.angle)),-18*dT,18*dT):a.angle
   const yaw=new Quaternion().setFromAxisAngle(up,-angle)
-  const gait=((live?old.gait:0)+travel/18)%1
+  const scale=frameScale(a)
+  const gait=((live?old.gait:0)+travel/(18*scale))%1
   const effort=live?old.effort+(Number(!!a.moving)-old.effort)*Math.min(1,dT*17):0
   const feet=[]
   r.poses.set(a,{x:spot.x,y:spot.y,time:spot.time,angle,gait,effort,feet})
   const lift=Math.cos(gait*turn*2)*effort*.48
   const h=7.7+lift-(a.load ? .6 : 0)
-  const shell=a.rival?0x8b311c:0x291816
-  const brown=a.rival?0x923b19:0x3d2418
-  const leg=a.rival?0x802710:0x2c1710
-  const P=(x,y,z)=>v(x,y,z).applyQuaternion(yaw).add(v(spot.x,0,spot.y))
+  const form=fieldMarks(s,a)
+  const {shell,thorax,head,leg}=form
+  // In leafcutters the larger workers have disproportionately broad heads.
+  const large=form.lobes&&scale>1
+  const width=form.width*(large?1.3:1),height=form.height*(large?1.19:1)
+  const P=(x,y,z)=>v(x*scale,y*scale,z*scale).applyQuaternion(yaw).add(v(spot.x,0,spot.y))
   const limb=(p,q,radius,color)=>{
-    stick(r.limbs,p,q,radius,color)
+    stick(r.limbs,p,q,radius*scale,color)
     if(a.id!==s.player)return
-    // Soft projections contact the ground at each toe.
     const x1=p.x+p.y*.55,z1=p.z-p.y*.32,x2=q.x+q.y*.55,z2=q.z-q.y*.32
-    shadowAt(r,(x1+x2)/2,(z1+z2)/2,Math.hypot(z2-z1,x2-x1)*.89,radius*2.1,
+    shadowAt(r,(x1+x2)/2,(z1+z2)/2,Math.hypot(z2-z1,x2-x1)*.89,radius*scale*2.1,
       new Quaternion().setFromAxisAngle(up,-Math.atan2(z2-z1,x2-x1)))
   }
-  const ball=(x,y,z,w,l,d,color)=>(distant?r.far:r.shell).add(P(x,y,z),w,l,d,color,yaw)
-  // Gaster plates and a two-node waist.
-  shadowAt(r,spot.x+2,spot.y-1,30,12,yaw)
-  shadowAt(r,spot.x,spot.y,20,8,yaw)
-  if(distant)ball(-12,h+.8,0,7.2,5.6,6,shell)
-  else r.abdomen.add(P(-12,h+.8,0),7.2,5.63,6,shell,yaw)
-  ball(-5.4,h-.88,0,1.85,2.04,2.08,brown)
-  ball(-2.6,h-.53,0,1.76,1.87,1.71,shell)
-  ball(.6,h,0,2.86,2.7,2.58,shell)
-  ball(4.2,h+.44,0,3.49,3.54,3.49,shell)
-  ball(7.5,h+.4,0,2.74,2.06,2,brown)
+  const ball=(x,y,z,w,l,d,color)=>(distant?r.far:r.shell).add(P(x,y,z),w*scale,l*scale,d*scale,color,yaw)
+  shadowAt(r,spot.x+2,spot.y-1,30*scale,12*scale,yaw)
+  shadowAt(r,spot.x,spot.y,20*scale,8*scale,yaw)
+  const reach=7.2*form.gaster
+  const rear=(form.single?-4.27:-5.84)-reach,raised=h+(form.single?1.05:.65)
+  if(distant)ball(rear,raised,0,reach,5.6,6,shell)
+  else r.abdomen.add(P(rear,raised,0),reach*scale,5.63*scale,6*scale,shell,yaw)
+  if(form.single){
+    // A single upright petiolar scale in Formica.
+    ball(-3.5,h+.22,0,1.29,3.15,2.34,thorax)
+  }else{
+    ball(-5.48,h-.46,0,1.73,1.93,2.08,thorax)
+    ball(-2.56,h-.18,0,1.49,2.21,1.66,thorax)
+  }
+  if(distant)ball(2.94,h+.12,0,5.59,3.23,3.2,thorax)
+  else r.middle.add(P(0,h,0),scale,scale,scale,thorax,yaw)
   const scan=Math.sin(spot.time*3.3+a.id)
-  const headY=h+.23+scan*.27
-  ball(12.6,headY,0,5.5,4.58,4.94,shell)
+  const headY=h+.23+scan*.27+(large?.65:0)
+  ball(12.6,headY,0,5.5,4.58*height,4.94*width,head)
   for(const side of [-1,1]){
-    ball(14,headY+.35,side*4.45,1.52,1.36,.91,0x090608)
-    if(!distant)ball(14.5,headY+.9,side*5.22,.26,.25,.23,0xffe4ac)
+    if(!distant&&form.lobes)ball(10.96,headY+1.07,side*2.51*width,4.02,3.73*height,2.98*width,head)
+    ball(14,headY+.35,side*4.45*width,1.4,1.27,.87,0x090608)
+    if(!distant)ball(14.5,headY+.9,side*(4.45*width+.72),.26,.25,.23,0xffe4ac)
     const jaw=P(18.77,headY-2.5,side*2)
-    limb(P(16,headY-1.04,side*2.2),jaw,.99,brown)
-    limb(jaw,P(19.7,headY-2.75,side*.4),.71,leg)
-    // Geniculate antennae, sweeping independently at the elbow.
+    limb(P(16,headY-1.04,side*2.2*width),jaw,large?1.37:.99,form.lobes?0x33170f:head)
+    limb(jaw,P(19.7,headY-2.75,side*.4),large?1.06:.71,form.lobes?0x24100c:leg)
+    if(!distant&&form.spines){
+      const tooth=(x,y,length,spread)=>{
+        const base=P(x,h+y,side*1.59),tip=P(x-length*.67,h+y+length,side*spread)
+        stick(r.points,base,tip,1.21*scale,thorax)
+      }
+      if(form.spines===3){
+        tooth(5.85,1.8,5.04,4.96)
+        tooth(3.22,1.8,3.86,3.94)
+        tooth(.25,1.2,4.18,3.75)
+      }else tooth(.28,1.05,2.71,2.88)
+    }
+    // Curved basket of hairs under the harvester's chin.
+    if(form.beard&&a.id===s.player){
+      for(let j=0;j<5;j++){
+        const x=11.55+j*1.02,z=side*(1.42+.32*Math.cos(j))
+        const bottom=P(x+.64,headY-6.37+.25*Math.cos(j),z*.81)
+        stick(r.limbs,P(x,headY-2.95,z),bottom,.135*scale,0x592614)
+        stick(r.points,bottom,P(x+1.67,headY-6.56,z*.52),.116*scale,0x6d370f)
+      }
+    }
+    // Anchor the elbow on a fixed-length scape. The distal segment sweeps
+    // wider in front of the animal, dipping toward the soil when unloaded.
     const t=spot.time*(4.6+.6*side)+side*1.86+a.id*3
-    const root=P(15.3,headY+1.33,side*2.46)
-    const elbow=P(21.8,headY+3+2.65*Math.sin(t*.6),side*(7.3+1.66*Math.cos(t)))
-    const tip=P(28.3,headY+1.57+3*Math.sin(t+.2),side*(9.4+3.85*Math.sin(t)))
-    limb(root,elbow,.45,brown)
+    const probe=a.load?0:Math.max(0,Math.cos(t*.68))**2
+    const root=P(15.3,headY+1.33,side*2.46*width)
+    const ray=(angle,pitch)=>v(Math.cos(angle)*Math.cos(pitch),Math.sin(pitch),
+      side*Math.sin(angle)*Math.cos(pitch)).applyQuaternion(yaw)
+    const scape=ray(.95+.19*Math.cos(t),.45+.15*Math.sin(t*.6)-probe*.34)
+    const elbow=root.clone().addScaledVector(scape,8.65*scale)
+    const sweep=.19+.47*Math.sin(t)
+    const down=ray(sweep,-.56+.22*Math.sin(t+.2)-probe*.27)
+    const tip=elbow.clone().addScaledVector(down,8.16*scale)
+    const club=elbow.clone().addScaledVector(down,10.85*scale)
+    tip.y=Math.max(tip.y,r.contacts.top(tip.x,tip.z)+.82*scale)
+    club.y=Math.max(club.y,r.contacts.top(club.x,club.z)+.42*scale)
+    limb(root,elbow,.45,thorax)
     limb(elbow,tip,.29,leg)
-    const club=P(30.8,tip.y-1.07,side*(9.4+3.85*Math.sin(t)))
-    if(distant)limb(tip,club,.41,shell)
+    if(distant||!form.club)limb(tip,club,.31,leg)
     else{
       for(let i=0;i<3;i++){
         const start=tip.clone().lerp(club,i/3)
-        limb(start,tip.clone().lerp(club,(i+1)/3),.35+i*.084,brown)
+        limb(start,tip.clone().lerp(club,(i+1)/3),.38+i*.115,thorax)
       }
     }
     for(let j=-1;j<=1;j++){
-      const pose=legPose(P,h,j,side,gait,effort,live&&old.feet[feet.length],r.contacts.top)
+      const pose=legPose(P,h,j,side,gait,effort,live&&old.feet[feet.length],r.contacts.top,scale)
       feet.push(pose)
       const {hip,coxa,knee,foot,claw}=pose
-      limb(hip,coxa,1.13,brown)
+      limb(hip,coxa,1.13,thorax)
       limb(coxa,knee,.89,leg)
-      limb(knee,foot,.61,brown)
+      limb(knee,foot,.61,thorax)
       limb(foot,claw,.41,leg)
-      if(!distant)r.shell.add(knee,.77,.77,.77,shell)
+      if(!distant)r.shell.add(knee,.77*scale,.77*scale,.77*scale,leg)
       if(distant)continue
       if(a.id===s.player){
-        const tip=claw.clone().sub(foot).normalize().multiplyScalar(1.45).add(claw)
-        tip.y=Math.max(.18+r.contacts.top(tip.x,tip.z),tip.y)
+        const tip=claw.clone().sub(foot).normalize().multiplyScalar(1.45*scale).add(claw)
+        tip.y=Math.max(.18*scale+r.contacts.top(tip.x,tip.z),tip.y)
         limb(claw,tip,.26,leg)
-        if(claw.y<1)shadowAt(r,claw.x,claw.z,2.1,1.4,yaw)
+        if(claw.y<1)shadowAt(r,claw.x,claw.z,2.1*scale,1.4*scale,yaw)
       }
-      shadowAt(r,foot.x,foot.z,4,2.28,yaw)
-      shadowAt(r,knee.x+1,knee.z-2,6.5,3.65,yaw)
+      shadowAt(r,foot.x,foot.z,4*scale,2.28*scale,yaw)
+      shadowAt(r,knee.x+1,knee.z-2,6.5*scale,3.65*scale,yaw)
     }
   }
   if(a.load){
     const cargo=a.load==='sugar'?0xffaa23:0xe67146
-    r.stone.add(P(22,h-1.8,0),4.15,3.71,3.8,cargo,yaw)
+    r.stone.add(P(22,h-1.8,0),4.15*scale,3.71*scale,3.8*scale,cargo,yaw)
     ball(22,h+.7,0,2.4,1.32,2.3,0xffdb9e)
   }
 }

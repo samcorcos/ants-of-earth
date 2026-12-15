@@ -14,6 +14,10 @@ Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extra
 
 **Try a different route.** Menu → Restart → Fair Oaks & Lake Natoma → Fair Oaks Park. Click the peach and compare the green rim with the direct crossing as clouds pass. In the Atlas, select a nest and choose **Delegate care**. Your workers keep managing the nest during visits. Choose **Stop delegated care** to take over. To try a shared landing with the Node server running, make one delivery, then choose **Send a founder beyond the yard** in the Atlas. You can review the plan before connecting. Your safe campaign pauses while the shared world keeps running.
 
+**Pick a neighborhood.** In the same menu, choose **Choose on satellite map**. Select a gold dot or use the arrows. The first selection, Fair Oaks 1335, has a green northern edge. Click the peach and see how much a detour saves. The [June 2021 satellite layer](research/earth.md#a-yard-in-fair-oaks) informs simulated shade. The colonies are imagined and your location stays private.
+
+**Spot the species.** Press M outdoors and choose 3D. Compare the [five workers](research/worker-comparison.jpg) and the [anatomy review](research/biology-anatomy.md). Check the nursery after starting a wood ant bud at Rose Garden. Can you get a first local egg without neglecting the aphids?
+
 **Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 
 **Play together locally** using the Node server. Open the printed address in two separate browser profiles and choose Esc → Shared frontier. Secure a private nursery, choose a region and try for a lineage charter. If your home colony survived summer, you can delegate the six nursery turns and pick its species charter in one click. The server checks each move. Your solo save stays in the browser and you choose the landing yourself.

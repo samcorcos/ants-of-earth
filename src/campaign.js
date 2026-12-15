@@ -272,6 +272,10 @@ function arrive(w,t){
     hatchFrame(s,s.ants[0])
     s.sugar=5;s.protein=1;s.ants[0].auto=true
     const report=arriveSpecial(a,t,s)
+    // Compressed establishment gives both routes a larva and pupa. Only
+    // the bud's two adults physically leave the source colony.
+    s.founding={adults:workers(s),brood:s.brood.length,emerged:0,eggs:0,local:0}
+    for(const b of s.brood)b.atLanding=true
     initHistory(s);prepareHabitat(s,n.id)
     if(n.id==='creek'&&w.seed===parkSeed)prepareSunrise(s)
     Object.assign(n,{sim:s,parent:a.id,owner:'us',born:w.time,ready:w.time+150,defense:0})

@@ -64,6 +64,8 @@
 
 - **19:08–19:11 UTC.** Extended finite worker fields beyond the first four sites to districts across the local frontier. Each entry forecasts terrain and occupants. Verified three desktop profiles in a contested field, 714 Node tests, packaged restart and browser checks. Population tests are synthetic. Native food competition and progression after a first succession still need integration.
 
+- **19:11–19:19 UTC.** Shipped the satellite opening, revised worker anatomy, founding brood, overlapping neighbor flights and recovery after losing a district in solo. 724 tests and desktop scenarios passed on replay. An initial browser recovery check opened a new Oak, see PLAYTESTS. The 200h frozen empire still shows substantial idle labor. Tracking simultaneous drought and relay losses in another normal-speed desktop session.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |
@@ -73,7 +75,7 @@
 | 2 hours | Alternative campaign victories via scripted orders | Search for one dominant plan and long waits. Test viable rival responses. |
 | 10 hours | Two queen-selection policies on an earned seven-nest world reduced empty pantry time at the cost of fewer deliveries on seeds 17 and 73 | Test unattended stability, persistent threats and how a player diagnoses a distant failure. |
 | 50 hours | Accelerated seed 17 held seven sites through 50h. Seed 73 lost Rose Garden with 13 sugar and six unfed larvae around 21h | Measure whether an offshoot can displace a parent in actual competition. |
-| 200 hours | Limited branch histories and route replays | Preserve unexpected causes across sessions and seek independent campaign accounts. |
+| 200 hours | One frozen network on seed 17 held seven sites but left workers idle 66.8% of the time. [200 simulated hours](research/empire.md#200-hours-on-seed-17) | Preserve unexpected causes across sessions and seek independent campaign accounts. |
 | 1,000+ hours | Synthetic seven-day regional simulation on a local server | Persistent social and ecological change, public capacity and voluntary return remain unverified. |
 
 All human experience horizons remain unverified. Keep deterministic observations, agent critiques and human feedback separate. Do not infer retention from simulation length.
@@ -97,17 +99,15 @@ Campaign regions use a fictional Fair Oaks yard, geographic outlines and invente
 - **Garden, house and neighborhood** • Seven autonomous sites. Choose habitat policies, relocate individuals, route provisions via occupied relay nests, trade with an independent branch or invite it back. A queen in flight can outlive the parent colony.
 - **Inheritance and victory** • Four economies, mate choice, climate tradeoffs, drift, isolation and compressed generations. Colony recognition affects worker introductions separately. Nine objectives lead to two alternative endings per lineage, then sandbox play. Trail memories preserve journeys and their outcomes across generations. The archive keeps up to 24 stories and six restorable runs, storage permitting.
 - **Geography** • [Atlas tour](play/atlas-tour.mp4) from the Americas to Rose Garden, recorded in Chromium at 1.25× playback. The yard is fictional. [Mapped habitats](research/site.md) use compressed geography. No address lookup, photogrammetry or user location.
-- **Shared Earth** • Separate authoritative PvE nursery, persistent SQLite, 16 regions, 32 resident AI colonies, 192 initial sites, alliances, raids, international trading, recovery and finite offline defense. Two Chromium profiles verified play. A 256-client synthetic burst tests one machine. Read [server results and limitations](server/README.md) before considering wider access. The frontier simulates sites, not individual workers.
+- **Shared Earth** • Separate authoritative PvE nursery, persistent SQLite, 16 regions, 32 resident AI colonies, 192 initial sites, alliances, raids, international trading, recovery and finite offline defense. Two Chromium profiles verified play. A 256-client synthetic burst tests one machine. Read [server results and limitations](server/README.md) before considering wider access. The frontier tracks sites and individual field foragers on shared routes. It does not simulate a full private nest for every rival.
 
 **Next playtest** • Give someone the established colony with no instructions. Watch which site they pick, whether they notice the first raid in time, and what they choose to do after losing a convoy. Record the first pause longer than a minute and the first decision they want to try differently. No human retention claim follows from scripted runs.
 
-## Latest checkpoint
+## Current desktop checkpoint
 
-The [three Fair Oaks openings](research/place-selection.md) use public river coordinates with imagined yards. Willow Creek follows the same mapped bend. Route over driftwood during flood to earn a delivery bonus. Monterey’s inlet also changes where cargo is vulnerable. Try [wood ant budding or a starter fungus garden](research/budding.md) on the first expansion. Switch to a daughter nest, grant the parent independence, and inspect both histories. Surviving kin give refuge after losing the last controlled nest.
+The [satellite picker](research/earth.md#a-yard-in-fair-oaks) offers 771 selectable solo starts alongside five named places. Compare 1335 and 1480 in the same weather. Worker models now show [species differences](research/worker-comparison.jpg) in the 3D lens. A daughter colony distinguishes founding brood from eggs laid after landing. Separated populations can invite males from neighbors with overlapping flight seasons. If a site falls after victory, inspect it in the Atlas for [a way back](research/recovery.md).
 
-The shared world now remembers four optional charter honors after losing land. Grouped SQLite commits reduced latency in synchronized tests. The latest 256-session run measured 505 ms at p95. Unattended colonies can still lose valuable sites in minutes. Browser identity recovery, storage growth, moderation, security review and distributed hosting remain production work. Nothing is publicly hosted.
-
-The packaged build passed 176 Node checks and both extracted launch tests. The first used Python and continued a saved worker. The second started Node with no packages installed, qualified two independent players and restored their identities after a restart. See [latest campaign results](PLAYTESTS.md#river-and-lineage-comparison).
+724 Node checks, both extracted launchers, offline browser, a playable airborne and walking founding comparison, desktop resettlement after a drought, satellite start, trail restoration and WebGL2 passed. The server remains a local prototype. The 256-player admission limit, a single SQLite world, limited recovery and lack of independent security and moderation review are material constraints. Larger stress fixtures use generated profiles. No production service is running. See the [work log](#work-log) and [server measurements](server/README.md).
 
 ## Earlier milestone
 

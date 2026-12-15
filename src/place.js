@@ -1,5 +1,6 @@
 // The markers are public river vertices, never players' or households'
 // coordinates. Each vertex's rounded latitude in microdegrees is its seed.
+import {isWindow,windowName} from './cover.js'
 import {parkMap,parkSeed} from './park.js'
 import {shore,lakeSeed} from './natoma.js'
 import {river} from './locality.js'
@@ -23,7 +24,7 @@ export function placeStart(id){
 }
 
 export function placeName(seed){
-  return sites.find(s=>s.seed===seed)?.name
+  return isWindow(seed)?windowName(seed):sites.find(s=>s.seed===seed)?.name
 }
 
 // North up. River is already in the creek board's local projection.
@@ -102,6 +103,7 @@ export function placeHTML(species='trail'){
     <div class="row">
       <button class="primary" data-act="settleHere:selected">${sites.map(p=>`<span class="place-${p.id}">Start at ${p.name}</span>`).join('')}</button>
       <button data-act="settleHere:random">Random site</button>
+      <button data-act="chooseLand">Choose on satellite map</button>
     </div>
     <p class="place-foot">Pick a pin to preview your solo start. Starting replaces this save. NHD waterways and USGS Landsat 8 greenness from June 2021. Shade, soil and trails are imagined.</p>
   </div>`

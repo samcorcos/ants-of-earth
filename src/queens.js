@@ -76,6 +76,14 @@ function install(w,n,option){
     previousRecognition:l.recognition,recognition:c.recognition,climate:c.genes.climate,
     marker:c.genes.marker,local:c.family.local}
   if(c.family.source)record.cross=pedigree(c.family)
+  if(l.speciated&&!c.speciated){
+    // Intermediate timing restores overlap. Keep the ancestral corridor
+    // closed until the player deliberately opens it.
+    l.speciated=false
+    l.corridor=false
+    delete l.neighbors
+    record.cross+=' · ancestral flight overlap restored'
+  }
   // Preserve the colony's work and the current workers' inherited sizes.
   // Only newly emerged workers are sampled from the replacement family.
   for(const k of ['genes','generation','family','divergence','recognition','search','season','isolation'])l[k]=c[k]
@@ -135,13 +143,14 @@ export function queenHTML(w,n){
     '<button data-act="queen:'+i+'" '+((donor?canInvite(s):budget(s))?'':'disabled')+'><b>'+title+' · '+pct(Math.round(expected))+' sugar</b>'+
       '<span>Climate here '+pct(upkeep)+' · '+Math.round(odds.small*100)+'% small · '+Math.round(odds.large*100)+'% large'+
       '<br>'+labels[c.search]+' · scent '+c.recognition+
-      (l.isolation||c.isolation?' · ancestral flight offset '+c.isolation+'%':'')+
+      (l.isolation||c.isolation?' · ancestral flight offset '+c.isolation+'%'+(c.season>0?' early':c.season<0?' late':''):'')+
+      (donor&&l.speciated&&!c.speciated?'<br>Restores overlap with ancestral flights':'')+
       (donor?'<br>'+pedigree(c.family)+'<br>6 sugar and 2 protein here · 1 protein there':'')+'</span></button>').join('')+
     (budget(s)?'':'<p>Need 10 sugar and 3 protein before replacement.</p>'):''
   const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Gen '+r.generation+' · '+r.queen+(r.cross?'<span>'+r.cross+'</span>':'')+
     '<span>'+pct(r.from)+' → '+pct(r.upkeep)+' here · '+labels[r.search]+' · scent '+r.previousRecognition+' → '+r.recognition+'</span></li>').join('')
-  const invite=offers.length?'<p>Compare the same Valley daughter with a male from a neighboring nest. A son carries a single set from his queen, from an unfertilized egg. His nest must feed five more larvae before its next flight. Keep at least 12 sugar and 3 protein here to invite him.</p>':
-    options.length&&w.nodes.some(d=>d.owner==='kin')?'<details><summary>Why no males from independent nests?</summary><p>A neighbor needs six adults, five meals since its last flight, 16 sugar, 5 protein and no launch planned. Both branches need open corridors, overlapping flight seasons and open weather.</p></details>':''
+  const invite=offers.length?'<p>Compare the daughter from '+options[2].title+' with the same daughter mated to a neighboring male. A son carries a single set from his queen, from an unfertilized egg. His nest must feed five more larvae before its next flight. Keep at least 12 sugar and 3 protein here to invite him.</p>':
+    options.length&&w.nodes.some(d=>d.owner==='kin')?'<details><summary>Why no males from independent nests?</summary><p>A neighbor needs six adults, five meals since its last flight, 16 sugar, 5 protein and no launch planned. Both nests need overlapping flights and clear weather. Allow gene flow at each nest, or allow neighbor flights after a split.</p></details>':''
   return '<section class="lineage-pane"><h2>Next queen · '+Math.min(cohort,fed(s))+'/'+cohort+' larvae fed</h2>'+
     '<p>'+text+' A cohort needs ten meals and four adult workers. Current climate cost '+pct(current)+
     ' · scent '+l.recognition+'.</p>'+retained+

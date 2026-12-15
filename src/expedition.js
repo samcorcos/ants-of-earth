@@ -1,3 +1,4 @@
+import {recoveryHTML} from './recovery.js'
 import {missionTree,trainingAction,adaptationResult} from './mission-tree.js'
 import {adaptationAdvice} from './adaptation.js'
 import {chamberStatus,roseDuty} from './staffing.js'
@@ -31,6 +32,7 @@ import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
 import {readiness,freeSpaces,available} from './migration.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission} from './campaign.js'
+import {foundingStatus} from './brood.js'
 import {founders,species,lineageHTML} from './lineage.js'
 import {ecologyView} from './ecology.js'
 const button=(key,text,style='',disabled=false)=>'<button data-act="'+key+'" class="'+style+'" '+(disabled?'disabled':'')+'>'+text+'</button>'
@@ -119,6 +121,7 @@ function choices(w,n,next){
     const early=at&&!w.unlocked&&!s.incursion&&!s.contact
     const first=at&&n.id==='home'&&ours(w).length===1&&!w.achieved.flight
     return (first?openingAtlas(w,n,next):'')+(at?'':stock(n.sim))+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guard posts · '+n.sim.stats.delivered+' deliveries')+
+      (n.sim.founding&&!n.sim.founding.local?desc(foundingStatus(n.sim)):'')+
       (n.refusal?'<p>Last shipment · '+n.refusal.delivered+' '+n.refusal.kind+' received after a carrier was turned away at '+site(w,n.refusal.to).name+'.</p>':'')+
       (at?ecologyHTML(s)+pledgeHTML(w,a,n)+caretakerHTML(w,n)+
         (early?'<details><summary>Standing orders</summary>':'<small>STANDING ORDERS</small>')+
@@ -155,14 +158,16 @@ function choices(w,n,next){
   const locked=blocked(w,n)
   const c=cost(n)
   const race=redRaceNote(w,n,duration(n))||kinWarning(w,n)?.status
-  return '<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
+  const recovery=recoveryHTML(w,n)
+  if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')
+  return recovery+'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
     (race?'<p class="alarm">'+race+'</p>':'')+
-    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Wood ant queens need help. Regular flights simplify that dependence.':'She raises her first brood from reserves.')+' The founding period is compressed.')+
+    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. Compare budding below.':'Founding is compressed.')+' One worker, a larva and a pupa fill 3/4 places.')+
     (flightWarning(w,n)?desc(flightWarning(w,n)):'')+
     (locked?'<strong>'+locked+'</strong>'+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
-      '<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s))
+      '<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s,n.id,duration(n)))
 }
 export function expeditionHTML(w,id,notice,next,flight=false){
   const n=site(w,id),a=site(w)

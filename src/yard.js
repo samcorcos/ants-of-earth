@@ -165,7 +165,7 @@ function paint(c, s) {
     dot(x+2,y+8*v,2,1,'#b6c853',v)
   }
   if(s.mode==='natoma')drawSilt(c)
-  if(s.mode==='park')groundPark(c)
+  if(s.mode==='park')groundPark(c,s.seed)
   // Dusty river stones. Only large stones in the obstacle list block traversal.
   function stone(x,y,r,boulder=false) {
     c.save()

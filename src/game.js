@@ -47,11 +47,14 @@ import {gate,drawShaft} from './entrances.js'
 import {drawBiome} from './biomes.js'
 import {campaign,site,advance,visit,order,launch,blocked,adjacent} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
-import {parkLight,parkWay,parkWeather} from './park.js'
+import {startMapHTML,bindLand} from './start-map.js'
+import {isWindow} from './cover.js'
+import {patchRoutes} from './patch-routes.js'
+import {parkLight,parkWeather} from './park.js'
 import {sunriseBerry} from './sunrise.js'
 import {drawEarth,descendNatoma,returnSunrise} from './earth.js'
 import {ecologyOrder,ecologyView,drawHabitat} from './ecology.js'
-import {nurseryHTML,eggWindow} from './brood.js'
+import {nurseryHTML,eggWindow,foundingGoal} from './brood.js'
 import {lineageOrder} from './lineage.js'
 import {openFrontier} from './frontier.js'
 import {mature} from './mature.js'
@@ -646,6 +649,8 @@ function objective(a){
     if(reason)return ['Prepare a queen',reason+'. Choose a neighboring site in the Atlas.']
     return ['A queen is ready','Open Atlas to send a queen to '+target.name+' or contest Red territory.']
   }
+  const full=foundingGoal(s)
+  if(full)return full
   if(s.ecology && !s.rooms && s.sugar>0)return ['Make room for settlers','Dig a chamber. A neighboring nest can then send workers through the Atlas.']
   if(s.ecology?.success){
     return ['Habitat secured','Open Atlas to check supplies, guide selection or plan the next flight.']
@@ -721,7 +726,7 @@ function hud(){
   let [title,hint]=objective(a)
   if(s.mode==='park'&&!inside&&!s.stats.delivered&&!a.load&&a.task==='idle'){
     title=parkLight(s.time)>.4?'Sun on the clearing':'Clouds over the park'
-    hint='Choose the peach east of home. Compare the direct crossing with the green rim.'
+    hint=isWindow(s.seed)?'Click the peach east of home. Compare the two routes before the light changes.':'Choose the peach east of home. Compare the direct crossing with the green rim.'
   }
   const pupa=s.brood.find(b=>b.stage==='pupa')
   const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
@@ -755,8 +760,9 @@ function updateRoute(){
   html('routeTitle','<small>TRAIL PLANNING · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.</span>')
   if(s.mode==='park'&&food.id===0){
     const duration=path=>planRoute(s,food,path).seconds
-    html('routeTitle','<small>FAIR OAKS PARK · '+parkWeather(s.time)+' · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Green cover shelters workers. Carrier times assume the light stays the same.</span>')
-    html('routeTools',button('undo','Undo')+button('resetpath','Direct · '+duration([])+'s')+button('parkWay','Green rim · '+duration(parkWay)+'s')+(editing.gather?'':button('release','Let ants choose'))+button('discard','Cancel')+button('apply',editing.gather?'Gather':'Set trail',null,'primary'))
+    const rim=patchRoutes(s.seed)
+    html('routeTitle','<small>'+(isWindow(s.seed)?placeName(s.seed).toUpperCase():'FAIR OAKS PARK')+' · '+parkWeather(s.time)+' · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Green cover shelters workers. Carrier times assume the light stays the same.</span>')
+    html('routeTools',button('undo','Undo')+button('resetpath','Direct · '+duration([])+'s')+button('parkWay',rim.label+' · '+duration(rim.way)+'s')+(editing.gather?'':button('release','Let ants choose'))+button('discard','Cancel')+button('apply',editing.gather?'Gather':'Set trail',null,'primary'))
     return
   }
   html('routeTools',button('undo','Undo')+button('resetpath','Direct')+button('release','Let ants choose')+button('discard','Cancel')+button('apply','Set trail',null,'primary'))
@@ -773,7 +779,7 @@ function finishRoute(type){
 
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
 function openPanel(name,interruption=false){
-  if(s.over&&!['end','archive','place','turns'].includes(name))return
+  if(s.over&&!['end','archive','place','chooseLand','turns'].includes(name))return
   if(lens)toggleLens()
   if(name==='end')sound('pause')
   if(!modal)previousFocus=document.activeElement
@@ -792,6 +798,10 @@ function openPanel(name,interruption=false){
       title='Colony atlas'
       body=expeditionHTML(realm,selected,notice,objective(player()),!!departure(realm))
       notice='';atlasRead=realm.log.at(-1)
+      break
+    case 'chooseLand':
+      title='A yard in Fair Oaks'
+      body=startMapHTML()
       break
     case 'place':
       title='Lower American River'
@@ -891,7 +901,7 @@ function openPanel(name,interruption=false){
     else if(name==='turns')body=bar+body
   }else if(name==='menu'&&supported())body=btn('turns','Turning points · try a decision','journal')+body
   $('panel').classList.toggle('campaign',name==='campaign')
-  $('panel').classList.toggle('wide',name==='orders')
+  $('panel').classList.toggle('wide',name==='orders'||name==='chooseLand')
   if(!s.over&&name!=='distress')body=panelDistress(realm)+body
   drawDistress(realm,name,!!(editing||s.over))
   const stamp=name==='memory'?site(realm,selected).name.toUpperCase()+' · RECORDED JOURNEYS':['campaign','missions','lineages','distress','encounter','branch','steward'].includes(name)
@@ -902,6 +912,7 @@ function openPanel(name,interruption=false){
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
   if(name==='orders')bindAtlas(s)
+  if(name==='chooseLand')bindLand(seed=>start(seed,false,'park'))
   if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id),(id,journey)=>{selected=id;openPanel('memory',{journey})})
   $('panel').querySelector('button')?.focus({preventScroll:true})
 }
@@ -953,12 +964,12 @@ function action(key){
   if(key==='returnHome')return returnHome()
   if(key==='turns'&&supported())return openPanel('turns')
   if(key.startsWith('tryTurn:'))return tryTurn(key.split(':')[1])
-  if(trial&&['restore','restart','retry','archive','save','frontier','sharedFlight','season','settleHere','established','place'].includes(key.split(':')[0]))return openPanel('menu')
-  if(s.over&&!['place','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
+  if(trial&&['restore','restart','retry','archive','save','frontier','sharedFlight','season','settleHere','established','place','chooseLand'].includes(key.split(':')[0]))return openPanel('menu')
+  if(s.over&&!['place','chooseLand','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
   const [type,arg]=key.split(':'),id=Number(arg)
   if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over},arg)}
   if(editing){
-    if(type==='parkWay')editing.points=parkWay.slice()
+    if(type==='parkWay')editing.points=patchRoutes(s.seed).way.slice()
     if(type==='undo')editing.points.pop()
     if(type==='resetpath')editing.points=[]
     if(['apply','release','discard'].includes(type))finishRoute(type)
@@ -1173,6 +1184,19 @@ function action(key){
     era?.scrollIntoView({block:'center'})
     return
   }
+  if(type==='prepareRoom'||type==='prepareFlight'){
+    const target=selected
+    if(site(realm,arg)?.owner!=='us'||site(realm,target)?.owner!=='wild')return
+    if(type==='prepareRoom'){
+      notice=order({...realm,active:arg},'plan',arg)
+      save()
+    }else if(visit(realm,arg)){
+      inhabit()
+      selected=target
+    }
+    openPanel('campaign')
+    return
+  }
   if(type==='visit'&&arg){if(visit(realm,arg)){closePanel();inhabit()}return}
   if(type==='encounter'||type==='welcomeWorker'){
     const meeting=realm.encounters?.[id]
@@ -1203,7 +1227,7 @@ function action(key){
   }
   if(type==='campaign'&& !['lineages','missions','branch'].includes(modal))selected=realm.active
   if(type==='inspect')inspectId=arg==null?s.player:id
-  if(['welcome','place','memory','archive','groupPanel','campaign','missions','lineages','notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
+  if(['welcome','place','chooseLand','memory','archive','groupPanel','campaign','missions','lineages','notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
   if(type==='sound'){muted=!muted;sound(muted?'mute':'unmute');openPanel('menu');return}
   closePanel()
   switch(type){
