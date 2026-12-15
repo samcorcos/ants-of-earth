@@ -1,3 +1,4 @@
+import {forecast} from './economy.js'
 // A compact, serializable record of firsts. Never consume or alter simulation events.
 const clock = t => [Math.floor(t / 60), Math.floor(t % 60)]
   .map(n => String(n).padStart(2, '0')).join(':')
@@ -113,7 +114,7 @@ export function lateObjective(s) {
   const n = workers(s)
   if (h?.won) return ['Summer survivors!', 'The slab cooled with the nest supplied. How far can your trails reach?']
   if (n < 2) return null
-  if (h?.holding) return ['Hold through the heat',n+' workers · '+s.sugar+' sugar. Keep 8 workers and 3 sugar until the slab cools.']
+  if (h?.holding) return ['Hold through the heat','Keep 8 workers and 3 sugar. '+forecast(s,n)]
   if (n >= 8) {
     if (hot(s)) return ['Prepare for the next heat','Stock the pantry and find a backup fruit trail before the next hot spell.']
     return ['Summer challenge',challenge]

@@ -1,3 +1,5 @@
+import {workerSeconds,sugarPerLoad} from './economy.js'
+import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow} from './shadow.js'
 import {windfall} from './windfall.js'
 import {planRoute} from './trail.js'
@@ -32,10 +34,11 @@ function colony(){
     brood:[{stage:'pupa',progress:.25},{stage:'larva',progress:0}],
     larvae:1,pupae:1,lay:0,hungry:0,focus:-1,stats:{delivered:0,fed:0,lost:0}}
 }
-export function createGame(seed=42){
+export function createGame(seed=42,mode='oak'){
   const s={...terrain(seed),...colony(),ants:[],seed,player:0,next:0,
     time:0,heat:0,trails:[],events:[],message:'',over:false,tick:0}
   Object.assign(s.rival,colony(),{rooms:1,capacity:7})
+  configureScenario(s,mode)
   const first=worker(s)
   first.auto=false
   first.crumbs=[point(first)]
@@ -89,6 +92,7 @@ function nest(s,a,job='enter'){
     a.uy=entrance.y
     a.walked=[entrance]
     a.crumbs=[]
+    a.markedTrip=false
   }
   const paths={deposit:pantryPath,feed:nursePath,attend:nursePath,dig:digPaths[c.rooms],visit:queenPath}
   const reasons={deposit:'Delivering to the pantry',feed:'Walking to the nursery',attend:'Taking a shift in the nursery',dig:'Reaching the dig site',visit:'Visiting the queen'}
@@ -100,6 +104,9 @@ function harvest(s,a,f){
   // A marked trail is a standing order. Rejoin at the nest so a carrier
   // never jumps sideways or cuts through a rock when assigned in the field.
   if(!a.rival&&f.planned&&f.planned.placed>=(f.fell||0)&&(a.inside||dist(a,f)>80)){
+    // A standing order must not become a learned trail, even if cleared
+    // while this worker is still on the outbound leg.
+    a.markedTrip=true
     const approach=a.inside||dist(a,s.home)<1?[]:route(s,a,s.home)
     return surface(s,a,f,'forage','Following your route to '+f.name,approach.concat(f.planned.path.slice(1)))
   }
@@ -195,6 +202,7 @@ export function command(s,c){
       if(!f?.amount||!f.seen)return notify(s,'This source is unavailable')
       if(c.points===null){
         f.planned=null
+        f.line=null
         return notify(s,'Workers can choose their path again')
       }
       const plan=planRoute(s,f,c.points)
@@ -294,7 +302,7 @@ function work(s,a,c,dt){
   if(a.progress<.999999) return
   reset(a)
   if(job==='deposit'&&a.load){
-    const units=a.load==='sugar'?2:1
+    const units=a.load==='sugar'?sugarPerLoad:1
     c[a.load]+=units
     credit(a,'delivered')
     c.stats.delivered++
@@ -435,7 +443,7 @@ function pick(s,a,f){
   if(!f.amount&&s.focus===f.id) s.focus=-1
   if(!a.rival){
     notify(s,'Collected '+f.kind+' · returning home','pickup')
-    if(a.crumbs.length>1&&(!a.auto||!f.line)){
+    if(!a.markedTrip&&a.crumbs.length>1&&(!a.auto||!f.line)){
       const first=a.crumbs[0]
       const approach=dist(s.home,first)>20?route(s,s.home,first):[]
       f.line=approach.concat(a.crumbs.map(point))
@@ -537,11 +545,11 @@ function grow(s,c,dt){
   const rival=c!==s
   const workers=s.ants.filter(a=>a.rival===rival)
   c.energy+=dt*workers.length
-  if(c.energy>=75&&c.sugar){
+  if(c.energy>=workerSeconds&&c.sugar){
     c.sugar--
-    c.energy-=75
+    c.energy-=workerSeconds
   }
-  c.energy=Math.min(75,c.energy)
+  c.energy=Math.min(workerSeconds,c.energy)
   c.hungry=c.sugar?0:c.hungry+dt
   if(c.hungry===dt&&!rival) notify(s,'Out of sugar · workers weaken after two minutes','alarm')
   if(c.hungry>=120&&workers.length){

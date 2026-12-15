@@ -1,3 +1,5 @@
+import {forecast} from './economy.js'
+import {seasonsHTML} from './seasons.js'
 import {trendsHTML} from './trends.js'
 import {drawMacro} from './macro.js'
 import {ordersHTML,bindAtlas} from './orders.js'
@@ -75,20 +77,20 @@ function size(){
 }
 function save(){
   if(!s) return false
-  try{localStorage.setItem(storeKey,JSON.stringify({s,muted,scents}));return true}catch{return false}
+  try{localStorage.setItem(storeKey,JSON.stringify({s,muted,scents,pendingFood}));return true}catch{return false}
 }
-function start(seed=42,restore=false){
+function start(seed=42,restore=false,mode='oak'){
   if(lens)toggleLens()
   let loaded
   if(restore)try{
     const data=JSON.parse(localStorage.getItem(storeKey))
     if(data?.s?.ants?.some(a=>a.id===data.s.player)||data?.s?.over)loaded=data
   }catch{}
-  s=loaded?.s||createGame(seed)
+  s=loaded?.s||createGame(seed,mode)
   initHistory(s);tripUntil=birthUntil=0
   muted=loaded?.muted??muted; scents=loaded?.scents??scents
   if(muted)sound('mute')
-  lastEvent=s.events.at(-1);pendingFood=null
+  lastEvent=s.events.at(-1);pendingFood=loaded?.pendingFood??null
   inside=!!player()?.inside; sound(inside?'nest':'surface')
   speed=1;paused=false;follow=true;survey=false;modal='';mark=null
   $('shade').hidden=true;keys.clear()
@@ -107,7 +109,7 @@ function act(type,opts={}){
   if(type==='cancel')toast('Order canceled')
   if(type==='move'||type==='drive')htmlToastClear()
   if(type==='switch'||type==='follow'){keys.clear();mark=null;birthUntil=0}
-  pendingFood=null
+  if(!['help','assign'].includes(type))pendingFood=null
   send(type,opts)
   if(!['help','assign'].includes(type)){
     follow=true;survey=false
@@ -140,6 +142,7 @@ function tick(){
     pendingFood=null
   }
   step(s,1/30)
+  if(a.id!==s.player||a.task==='flee')pendingFood=null
   sampleMotion(s)
   const won=recordHistory(s)
   const entry=returnSummary(s)
@@ -350,18 +353,22 @@ const html=(id,val)=>{
 const button=(action,label,glyph,cls='',key='')=>`<button class="${cls}" data-act="${action}">${glyph?icon(glyph):''}${label}${key?'<kbd>'+key+'</kbd>':''}</button>`
 const statusName=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
 function objective(a){
+  if(s.hungry>0)return ['The workers are hungry','Find fruit now. Workers will start dying in '+clock(120-s.hungry)+'.']
   if(a.task==='waiting'&&sisters().some(b=>b!==a&&b.source===a.source&&(b.task==='forage'||b.outbound?.job==='forage')))return ['A sister is coming','Stay here to lift the beetle together, or choose a different job.']
   if(a.task==='waiting'&&sisters().length===1)return ['It takes two','You need a sister to move this beetle. Try the savory scent northwest of the nest.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
   if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
-  if(a.load)return ['Carry it home','Follow your load to the pantry. Use Nest to return if you get sidetracked.']
-  if(a.task==='forage')return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
+  if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
+  if(a.load&&(!a.auto||!s.stats.delivered))return ['Carry it home','Follow your load to the pantry. Use Nest to return if you get sidetracked.']
+  if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
+  if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
+  if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
   if(!s.stats.delivered)return ['Find the first meal','Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
-  if(s.hungry>0)return ['The workers are hungry','Find fruit now. Workers will start dying in '+clock(120-s.hungry)+'.']
   if(s.history.won&&s.sugar>1)return lateObjective(s)
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
   if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
+  if(s.mode==='lean'&&s.foods[0].amount===0&&!s.foods.some(f=>f.seen&&f.kind==='sugar'&&f.amount))return ['The peach is gone','Look south under the oak or east by the slab. Your colony needs more fruit.']
   if(s.sugar<=1)return ['Running on empty','Find a sweet scent or redirect free workers to fruit under Orders.']
   if(!s.stats.fed&&s.protein)return ['Tend the brood','Feed a larva in the nursery. The older pupa needs time alone.']
   if(!s.stats.fed)return ['A different appetite','Follow a savory scent for protein. Look northwest for a small meal one ant can carry.']
@@ -454,7 +461,7 @@ function openPanel(name){
       break
     case 'orders':
       title='Foraging orders'
-      body='<strong>'+cycle()+'</strong>'+ordersHTML(s,btn)
+      body='<strong>'+cycle()+'</strong>'+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+ordersHTML(s,btn)
       break
     case 'stores':
       title='Inside the nest'
@@ -472,11 +479,11 @@ function openPanel(name){
       break
     case 'end':case 'restart':
       title=name==='end'?'The last worker':'Begin again?'
-      body='<p>This colony lasted '+clock(s.time)+'. Your workers delivered '+s.stats.delivered+' loads and fed '+s.stats.fed+' larvae.</p><p>Starting over replaces the local save.</p><div class="row">'+btn('retry','Same yard',null,'primary')+btn('new','New season')+'</div>'+trendsHTML(s)+journalHTML(s)
+      body=seasonsHTML(s,btn)+(name==='end'?trendsHTML(s)+journalHTML(s):'')
       break
     default:
       title='Ants of Earth'
-      body='<p>Fair Oaks, California · Beneath the oak</p><div class="row">'+btn('close','Resume','play','primary')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
+      body='<p>Fair Oaks, California · '+({lean:'A lean summer',crossing:'At the crossing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<h2>Walk the trail</h2><p>Click to move. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
@@ -497,7 +504,7 @@ function closePanel(){
   }
 }
 function action(key){
-  if(s.over&&!['retry','new'].includes(key))return
+  if(s.over&&key!=='retry'&&!key.startsWith('season:'))return
   const [type,arg]=key.split(':'),id=Number(arg)
   if(editing){
     if(type==='undo')editing.points.pop()
@@ -513,8 +520,8 @@ function action(key){
   switch(type){
     case 'lens':return toggleLens()
     case 'close':return
-    case 'retry':return start(s.seed)
-    case 'new':return start(Math.floor(Math.random()*100000))
+    case 'retry':return start(s.seed,false,s.mode)
+    case 'season':return start(Math.floor(Math.random()*100000),false,arg)
     case 'save':toast(save()?'Saved on this device':'Browser storage unavailable · keep this tab open');return
     case 'plus':return magnify(1.25)
     case 'minus':return magnify(.8)

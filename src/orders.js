@@ -1,10 +1,11 @@
+import {pantryTime} from './economy.js'
 import {drawAtlas,atlasHit} from './atlas.js'
 import {planRoute} from './trail.js'
 
 export function ordersHTML(s,button){
   const sites=s.foods.filter(f=>f.seen&&f.amount)
   const workers=s.ants.filter(a=>!a.rival)
-  const fuel=Math.ceil((s.sugar*75-s.energy)/workers.length)
+  const fuel=pantryTime(s,workers.length)
   function site(f){
     const plan=planRoute(s,f,f.planned?.points)
     const alert=f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''

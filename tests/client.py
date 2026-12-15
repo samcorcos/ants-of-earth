@@ -49,6 +49,15 @@ def play(page, screenshots, url):
     # The undiscovered sweet scent is centered on its source.
     pos = page.evaluate("p => worldToScreen(p)", peach)
     page.mouse.click(pos["x"], pos["y"])
+    # Reload before the scent has revealed its source. The pickup and
+    # automatic trip home should still happen without any further order.
+    page.keyboard.press("Space")
+    wait_for("!s.foods[0].seen")
+    page.reload()
+    expect(page.locator("#pauseLabel")).to_be_visible()
+    page.keyboard.press("x")
+    page.keyboard.press("x")
+    page.keyboard.press("Space")
     wait_for("a.load === 'sugar' && s.stats.delivered === 0")
     capture("02-return")
     wait_for("a.inside && !a.load && s.stats.delivered === 1")

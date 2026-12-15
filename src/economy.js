@@ -1,0 +1,23 @@
+// One unit feeds one worker for this many game seconds.
+export const workerSeconds = 75
+export const sugarPerLoad = 2
+
+export function pantryTime(s,workers){
+  return Math.max(0,Math.ceil((s.sugar*workerSeconds-s.energy)/Math.max(1,workers)))
+}
+
+// Project the next cooling at the current workforce, with no excavation.
+// Count all deliveries the pantry still needs, including any in transit.
+export function fruitNeeded(s,workers){
+  const elapsed=s.time%960
+  const cool=720-Math.asin(.4)*480/Math.PI
+  const untilCool=cool-elapsed+(elapsed>=cool?960:0)
+  const consumption=Math.floor((s.energy+workers*untilCool)/workerSeconds)
+  return Math.max(0,Math.ceil((3+consumption-s.sugar)/sugarPerLoad))
+}
+
+export function forecast(s,workers){
+  const loads=fruitNeeded(s,workers)
+  if(!loads)return 'At this size, reserves should last through cooling.'
+  return 'At this size, plan on '+loads+' more fruit '+(loads===1?'load':'loads')+' by cooling.'
+}
