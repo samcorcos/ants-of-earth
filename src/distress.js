@@ -25,10 +25,11 @@ function raid(n,t){
   return {
     kind:'raid',id:n.id,live,seconds:eta(t),priority:live?0:1,
     title:(live?'Raid':'Approaching raid')+' · '+n.name,
-    status:(ready?'Guarded':n.defense+'/'+needed+' posts')+' · '+s.sugar+' sugar',
-    detail:ready?'Posts ready to block a breakthrough.':
+    status:(t.side?t.side+(t.flank?' flank':'')+' · ':'')+(ready?'Guarded':n.defense+'/'+needed+' posts')+' · '+s.sugar+' sugar',
+    detail:(t.flank?'Their last party never returned. Red changed direction. Hold the entrance or move your rally point. ':'')+
+      (ready?'Posts ready to block a breakthrough.':
       'Each guard post costs 4 sugar from this pantry. '+(s.shaft?'Two posts cover both entrances.':'One post covers the entrance.')+
-      ' A breakthrough can cost up to '+(s.shaft?12:8)+' sugar.',
+      ' A breakthrough can cost up to '+(s.shaft?12:8)+' sugar.'),
     actions:(live?button('intercept:'+n.id,'Lead defense'):button('inspectSite:'+n.id,'View site'))+(ready?'':defend)
   }
 }

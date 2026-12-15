@@ -1,7 +1,8 @@
+import {reliefHTML} from './relief.js'
 import {caretakerHTML} from './caretaker.js'
 import {scentBarrier,scentAdvice} from './scent.js'
 import {queenHTML} from './queens.js'
-import {redRegionHTML} from './red-region.js'
+import {redRegionHTML,redRaceNote} from './red-region.js'
 import {reclaimHTML} from './recolonize.js'
 import {pledgeHTML} from './pledge.js'
 import {seasonHTML,flightWarning} from './seasons-long.js'
@@ -47,6 +48,7 @@ function choices(w,n){
       (n.refusal?'<p>Last shipment · '+n.refusal.delivered+' '+n.refusal.kind+' received after a carrier was turned away at '+site(w,n.refusal.to).name+'.</p>':'')+
       (at?ecologyHTML(s)+pledgeHTML(w,a,n)+caretakerHTML(w,n)+
         '<small>STANDING ORDERS</small>'+
+        reliefHTML(w,a)+
         button('reserve:'+a.id,s.reserve===32?'Target 32 sugar · restore balance':'Stockpile 32 sugar',s.reserve===32?'active':'')+
         (s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar',s.buildTo>s.rooms?'active':''):'')+
         button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4)+
@@ -54,7 +56,7 @@ function choices(w,n){
         button('lineages','Traits & adaptations'):
         button('visit:'+n.id,'Visit '+n.name,'primary')+desc('Your current worker resumes colony duty while you are away.')+
         scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
-        button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':'Share surplus with this nest',a.aid===n.id?'active':'')+
+        button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
         pledgeHTML(w,a,n)+migration(a,n)+button('branch:'+n.id,'Grant independence…'))
   }
@@ -74,7 +76,9 @@ function choices(w,n){
   }
   const locked=blocked(w,n)
   const c=cost(n)
+  const race=redRaceNote(w,n,duration(n))
   return '<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
+    (race?'<p class="alarm">'+race+'</p>':'')+
     desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Wood ant queens need help. Regular flights simplify that dependence.':'She raises her first brood from reserves.')+' The founding period is compressed.')+
     (flightWarning(w,n)?desc(flightWarning(w,n)):'')+
     (locked?'<strong>'+locked+'</strong>'+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):

@@ -12,6 +12,12 @@ function play(file,choice){
   const losses=r.stats.lost
   const start=w.time
   let empty=0,needed=0,minimum=999,first,back,crew=workers(r),reason=''
+  if(choice.startsWith('respond')){
+    for(const id of choice.split('-').slice(1)){
+      visit(w,id)
+      reason=order(w,'respond',id)
+    }
+  }
   if(choice==='shelter')reason=seasonOrder(w,'prepare','desert')
   if(choice==='relief'||choice==='extra'){
     visit(w,choice==='extra'?'house':'creek')
@@ -46,6 +52,6 @@ function play(file,choice){
     if(first&&d.pledge?.state==='transit')back??=Math.round(w.time)
     if(recipient.owner!=='us'||donor.owner!=='us')break
   }
-  console.log({choice,start:Math.round(start),reason,empty:Math.round(empty/30),donorEmpty:Math.round(needed/30),minimum,crew,losses:r.stats.lost-losses,sent:d.pledge?.sent,first,back,stock:r.sugar})
+  console.log({choice,start:Math.round(start),reason,empty:Math.round(empty/30),donorEmpty:Math.round(needed/30),minimum,crew,losses:r.stats.lost-losses,sent:d.pledge?.sent,first,back,stock:r.sugar,relief:w.nodes.filter(n=>n.sim?.relief).map(n=>[n.id,n.sim.relief.sent,n.sim.relief.to])})
 }
 for(const choice of process.argv.slice(3))play(process.argv[2],choice)

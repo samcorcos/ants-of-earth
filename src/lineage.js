@@ -1,3 +1,4 @@
+import {cropSeconds,deepBed,fungusHTML,fungusOrder} from './fungus.js'
 import {foundFamily,matingOrder,familyHTML} from './descent.js'
 // Ecological play models. Costs and gains are tuned game abstractions.
 // No trait draws randomness on a simulation tick. Mating outcomes persist.
@@ -178,6 +179,7 @@ function advance(s) {
 
 export function lineageOrder(s,action) {
   const l=s.lineage
+  if(action?.startsWith('bed-'))return fungusOrder(s,action)
   if(action?.startsWith('mate-'))return matingOrder(s,action)
   if(l&&action==='era')return advance(s)
   if(l&&(action==='canopy'||action==='dune')){
@@ -196,9 +198,6 @@ export function lineageOrder(s,action) {
   return option[1]+' · policy active'
 }
 
-function cropSeconds(habitat) {
-  return habitat==='forest'?40:habitat==='desert'?90:60
-}
 function granary(s) { return 8+4*s.rooms }
 
 function delivered(s,l,trip) {
@@ -256,6 +255,7 @@ export function traits(s,dt) {
   }
   if(l.species==='fungus'){
     e.beds=1+Math.floor(s.rooms/2)
+    if(deepBed(s,dt,nurses))return
     const labor=Math.min(nurses,e.beds)
     if(e.garden&&labor){
       e.progress+=dt*labor/cropSeconds(s.habitat)
@@ -288,6 +288,7 @@ function harvestReport(s,l) {
     case 'guard': return e.escorts+' escorted deliveries · '+e.bonus+' extra sugar. A Guard must reach the loaded worker before she enters the nest.'
     case 'seed': return e.grain+' seeds collected · '+e.reserve+'/'+granary(s)+' stored. Dig chambers for space or mill the harvest when full.'
     case 'fungus': {
+      if(e.deep)return e.harvest+' crops · '+e.garden+' spare leaves. Ordinary crop paused at '+Math.floor(e.progress*100)+'%.'
       const tending=s.ants.filter(a=>!a.rival&&a.auto&&a.inside&&a.role==='nurse').length
       return e.harvest+' crops · '+e.garden+' leaves · '+Math.floor(e.progress*100)+'% grown. '+
         Math.min(tending,e.beds)+'/'+e.beds+' beds staffed. A crop takes '+cropSeconds(s.habitat)+' nurse-seconds. Every two chambers open another bed.'
@@ -330,6 +331,7 @@ export function lineageHTML(s) {
   return '<section class="lineage-pane">'+
     '<div class="lineage-name">'+illustration(l)+'<div><small>Generation '+l.generation+'</small><h2>'+kind.name+'</h2><i>'+model.animal+'</i></div></div>'+
     '<p>'+harvestReport(s,l)+'</p><div class="lineage-policies">'+buttons+'</div>'+
+    fungusHTML(s)+
     '<h2>Inherited climate preference</h2>'+climateBar(l.genes.climate)+
     '<p>Here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
     familyHTML(s)+eraHTML({...s,lineage:l})+

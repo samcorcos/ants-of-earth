@@ -10,7 +10,7 @@ function reserves(w,source,target){
   const graph={nodes:w.nodes,trips:[]}
   const options=[]
   for(const n of w.nodes){
-    if(!live(n)||n===source||n===target||n.aid||n.sim.sugar<16||n.sim.climate?.closed)continue
+    if(!live(n)||n===source||n===target||n.aid||n.respond||n.sim.sugar<16||n.sim.climate?.closed)continue
     const route=supplyRoute(graph,n.id,target.id)
     if(route)options.push({n,eta:supplyTime(route)})
   }

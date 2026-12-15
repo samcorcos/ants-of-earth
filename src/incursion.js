@@ -8,10 +8,14 @@ export function arriveParty(s,t){
   const entry=s.shaft||s.home
   t.raiders=[]
   t.door=point(entry)
+  // Old journeys approach from the southeast. A different bearing uses
+  // the same offsets, pathfinding, final entrance and time allowance.
+  const dx=t.side==='NW'||t.side==='SW'?-1:1
+  const dy=t.side==='NW'||t.side==='NE'?-1:1
   for(let i=0;i<3;i++){
     const a=worker(s,true)
     s.rival.issued--
-    const start=passable(s,{x:entry.x+375+i*18,y:entry.y+520+i*14})
+    const start=passable(s,{x:entry.x+dx*(375+i*18),y:entry.y+dy*(520+i*14)})
     Object.assign(a,start,{auto:false,task:'move',target:point(entry),path:route(s,start,entry),
       visiting:true,reason:'Raiding the pantry',visible:false})
     t.raiders.push(a.id)

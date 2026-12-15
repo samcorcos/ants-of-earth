@@ -1,4 +1,4 @@
-import {searchTarget,recordSearch} from './search.js'
+import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {advanceOpening,releaseShift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {packDeposit} from './pledge.js'
@@ -497,6 +497,7 @@ function pick(s,a,f){
   f.amount--
   if(!f.amount&&s.focus===f.id) s.focus=-1
   if(!a.rival){
+    if(s.searchPolicy==='adapt'||a.searchSample)observeHarvest(s,a,f)
     notify(s,'Collected '+f.kind+' · returning home','pickup')
     if(!a.markedTrip&&a.crumbs.length>1&&(!a.auto||!f.line)){
       const first=a.crumbs[0]
@@ -598,8 +599,14 @@ function travel(s,a,dt){
 
 function grow(s,c,dt){
   const rival=c!==s
-  const workers=s.ants.filter(a=>a.rival===rival&&!a.visiting)
-  c.energy+=dt*(workers.length+frameCost(workers))
+  // Both colonies grow on every tick. Keep the previous worker count
+  // through a starvation loss and target the last eligible worker as before.
+  let workers=0,last
+  for(const a of s.ants)if(a.rival===rival&&!a.visiting){
+    workers++
+    last=a
+  }
+  c.energy+=dt*(workers+(rival?0:frameCost(s.ants)))
   if(c.energy>=workerSeconds&&c.sugar){
     c.sugar--
     c.energy-=workerSeconds
@@ -607,12 +614,12 @@ function grow(s,c,dt){
   c.energy=Math.min(workerSeconds,c.energy)
   c.hungry=c.sugar?0:c.hungry+dt
   if(c.hungry===dt&&!rival) notify(s,'Out of sugar · workers weaken after two minutes','alarm')
-  if(c.hungry>=120&&workers.length){
-    lose(s,workers.at(-1),c,'sugar exhausted')
+  if(c.hungry>=120&&workers){
+    lose(s,last,c,'sugar exhausted')
     c.hungry=60
   }
   c.lay+=dt
-  if(c.lay>=100&&c.brood.length+workers.length+(c.incoming||0)+(c.outgoing||0)<c.capacity&&c.sugar){
+  if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)<c.capacity&&c.sugar){
     c.lay=0
     c.brood.push({stage:'egg',progress:0})
   }
@@ -633,9 +640,14 @@ function grow(s,c,dt){
       }
     }
   }
-  c.brood=c.brood.filter(b=>b.stage!=='born')
-  c.larvae=c.brood.filter(b=>b.stage==='larva').length
-  c.pupae=c.brood.filter(b=>b.stage==='pupa').length
+  c.larvae=c.pupae=0
+  let born=false
+  for(const b of c.brood){
+    if(b.stage==='larva')c.larvae++
+    else if(b.stage==='pupa')c.pupae++
+    else if(b.stage==='born')born=true
+  }
+  if(born)c.brood=c.brood.filter(b=>b.stage!=='born')
 }
 
 function perceive(s){
@@ -644,7 +656,9 @@ function perceive(s){
     if(a.inside) continue
     if(!a.rival){
       s.surveyed??={}
-      s.surveyed[Math.floor(a.x/320)+Math.floor(a.y/315)*10]=s.time
+      const cell=Math.floor(a.x/320)+Math.floor(a.y/315)*10
+      s.surveyed[cell]=s.time
+      if(s.searchPolicy==='adapt')(a.sweep??={})[cell]=s.time
       if(!s.rival.seen&&dist(a,s.rival)<210){
         s.rival.seen=true
         notify(s,'A rival nest under the slab','alarm')
@@ -658,9 +672,11 @@ function perceive(s){
         }
       }
     }
-    for(const f of s.foods) if(dist(a,f)<180){
+    for(const f of s.foods){
+      if(a.rival?f.known:f.seen)continue
+      if(Math.abs(a.x-f.x)>=180||Math.abs(a.y-f.y)>=180||dist(a,f)>=180)continue
       if(a.rival) f.known=true
-      else if(!f.seen){
+      else{
         if(a.task==='scout'&&a.auto) reset(a)
         credit(a,'finds')
         f.seen=true
@@ -702,6 +718,7 @@ function repel(s,a){
   if(a.health<=0) return lose(s,a,a.rival?s.rival:s,'overwhelmed by rivals')
   if(!a.rival) notify(s,a.load?'Ambush · load dropped, fleeing home':'Outnumbered · retreating to the nest','alarm')
   if(a.rival)rivalRepelled(s,a)
+  if(a.searchSample)a.searchSample=null
   a.load=null
   surface(s,a,a.rival?s.rival:s.home,'flee','Escaping rivals · rest near home to recover')
 }
@@ -733,7 +750,7 @@ export function step(s,dt=1/30){
   prepareTraffic(s,dt)
   for(const a of s.ants){
     const c=a.rival?s.rival:s
-    if(a.inside||dist(a,gate(s,a))<70) a.health=Math.min(1,a.health+dt/25)
+    if(a.health!==1&&(a.inside||dist(a,gate(s,a))<70)) a.health=Math.min(1,a.health+dt/25)
     a.moving=false
     a.wait-=dt
     if(a.task==='idle'){

@@ -15,6 +15,27 @@ This is a local multiplayer experiment. Keep it on loopback. It trusts the opera
 5. At an international port, try a long-distance exchange. Travel adds 180 seconds. Each end gains eight stock plus 90 seconds of faster local recruitment. Send the trade early in a pact so it arrives while the agreement is active. Outside California, the north and south have opposite five-minute blooming seasons. Bloom adds one stock per harvest for each site in the region.
 6. Leave Guard active while away for faster reinforcement, or harvest for extra stock. Your last stronghold can call two emergency teams per founding. The site must be at least two minutes old and have reached 12 guards. If an attack is repelled with fewer than five guards left, Guard spends 12 stock to restore 12 guards and lift the siege. A successful capture cannot be reversed this way. Teams also serve AI defenders. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
 
+## Scout a crossing
+
+A question mark means the guard count is unknown. Your workers count guards one trail from every occupied nest, including across a border. AI chooses targets among the same immediate neighbors. A pact shares the partners’ garrisons and traffic. The server withholds distant guard counts and unrelated trips even when you request the entire map. Private stores, yard progress, detour instructions and worker orders stay with the colony. Only the two occupants of the fig patch can follow its workers.
+
+Choose an independent neighbor or a wild junction and **Send a scout**. Spend one guard and one stock. On arrival, your scout watches passing groups and counts guards one link farther for 75 seconds. Only one scout can be away at a time. Losing the departure site breaks contact. An occupant sees the watch and can clear all rival scouts at that junction for one guard and one stock. AI with at least eight guards and two stock can do this when it next acts.
+
+Check **Shared trails** before accepting an offer. Each colony has room for two recent attacks and two useful deliveries. These records name the site, time and other colony. Supplies count when they fill a vacancy and trade counts when the crossing completes. A failed attack against the intended occupant still leaves a record. The ledger highlights attacks that land within five minutes after a pact expires. It records results without awarding bonuses. No record can prove that a partner is trustworthy.
+
+### Try to save Mill pond
+
+Settle at Rose gate, Mill pond and Bluff with three profiles. Mill pond chooses Harvest. In a seed 42 replay with all resident AI active, Rose gate sent a scout at second 45. At second 72 it could see two groups heading from Bluff to Mill pond. The farmer sent five guards to East bank at second 120. With a new pact, Rose gate could spend five guards and five stock at second 125 to send relief. The guards arrived seven seconds before the attack.
+
+| Rose gate's choice | Mill pond at second 143 |
+| --- | --- |
+| Leave the frontier alone | Bluff captures it with two guards |
+| Scout, then lose contact when Mill pond clears the scout | Bluff captures it with two guards |
+| Negotiate access but save the supplies | Bluff captures it with two guards |
+| Negotiate and send relief | The farmer holds it with two guards |
+
+Run `node --test tests/server-scouts.test.js tests/server.test.js` to check all four outcomes, pact expiry, restarts and visibility. After building, `python tests/frontier-scouts.py` plays three of the paths through separate Chromium profiles using an injected clock. The test omits the pact without delivery.
+
 ## Feeding large garrisons
 
 For the first two minutes of each occupation the founders bring provisions. Starting at age 120 seconds, every complete pair above five guards eats one stock at each 15-second harvest. Seven or eight guards need one, nine or ten need two, and eleven or twelve need three. An expedition costs guards now and reduces what the nest needs next harvest.
@@ -78,7 +99,7 @@ Each honor records its site and world time once. Other players can see your earn
 
 Sixteen public regions span California and twelve other locations around Earth. Their approximate coordinates are hand-entered. Each contains twelve initial sites. Long-distance links stand in for transport via ports and shipping. Site positions are schematic and do not represent observed colonies or precise habitat boundaries. The synchronized blooming seasons are a game simplification. The terrain, species behavior, trails, production and sites are fictional game abstractions. Both AI and players use the same claim, raid and income rules. Each region starts with two AI founders. Sixteen interconnected trail maps share one world clock.
 
-The last wild landing is reserved for founders. As more lineages join, settlement can reveal an extra seed bank linked to two nearby sites. Land creation stops at a population-dependent cap. At capacity, the largest holder gives up a low-yield outpost to keep a landing open. The public map and orders are visible to participants in this world. The browser sends X-Ants-Region with a numeric region ID or the word home. Regional snapshots include the selected province, personal sites, neighboring gateways, relevant parties and partners, plus summary counts for the other regions. An unscoped request retains the complete public snapshot for compatibility. Scope is a bandwidth optimization. The server computes the same outcomes regardless of which region a client observes. Private yard state, credentials and solo locations are excluded from other players' snapshots.
+The last wild landing is reserved for founders. As more lineages join, settlement can reveal an extra seed bank linked to two nearby sites. Land creation stops at a population-dependent cap. At capacity, the largest holder gives up a low-yield outpost to keep a landing open. Site ownership, yields, named colonies and recent changes of territory are public. Scouting and treaties determine what else you can see. The browser sends X-Ants-Region with a numeric region ID or the word home. Regional snapshots include the selected province, personal sites, neighboring gateways, relevant parties and partners, plus summary counts for the other regions. An unscoped request retains the complete public snapshot for compatibility. Scope is a bandwidth optimization. The server computes the same outcomes regardless of which region a client observes. Private yard state, credentials and solo locations are excluded from other players' snapshots.
 
 Environment variables are optional.
 

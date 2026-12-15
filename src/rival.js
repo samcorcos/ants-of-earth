@@ -90,7 +90,7 @@ export function rivalObserve(s){
     if(!a.reports) a.reports={}
     if(!a.inside){
       for(const f of s.foods){
-        if(dist(a,f)>=180)continue
+        if(Math.abs(a.x-f.x)>=180||Math.abs(a.y-f.y)>=180||dist(a,f)>=180)continue
         let others=0
         for(const b of s.ants){
           if(!b.rival&&!b.inside&&b.task!=='flee'&&dist(b,f)<175&&dist(a,b)<235)others++

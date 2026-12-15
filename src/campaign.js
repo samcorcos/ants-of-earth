@@ -1,8 +1,9 @@
+import {reliefStep} from './relief.js'
 import {caretakerStep,endCaretaking} from './caretaker.js'
 import {scentBarrier} from './scent.js'
 import {successionStep} from './queens.js'
 import {shipmentStops,shipmentReport} from './shipment.js'
-import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed} from './red-region.js'
+import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed,redFlight,lostFlight} from './red-region.js'
 import {recolonize} from './recolonize.js'
 import {severPledges,pledgeStep} from './pledge.js'
 import {seasonStep} from './seasons-long.js'
@@ -119,6 +120,7 @@ function independent(w,n){
   for(const other of w.nodes)if(other.aid===n.id)other.aid=null
   n.owner='kin'
   n.aid=null
+  delete n.respond
   // Don't leave a worker waiting forever for direct controls in an
   // independent nest. Her existing path and any cargo remain intact.
   for(const a of n.sim.ants)if(!a.rival)a.auto=true
@@ -146,7 +148,13 @@ export function order(w,kind,id){
     a.defense++;s.sugar-=4
     return log(w,a.name+' · posted a defense at entrance '+a.defense,a.id)
   }
+  if(kind==='respond'&&a===n&&a.owner==='us'){
+    a.respond=!a.respond
+    a.aid=null
+    return a.respond?'Sharing spare sugar with whichever pantry will empty first':'Emergency sharing stopped'
+  }
   if(kind==='aid'&&a!==n&&n.owner==='us'){
+    delete a.respond
     a.aid=a.aid===id?'':id
     return a.aid?'Sending surplus to '+n.name:'Surplus stays here'
   }
@@ -230,7 +238,7 @@ function arrive(w,t){
     return log(w,n.name+' received six sugar',n.id)
   }
   if(t.kind==='red'){
-    if(n.owner!=='wild')return log(w,'Red turned back from '+n.name,n.id)
+    if(n.owner!=='wild')return log(w,'Red turned back from '+n.name+lostFlight(a,t),n.id)
     n.owner='red';n.defense=2;n.stores=t.from==='home'?3:5
     settleRed(w,n)
     return log(w,'Red settled '+n.name+' · raid to reopen the site',n.id)
@@ -283,16 +291,17 @@ function red(w){
   const base=source||site(w,'home')
   const target=w.nodes.find(n=>n.owner==='wild'&&adjacent(n.id,base.id)&&n.index<4)
   if(target&&(source||(!home.over&&home.rival.sugar>=3&&home.ants.some(a=>a.rival)))){
-    if(source)source.stores-=5
-    else home.rival.sugar-=3
-    send(w,base,target,'red',duration(target)+15)
-    log(w,'Red queens heading for '+target.name,target.id)
+    const flight=redFlight(base)
+    const eta=duration(target)+(flight.fast?0:15)
+    send(w,base,target,'red',eta,flight)
+    log(w,'Red queens heading for '+target.name+' · '+eta+'s'+(flight.fast?' · spent two extra sugar after losing a race':''),target.id)
   }else if(reds.length){
     const raider=reds.find(n=>raidReady(n)&&ours(w).some(a=>adjacent(a.id,n.id)))
     const victim=raider&&redVictim(raider,ours(w).filter(a=>adjacent(raider.id,a.id)),w.time)
     if(victim){
-      send(w,raider,victim,'theft',45,{...redDeparture(raider),field:true,destSeed:victim.sim.seed})
-      log(w,'Red raiding '+victim.name+' in 45s · guard an entrance',victim.id)
+      const team=redDeparture(raider,victim.id,w.time)
+      send(w,raider,victim,'theft',45,{...team,field:true,destSeed:victim.sim.seed})
+      log(w,'Red raiding '+victim.name+' in 45s · '+(team.flank?'last party lost, switching to ':'from ')+team.side+' · guard an entrance',victim.id)
     }
   }
   w.redAt=w.time+(departures===w.trips.length&&target?5:185)
@@ -338,6 +347,7 @@ function second(w){
       if(n.id!==w.active)log(w,n.name+' has run out of sugar',n.id)
     }else if(s.sugar>=4)n.warned=false
   }
+  reliefStep(w,send)
   if(w.time>=w.redAt&&w.unlocked)red(w)
   localRaidStep(w,send,log)
   if(!w.unlocked&&ours(w).some(n=>workers(n.sim)>=6)){

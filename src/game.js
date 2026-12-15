@@ -416,6 +416,7 @@ canvas.onpointerdown=e=>{
   }
   const c=hit(hover)
   if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
+  if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
   if(c?.type==='inspect'&&!e.button){inspectId=c.id;openPanel('inspect');return}
   if(c?.type==='food')selectFood(c.id)
   else if(c&&c.type!=='inspect')act(c.type,c)
@@ -745,7 +746,7 @@ function action(key){
     else toast('Could not restore · current colony unchanged')
     return
   }
-  if(type==='frontier'){openFrontier();return}
+  if(type==='frontier'){keys.clear();openFrontier();return}
   if(type==='established'){start(42,false,'oak',true);openPanel('campaign');return}
   if(type==='species'){
     chosen=arg
@@ -814,7 +815,7 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
-  if(['site','found','habitat','planwork','reserve','move1','move3','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
+  if(['site','found','habitat','planwork','respond','reserve','move1','move3','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg
     else if(type==='found')notice=launch(realm,selected,id)
     else if(type==='habitat')notice=ecologyOrder(s,arg)?'Orders updated':'Order unavailable'
@@ -915,6 +916,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){save();pau
 let prev,acc=0,autosave=0
 function frame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
+  if($('frontier')){requestAnimationFrame(frame);return}
   if(!modal&&!paused&&!editing){
     acc+=dt*speed
     while(acc>=1/30&&!s.over){tick();acc-=1/30}
@@ -923,9 +925,8 @@ function frame(now){
   const hideInset=!!(modal||editing||lens||s.over||performance.now()<birthUntil)
   drawDistress(realm,modal,!!(editing||s.over))
   drawHandoff(s,hideInset)
-  drawOpening(s,hideInset)
+  drawOpening(s,!!(modal||editing||lens||s.over||hideInset&&!(s.track?.offer||s.track?.mission||s.track?.report)))
   drawWelcome(realm,hideInset)
-  if($('frontier')){requestAnimationFrame(frame);return}
   camera(dt)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   const macro=$('field3d')

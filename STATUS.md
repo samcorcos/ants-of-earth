@@ -18,6 +18,8 @@
 
 - **16:00–16:04 UTC.** About 65 active minutes. Added [queen replacement, stewardship and search orders](PLAYTESTS.md#handing-the-nest-to-its-workers), colony scent on routes, a rose defense decision and scoped server receipts. Clean package passed 350 tests, both launcher checks, offline browser restore, succession and rose defense. Bounded receipts reduced storage after 30,720 orders from 5,788 to 1,748 KiB but p95 latency rose from 893 to 1,105 ms. Next compare fixed and adaptive food relief and investigate the narrow window between sighting a rival and discovering its nest.
 
+- **16:04–16:13 UTC.** About 74 active minutes. [Compared automatic relief, succession, rival adaptation, farm labor and shared scouting](PLAYTESTS.md#can-the-world-look-after-itself). Fixed a chamber click conflict in narrow layouts. Clean build passed 375 tests, both launchers, offline restore, emergency sharing, Leafcutter chamber, guard and three-profile scouting checks. Browser tests used automated profiles. Next test space reservations before a migration, first contact, field relays and autonomous defense.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

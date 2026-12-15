@@ -1,3 +1,4 @@
+import {fungusPocket,bedLabel,drawFungus} from './fungus.js'
 // A cutaway in fixed simulation coordinates, with text and hit areas in CSS pixels.
 import {drawAnt} from './art.js'
 import {entrance, pantryPath, queenPath, nursePath, digPaths, shaftPath} from './tunnels.js'
@@ -49,7 +50,7 @@ function pathFrom(points) {
 // Painted once when the viewport or excavated geometry changes.
 let bg
 function crossSection(w,h,s,layout) {
-  const key=[w,h,s.seed,s.rooms,!!s.shaft].join('/')
+  const key=[w,h,s.seed,s.rooms,!!s.shaft,s.lineage?.species==='fungus'].join('/')
   if(bg?.key===key) return bg.image
   const image=document.createElement('canvas')
   image.width=w
@@ -122,6 +123,10 @@ function crossSection(w,h,s,layout) {
   const rooms=[[queen,120,60],[nursery,126,62],[pantry,100,51],
     ...digPaths.slice(0,s.rooms).map(path=>[last(path),89,47])]
   const tunnels=[queenPath,nursePath,...digPaths.slice(0,s.rooms)].map(pathFrom)
+  if(s.lineage?.species==='fungus'){
+    rooms.push([fungusPocket,69,43])
+    tunnels.push(pathFrom([{x:680,y:148},{x:697,y:193},fungusPocket]))
+  }
   if(s.shaft)tunnels.push(pathFrom(shaftPath.slice(pantryPath.length-1)))
   const shapes=rooms.map(([pos,rx,ry],i)=>chamber(pos,rx,ry,i))
   // Layer both outlines before filling the joined chambers and routes.
@@ -242,6 +247,9 @@ export function nestTargets(s,w,h) {
       s.shaft?'↑  East entrance':builder?'Excavating '+Math.floor(builder.progress*100)+'%':'East shaft · '+shaftCost+' sugar',
       s.shaft?'Shortcut to fruit':builder?'Opening a shortcut':'36 sec · raids cost 2 defense',38)
   }
+  if(s.lineage?.species==='fungus'){
+    add('lineages',fungusPocket,678,290,...bedLabel(s),62)
+  }
   const pupa=workers.length===1 && s.brood.find(b=>b.stage==='pupa')
   if(pupa) {
     const seconds=Math.ceil((1-pupa.progress)*240)
@@ -262,8 +270,17 @@ export function nestTargets(s,w,h) {
       p.x=Math.max(200,p.x)
       p.y=Math.min(h-123,p.y)
     }
+    if(s.lineage?.species==='fungus'&&k<.7&&!(narrow&&h>=580)){
+      const scale=labelScale(w,h)
+      if(p.type==='home'||p.type==='drop')p.x=Math.min(p.x,x+fungusPocket.x*k-112*scale)
+      if(p.type==='lineages'){
+        p.x=Math.min(w-84,p.cx+112*scale)
+        p.y=p.cy+24*k
+      }
+    }
     // In portrait the labels need to sit further outside the cutaway.
     if(narrow&&h>=580){
+      if(p.type==='lineages'){p.x=w*.78;p.y=y+300*k}
       if(p.type==='visit'){p.x=w*.23;p.y=y-39}
       if(p.type==='feed'){p.x=w*.74;p.y=y-39}
       if(p.type==='exit'){p.x=w/2;p.y=y-94}
@@ -392,6 +409,7 @@ function contextTip(c,s,p,w,h) {
       tip=!s.larvae?'Pupae develop without eating.':!s.protein?'Larvae need protein. Look for savory scents.':'Feed a larva to start pupation.'
       if(earliest>=0) tip+='   ·   Next worker '+Math.floor(earliest*100)+'%'
       break
+    case 'lineages': tip='Manage the fungus garden in Lineage.'; break
     case 'dig': tip='One worker digs for 30 seconds.'; break
     case 'shaft': tip='Shorten east trips. Repelling a raid will require two defense.'; break
     case 'east': tip='Emerge closer to the sunny slab. Marked trails use the main entrance.'; break
@@ -427,6 +445,7 @@ export function drawNest(c,s,w,h,time,hover,clean=false) {
   motes(c,time)
   construction(c,s,time,clean)
   granary(c,s)
+  drawFungus(c,s,time)
   drawAnt(c,{id:-1,x:queen.x-43,y:queen.y-4,angle:.09*Math.sin(.8*time),queen:true},time)
   const wing=s.brood.slice(0,4)
   wing.forEach((b,i)=>broodItem(c,nursery.x+31+35*(i%2),nursery.y-19+36*Math.floor(i/2),b,time,clean))

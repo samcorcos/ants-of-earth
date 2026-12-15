@@ -62,14 +62,67 @@ export function raidReady(n){
     !(s.quiet>s.time)&&s.ants.filter(healthy).length>=3
 }
 
-export function redDeparture(n){
+// A queen that found the entrance already occupied reports only to her
+// own nest. A richer source can provision one faster trip before the cue
+// fades. Leave at least two sugar behind for the resident workers.
+function airfield(n){
+  return n.owner==='red'?n.redNest:n.id==='home'?n.sim:null
+}
+function preparing(n){
+  const s=airfield(n)
+  return s?.rival.raceUntil>s?.time
+}
+export function redFlight(n){
+  const s=airfield(n),outpost=n.owner==='red',cost=outpost?5:3
+  const balance=outpost?n.stores:s.rival.sugar
+  const fast=preparing(n)&&!(s.quiet>s.time)&&balance>=cost+4
+  if(outpost)n.stores-=cost+(fast?2:0)
+  s.rival.sugar=outpost?n.stores:balance-cost-(fast?2:0)
+  delete s.rival.raceUntil
+  return {fast,originSeed:s.seed,outpost}
+}
+export function lostFlight(n,t){
+  const s=airfield(n)
+  if(!s||s.over||s.seed!==t.originSeed||(n.owner==='red')!==t.outpost)return ''
+  s.rival.raceUntil=s.time+360
+  return ' · Red at '+n.name+' can spend two extra sugar to match your next flight. Launch early.'
+}
+
+export function redRaceNote(w,n,seconds){
+  const flight=w.trips.find(t=>t.kind==='red'&&t.to===n.id)
+  if(flight){
+    const left=flight.duration*(1-flight.progress)
+    const ours=w.trips.find(t=>t.kind==='found'&&t.to===n.id)
+    const eta=(flight.fast?'Red lost a race and spent two extra sugar to fly faster. ':'')+
+      'Red lands in '+Math.ceil(left)+'s. '
+    if(ours)return eta+'Your queen lands in '+Math.ceil(ours.duration*(1-ours.progress))+'s.'
+    return eta+(left<=seconds+1e-6?
+        'Your fastest queen would be too late. Keep her supplies for another site.':
+        'A regular flight leaving now would arrive first.')
+  }
+  return ''
+}
+
+// Only this nest knows which of its own parties came back. A missing
+// party tells Red nothing about the location or number of defenders.
+const memory=560
+const bearings=['SE','NW','NE','SW']
+export function raidPlan(n,to,time){
+  const last=n.redVisits?.[to]
+  if(!last?.side||time-last.at>=memory)return {side:'SE'}
+  const i=bearings.indexOf(last.side)
+  if(i<0)return {side:'SE'}
+  return last.missing?{side:bearings[(i+1)%4],flank:true}:{side:last.side}
+}
+
+export function redDeparture(n,to,time){
   if(!raidReady(n))return null
   const s=n.redNest,team=s.ants.filter(healthy).slice(0,3)
   s.ants=s.ants.filter(a=>!team.includes(a))
   s.rival.outgoing=team.length
   n.stores-=4
   s.rival.sugar=n.stores
-  return {redTeam:team,redSeed:s.seed}
+  return {redTeam:team,redSeed:s.seed,...raidPlan(n,to,time)}
 }
 
 // Neighboring territories are public. Pantry stocks and garrisons are not.
@@ -79,7 +132,7 @@ export function redVictim(source,candidates,time){
   let best,score=-Infinity
   for(const node of candidates){
     const visit=known?.[node.id]
-    const value=visit?visit.payoff*Math.max(0,1-(time-visit.at)/560):0
+    const value=visit?visit.payoff*Math.max(0,1-(time-visit.at)/memory):0
     if(value>score){best=node;score=value}
   }
   return best
@@ -90,7 +143,12 @@ export function redReturn(n,t,outcome,amount=0){
   const active=t.local?n.sim?.seed===t.sourceSeed:s&&t.redTeam&&s.seed===t.redSeed&&n.owner==='red'
   if(active&&outcome!=='cancel'){
     n.redVisits??={}
-    n.redVisits[t.to]={at:t.start+t.duration,payoff:outcome==='loot'?amount-4:-4}
+    const visit={at:t.start+t.duration,payoff:outcome==='loot'?amount-4:-4}
+    if(!t.local&&t.redTeam){
+      visit.side=t.side||'SE'
+      visit.missing=outcome==='scattered'
+    }
+    n.redVisits[t.to]=visit
   }
   if(!active||!t.redTeam)return ''
   const team=t.redTeam
@@ -125,13 +183,16 @@ export function redRegionHTML(n){
   const s=n.redNest
   if(!s)return ''
   const r=s.rival
+  const wary=Object.values(n.redVisits||{}).some(v=>v.missing)
   const status=r.outgoing?'Three workers away. Intercept them at your entrance.':
     s.quiet>s.time?'Raids and repairs halted for '+Math.ceil(s.quiet-s.time)+'s.':
     raidReady(n)?'Enough workers and sugar to raid.':
     'Red needs four workers here, three free, and six sugar to raid.'
   return '<p>'+s.ants.length+' Red '+(s.ants.length===1?'worker':'workers')+' here · '+
     r.stats.delivered+' loads delivered · '+r.stats.lost+' workers lost.<br>'+
-    status+' Even if Red holds, they spend up to two sugar and pause raids and repairs for two minutes.</p>'
+    status+(preparing(n)?' Red lost a race. With nine sugar they can match your flight. Contest this nest to prevent a fast launch for two minutes.':'')+
+    (wary?' After losing a whole party, Red can change approach. Watch Alerts for the direction.':'')+
+    ' Even if Red holds, they spend up to two sugar and pause raids and repairs for two minutes.</p>'
 }
 
 // A passing worker recognizes traffic only on a stretch of ground she

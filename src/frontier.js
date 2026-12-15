@@ -45,7 +45,7 @@ function terrain() {
 }
 const landscape = terrain()
 const arrow = '<svg aria-hidden="true" viewBox="0 0 16 16" style="width:15px;height:15px;vertical-align:middle"><path d="M3 13L13 3M4 3H13V12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>'
-const guardsLabel = n => n.guard+(n.guard===1?' guard':' guards')
+const guardsLabel = n => n.guard==null?'guards unseen':n.guard+(n.guard===1?' guard':' guards')
 function directory(s,sites){
   if(sites.length<=12)return ''
   return `<details class="f-list"><summary>Browse all ${sites.length} sites</summary>
@@ -69,7 +69,7 @@ function board(s,from,to,region) {
     sites+=`<button data-front="site:${n.id}" aria-pressed="${chosen}" aria-label="${title}"
       title="${title}" style="left:${n.x}%;top:${n.y}%;--team:${color(s,n.owner)}"
       class="f-site ${n===from?'f-from':''} ${chosen?'f-picked':''}">
-      <span>${n.siegeUntil>s.tick?'!':''}${icon(n.owner?'home':'food')}${n.guard}${crossings(s,n).length?arrow:''}</span><b>${esc(n.name)}</b><em>${owner(s,n.owner)} · +${n.yield}</em>
+      <span>${n.siegeUntil>s.tick?'!':''}${icon(n.owner?'home':'food')}${n.guard??'?'}${crossings(s,n).length?arrow:''}</span><b>${esc(n.name)}</b><em>${owner(s,n.owner)} · +${n.yield}</em>
     </button>`
   }
   let parties=''
@@ -81,7 +81,7 @@ function board(s,from,to,region) {
       r="6" stroke="#142117" stroke-width="2" fill="${color(s,route.owner)}"/>`
   }
   return `<div class="f-map f-region-${region} ${nodes.length>12?'f-expanded':''}">${landscape}<svg class="f-lines" aria-hidden="true">${links}${parties}</svg>${sites}</div>
-    <div class="f-legend"><span>Number = guards</span><span>+ yield per harvest</span><span>${arrow} Border trail · red = AI</span></div>${directory(s,nodes)}`
+    <div class="f-legend"><span>Guards · ? outside sight</span><span>+ yield per harvest</span><span>${arrow} Border trail · red = AI</span></div>${directory(s,nodes)}`
 }
 
 function welcome(){
@@ -121,6 +121,42 @@ function scoutButton(n){
   return button('field:'+n.id,icon('ant')+action,true)
 }
 
+// Dispatch and inspection share one authoritative snapshot. Looking at a
+// different map never reveals extra workers, supplies or flight paths.
+function record(s,id){
+  const events=s.evidence?.find(r=>r.id===id)?.events
+  if(!events?.length)return ''
+  const verb={aid:'reinforced',trade:'traded with',raid:'raided',capture:'took a nest from',
+    'repelled raid':'tried to raid','repelled claim':'tried to take a nest from'}
+  return events.map(e=>{
+    const age=s.tick-e.tick
+    const when=age<60?age+'s':Math.floor(age/60)+'m'
+    return '<div class="'+(e.recent?'f-caution':'f-brief')+'">'+when+' ago · '+verb[e.kind]+' '+esc(e.other)+
+      ' at '+esc(e.site)+' · '+esc(s.regions[e.region].name)+(e.recent?' · within 5m of pact expiry':'')+'</div>'
+  }).join('')
+}
+
+function scoutReport(s){
+  const watch=s.me.watch, pending=s.routes.find(r=>r.owner===s.me.id && r.type==='watch')
+  const rival=s.nodes.filter(n=>n.watched)
+  let body=rival.map(n=>'<p class="f-caution">A rival scout can see traffic at '+esc(n.name)+
+    ' and count guards one trail beyond. Send one guard to turn scouts away.</p>'+
+    button('sweep:'+n.id,'Clear '+esc(n.name)+' · 1 stock',true,n.guard<2||!s.me.stock)).join('')
+  if(pending)body+='<p>Scout heading to '+esc(node(s,pending.to).name)+' · '+routeETA(s,pending)+'s</p>'
+  if(watch){
+    const center=node(s,watch.to)
+    const contacts=center.links.map(id=>node(s,id)).filter(n=>n?.owner&&n.owner!==s.me.id)
+    const crossings=s.routes.filter(r=>r.to===watch.to||r.from===watch.to)
+    body+='<p><b>'+esc(center.name)+' · '+(watch.until-s.tick)+'s of watch left</b></p>'+
+      (contacts.length?'<p>'+contacts.map(n=>esc(n.name)+' · '+guardsLabel(n)).join('<br>')+'</p>':'')+
+      (crossings.map(r=>'<div class="f-brief">'+owner(s,r.owner)+' · '+esc(r.type)+' from '+esc(node(s,r.from).name)+
+        ' to '+esc(node(s,r.to).name)+' · '+routeETA(s,r)+'s</div>').join('')||'<p>No passing groups yet.</p>')
+    if(center.owner && !ally(s,center.owner) && !ai(s,center.owner) && crossings.some(r=>r.to===center.id && ['raid','claim'].includes(r.type)))
+      body+='<p>Offer access under Shared trails to send help, or let the rivals fight.</p>'
+  }
+  return body?card('SCOUTS',body):''
+}
+
 function plans(s,from,to){
   const own=holdings(s)
   const picked=to||from
@@ -137,6 +173,8 @@ function plans(s,from,to){
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
   const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
+    (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
+    (picked.owner&&picked.owner!==s.me.id?record(s,picked.owner):'')+
     siege+(s.field && (picked.id===5||picked.id===6) && picked.owner===s.me.id?
       button('ground:'+picked.id,icon('food')+'Forage as a worker',true):'')+scoutButton(picked)+orchard+gates
   if(!own.length){
@@ -169,6 +207,10 @@ function plans(s,from,to){
     }else{
       orders='<p>'+claimsPreview(s,from,to)+' Send 5 guards. Outnumber defenders to capture, or remove 5 and halt growth for 75s.</p>'+order('claim','Claim',5)
       if(to.owner)orders+='<p>Send 3 guards. Raid for up to 5 stock against fewer than 4 defenders, or remove 2 guards and pause their growth for 75s.</p>'+order('raid','Raid',3)
+    }
+    if(!friendly&&!s.me.watch&&!s.routes.some(r=>r.owner===s.me.id&&r.type==='watch')){
+      orders+='<p>Spend 1 guard to watch traffic and count guards one trail beyond for 75s. Occupants can turn your scout away.</p>'+
+        order('watch','Send a scout',1)
     }
     if(from.guard<=5||labor<5)orders+='<p class="f-caution">Leave one guard behind. Harvest every 15 seconds. Sieges pause guard growth.</p>'
   }else orders='<p>Reach this site from a neighboring colony first.</p>'
@@ -204,9 +246,9 @@ function diplomacy(s){
       !deal.accepted&&deal.to===s.me.id?button('accept:'+p.id,'Accept',true):
       (deal.accepted?'Allied':'Pending')+' · '+Math.max(0,deal.expires-s.tick)+'s'
     const titles=charters(s).filter(c=>p.earned?.includes(c.species)).map(c=>esc(c.title))
-    return `<div class="f-split"><b>${esc(p.name)}${titles.length?'<small>'+titles.join(' · ')+'</small>':''}</b>${label}</div>`
+    return `<div class="f-split"><b>${esc(p.name)}${titles.length?'<small>'+titles.join(' · ')+'</small>':''}</b>${label}</div>${record(s,p.id)}`
   }).join('')
-  return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, trade across borders and suspend attacks.</p>'+
+  return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, trade across borders, share movements and suspend attacks. Recent encounters show the last two attacks and two deliveries.</p>'+
     (rows||'<p>Open this server in a separate browser profile and qualify another colony to negotiate.</p>'))
 }
 
@@ -408,11 +450,11 @@ function shared(s,from,to,region,global) {
     </div>
     ${board(s,from,to,region)}
     <div class="f-logs">
-      ${card('ON THE MOVE','<ul>'+(party||'<li>All trails are quiet</li>')+'</ul>')}
+      ${card('ON THE MOVE','<ul>'+(party||'<li>No groups in sight</li>')+'</ul>')}
       ${card('COLONY HISTORY · LATEST FIRST','<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
     </div>
   </div><div>
-    ${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
+    ${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
     ${card('STANDING ORDERS',`
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards)}</div>
       <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
@@ -675,7 +717,8 @@ export function openFrontier(onClose) {
     if(type==='charter')order.species=arg
     if(type==='offer'||type==='accept')order.to=Number(arg)
     if(type==='found')order.to=target
-    if(['claim','supply','raid','trade'].includes(type))Object.assign(order,{from:origin,to:target})
+    if(type==='sweep')order.to=Number(arg)
+    if(['claim','supply','raid','trade','watch'].includes(type))Object.assign(order,{from:origin,to:target})
     // A background refresh must not swallow an order clicked mid-request.
     if(busy)queued=order
     else update(order)

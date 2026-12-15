@@ -3,7 +3,7 @@
 // this tactic, never a map or a record of another colony's deliveries.
 import {dist,point} from './terrain.js'
 
-const names={classic:'Roam',fan:'Fan out',return:'Retrace'}
+const names={classic:'Roam',fan:'Fan out',return:'Retrace',adapt:'Adapt'}
 const policy=s=>s.searchPolicy??s.lineage?.search??'classic'
 const bearings=['east','southeast','south','southwest','west','northwest','north','northeast']
 function bearing(s,p){
@@ -13,8 +13,44 @@ function weight(record,time){
   return record?record.strength*2**((record.at-time)/180):0
 }
 
+// A carrier can bring back an outdated report. Sample just after pickup
+// and never refresh it from the remote patch on arrival.
+export function observeHarvest(s,a,f){
+  a.searchSample=policy(s)==='adapt'&&!a.rival&&!a.visiting?
+    {key:bearing(s,f),at:s.time,left:f.amount,worker:a.number??a.id+1}:null
+}
+
+function share(s,a){
+  const report=a.searchSample
+  if(!report)return
+  a.searchSample=null
+  const ledger=s.harvestReports??{sugar:{},protein:{}}
+  const notes=ledger[a.load],old=notes[report.key]
+  if(!old||old.at<report.at||old.at===report.at&&old.left>report.left)
+    s.harvestReports={...ledger,[a.load]:{...notes,[report.key]:report}}
+}
+
+// Treat an empty patch as weak evidence against the whole direction.
+// Later windfalls in the same direction are the cost of this assumption.
+function advice(s,kind,a){
+  // Take an immutable snapshot when choosing a search near either gate.
+  // A new home delivery cannot redirect a scout already out in the field.
+  if(a&&(a.inside||dist(s.home,a)<88||s.shaft&&dist(s.shaft,a)<88))a.briefing=s.harvestReports
+  const scores=[],reports=(a?a.briefing:s.harvestReports)?.[kind]
+  let latest
+  for(const r of Object.values(reports??{})){
+    const age=s.time-r.at
+    if(age>=180)continue
+    const strength=1-age/180
+    scores[r.key]=(r.left?900:-1150)*strength
+    if(!latest||latest.at<r.at)latest=r
+  }
+  return {scores,latest}
+}
+
 export function recordSearch(s,a){
   if(a.rival||!a.load)return
+  if(a.searchSample)share(s,a)
   const source=s.foods[a.source]
   if(!source)return
   const book=s.searchBook??={sugar:{},protein:{}}
@@ -42,7 +78,8 @@ function scent(s,a,kind,team){
 export function searchTarget(s,a,kind='sugar'){
   const mode=policy(s)
   if(a.rival||!a.auto||mode==='classic'||!Object.hasOwn(names,mode))return
-  const team=s.ants.filter(b=>b!==a&&!b.rival&&b.task==='scout'&&b.target)
+  const learned=mode==='adapt'?advice(s,kind,a):null
+  const team=learned?[]:s.ants.filter(b=>b!==a&&!b.rival&&b.task==='scout'&&b.target)
   const local=scent(s,a,kind,team)
   if(local)return local
   const book=s.searchBook?.[kind]
@@ -51,14 +88,18 @@ export function searchTarget(s,a,kind='sugar'){
   // this sweep. Stagger destinations to leave other scouts their own area.
   for(let i=0;i<70;i++){
     const p={x:160+320*(i%10),y:155+315*Math.floor(i/10)}
-    const age=s.time-(s.surveyed?.[i]??-3600)
+    const age=s.time-((learned?a.sweep:s.surveyed)?.[i]??-3600)
     const repeat=Math.max(0,240-age)*10
     const crowd=team.some(b=>dist(p,b.target)<445)?1650:0
     const heading=bearing(s,p)
     const signal=mode==='return'?weight(book?.[heading],s.time):0
-    const value=dist(a,p)+repeat+crowd-Math.min(1200,signal*370)
+    // Independent scouts cannot read the targets of distant sisters.
+    // A modest individual preference breaks ties near the entrance.
+    const bias=learned?((a.id*13+i*17)%23)*9:0
+    const value=dist(a,p)+repeat+crowd+bias-Math.min(1200,signal*370)-(learned?.scores[heading]??0)
     if(value<score){
-      const why=signal>.25?'Rechecking a productive direction':'Sweeping unvisited ground'
+      const why=learned?(learned.scores[heading]>0?'Following a harvest report':
+        learned.latest&&!learned.latest.left?'Searching beyond a drained patch':'Checking fresh ground'):signal>.25?'Rechecking a productive direction':'Sweeping unvisited ground'
       best={point:p,why:why+' · '+bearings[heading]}
       score=value
     }
@@ -73,6 +114,14 @@ export function searchOrder(s,id){
   return names[policy(s)]+' · next search legs'
 }
 
+function reportText(s,kind){
+  const {latest:r}=advice(s,kind)
+  if(!r)return ''
+  const place=bearings[r.key]
+  return 'Worker '+r.worker+' saw '+r.left+' '+kind+' load'+(r.left===1?'':'s')+' left '+place+' '+Math.floor(s.time-r.at)+'s ago. '+
+    (r.left?'Favor '+place+'.':'Look beyond '+place+'.')
+}
+
 export function searchHTML(s){
   const inherited=s.lineage?.search??'classic'
   if(s.ants.filter(a=>!a.rival).length<4&&!s.searchPolicy&&inherited==='classic')return ''
@@ -85,8 +134,12 @@ export function searchHTML(s){
   const best=Object.entries(s.searchBook?.sugar??{}).sort((a,b)=>weight(b[1],s.time)-weight(a[1],s.time))[0]
   const hint=best&&weight(best[1],s.time)>.25?'Recent fruit deliveries favor '+bearings[best[0]]+'.':'No strong fruit bearing yet.'
   const dry=s.pledge?.state==='dry'
+  const guidance=policy(s)==='adapt'&&['sugar','protein'].map(k=>reportText(s,k)).filter(Boolean).join(' ')
+  const description=policy(s)==='adapt'?
+    '<p>'+(guidance||'No recent reports. Scouts will try fresh ground.')+'</p><p>Scouts learn from deliveries at the gate. Reports fade in three minutes. New fruit near an empty patch can be missed. Recruitment still chooses known food.</p>':
+    '<p>Roam uses local loops. Fan out spreads scouts. Retrace favors past deliveries. Adapt changes direction when carriers report empty patches.</p><p>'+hint+' Memories halve in three minutes.</p>'
   return '<details'+(policy(s)==='classic'&&!dry?'':' open')+'><summary>Search · '+names[policy(s)]+'</summary>'+
     (dry?'<p>Export trail empty. Fan out to find fresh ground or try a successful bearing.</p>':'')+
-    '<div class="row">'+menu+'</div><p>'+searching+' searching now. The next search uses this pattern. Roam sends spare foragers on local loops. Fan out spreads them over new ground. Retrace checks bearings that paid off before, risking a long detour if food has moved.</p>'+
-    '<p>'+hint+' Memories halve in three minutes. Orders stay here. This queen favors '+names[inherited]+'.</p></details>'
+    '<div class="row">'+menu+'</div><p>'+searching+' searching now. Changes apply to the next search. This queen favors '+names[inherited]+'.</p>'+
+    description+'</details>'
 }
