@@ -7,7 +7,7 @@ import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
 import {releaseRoute,startRoute,haulStep,soloCarrier} from './haul.js'
-import {flush,hopStep} from './hopper.js'
+import {handler,stepMechanics} from './mechanics/index.js'
 import {takeLeaf} from './litter.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
@@ -275,6 +275,8 @@ export function command(s,c){
   }
   if(['feed','dig'].includes(c.type)&&(a.task===c.type||(['home','tunnel'].includes(a.task)&&a.job===c.type))) return
   const f=s.foods.find(v=>v.id===c.id)
+  const mechanic=handler(s,c.type)
+  if(mechanic)return mechanic(s,a,c,notify,command)
   switch(c.type){
     case 'joinScout': {
       const pair=pairedFind(s)
@@ -287,7 +289,6 @@ export function command(s,c){
       s.opening.lift={source:food.id,partner:partner.id,back:[],until:s.time+90}
       return notify(s,'Two workers heading to the beetle')
     }
-    case 'flush':return flush(s,a,command)
     case 'litter':return takeLeaf(s,a,command,notify)
     case 'nutrition':return notify(s,nutrition(s,c.plan))
     case 'shadow':return beginShadow(s,a,c.id)
@@ -1028,6 +1029,6 @@ export function step(s,dt=1/30){
     for(const p of s.trails) p.strength-=1/60
     s.trails=s.trails.filter(p=>p.strength>0)
   }
-  if(s.ecology?.hopper)hopStep(s,dt,notify,command)
+  stepMechanics(s,dt,notify,command)
   if(s.opening?.active)advanceOpening(s)
 }

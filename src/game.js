@@ -5,7 +5,7 @@ import {lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} f
 import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
-import {prompt as hopperPrompt,wrackHint,drawWrack,drawCatch} from './hopper.js'
+import {activeViews,mechanicKey,mechanicHint} from './mechanics/view.js'
 import {litterPrompt,litterHint,vent} from './litter.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace} from './old-trail.js'
@@ -462,13 +462,13 @@ function circle(p,r,color,width=1,fill=false){
   ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2)
   if(fill){ctx.fillStyle=color;ctx.fill()}else{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
 }
-function badge(p,offset,text,color,cmd){
+function badge(p,offset,text,color,cmd,pull=false){
   let {x,y}=screen(p), Y=y+offset
   ctx.font='bold 13px Arial'
   const width=ctx.measureText(text).width+26
   // Pull a scented clue along its bearing if a panel covers the source.
   const farther=cmd.type==='food'&&farSweet(s,p,player())
-  if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||cmd.type==='litter'||cmd.type==='flush')){
+  if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||cmd.type==='litter'||pull)){
     const origin=screen(player())
     const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
       (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)
@@ -507,10 +507,15 @@ function surface(){
     drawScents(ctx,s,time)
     drawRecruit(ctx,s,zoom)
   }
-  for(const f of s.foods)if(f.seen&&!(s.habitat==='garden'&&f.id===3))(f.hopper?drawCatch:drawFood)(ctx,f,time)
+  const views=activeViews(s)
+  for(const f of s.foods)if(f.seen&&!(s.habitat==='garden'&&f.id===3)){
+    let draw
+    for(const v of views)if((draw=v.food?.(f)))break
+    ;(draw||drawFood)(ctx,f,time)
+  }
   if(!lens&&!editing)markRing(ctx,s,zoom)
   if(s.ecology)drawHabitat(ctx,s,p=>p,1)
-  if(s.habitat==='coast')drawWrack(ctx,s)
+  for(const v of views)v.draw?.(ctx,s)
   if(s.web)drawWeb(ctx,s,zoom,!!lens)
   if(a?.target && !a.auto&&!lens&&!editing){
     ctx.beginPath();ctx.moveTo(a.x,a.y)
@@ -563,8 +568,10 @@ function surface(){
     const arrow=dist(target,a)>350?' '+'→↘↓↙←↖↑↗'[(bearing+8)%8]:''
     badge(target,-46,litter+arrow,gold,{type:'litter'})
   }
-  const hopper=hopperPrompt(s,a)
-  if(hopper)badge(hopper.p,-44,hopper.text,gold,{type:'flush'})
+  for(const v of views){
+    const clue=v.prompt?.(s,a)
+    if(clue)badge(clue.p,v.offset,clue.text,gold,{type:v.action},true)
+  }
   const shadowable=s.ants.filter(b=>b.rival&&b.visible&&!b.inside&&dist(a,b)<380)
   if(shadowable.length&&!a.load&&!a.inside){
     const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.emigrating)||shadowable.find(b=>b.load)||shadowable[0]
@@ -581,9 +588,7 @@ function surface(){
     const waiting=a.task==='waiting'&&a.source===f.id
     const scent=farSweet(s,f,a)?'Far sweet scent':f.id===0&&openingFork(s,a)?'Near sweet scent':sweet?'Sweet scent':'Savory scent'
     const text=f.seen?f.name+' · '+f.amount+(f.heavy?strong(a)?' · Solo':' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):scent
-    // Keep the beetle's long label out of the jumping animal's path.
-    const jump=s.ecology?.hopper
-    const below=f.id===2&&jump?.to&&!jump.caught&&!jump.gone
+    const below=views.some(v=>v.below?.(s,f))
     badge(f,f.seen?(below?1:-1)*Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
   const border=passText(s)
@@ -762,8 +767,8 @@ function objective(a){
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
   if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
-  const hopper=wrackHint(s,a)
-  if(hopper)return hopper
+  const hint=mechanicHint(s,a)
+  if(hint)return hint
   const litter=litterHint(s)
   if(litter)return litter
   if(s.ecology && !s.ecology.success){
@@ -1600,7 +1605,8 @@ document.addEventListener('keydown',e=>{
     const lift=$('opening').querySelector('[data-act^="joinScout:"]')
     if(lift)return action(lift.dataset.act)
   }
-  if(k==='l'&&hopperPrompt(s,player()))return act('flush')
+  const mechanic=mechanicKey(s,player(),k)
+  if(mechanic)return act(mechanic)
   if(k==='l'&&litterPrompt(s,player()))return act('litter')
   const key={p:'groupPanel',m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)shortcut(key)

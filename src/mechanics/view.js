@@ -1,0 +1,22 @@
+import {rules} from './index.js'
+import hopper from './hopper.view.js'
+
+// Only the browser loads this list. Reuse the simulation's applicability
+// predicate so stale prompts can never activate a different habitat's keys.
+const visuals={hopper}
+const views=rules.filter(rule=>visuals[rule.id]).map(rule=>({rule,...visuals[rule.id]}))
+export function activeViews(s){
+  return views.filter(v=>v.rule.applies(s))
+}
+export function mechanicKey(s,a,key){
+  for(const view of views){
+    if(view.key===key&&view.rule.applies(s)&&view.prompt?.(s,a))return view.action
+  }
+}
+export function mechanicHint(s,a){
+  for(const view of views){
+    if(!view.rule.applies(s))continue
+    const hint=view.hint?.(s,a)
+    if(hint)return hint
+  }
+}
