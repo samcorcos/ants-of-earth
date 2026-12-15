@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **23:52 UTC.** About 37 minutes of active development. [Eight desktop branches](PLAYTESTS.md#taking-a-trip-off-camera) and 935 Node checks passed in a clean index export. Worker orders now survive a nest visit and one earner can make a different choice from her sister as conditions change. The automated baseline suite still has failures. Last issue sweep 23:51 UTC. No new tickets.
+
 - **23:27 UTC.** About 12 active minutes this run. The [shared harvest](research/frontier-watch.md) now trades early access for a missing guard. Two paired profile cases passed across restarts. On `96c5155`, the solo site and launcher passed. The historical build’s full desktop regression is still running. Last issue sweep 23:24 UTC. #2 and #11 verified and closed.
 
 - **23:15 UTC onward.** Started from `3e2dff8`. Verified the revised vision at `e828152` on master. Browser distribution replaces the committed archive. First issue sweep at 23:15 found eight open tickets. Start from [the current playtest entry](PLAYTESTS.md#web-build-and-away-orders) for results and failures.
@@ -34,4 +36,4 @@ Human play and retention remain unverified. The [time horizon comparisons](docs/
 
 ## Next experiment
 
-From the two-nest fixture, send a worker after a savory scent at Pantry Lane. Visit Oak and return without advancing the clock. Preserve that order through discovery and delivery. Then compare an early watch at the gate with a rush to the distant peach while Red approaches.
+Replay Three plums before the raid with an early gate watch. Pay for that watch in lost work on a later nearby beetle trip. Remove the spider’s reliance on what players know. Verify the opt-in narration recorder with a synthetic microphone, local playback, permission denial and deletion. No personal recordings in the repo.

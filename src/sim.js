@@ -1,3 +1,4 @@
+import {handOff,finishHandOff} from './hand-off.js'
 import {pioneerReceipt,layClutch,clutchTime} from './founding.js'
 import {dragOrder,dragStep,scrapStep,takeScrap,dropGrip} from './drag.js'
 import {cropReceipt,cropPause} from './crop.js'
@@ -83,6 +84,7 @@ export function createGame(seed=42,mode='oak',groundSeed=seed){
 }
 
 function reset(a,task='idle',reason='Awaiting orders'){
+  if(a.scentId!=null)delete a.scentId
   if(task!=='escort'&&a.relieveAt!=null)delete a.relieveAt
   if(a.nextJob&&!(a.task==='tunnel'&&task===a.job))delete a.nextJob
   Object.assign(a,{task,reason,shadowId:null,path:[],target:null,progress:0,wait:0,moving:false,drive:null})
@@ -146,7 +148,10 @@ export function harvest(s,a,f,reason){
     const approach=a.inside||dist(a,s.home)<1?[]:route(s,a,s.home)
     return surface(s,a,f,'forage','Following your route to '+f.name,approach.concat(f.planned.path.slice(1)))
   }
-  const via=gate(s,a,f)!==s.shaft&&!a.rival&&a.auto&&dist(a,s.home)<35&&f.taught&&f.line?.length?f.line:null
+  const fromHome=!a.rival&&a.auto&&f.taught&&(a.inside||dist(a,s.home)<35)&&gate(s,a,f)!==s.shaft
+  const learned=fromHome&&terrainRule(s.mode)?.carrier?.(s,a,f)
+  if(learned)return surface(s,a,f,'forage',learned.reason,learned.path)
+  const via=fromHome&&dist(a,s.home)<35&&f.line?.length?f.line:null
   surface(s,a,f,'forage',reason||(via?'Following the '+f.name+' trail':'Seeking '+f.kind+' at '+f.name),via)
 }
 
@@ -224,7 +229,7 @@ export function canBend(s,a){
   return a?.load&&!a.inside&&a.task!=='flee'&&!a.errand&&s.satellite?.outer!==a.id
 }
 
-export function command(s,c){
+export function command(s,c,continuing=false){
   if(c.type==='repeat'&&c.helper!=null&&!s.over){
     const f=s.foods[c.id],b=soloCarrier(s,f)
     if(!b||b.id!==c.helper)return notify(s,'This sister is busy')
@@ -240,6 +245,7 @@ export function command(s,c){
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
+  if(a.resumeWork&&!continuing&&!['assign','help','follow','switch','trail','role','nutrition'].includes(c.type))delete a.resumeWork
   if(s.drag){
     const target=c.type==='switch'||c.type==='role'?s.ants.find(v=>v.id===c.id):a
     if(target?.grip&&!['assign','trail','nutrition','help','follow','releaseHaul'].includes(c.type))notify(s,dropGrip(s))
@@ -322,15 +328,16 @@ export function command(s,c){
       const b=s.ants.find(v=>!v.rival&&v.id===c.id)
       if(!b) return
       if(a!==b&&!a.inspecting&&!a.grip){
-        a.auto=true
         a.afterDrop=null
         if(a.nextJob)delete a.nextJob
+        handOff(a)
       }
-      if(c.type==='switch'){releaseRoute(s,b,'Under direct control');b.auto=false}
+      if(c.type==='switch'){releaseRoute(s,b,'Under direct control');delete b.resumeWork;b.auto=false}
       s.player=b.id
       return notify(s,'Following worker '+(b.number??b.id+1))
     }
     case 'auto':
+      if(a.scentId!=null)delete a.scentId
       if(a.nextJob)delete a.nextJob
       a.afterDrop=null
       a.auto=true
@@ -369,7 +376,12 @@ export function command(s,c){
       if(!Number.isFinite(c.x)||!Number.isFinite(c.y)) return
       a.auto=false
       if(a.afterDrop)a.afterDrop=null
-      return surface(s,a,c,'move','Walking to your marker')
+      surface(s,a,c,'move','Walking to your marker')
+      if(Number.isSafeInteger(c.scentId)){
+        const clue=s.foods[c.scentId]
+        if(clue&&clue.x===c.x&&clue.y===c.y&&!a.load)a.scentId=c.scentId
+      }
+      return
     case 'food':
       if(a.load) return notify(s,'Take your load home first')
       if(!f?.seen||!f.amount) return notify(s,'No food available here')
@@ -474,7 +486,7 @@ function work(s,a,c,dt){
     if(a.afterDrop&&a.id===s.player){
       const queued=a.afterDrop
       a.afterDrop=null
-      command(s,queued)
+      command(s,queued,true)
     }
   }else if(job==='shaft'){
     if(finishShaft(s)){
@@ -499,7 +511,7 @@ function work(s,a,c,dt){
       if(!a.rival) notify(s,note)
     }
   }else if(!a.rival) notify(s,'Supplies ran out')
-  if(next&&a.id===s.player&&!a.auto)command(s,{type:next})
+  if(next&&a.id===s.player&&!a.auto)command(s,{type:next},true)
 }
 
 function travelTunnel(s,a,dt){
@@ -524,11 +536,13 @@ function travelTunnel(s,a,dt){
     a.inside=false
     Object.assign(a,point(a.rival?s.rival:a.walked.length>1&&s.shaft?s.shaft:s.home))
     a.crumbs=[point(a)]
+    const clue=a.scentId
     reset(a)
     const out=a.outbound
     a.outbound=null
     if(out){
       surface(s,a,out.to,out.job,out.reason,out.via)
+      if(clue!=null&&out.job==='move')a.scentId=clue
       if(out.relieveAt!=null)a.relieveAt=out.relieveAt
     }
   }else{
@@ -683,6 +697,12 @@ function pick(s,a,f,partner){
     const path=f.planned.path.slice().reverse()
     // A helper may have joined near the food rather than exactly on it.
     surface(s,a,s.home,'home','Carrying '+a.load+' along your route',route(s,a,f).concat(path.slice(1)))
+    a.job='deposit'
+    return
+  }
+  const learned=!a.rival&&a.auto&&f.taught&&gate(s,a)!==s.shaft&&terrainRule(s.mode)?.carrier?.(s,a,f)
+  if(learned){
+    surface(s,a,s.home,'home',learned.reason,learned.path)
     a.job='deposit'
     return
   }
@@ -921,7 +941,7 @@ function lose(s,a,c,cause){
   if(a.id===s.player){
     s.player=survivor.id
     // A camera handoff must not pause another worker’s standing route.
-    if(!survivor.haul&&(cause!=='old age'||!a.auto))survivor.auto=false
+    if(!survivor.haul&&!a.resumeWork&&(cause!=='old age'||!a.auto))survivor.auto=false
   }
   notify(s,'Worker lost · '+cause,'alarm')
 }
@@ -968,6 +988,18 @@ function encounters(s){
 export function step(s,dt=1/30){
   if(s.over) return
   if(!s.rival.intel)initRival(s)
+  // Search by scent until an ant actually sees the patch. Resolve before
+  // this tick's motion, just as for a direct pickup on the next frame.
+  for(const a of s.ants)if(a.scentId!=null){
+    const f=s.foods[a.scentId]
+    if(!f||a.load||a.task!=='move'&&a.outbound?.job!=='move'){
+      delete a.scentId
+    }else if(f.seen){
+      delete a.scentId
+      if(f.amount)harvest(s,a,f)
+      else notify(s,'No food available here')
+    }
+  }
   s.tick++
   s.time+=dt
   const temp=heat(s.time)
@@ -1009,6 +1041,7 @@ export function step(s,dt=1/30){
     else if(task==='guard'){
       if(a.wait<=0) reset(a)
     }else travel(s,a,dt)
+    if(a.resumeWork)finishHandOff(a)
   }
   if(s.pulse)restSavings(s,dt)
   grow(s,s,dt,ours,last,size)

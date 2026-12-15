@@ -174,3 +174,9 @@
 .f-flight section button{margin-top:auto}
 .f-flight>button{margin:4px 5px 4px 0}
 #frontier .ff-goal{color:var(--gold);font-size:15px}
+.f-site .f-sighting{
+  position:absolute;top:calc(100% - 3px);left:50%;transform:translateX(-50%);
+  font:600 12px/1.4 Arial,sans-serif;white-space:nowrap;color:#211808;background:var(--gold);
+  border-radius:6px;padding:1px 6px
+}
+#frontier .f-sighting-detail{color:var(--gold)}

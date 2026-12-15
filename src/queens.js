@@ -1,3 +1,4 @@
+import {grainTiming} from './grain-window.js'
 import {livingFamilies} from './family-track.js'
 import {eggWindow} from './brood.js'
 import {invitations,canInvite,payInvitation,pedigree} from './kin-males.js'
@@ -137,6 +138,7 @@ export function queenHTML(w,n){
     '<button data-act="queen:'+i+'" '+((donor?canInvite(s):budget(s))?'':'disabled')+'><b>'+title+' · '+pct(Math.round(expected))+' sugar</b>'+
       '<span>Climate here '+pct(upkeep)+' · '+Math.round(odds.small*100)+'% small · '+Math.round(odds.large*100)+'% large'+
       '<br>'+labels[c.search]+' · scent '+c.recognition+
+      (l.species==='seed'?'<br>'+grainTiming(c.genes.climate):'')+
       (l.isolation||c.isolation?' · ancestral flight offset '+c.isolation+'%'+(c.season>0?' early':c.season<0?' late':''):'')+
       (donor&&l.speciated&&!c.speciated?'<br>Restores overlap with ancestral flights':'')+
       (donor?'<br>'+pedigree(c.family)+'<br>6 sugar and 2 protein here · 1 protein there':'')+'</span></button>').join('')+

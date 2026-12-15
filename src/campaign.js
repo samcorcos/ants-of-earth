@@ -1,3 +1,4 @@
+import {handOff} from './hand-off.js'
 import {guide,leaveJourney,seal,chamberStep} from './founding.js'
 import {walkMarkers} from './markers.js'
 import {adaptationProof,adapted} from './adaptation.js'
@@ -82,7 +83,7 @@ export function visit(w,id){
   const s=site(w).sim
   if(s&&!s.over){
     const a=s.ants.find(a=>a.id===s.player)
-    if(a&&!a.grip)a.auto=true
+    handOff(a)
   }
   // Boolean saves delegated only while away. A standing order survives visits.
   if(site(w,id).delegated!=='standing')endCaretaking(site(w,id))
@@ -441,7 +442,7 @@ export function mission(w){
   const economy=own.map(n=>n.sim.lineage.economy)
   const [field,goal,label]={
     trail:['runs',12,'Deliver along marked trails'],guard:['escorts',6,'Bring escorted loads home'],
-    seed:['grain',20,'Gather grain in cool weather'],fungus:['harvest',5,'Harvest fungus crops']
+    seed:['grain',20,'Gather grain during each worker’s shift'],fungus:['harvest',5,'Harvest fungus crops']
   }[w.species]
   const count=economy.reduce((sum,e)=>sum+(e?.[field]||0),0)
   return [

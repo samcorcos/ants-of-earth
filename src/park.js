@@ -1,4 +1,6 @@
 import {windowAnchor,windowGrid,isWindow} from './cover.js'
+import {followRim} from './canopy.js'
+export {southRim as parkWay} from './canopy.js'
 // Fair Oaks Park. Landsat 8 surface reflectance, June 25 2021.
 // The grid is NDVI times 100. Shade, heat and food are game assumptions.
 // Source extraction and field projection in research/fair-oaks-park.md.
@@ -18,7 +20,6 @@ export const grid=[
   [78,50,49,47,76,69],
   [78,79,76,78,79,54]
 ]
-export const parkWay=[{x:1195,y:1355},{x:1480,y:1355}]
 export function green(x,y,seed){
   const area=windowGrid(seed)||grid
   const i=(x-1150)/80,j=1+(y-1200)/80
@@ -55,5 +56,6 @@ export function parkWeather(time){
 export default {
   id:'park',mode:'park',prepare:preparePark,
   applies:s=>s.mode==='park',
+  carrier:(s,a,f)=>followRim(s,a,f,parkLight(s.time)>.4),
   pace:(s,a)=>a.x<=1590?parkPace(a.x,a.y,s.time,s.seed):undefined
 }

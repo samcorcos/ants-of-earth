@@ -1,3 +1,4 @@
+import {grainReady} from './grain-window.js'
 import {muddy} from './natoma.js'
 
 export const paths=[
@@ -5,8 +6,8 @@ export const paths=[
     goal:'At two nests, assign a Nurse and open a damp shelf in Lineage. Keep her on Auto underground for its last 8 seconds of preparation and a meal.',
     reward:'An underground Nurse can open shelves twice as fast. Starting with her on duty costs one extra sugar when affordable. She stays off the trail.'},
   {id:'runners',title:'A runner changes nests',ending:'sow',
-    goal:'Send one Carrier to two different patches. Move her in Atlas and have her deliver again at her new nest. All three deliveries need cool weather and dry ground.',
-    reward:'On cool, dry fruit trips, Carriers trade one sugar for a second seed if both seeds fit and six sugar will remain.'}
+    goal:'Send one Carrier to two different patches. Move her in Atlas and have her deliver again at her new nest. Bring all three loads from dry ground during her seed gathering hours. Check Workers.',
+    reward:'On dry fruit trips during gathering hours, Carriers trade one sugar for a second seed if both seeds fit and six sugar will remain.'}
 ]
 const live=w=>w.nodes.filter(n=>n.owner==='us'&&n.sim&&!n.sim.over&&n.sim.lineage?.species==='seed')
 const local=a=>!a.rival&&!a.visiting
@@ -49,10 +50,10 @@ export function keeperMeal(s,t){
 }
 
 // A runner's memory travels with her career through adoption. It does not
-// become a trait of the queen or of future workers. Cool trips count as
+// become a trait of the queen or of future workers. Timely trips count as
 // practice even when the granary is full, but never award surplus grain.
 export function pathDelivery(s,l,trip,a){
-  if(l.species!=='seed'||s.pathId!=='runners'||!trip.runner||a?.role!=='carrier'||!local(a)||s.heat>=.4)return
+  if(l.species!=='seed'||s.pathId!=='runners'||!trip.runner||a?.role!=='carrier'||!local(a)||!grainReady(s,a))return
   const f=s.foods[trip.source]
   if(!f||s.mode==='natoma'&&muddy(f.x,f.y))return
   const e=l.economy
@@ -86,11 +87,11 @@ function leader(w,nests,p){
       if(where===home)first??=name+' returned from '+r.food+' '+(r.first+1)+'. Try a different patch.'
     }else if(!where)inTransit??=name+' traveling to her new nest.'
     else if(where===home)ready??=name+' ready. Switch to another sister and use Atlas → Choose which sister to send. The destination needs a chamber and a vacancy.'
-    else settled??=name+' arrived at '+where.name+' as #'+a.number+'. Return one cool, dry load as a Carrier here.'
+    else settled??=name+' arrived at '+where.name+' as #'+a.number+'. Deliver a dry load as a Carrier during her gathering hours here.'
   }
   for(const n of nests)for(const a of n.sim.ants)if(local(a))consider(a,n)
   for(const t of w.trips)if(t.kind==='move')for(const a of t.party)consider(a)
-  return settled||inTransit||ready||first||'Assign a Carrier in Workers. She can practice even with full stores. Cool trips from fruit or prey count.'
+  return settled||inTransit||ready||first||'Assign a Carrier in Workers. Return fruit or prey during her gathering hours. She can practice even with full stores.'
 }
 export function stepPath(w,p){
   if(p.completed!=null||w.species!=='seed')return

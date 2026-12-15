@@ -7,6 +7,9 @@ import {view as sunPose,spanPoint,park as parkNorth} from './sunrise-map.js'
 import {sunriseOptions,sunriseBerry} from './sunrise.js'
 import {replayList,snapshot,carriers,drawCarriers} from './tracememory.js'
 import {parkSeed,parkAnchor} from './park.js'
+import {patchPlan} from './patch-routes.js'
+import {originalPeach} from './canopy.js'
+import {patchOverlay} from './mechanics/park.view.js'
 import {oceanDepth,oceanView,oceanPin,shorePin} from './pacific-atlas.js'
 import {layout} from './pacific-site.js'
 import {islandReady as pacificReady} from './pacific-world.js'
@@ -524,17 +527,19 @@ function glide(ui){
 }
 
 function crossing(ui){
-  const g=ui.ground
-  const lake=g.site.sim.mode==='natoma'
-  if(!lake&&g.site.id!=='creek')return
+  const g=ui.ground,s=g.site.sim
+  const lake=s.mode==='natoma',park=s.mode==='park'
+  if(!lake&&!park&&g.site.id!=='creek')return
   if(g.preview){
     g.preview=null
     Object.assign(g,g.before)
   }else{
-    const plan=lake?shorePlan(g.site.sim):riverPlan(g.site.sim)
+    const plan=park?patchPlan(s):lake?shorePlan(s):riverPlan(s)
     if(!plan)return
     g.before={x:g.x,y:g.y,step:g.step}
-    Object.assign(g,{preview:plan,x:lake?1310:1010,y:lake?985:1620,step:1})
+    g.preview=plan
+    if(park)Object.assign(g,{x:1350,y:(plan.bridge.waypoints[0].y+s.home.y)/2,step:2})
+    else Object.assign(g,{x:lake?1310:1010,y:lake?985:1620,step:1})
   }
   glide(ui)
 }
@@ -551,17 +556,21 @@ function inspectRoute(ui,bridge){
 }
 function crossingControls(ui,c,action,focus){
   const g=ui.ground,p=g.preview
-  const lake=g.site.sim.mode==='natoma'
-  const title=p?'Close crossing · R':lake?'Mud crossing · R':'River crossing · R'
+  const lake=g.site.sim.mode==='natoma',park=g.site.sim.mode==='park'
+  const title=p?'Close crossing · R':park?'Peach routes · R':lake?'Mud crossing · R':'River crossing · R'
   plate(c,250,10,155,34,p?gold:ink+'ef',gold)
   text(c,327,28,title,p?ink:gold,14)
   action(327,27,155,35,()=>crossing(ui),title)
-  if(!p)return lake?'R previews the mud crossing.':'R previews the river crossing.'
+  if(!p)return park?'R compares peach routes in the current light.':lake?'R previews the mud crossing.':'R previews the river crossing.'
   plate(c,13,49,205,29,ink+'ec')
-  text(c,115,64,lake?p.phase:'Peak water · '+p.phase,'#a4ecff',14)
+  text(c,115,64,lake||park?p.phase:'Peak water · '+p.phase,'#a4ecff',14)
+  if(park){
+    plate(c,228,49,256,29,ink+'ec')
+    text(c,356,64,p.scent,'#ffe694',14)
+  }
   const {k,tx,ty}=g.pose
   const x=tx+k*(lake?1650:910),y=ty+k*(lake?805:1410)
-  if(x>124&&x<636&&y>100&&y<284){
+  if(!park&&x>124&&x<636&&y>100&&y<284){
     plate(c,x-118,y-13,97,26,ink+'ee')
     text(c,x-70,y,lake?'East tip  ›':'Dry log  ›',mint,14)
   }
@@ -571,8 +580,8 @@ function crossingControls(ui,c,action,focus){
     action(x+width/2,y+18,width,36,cb,caption)
   }
   c.fillStyle=ink+'f4';c.beginPath();c.roundRect(11,293,628,54,13);c.fill()
-  const note=p.bridge?p.food+' · review a trail':p.scout?(lake?'Explore the north bank':'Explore the south bank'):'Far bank depleted'
-  const detail=lake?(p.bridge?'Mud slows loaded ants. Compare the dashed shortcut with the longer dry trail.':
+  const note=park?'If this light holds':p.bridge?p.food+' · review a trail':p.scout?(lake?'Explore the north bank':'Explore the south bank'):'Far bank depleted'
+  const detail=park?p.hint:lake?(p.bridge?'Mud slows loaded ants. Compare the dashed shortcut with the longer dry trail.':
     p.scout?'Scout with a free worker. Return to this map to plan a dry trail around the east tip.':
     'Look for fruit on dry ground. The green dot marks the eastern tip of the mudflat.'):p.bridge?'Flood · dashed trail slows recruiting. Return over the log for +1 sugar.':
     p.scout?'Scout with a free worker. A loaded return over the log during flood earns +1 sugar.':
@@ -581,10 +590,10 @@ function crossingControls(ui,c,action,focus){
   text(c,325,332,detail,cream,14,'normal')
   if(p.bridge){
     const direct='1  Direct · ~'+p.direct.seconds+'s'
-    const bridge=(lake?'2  East tip · ~':'2  Log · ~')+p.bridge.seconds+'s'
+    const bridge=(park?'2  '+p.label+' · ~':lake?'2  East tip · ~':'2  Log · ~')+p.bridge.seconds+'s'
     label(216,284,197,direct,false,()=>inspectRoute(ui,false))
     label(423,284,204,bridge,true,()=>inspectRoute(ui,true))
-    return [p.phase,note,direct,bridge,detail].join('. ')
+    return [p.phase,p.scent,note,direct,bridge,detail].filter(Boolean).join('. ')
   }
   if(p.scout&&focus&&!focus.inside&&!focus.load){
     const caption='1  Scout far bank · '+workerName(focus)
@@ -624,7 +633,7 @@ function groundView(ui,c,action,pose){
     }
     if(g.step<2)dot(c,f.x,f.y,8/k,null,cargoColor(f.kind),1.6/k)
   }
-  if(g.preview)(s.mode==='natoma'?shoreOverlay:riverOverlay)(c,g.preview,k)
+  if(g.preview)(s.mode==='park'?patchOverlay:s.mode==='natoma'?shoreOverlay:riverOverlay)(c,g.preview,k)
   if(g.step<2){
     dot(c,s.home.x,s.home.y,11/k,null,mint,2/k)
     if(s.shaft)dot(c,s.shaft.x,s.shaft.y,8/k,null,mint,2/k)
@@ -676,7 +685,8 @@ function groundView(ui,c,action,pose){
       action(x,y+29,72,24,()=>focusWorker(ui,under[(under.indexOf(focus)+1)%under.length]),'Cycle underground workers')
     }
   }
-  const hint=(g.site.id==='creek'||s.mode==='natoma')&&ui.onVisit?crossingControls(ui,c,action,focus):''
+  const canCompare=g.site.id==='creek'||s.mode==='natoma'||originalPeach(s,s.foods[0])&&s.foods[0].amount
+  const hint=canCompare&&ui.onVisit?crossingControls(ui,c,action,focus):''
   if(s.sunrise&&!g.preview){
     plate(c,413,10,126,34,ink+'ef',gold)
     text(c,476,28,'Sunrise · U',gold,15)

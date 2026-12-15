@@ -37,6 +37,11 @@ def play(page, screenshots, url):
     peach = next(f for f in initial["foods"] if f["name"] == "Peach")
     assert not peach["seen"]
     capture("01-surface")
+    goal = page.locator("#goal")
+    page.keyboard.press("q")
+    expect(goal).to_contain_text("Turn Scents back on with Q")
+    page.keyboard.press("q")
+    expect(goal).to_contain_text("Click gold")
     speed = page.locator("#speed")
     expect(speed).to_have_text("1×")
     speed.click()
@@ -51,6 +56,7 @@ def play(page, screenshots, url):
     # automatic trip home should still happen without any further order.
     page.keyboard.press("Space")
     wait_for("!s.foods[0].seen")
+    expect(goal).to_contain_text("Following the scent")
     page.reload()
     expect(page.locator("#pauseLabel")).to_be_visible()
     page.keyboard.press("x")
@@ -67,8 +73,13 @@ def play(page, screenshots, url):
     # Click the first excavation label on the underground canvas (1440 × 900).
     page.mouse.click(913, 612)
     wait_for("a.task === 'dig' && a.progress > 0.1")
+    expect(goal).to_contain_text("Leaving now cancels the dig")
+    # Without protein, the nursery label used to send the digger outside.
+    page.mouse.click(1116, 256)
+    wait_for("a.task === 'dig' && a.progress > 0.2")
     capture("04-dig")
     wait_for("s.rooms === 1")
+    expect(goal).to_contain_text("Press E to surface")
     dug = page.evaluate("debugGame()")
     assert dug["capacity"] == stored["capacity"] + 3
     assert dug["sugar"] < stored["sugar"]

@@ -1,4 +1,5 @@
-// Compare 30 minutes of Auto and standing care while watching either nest.
+// Compare 30 minutes with no chamber order, a starter chamber or standing
+// care. Watching either nest must produce the same life in both colonies.
 // node tests/delegation-diff.js [--fixture /tmp/landing.json]
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
@@ -39,30 +40,40 @@ if(process.argv[2]==='--fixture'){
   process.exit(0)
 }
 
-function play(camera,delegate){
+function play(camera,policy){
   let w=load(landing)
-  if(delegate)order(w,'delegate','house')
+  assert.equal(site(w,'house').firstRoom,true)
+  if(policy==='manual')order(w,'manualRoom','house')
+  if(policy==='standing')order(w,'delegate','house')
+  assert.equal(!!site(w,'house').firstRoom,policy==='starter')
+  assert.equal(site(w,'house').delegated==='standing',policy==='standing')
   assert.ok(visit(w,camera==='house'?'house':'home'))
+  let empty=0,deliveredBeforeLastFive=0
   for(let t=0;t<1800;t++){
     if(camera==='peek'&&t%60===0){
       visit(w,'house')
       visit(w,'home')
     }
     if([5,240,905].includes(t))w=load(save(w))
+    if(t===1500)deliveredBeforeLastFive=site(w,'house').sim.stats.delivered
     run(w,1)
+    if(!site(w,'house').sim.sugar)empty++
   }
   // Remote hunger alerts appear in the Atlas log instead of the active HUD.
   const {log,active,...world}=load(save(w))
   const s=site(w,'house').sim
-  console.log({camera,delegate,workers:workers(s),rooms:s.rooms,deliveries:s.stats.delivered,heat:s.history.won})
+  const lastFive=s.stats.delivered-deliveredBeforeLastFive
+  console.log({camera,policy,workers:workers(s),rooms:s.rooms,deliveries:s.stats.delivered,lastFive,empty,heat:s.history.won})
+  assert.equal(s.over,false)
+  assert.ok(lastFive>0,'No loads reached Pantry Lane in the last five minutes')
   return world
 }
 
-for(const delegate of [false,true]){
-  const remote=play('home',delegate)
-  assert.deepEqual(play('house',delegate),remote)
-  if(delegate)assert.deepEqual(play('peek',delegate),remote)
+for(const [policy,rooms] of Object.entries({manual:0,starter:1,standing:2})){
+  const remote=play('home',policy)
+  assert.deepEqual(play('house',policy),remote)
+  if(policy==='standing')assert.deepEqual(play('peek',policy),remote)
   const s=remote.nodes.find(n=>n.id==='house').sim
-  assert.equal(s.rooms,delegate?2:0)
-  assert.equal(s.history.won,delegate)
+  assert.equal(s.rooms,rooms)
+  assert.equal(s.history.won,policy==='standing')
 }

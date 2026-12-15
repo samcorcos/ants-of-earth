@@ -10,7 +10,7 @@ import {
   MeshLambertMaterial, MeshBasicMaterial, RingGeometry, PlaneGeometry, DodecahedronGeometry,
   SphereGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, Uint32BufferAttribute, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
 } from 'three'
-import {parkLight} from './park.js'
+import {green,parkLight} from './park.js'
 import {muddy,shore} from './natoma.js'
 import {drawYard} from './yard.js'
 import {drawBiome} from './biomes.js'
@@ -454,7 +454,7 @@ function start(canvas,reduced){
   c.fillStyle=g;c.fillRect(0,0,64,64)
   const shadow=assemble(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
-  return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,points,
+  return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,sun,fill,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,points,
     far,abdomen,middle,leaf,peach,plum,prey,smallPrey,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
     groups:packed?[shell,stone,blade,shadow]:[shell,limbs,stone,blade,shadow,far,abdomen,points,middle,leaf,peach,plum,...Object.values(prey)],poses:new WeakMap(),track:new Vector3()}
 }
@@ -1020,6 +1020,30 @@ function margin(r,s,a){
   }
 }
 
+// Short broad leaves under the rim. Each root, stem and projected shadow
+// shares a direction so the wind moves their tips together. Keep stems
+// below the view to a carrier, like the tall grass at other sites.
+function understory(r,X,Z,height,seed,time,light){
+  const open=height*(1+.06*Math.sin(time*1.7+seed))
+  const yaw=new Quaternion()
+  for(let n=0;n<4;n++){
+    const lean=seed+n*2.4
+    const reach=(14+n*2)*open
+    const dx=Math.sin(lean)*reach,dz=Math.cos(lean)*reach
+    const axis=v(dx,(16-n*3)*open,dz)
+    const rotation=new Quaternion().setFromUnitVectors(up,axis.clone().normalize())
+    rotation.multiply(yaw.setFromAxisAngle(up,lean+Math.PI))
+    const mid=v(X+dx*.5,axis.y*.5,Z+dz*.5)
+    r.blade.add(mid,6*open,axis.length(),1.8*open,n%2?0x638331:0x426b32,rotation)
+    if(light>.05){
+      const length=Math.hypot(dx+axis.y*.69,dz-axis.y*.52)
+      const aim=Math.atan2(dx+axis.y*.69,dz-axis.y*.52)
+      shadowAt(r,mid.x+axis.y*.34,mid.z-axis.y*.26,6*open*light,length*.74,
+        yaw.setFromAxisAngle(up,aim))
+    }
+  }
+}
+
 function landscape(r,s,a){
   const x=a.x,z=a.y
   const {fx,fz}=r
@@ -1027,10 +1051,20 @@ function landscape(r,s,a){
   const ahead=(X,Z)=>(X-x)*fx+(Z-z)*fz
   r.base.visible=x<520||z<520||x>2680||z>1680
   waterways(r,s,x,z)
-  if(s.mode==='park'){
+  const park=s.mode==='park'
+  const sunlight=park?parkLight(s.time):1
+  r.sun.intensity=2.4
+  r.fill.intensity=2.2
+  if(park){
     // Cast the passing cloud in perspective without rebaking the map.
-    const width=540*(1-parkLight(s.time))
+    const width=540*(1-sunlight)
     if(width>1)r.shadow.add(v(1350,.08,1210),width,1,width*.7,0x0b2737)
+    const greenHere=green(x,z,s.seed)
+    if(greenHere!=null){
+      const shade=1-sunlight*clamp((61-greenHere)/13,0,1)
+      r.sun.intensity-=shade*1.76
+      r.fill.intensity-=shade*.57
+    }
   }
   r.alarm.visible=!!s.incursion
   if(s.incursion){
@@ -1084,14 +1118,23 @@ function landscape(r,s,a){
         if(d<85)r.contacts.add(X,0,Z,size*1.24,size*.69,size)
         if(d<170)shadowAt(r,X+size*.27,Z-size*.3,size*2.3,size*1.58)
       }
-      if(house||(X>1820&&X<2280)||gravel<.82||
+      // The playable clearing and rim come from the same Landsat samples
+      // as the running speed and Atlas. Individual plants are inferred.
+      const cover=park?green(X,Z,s.seed):null
+      const rim=cover!==null&&cover>=53
+      const threshold=cover===null ? .82 : rim ? .62 : .96
+      if(house||(X>1820&&X<2280)||gravel<threshold||
          (s.habitat==='coast'&&beach({x:X,y:Z}))||
          (s.habitat==='creek'&&riverWet({x:X,y:Z})))continue
       const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-(a.inspecting||a.grip?73:48))/82,0,1)
       if(tall<.07||!visible(r,X,34,Z,67)||
         s.obstacles.some(o=>(X-o.x)**2+(Z-o.y)**2<(o.r+3)**2))continue
       if(finds.some(p=>(p.x-X)**2+(p.z-Z)**2<41*41))continue
-      const arid=s.habitat==='desert'||s.habitat==='coast'
+      if(rim&&gravel<.84){
+        understory(r,X,Z,tall,i*67+j*93,s.time,d<190?sunlight:0)
+        continue
+      }
+      const arid=s.habitat==='desert'||s.habitat==='coast'||(cover!==null&&!rim)
       for(let k=0;k<(r.low?4:6);k++){
         const lean=rand()*turn
         const length=tall*(11+rand()*57)*(arid ? .48 : 1)

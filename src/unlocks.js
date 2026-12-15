@@ -1,3 +1,5 @@
+import {visibleWeb} from './webs.js'
+
 // Share the same milestones between controls and shortcuts.
 // Record milestones on the campaign so a death or a visit can't take tools away.
 export function unlocks(s,w){
@@ -71,6 +73,23 @@ export function habitatGoal(s){
   }
 }
 
+// The nursery normally sends a hungry colony straight outside. During a
+// manual dig the same click would throw away the worker's progress.
+export const diggingChamber=a=>a?.task==='dig'||a?.task==='tunnel'&&a.job==='dig'
+
+export function firstWorkerGoal(s,a,scents,pendingFood){
+  if(s.habitat!=='home'||s.issued!==1||a.auto||a.load)return
+  if(diggingChamber(a))return ['Making room',
+    'Finish digging to spend one sugar on three more spaces. '+(a.nextJob==='feed'?'Feeding comes next.':'Leaving now cancels the dig.')]
+  if(!s.stats.delivered&&a.task==='move'&&pendingFood!=null)
+    return ['Following the scent','Your worker will try to collect food when she reaches it. Click elsewhere to change course.']
+  if(!scents&&a.task==='idle'&&!a.inside){
+    if(!s.stats.delivered)return ['Find the first meal','Turn Scents back on with Q. Gold trails lead to sugar for your workers.']
+    if(!s.stats.fed&&s.larvae&&!s.protein&&s.sugar>1)
+      return ['A different appetite','Turn Scents back on with Q. A savory trail leads to protein for the larva.']
+  }
+}
+
 export function goalText(text){
   const plain=text.replace(/ · /g,', ').trim()
   if(plain.length<=140)return plain
@@ -88,7 +107,7 @@ export function lockedHint(s,w,type,a,{returning=false,backtrack=false}={}){
       if(!view.atlas)return 'Raise six workers to open the Atlas.'
       break
     case 'orders':case 'repeat':case 'plan':
-      if(!view.orders&&!s.searchNest&&!s.web&&s.mode!=='natoma')
+      if(!view.orders&&!s.searchNest&&!visibleWeb(s)&&s.mode!=='natoma')
         return 'Dig a chamber to unlock Orders.'
       break
     case 'lens':case 'workers':case 'inspect':case 'help':case 'auto':case 'follow':

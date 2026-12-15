@@ -1,3 +1,5 @@
+import {handOff} from './hand-off.js'
+
 // Guided regular flights use the same cost, family roll and contested
 // arrival as a delegated flight. The entrance belongs to the winner before
 // the first worker emerges. No worker can forage during chamber construction.
@@ -50,7 +52,7 @@ export function chamberStep(w,n,forced=false){
   if(control){
     const source=w.nodes.find(b=>b.id===w.active)?.sim
     const worker=source?.ants.find(a=>a.id===source.player)
-    if(worker&&!worker.grip)worker.auto=true
+    handOff(worker)
     w.active=n.id
     delete w.journey
   }

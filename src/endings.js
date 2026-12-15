@@ -1,5 +1,6 @@
 import {startRoad,closeRoad,roadStatus,roadBoard,roadGoal} from './living-road.js'
 import {rescueChoice,selectStore,readyStores,rescueStatus,rescueBoard} from './seed-rescue.js'
+import {grainReady,grainCrew} from './grain-window.js'
 import {climateSide} from './adaptation.js'
 import {cuttingLeaves,showerLoss} from './fungus-path.js'
 import {wash,stake,watchStatus,closeWatch,watchOrder,watchChoice,watchBoard} from './mesquite.js'
@@ -37,7 +38,7 @@ const chapters={
       story:'The granaries carried the brood through the drought. With the first rain, new grass bent over the trail.',
       reward:'Each nest collects eight seeds, up to its storage limit.'},
     {id:'sow',title:'After the rains',goal:'Scatter four seeds from each of the two fullest granaries at the start. Gather six fresh seeds, including at least one in each of two nests.',
-      tip:'Wait for cool ground in two regions. Send foragers or share surplus to make space. Only new seeds brought in on cool trips count.',
+      tip:'Look for open gathering hours in two regions. Send foragers or share surplus to make space. Only fresh seeds from dry ground count.',
       field:'grain',target:6,minimum:1,unit:'new seeds',
       story:'Workers missed a few seeds among the stones. The next season brings a stand of grass along the path.',
       reward:'Every colony gains six sugar and two protein.'}
@@ -251,7 +252,7 @@ function checkpoint(w,c){
   }else if(f.stores){
     const score=rescueStatus(f,rows)
     if(score.lost)return fail(w,score.lost)
-    if(last&&!score.ready)return fail(w,score.label+' · choose longer cool windows or focus two Carriers on fruit')
+    if(last&&!score.ready)return fail(w,score.label+' · choose longer gathering hours or focus two Carriers on fruit')
     if(!last)report(w,score.label)
   }else if(f.climates){
     const score=escortScore(rows)
@@ -371,7 +372,7 @@ function board(w,c){
     const e=economy(n)
     const detail={
       relay:n.sim.sugar+' sugar',guard:n.defense+' defense',mill:e.reserve+' seeds',
-      sow:count+' fresh · '+(n.sim.heat<.4?'cool':'hot'),garden:count+' crops · '+e.garden+' leaves',
+      sow:c.id==='sow'?count+' fresh · '+grainCrew(n.sim):'',garden:count+' crops · '+e.garden+' leaves',
       roads:count+' trips · '+n.sim.sugar+' sugar',escort:(f.climates?climateSide(n.id)+' · ':'')+count+' loads · '+(e.policy==='shelter'?'Shelter':'Patrol'),
       graft:e.garden+' leaves · '+n.sim.sugar+' sugar'+(cuttingLeaves(n.sim)===2?' · starter saves 2 leaves':'')
     }[c.id]
@@ -390,7 +391,7 @@ function outlook(w,c){
   const available={
     relay:n=>n.sim.sugar>=5,roads:n=>n.sim.foods.some(f=>f.amount&&f.planned),
     guard:n=>n.defense>0,escort:n=>economy(n).policy==='shelter'&&n.sim.ants.some(a=>!a.rival&&a.auto&&a.role==='guard'),
-    mill:n=>economy(n).reserve>=3,sow:n=>economy(n).reserve>=4&&n.sim.heat<.4,
+    mill:n=>economy(n).reserve>=3,sow:n=>economy(n).reserve>=4&&n.sim.ants.some(a=>!a.rival&&!a.visiting&&grainReady(n.sim,a)),
     garden:n=>economy(n).garden&&n.sim.ants.some(a=>!a.rival&&a.auto&&a.role==='nurse'),
     graft:n=>economy(n).garden>=cuttingLeaves(n.sim)&&n.sim.sugar>=3
   }[c.id]
@@ -400,7 +401,7 @@ function outlook(w,c){
   }
   const description={
     relay:'with five sugar',roads:'with a marked food source',guard:'with guard posts',escort:'with Guards on Shelter duty',
-    mill:'with grain for one wind',sow:'cool with four seeds',garden:'with leaf matter and Nurses',graft:'able to spare a cutting'
+    mill:'with grain for one wind',sow:'with four seeds and gathering hours open',garden:'with leaf matter and Nurses',graft:'able to spare a cutting'
   }[c.id]
   return '<span class="ending-outlook">'+plural(live.filter(available).length,'nest')+' '+description+'</span>'
 }

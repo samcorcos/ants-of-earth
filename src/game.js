@@ -3,7 +3,7 @@ import {study,studyHTML,studyControl} from './playtest.js'
 import {leadFlight} from './campaign.js'
 import {leaveJourney,clutchHint} from './founding.js'
 import {journeyView} from './founder-view.js'
-import {lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
+import {firstWorkerGoal,lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
 import {activeMarker,markerGoal,drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
@@ -95,7 +95,7 @@ const cap=str=>str.charAt(0).toUpperCase()+str.slice(1)
 let recovering=false
 let realm,selected,meetingIndex,notice='',chosen='trail',atlasRead=0
 let s, paused=false, speed=1, modal='', follow=true, survey=false, scents=true, muted=false
-let w,h,dpr,zoom,cam,view,hover={x:-1,y:-1},toastEnd=0,lastEvent,inside,mark,labels=[],pendingFood=null
+let w,h,dpr,zoom,cam,view,hover={x:-1,y:-1},toastEnd=0,lastEvent,inside,mark,labels=[]
 const keys=new Set()
 let lens=null, previousFocus=null,overview
 // V fits the entire yard between the dock and header. Panning by itself
@@ -184,7 +184,7 @@ function size(){
   canvas.width=w*dpr;canvas.height=h*dpr
 }
 function snapshot(){
-  return {s,muted,scents,pendingFood,realm:{...realm,nodes:realm.nodes.map(n=>n.sim===s?{...n,sim:undefined}:n)}}
+  return {s,muted,scents,realm:{...realm,nodes:realm.nodes.map(n=>n.sim===s?{...n,sim:undefined}:n)}}
 }
 let trial,homeGame,loading=false
 async function tryTurn(id){
@@ -296,7 +296,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   if(trial||!unlocks(s,realm).frontier)disconnectFrontier()
   muted=loaded?.muted??muted; scents=loaded?.scents??scents
   if(muted)sound('mute')
-  lastEvent=s.events.at(-1);pendingFood=loaded?.pendingFood??null
+  lastEvent=s.events.at(-1)
   inside=!!player()?.inside; sound(inside?'nest':'surface')
   speed=1;paused=false;follow=true;survey=false;modal='';mark=null
   $('shade').hidden=true;keys.clear()
@@ -316,7 +316,7 @@ function inhabit(){
   study?.run(s,'visit')
   if(editing){editing=null;$('routeTitle').hidden=$('routeTools').hidden=true}
   if(lens)toggleLens()
-  pendingFood=null;mark=null;keys.clear()
+  mark=null;keys.clear()
   inside=!!player()?.inside;survey=false;follow=true
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
   overview=null
@@ -341,7 +341,6 @@ function act(type,opts={}){
   if(type==='cancel')toast('Order canceled')
   if(type==='move'||type==='drive')htmlToastClear()
   if(type==='switch'||type==='follow'){mark=null;birthUntil=0}
-  if(!['help','assign'].includes(type))pendingFood=null
   if(type==='feed'||type==='dig')opts={...opts,queue:true}
   send(type,opts)
   if(!['help','assign'].includes(type)){
@@ -359,7 +358,7 @@ function selectFood(id){
     return
   }
   if(f.seen){act('food',{id});return}
-  act('move',{x:f.x,y:f.y});pendingFood=id
+  act('move',{x:f.x,y:f.y,scentId:id})
   toast('Following the '+(f.kind==='sugar'?'sweet':'savory')+' scent…')
 }
 function changeScene(nest,emerging=false){
@@ -376,16 +375,11 @@ function tick(){
   const axis=(x,y)=>Number(keys.has(x))-Number(keys.has(y))
   const dx=axis('d','a'),dy=axis('s','w')
   if(!inside&&!survey&&(dx||dy))act('drive',{dx,dy})
-  if(pendingFood!=null&&s.foods.find(f=>f.id===pendingFood)?.seen){
-    send('food',{id:pendingFood})
-    pendingFood=null
-  }
   const first=s.firstClutch&&!s.firstClutch.batch&&!a.auto&&!s.incursion
   const delivered=first&&s.stats.delivered,meals=first&&s.stats.fed
   const exiting=a.inside&&a.job==='exit'
   step(s,1/30)
   study?.watch(s)
-  if(a.id!==s.player||a.task==='flee')pendingFood=null
   sampleMotion(s)
   const won=recordHistory(s)
   const incursion=realm.nodes.find(n=>n.sim?.incursion)
@@ -866,6 +860,8 @@ function objective(a){
     return ['Habitat secured','Open Atlas to check supplies, guide selection or plan the next flight.']
   }
   if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
+  const firstJob=firstWorkerGoal(s,a,scents,a.scentId)
+  if(firstJob)return firstJob
   const carried=habitatView(s)?.carried?.(s,a)
   if(carried)return carried
   if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
@@ -1111,7 +1107,7 @@ function openPanel(name,interruption=false){
       const policies=openingHTML(s)+searchHTML(s)+(view.workers||s.recruit?recruitHTML(s):'')+huntHTML(s)
       const standing=standingOrders(s,btn,policies,keepStanding||trial?.id==='move'||!!s.searchNest)
       const d=taughtReturn(site(realm))
-      body=(d?row(d.title,btn('detour','Teach this detour','order')):'')+ordersHTML(s,btn,view)+
+      body=(d?row(d.title,btn('detour','Teach this detour','order')):'')+ordersHTML(s,btn,view,realm)+
         '<div class="orderReport"><strong>'+cycle()+'</strong>'+forecastText+
         (view.rival?btn('groupPanel','Field party · P','workers'):'')+'</div>'+
         (habitatView(s)?.orders?.(s)||'')+trafficHTML(s)+standing
@@ -1266,7 +1262,7 @@ function action(key){
   if(type==='guideFound'){
     notice=leadFlight(realm,selected,id)
     if(!realm.journey)return openPanel('campaign')
-    closePanel();keys.clear();survey=false;follow=true;pendingFood=null
+    closePanel();keys.clear();survey=false;follow=true
     speed=1;paused=false;save()
     return
   }
@@ -1307,7 +1303,7 @@ function action(key){
   if(type==='opening'){
     const result=openingOrder(s,arg,command)
     if(arg.startsWith('track-self-')&&s.track?.mission?.direct){
-      pendingFood=null;keys.clear()
+      keys.clear()
       leaveOverview();follow=true;survey=false
       changeScene(false)
     }

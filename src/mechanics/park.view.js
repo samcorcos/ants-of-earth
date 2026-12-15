@@ -1,5 +1,6 @@
 import {grid,green,parkLight,parkWeather} from '../park.js'
 import {patchRoutes} from '../patch-routes.js'
+import {originalPeach,rimScent} from '../canopy.js'
 import {isWindow,windowName} from '../cover.js'
 
 export default {
@@ -14,15 +15,45 @@ export default {
       return parkWeather(s.time)+(orders?' · Edit in Orders':'')
   },
   route(s,food){
-    if(food.id!==0)return
+    if(!originalPeach(s,food))return
     const rim=patchRoutes(s.seed)
+    const scented=food.taught&&(rimScent(s,food,false)||rimScent(s,food,true))
     return {
       action:'parkWay',label:rim.label,points:rim.way,
       title:(isWindow(s.seed)?windowName(s.seed).toUpperCase():'FAIR OAKS PARK')+' · '+parkWeather(s.time),
-      tip:'Green cover shelters workers. Carrier times assume the light stays the same.',
+      tip:s.shaft?'A marked trail skips the east shaft. Let ants choose to use it.':
+        scented?'Let ants choose. Auto cuts across in clouds. Repeat renews the rim scent.':
+        'Green cover shelters workers. Carrier times assume the light stays the same.',
       fit:(w,h)=>Math.min(1.4,(w-50)/560,Math.max(.35,(h-235)/440))
     }
   }
+}
+
+export function patchOverlay(c,p,k){
+  c.save()
+  c.lineJoin=c.lineCap='round'
+  for(const route of [p.direct,p.bridge]){
+    const rim=route===p.bridge
+    c.beginPath()
+    for(const q of route.path)c.lineTo(q.x,q.y)
+    c.lineWidth=7/k;c.strokeStyle='#14211dd9';c.stroke()
+    c.lineWidth=3/k;c.strokeStyle=rim?'#bdffb0':'#ffdfab'
+    if(!rim)c.setLineDash([8/k,7/k])
+    c.stroke()
+    c.setLineDash([])
+  }
+  const [left,right]=p.bridge.waypoints
+  for(const [q,t] of [[left,p.gate],[right,p.fruit]]){
+    c.beginPath()
+    c.arc(q.x,q.y,6/k,0,Math.PI*2)
+    c.fillStyle='#102019';c.fill()
+    c.lineWidth=2/k;c.strokeStyle='#bdffb0';c.stroke()
+    if(!t)continue
+    c.beginPath()
+    c.arc(q.x,q.y,10/k,-Math.PI/2,Math.PI*(t/30-.5))
+    c.lineWidth=3/k;c.strokeStyle='#ffe694';c.stroke()
+  }
+  c.restore()
 }
 
 export function parkMap(){

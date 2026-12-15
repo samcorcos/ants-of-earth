@@ -25,11 +25,15 @@ test('the first actual encounter survives death without linking to replacement i
 test('reading the field book reveals no unobserved web or distant colony record',()=>{
   const s=createGame(42),w=campaign(s),n=site(w)
   assert.doesNotMatch(notesHTML(s,w),/mutualism|tangle of silk/)
-  s.web={visits:7}
+  s.web={...s.home,visits:7}
   n.owner='kin'
   recordFieldNotes(w,n)
   assert.equal(w.observations,undefined)
   n.owner='us'
+  s.web.x+=400
+  recordFieldNotes(w,n)
+  assert.equal(w.observations,undefined)
+  s.web.x-=400
   recordFieldNotes(w,n)
   assert.match(notesHTML(s,w),/7 loaded passages/)
 })

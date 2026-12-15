@@ -7,7 +7,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=5
+export const version=6
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -48,6 +48,16 @@ const migrations=[
       if(record(s?.track?.mission))s.track.mission.direct=false
       if(record(s?.traceRuns))delete s.traceRuns.team
     }
+  },
+  d=>{
+    // Only an active walk to the matching scent could have an outstanding
+    // pickup. A retreat or a replacement order supersedes the old UI flag.
+    const id=d.pendingFood,s=d.s
+    delete d.pendingFood
+    if(!Number.isSafeInteger(id)||!Array.isArray(s?.ants))return
+    const a=s.ants.find(b=>b?.id===s.player&&!b.rival)
+    const f=s.foods?.[id],to=a?.task==='move'?a.target:a?.outbound?.job==='move'?a.outbound.to:null
+    if(f&&to&&to.x===f.x&&to.y===f.y&&!a.load)a.scentId=id
   }
 ]
 function check(ok){
@@ -108,7 +118,9 @@ function validBody(s){
   return s && point(s.home) && point(s.rival) && record(s.stats) &&
     [s.tick,s.time,s.sugar,s.protein,s.seed,s.rooms].every(Number.isFinite) &&
     [s.ants,s.brood,s.events,s.trails,s.foods,s.obstacles,s.rival.brood].every(list) &&
-    s.ants.every(a=>point(a)&&list(a.path)) && s.foods.length>0 && s.foods.every((f,i)=>
+    s.ants.every(a=>point(a)&&list(a.path)&&
+      (a.scentId==null||Number.isSafeInteger(a.scentId)&&a.scentId>=0&&a.scentId<s.foods.length&&!a.rival)&&
+      (a.resumeWork==null||a.resumeWork===true&&!a.rival)) && s.foods.length>0 && s.foods.every((f,i)=>
       point(f)&&(!f.heavy||f.id===i&&Number.isFinite(f.amount))) && validHaul(s)
 }
 function validNest(s,n,w){
@@ -149,7 +161,6 @@ function migrate(d){
   d.version=version
   d.scents??=true
   d.muted??=false
-  d.pendingFood??=null
   check(valid(d))
   return d
 }

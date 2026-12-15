@@ -70,6 +70,14 @@ export function rivalRepelled(s,a){
     avoid:s.time+(old.defeat>s.time-180||old.guarded>s.time?120:35)}
 }
 
+// A snag is a route hazard, not a fight. The carrier still has to reach
+// the gate to stop new trips. Keep the last count and its original age.
+export function rivalSnagged(s,a){
+  const old=a.reports?.[a.source]
+  if(!a.rival||a.visiting||!old)return
+  a.reports[a.source]={...old,avoid:Math.max(old.avoid??0,s.time+35)}
+}
+
 function witness(s,a){
   if(!a.visible||a.visiting)return
   const pair=a.raidMate!=null&&a.task==='forage'&&s.ants.some(b=>b.id===a.raidMate&&

@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,step,worker,command} from '../src/sim.js'
+import {prepareHabitat,tickHabitat} from '../src/ecology.js'
+import {rivalSense,rivalSnagged} from '../src/rival.js'
+import {visibleWeb,redLoss,webRisk} from '../src/webs.js'
+import web,{webHint,webHTML} from '../src/mechanics/webs.view.js'
+
+const copy=s=>JSON.parse(JSON.stringify(s))
+function play(s,seconds,until){
+  for(let i=0;i<seconds*30;i++){
+    step(s)
+    tickHabitat(s)
+    if(until?.(s))return
+  }
+}
+function scout(seed=12,pressure=false){
+  const s=createGame(seed)
+  prepareHabitat(s,'garden')
+  if(pressure){
+    // Isolate the crowded return line of an established Red nest.
+    // No assigned jobs, food placement, encounters or silk are scripted.
+    for(let i=2;i<7;i++)worker(s,true)
+    s.climate={level:1}
+    Object.assign(s.rival,{sugar:8,protein:6})
+  }
+  const f=s.foods[6]
+  command(s,{type:'move',x:f.x-120,y:f.y+70})
+  play(s,105,s=>s.web)
+  assert.equal(s.web.source,f.id)
+  assert.equal(s.web.visits,4)
+  assert.ok(f.seen&&visibleWeb(s))
+  assert.equal(s.stats.delivered,0)
+  return s
+}
+function strike(s){
+  play(s,40,s=>s.web?.losses)
+  assert.equal(s.web.losses,1)
+  assert.equal(s.spider.lost,0,'the home colony did not lose a load')
+}
+
+test('a real Red carrier must bring her warning home, then the colony can recover',()=>{
+  const s=scout()
+  strike(s)
+  assert.match(webHint(s)[1],/Red lost/)
+  const a=s.ants.find(a=>a.rival&&a.reports[6]?.avoid>s.time)
+  assert.ok(a.visible&&!a.inside&&!a.load&&a.health<1)
+  const until=a.reports[6].avoid
+  assert.equal(until,s.time+35)
+  assert.equal(a.reports[6].defeat,undefined)
+  assert.equal(s.rival.intel.board[6].avoid,undefined)
+  const restored=copy(s)
+  for(const state of [s,restored]){
+    play(state,5)
+    const messenger=state.ants.find(b=>b.id===a.id)
+    assert.equal(state.rival.intel.board[6].avoid,until)
+    assert.equal(rivalSense(state,messenger).has(6),false)
+    play(state,70)
+    assert.ok(!state.web)
+    assert.ok(state.foods[6].amount<10,'Red harvested the patch again')
+  }
+  assert.deepEqual(copy(s),copy(restored))
+})
+
+test('a delayed warning changes a forager crossing, even at identical food counts',()=>{
+  const s=scout()
+  strike(s)
+  const silent=copy(s)
+  // Ablate only the report. Both carriers have already lost the same load.
+  const a=silent.ants.find(a=>a.rival&&a.reports[6]?.avoid>silent.time)
+  delete a.reports[6].avoid
+  for(const state of [s,silent]){
+    play(state,10)
+    assert.equal(state.foods[6].amount,10)
+    command(state,{type:'food',id:6})
+    play(state,55)
+  }
+  assert.equal(s.stats.delivered,1)
+  assert.equal(silent.stats.delivered,0)
+  assert.equal(silent.ants[0].career.escapes,1)
+})
+
+test('take the gap or wait for silk, depending on visible traffic along the same approach',()=>{
+  for(const seed of [1,2]){
+    const rush=scout(seed,true),wait=copy(rush)
+    assert.match(webHint(rush)[1],seed===1?/way is open/:/4 Red workers moving/)
+    if(seed===2)assert.ok(web.below(rush,rush.foods[6]))
+    const attempt=state=>{
+      command(state,{type:'food',id:6})
+      play(state,150-state.time)
+      return state.stats.delivered
+    }
+    strike(wait)
+    assert.deepEqual([attempt(rush),attempt(wait)],seed===1?[1,0]:[0,1])
+    if(seed===1)assert.equal(wait.foods[6].amount,0)
+    else assert.ok(rush.ants[0].career.escapes)
+  }
+})
+
+test('the pressure clue follows visible motion and never reads the orders of a Red worker',()=>{
+  const s=scout(2,true),hint=webHint(s)
+  for(const a of s.ants.filter(a=>a.rival)){
+    a.target=s.home
+    a.task='scout'
+    a.source=3
+  }
+  assert.deepEqual(webHint(s),hint)
+  for(const a of s.ants.filter(a=>a.rival))a.visible=false
+  assert.doesNotMatch(webHint(s)[1],/Red/)
+})
+
+test('Red traffic keeps attracting silk after the scout leaves, with no distant announcement',()=>{
+  const s=createGame(12)
+  prepareHabitat(s,'garden')
+  const f=s.foods[6]
+  command(s,{type:'move',x:f.x-120,y:f.y+70})
+  play(s,50)
+  assert.ok(f.seen&&!s.web)
+  command(s,{type:'move',...s.home})
+  play(s,50,s=>s.web)
+  assert.equal(s.web.source,6)
+  assert.ok(!visibleWeb(s))
+  assert.ok(!s.events.some(e=>e.text.includes('Spider spinning')))
+  strike(s)
+  assert.ok(!s.events.some(e=>e.text===redLoss))
+})
+
+test('leaving the area hides the silk, its reset and news of the Red loss',()=>{
+  const s=scout()
+  command(s,{type:'move',...s.home})
+  strike(s)
+  assert.ok(s.ants.some(a=>a.rival&&a.reports[6]?.avoid>s.time))
+  assert.ok(!visibleWeb(s))
+  assert.equal(webHint(s),null)
+  assert.equal(webHTML(s),'')
+  assert.equal(web.hit(s,s.web),undefined)
+  assert.equal(web.loadedMove(s),'')
+  assert.equal(webRisk(s,[s.web]),false)
+  assert.ok(!s.events.some(e=>e.text===redLoss))
+})
+
+test('an unseen silk loss cannot refresh remote food counts, shorten avoidance or brief visitors',()=>{
+  const s=createGame(42),a=s.ants[1]
+  a.source=6
+  s.time=120
+  const original={amount:3,at:10,avoid:200,defeat:80}
+  a.reports={6:original}
+  rivalSnagged(s,a)
+  assert.deepEqual(a.reports[6],original)
+  a.visiting=true
+  s.time=250
+  rivalSnagged(s,a)
+  assert.deepEqual(a.reports[6],original)
+})

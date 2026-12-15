@@ -1,4 +1,5 @@
 // Original vector plates in the style of a naturalist's pocket sketchbook.
+import {visibleWeb} from './webs.js'
 
 function sketch(path, color = '#403421', width = 1.5, fill = 'none') {
   return `<path d="${path}" fill="${fill}" stroke="${color}" stroke-width="${width}"/>`
@@ -177,7 +178,7 @@ const discoveries={
     r=>r.count+' aphids were on the stem during a ladybird visit. One tender can chase a single beetle here. Watch for a pair when honeydew sits uncollected.'],
   silk:['Where the carriers converge',silkPlate,
     'Some spiders attach sticky silk to the ground. An ant can blunder into it even without walking into a visible sheet of webbing.',
-    r=>r.count+' loaded passages crossed this patch. In this garden, the spider follows traffic. Route the next load around the silk or stand on the web to clear it.'],
+    r=>r.count+' loaded passages crossed this patch. The spider follows traffic from both colonies at food you’ve discovered. A snagged Red carrier can warn her nest. Reroute your loads or clear the silk for both sides.'],
   sisters:['Same nest, different families',()=>plate('An older, larger worker beside two smaller sisters',ant(76,62,1.54,-15)+ant(189,47,1.04,15)+ant(265,65,.88,-20)),
     'A daughter usually gets half her genetic material from the queen and half from one male. Sisters may have different fathers. Nutrition during development also shapes real workers.',
     r=>'Worker '+r.count+' was still alive when the next family emerged. Compare their food needs in Workers. The four size loci and the exact sugar costs are game rules.'],
@@ -194,7 +195,7 @@ export function recordFieldNotes(w,n){
   }
   const rose=s.ecology?.rose
   if(rose?.beetle&&!w.observations?.aphids)capture('aphids',rose.aphids)
-  if(s.web&&!w.observations?.silk)capture('silk',s.web.visits)
+  if(!w.observations?.silk&&visibleWeb(s))capture('silk',s.web.visits)
   if(s.shortSince!=null&&w.time-s.shortSince>=90&&!w.observations?.delay)capture('delay',s.larvae)
   if(s.lineage?.replacements&&!w.observations?.sisters){
     const elder=s.ants.find(a=>!a.rival&&!a.visiting&&a.career?.inherited)

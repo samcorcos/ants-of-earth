@@ -28,12 +28,14 @@ place pledge plum projection recruit red-region-alert red-strategy resettle rose
 rose satellite-start satellite server-honeydew server-landings-browser server-return-browser
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
 sunrise ui-ladder web welcome wood-path wood launcher frontier-restart frontier-wait
+away-scent canopy red-silk
 """.split()
 
 
 # These cases need a campaign in a particular state. Their own controllers
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
+    'grain-window': (['grain-window-run.js', '{tmp}'], '.'),
     'scouting-sire': (['scouting-sire-run.js', '{tmp}'], '.'),
     'delegate': (['delegation-diff.js', '--fixture', '{tmp}/landing.json'], 'landing.json'),
     'founding': (['founding-run.js', '42', '{tmp}'], '.'),

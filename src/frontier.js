@@ -1,3 +1,4 @@
+import {cropSight} from './frontier-sight.js'
 import {land} from './data/atlas-paths.js'
 import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
@@ -73,11 +74,13 @@ function board(s,from,to,region) {
     }
     const chosen=n===to || (n===from&&!to)
     const condition=n.ground?(n.ground.sown?'Seeded':n.ground.pending?'At risk':'Trampled'):''
-    const title=esc(n.name)+(condition?' · '+condition:'')+' · '+owner(s,n.owner)+' · '+guardsLabel(n)+' · '+n.yield+' yield'
+    const sight=cropSight(s,n,from)
+    const title=esc(n.name)+(condition?' · '+condition:'')+' · '+owner(s,n.owner)+' · '+guardsLabel(n)+' · '+n.yield+' yield'+(sight?' · '+esc(sight.detail):'')
     sites+=`<button data-front="site:${n.id}" aria-pressed="${chosen}" aria-label="${title}"
       title="${title}" style="left:${n.x}%;top:${n.y}%;--team:${color(s,n.owner)}"
       class="f-site ${n===from?'f-from':''} ${chosen?'f-picked':''}">
       <span>${n.siegeUntil>s.tick?'!':''}${icon(n.owner?'home':'food')}${n.guard??'?'}${crossings(s,n).length?arrow:''}</span><b>${esc(n.name)}</b><em>${owner(s,n.owner)} · +${n.yield}${condition?(n.ground.sown?' ↑':' ↓'):''}</em>
+      ${sight?'<i class="f-sighting">'+esc(sight.label)+'</i>':''}
     </button>`
   }
   let parties=''
@@ -172,11 +175,19 @@ function scoutReport(s){
   return body?card('SCOUTS',body):''
 }
 
+function observedTrail(s,n,from) {
+  const sight=cropSight(s,n,from)
+  if(!sight)return ''
+  const own=n.owner===s.me.id
+  const inspect=own?'':button('ground:'+sight.home.id,'Forage from '+esc(sight.home.name))
+  return '<p class="f-sighting-detail">'+esc(sight.detail)+'</p>'+inspect
+}
 function workerStatus(s,n){
   const worker=forager(s,n.id)
   const fruit=worker?.berryUntil?'<p class="f-brief">Salmonberry · '+(worker.berryUntil-s.tick)+'s of freshness. Select a friendly overseas port.</p>':''
   if(!worker?.auto)return fruit
-  const duty=worker.duty?(s.me.policy==='guard'?'Recall on danger':'Harvest spare trails'):'Repeat one trail'
+  const duty=worker.duty&&s.me.policy==='guard'?'Recall on danger':worker.wait?'Wait beside the crop':
+    worker.duty?'Harvest spare trails':'Repeat one trail'
   return fruit+'<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
 }
 
@@ -262,7 +273,7 @@ function plans(s,from,to){
     (picked.owner&&picked.owner!==s.me.id?record(s,picked.owner):'')+
     (s.players.find(p=>p.id===picked.owner)?.raider?
       '<p class="f-brief">This rival raids isolated nests. Linking a second nest can draw a takeover attempt.</p>':'')+
-    bedReport(s,picked,esc)+(picked===from?aphidAdvice(s,from):'')+siege+(picked.owner===s.me.id && workerField(s,picked.id)?
+    bedReport(s,picked,esc)+(picked===from?aphidAdvice(s,from):'')+siege+observedTrail(s,picked,from)+(picked.owner===s.me.id && workerField(s,picked.id)?
       button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+planScout(s,picked)+orchard+gates
   if(!own.length){
     const g=s.me.grants?.find(o=>o.id===picked.id)
@@ -314,6 +325,7 @@ function plans(s,from,to){
       orders='<p>Stand down from your harvest watch before attacking another member.</p>'
     }else{
       orders='<p>'+claimsPreview(s,from,to)+' Send 5 guards. Outnumber defenders to capture, or remove 5 and halt growth for 75s.</p>'+waveCost(s,from,to)+order('claim','Claim',5)
+      if(cropSight(s,to,from)?.waiting)orders+='<p class="f-brief">A raid may draw her away before pickup if she follows Guard. She could stay put.</p>'
       if(to.owner)orders+='<p>Send 3 guards. Raid for up to 5 stock against fewer than 4 defenders, or remove 2 guards and pause their growth for 75s.</p>'+order('raid','Raid',3)
     }
     if(!friendly&&!s.me.watch&&!s.routes.some(r=>r.owner===s.me.id&&r.type==='watch')){

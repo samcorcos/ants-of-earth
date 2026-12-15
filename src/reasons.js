@@ -1,6 +1,15 @@
 import {reserveTarget} from './economy.js'
 import {redGoal} from './red-reserve.js'
 import {strong} from './descent.js'
+import {onErrand} from './staffing.js'
+
+// A temporary increase by the keeper expires when demand eases. Choosing
+// the same number by hand instead makes it a standing player order.
+export function reserveLabel(s){
+  const mode=s.care?.stocking&&s.reserve===32?'Delegated':s.reserve?'Fixed':'Auto'
+  return mode+' target '+reserveTarget(s)+' sugar'
+}
+
 // An idle worker checks demand every few seconds. The last carrier can
 // unload or be recalled between checks. Report only what is observable now.
 export function reservePause(s,a){
@@ -35,6 +44,8 @@ function report(b,verb){
 // Describe observable conditions now. Stores and orders can change between
 // dispatch and inspection, so avoid inventing a past reason from today's stock.
 export function explain(s,a){
+  if(s.habitat==='garden'&&a.id===s.ecology?.staff&&onErrand(a))
+    return 'She protects the rose instead of gathering food or feeding brood. Release her in the Atlas to resume her usual work.'
   const c=a.rival?s.rival:s
   const f=s.foods[a.source]
   const job=a.task==='tunnel' ? a.outbound?.job||a.job : a.task==='home' ? a.job : a.task

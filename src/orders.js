@@ -5,13 +5,30 @@ import {strong} from './descent.js'
 import {routeReport,soloCarrier} from './haul.js'
 import {plumReport} from './border.js'
 import {harvestLink} from './harvest.js'
-import {pantryTime,reserveTarget} from './economy.js'
+import {pantryTime} from './economy.js'
+import {reserveLabel} from './reasons.js'
+import {distressQueue} from './distress.js'
 import {drawAtlas,atlasHit} from './atlas.js'
 import {planRoute} from './trail.js'
 import {searchHTML as relocateHTML} from './resettle.js'
 import {satelliteHTML} from './satellite.js'
+import {autoForager,roseCost} from './staffing.js'
 
-export function ordersHTML(s,button,view={workers:true,rival:true}){
+function rushCost(s,hands,realm){
+  // Only these jobs are redirected by Assign. Loaded workers finish their
+  // trip first. A task such as nursing can still take priority on Auto.
+  const ready=hands.filter(a=>!a.load&&['idle','scout','forage','waiting'].includes(a.task)).length
+  const crew=ready?(ready===1?'One worker':'Up to '+ready+' workers')+' can switch now.':'Workers finish their current jobs first.'
+  if(realm?.trips.some(t=>t.kind==='theft'&&t.to===realm.active)){
+    const raid=distressQueue(realm).find(q=>q.kind==='raid'&&q.id===realm.active)
+    const defense=realm.nodes.find(n=>n.id===realm.active)?.defense||0
+    if(raid&&defense<(s.shaft?2:1))
+      return '<b class="alarm">Red raid in '+raid.seconds+'s.</b> '+crew+' A rush can leave the gate open. Use Send me for one trip.'
+  }
+  return crew+' Spare workers stop scouting and escorting. Specialists keep their roles.'
+}
+
+export function ordersHTML(s,button,view={workers:true,rival:true},realm){
   const sites=s.foods.filter(f=>f.seen&&f.amount)
   // Keep the selected route and the last known sugar source within reach.
   // Preserve the numbering on the map and the saved patch list.
@@ -23,20 +40,19 @@ export function ordersHTML(s,button,view={workers:true,rival:true}){
   const workers=s.ants.filter(a=>!a.rival)
   const fuel=pantryTime(s,workers.length)
   const current=workers.find(a=>a.id===s.player)
-  const hands=workers.some(a=>a.auto&&!a.haul&&(!a.role||['general','carrier'].includes(a.role)))
+  const hands=workers.filter(autoForager)
   // Digging can unlock Orders before the first sister and the Auto control.
   // A lone survivor later in the game can still use Auto immediately.
-  const queue=!view.workers&&!hands&&s.issued===1&&s.brood.some(b=>b.stage==='pupa')
-  const focusCost=hands?'Ignores alarms':queue?'After emergence':'Needs Auto'
+  const queue=!view.workers&&!hands.length&&s.issued===1&&s.brood.some(b=>b.stage==='pupa')
+  const focusCost=hands.length?'Ignores alarms':queue?'After emergence':'Needs Auto'
   const focused=s.focus>=0
-  const target=reserveTarget(s,workers.length)
-  const pantry=(s.reserve?'Fixed':'Auto')+' target '+target+' sugar'
+  const pantry=reserveLabel(s)
   const effect=queue?
     (current.load?'Unload before using Send me. ':'Use Send me for a trip now. ')+
     'After emergence, Auto workers rush the queued patch even through alarms.'+
     (s.firstTrip?' The first trip set in Brood takes priority if safe.':''):
-    !hands?'Assign a generalist or carrier to Auto before sending the colony.':
-    'Send colony rushes this patch, even through alarms. Spare workers stop scouting and escorting. Specialists keep their roles.'
+    !hands.length?roseCost(s)||'Assign a generalist or carrier to Auto before sending the colony.':
+    rushCost(s,hands,realm)
   function site(f){
     const repeating=current.haul?.source===f.id
     const partner=f.heavy&&!strong(current)

@@ -1,3 +1,4 @@
+import {diggingChamber} from './unlocks.js'
 import {canTeachTrip,tripNotice} from './first-trip.js'
 import {fungalMeals} from './tips.js'
 import {young, observe} from './metamorphosis.js'
@@ -226,7 +227,8 @@ export function nestTargets(s,w,h) {
   const growing=s.brood.find(b=>b.stage==='growing')
   const incoming=player?.load==='protein'&&s.larvae>0
   const needProtein=s.larvae>0&&!s.protein&&!incoming
-  const hint=!s.sugar?'Find a sweet scent':needProtein?'Scout for protein':'Explore the yard'
+  const digging=diggingChamber(player)
+  const hint=digging?'Cancels digging':!s.sugar?'Find a sweet scent':needProtein?'Scout for protein':'Explore the yard'
   add('exit',entrance,396,12,'↑  Surface  ·  E',hint,40)
   add(player?.load?'drop':'home',pantry,546,221,player?.load?'Deliver '+player.load:'Pantry',
     Math.floor(s.sugar)+' sugar  ·  '+Math.floor(s.protein)+' protein',84)
@@ -239,7 +241,7 @@ export function nestTargets(s,w,h) {
     count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae')
   if(away)add('orders',nursery,855,86,'Nursery empty','Escorts outside')
   else add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
-       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
+       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?(digging?'Needs protein':'Seek a savory scent'):!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
@@ -276,7 +278,7 @@ export function nestTargets(s,w,h) {
     }
     target.detail='First sister · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left'
   }
-  if(needProtein&&!sitter)targets.find(t=>t.type==='feed').labelAction='exit'
+  if(needProtein&&!sitter&&!digging)targets.find(t=>t.type==='feed').labelAction='exit'
   const narrow=w<600
   for(const p of targets) {
     // Clear the bottom left inspector on tablet, and the surface toast on desktop.
@@ -435,7 +437,8 @@ function contextTip(c,s,p,w,h) {
     case 'east': tip='Emerge closer to the sunny slab. Marked trails use the main entrance.'; break
     case 'drop': case 'home': tip='Workers eat sugar. Larvae eat protein.'; break
     case 'exit':
-      tip=s.larvae&&!s.protein?'Return to the surface to find protein for the larvae.':'Go outside to forage or follow a trail.'
+      tip=diggingChamber(s.ants.find(a=>a.id===s.player))?'Leaving now cancels the dig.':
+        s.larvae&&!s.protein?'Return to the surface to find protein for the larvae.':'Go outside to forage or follow a trail.'
       break
     default:return
   }

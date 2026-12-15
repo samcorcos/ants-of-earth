@@ -118,7 +118,7 @@ function recorder(s){
         return
       }
       const args={}
-      for(const k of ['x','y','dx','dy','id','helper','east','queue','partner']){
+      for(const k of ['x','y','dx','dy','id','helper','east','queue','partner','scentId']){
         if(Number.isFinite(o[k])||typeof o[k]==='boolean')args[k]=o[k]
       }
       if(Array.isArray(o.points))args.points=o.points.filter(p=>Number.isFinite(p?.x)&&Number.isFinite(p.y)).map(({x,y})=>({x,y}))

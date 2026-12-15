@@ -58,17 +58,21 @@ def play(browser, tmp, shots):
         with server(tmp, port):
             a, b = [frontier(ctx, port, errors) for ctx in profiles]
             control(a, 'ground:5').click()
-            control(b, 'ground:6').click()
-            expect(b.locator('.sf-report')).to_contain_text('Dry creek first in line')
-            expect(b.locator('.f-notice')).not_to_contain_text('Choose your frontier landing')
-            capture(b, 'rival')
+            expect(control(b, 'site:5')).to_contain_text('Waiting · 21s')
+            control(b, 'site:5').click()
+            expect(b.locator('.f-sighting-detail')).to_contain_text('first in line at the split fig')
+            expect(b.locator('.f-grid')).to_contain_text('A raid may draw her away')
+            capture(b, 'map')
             if branch == 'bait':
+                # The waiting worker is visible. Whether she follows Guard
+                # is unknown until we send the raid and watch her turn.
                 click(a, '[data-duty]')
-                control(b, 'fieldBack').click()
                 tick(31)
-                control(b, 'site:5').click()
                 order(b, 'raid')
-                control(b, 'site:6').click()
+                expect(control(b, 'site:5')).to_contain_text('Gate · 8s')
+                expect(b.locator('.f-sighting-detail')).to_contain_text('empty-handed')
+                expect(b.locator('.f-grid')).not_to_contain_text('A raid may draw her away')
+                capture(b, 'turned')
                 control(b, 'ground:6').click()
                 tick(40)
                 click(b, '[data-food="0"]')
@@ -77,6 +81,10 @@ def play(browser, tmp, shots):
                 expect(a.locator('.sf-record')).to_contain_text('4 stock brought home')
                 print('Raid pulled the guard from the fig', flush=True)
             elif branch == 'race':
+                control(b, 'ground:6').click()
+                expect(b.locator('.sf-report')).to_contain_text('Dry creek first in line')
+                expect(b.locator('.f-notice')).not_to_contain_text('Choose your frontier landing')
+                capture(b, 'rival')
                 tick(40)
                 click(b, '[data-food="0"]')
                 tick(48)
@@ -88,7 +96,6 @@ def play(browser, tmp, shots):
             else:
                 if branch == 'guard':
                     click(a, '[data-duty]')
-                control(b, 'fieldBack').click()
                 tick(45)
                 for _ in range(2):
                     control(b, 'site:5').click()

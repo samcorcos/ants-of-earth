@@ -1,3 +1,4 @@
+import {grainReady,grainTiming,grainReceipt} from './grain-window.js'
 import {eggWindow} from './brood.js'
 import {retainTraits} from './worker-traits.js'
 import {rememberBrood} from './natal.js'
@@ -19,7 +20,7 @@ import {woodHTML,woodOrder} from './wood.js'
 export const species = [
   {id:'trail',name:'Pavement ant',detail:'Draw routes. Alternate distant harvests or keep a busy line supplied.'},
   {id:'guard',name:'Red wood ant',detail:'Assign guards. Hold entrances or escort loaded carriers back to safety.'},
-  {id:'seed',name:'Red harvester',detail:'Collect grain on cool trips. Store it for hot spells or open the granary early.'},
+  {id:'seed',name:'Red harvester',detail:'Time seed runs around the heat. Save grain for hot spells or open the granary early.'},
   {id:'fungus',name:'Leafcutter',detail:'Bring plant matter home. Staff a fungus garden to grow food for the brood.'}
 ]
 const ecology = {
@@ -43,10 +44,10 @@ const ecology = {
   },
   seed:{
     animal:'Pogonomyrmex barbatus',color:'#f9ce76',
-    note:'Red harvesters collect seeds. Here sugar measures energy, including grain from the granary. Cool trips can bring a bonus seed from dry ground.',
+    note:'Red harvesters collect seeds. Here sugar measures energy, including grain from the granary. A dry patch can yield an extra seed when the worker returns during her family’s gathering hours.',
     source:'https://github.com/dasbillu/02_bead_data',reference:'Harvester ant task allocation',
     policy:[
-      ['reserve','Weather reserve','Cool trips on dry ground add a seed until the granary fills. During heat, release seeds when sugar drops below six.'],
+      ['reserve','Weather reserve','Bring home loads from dry ground during gathering hours to store seeds. During heat, release seeds when sugar drops below six.'],
       ['mill','Mill now','Crack seeds to restore up to twelve sugar immediately. Future seeds fill the same reserve even in cool weather.']
     ]
   },
@@ -114,7 +115,8 @@ export function founders(s,habitat='home') {
   return mates.map(({id,name,bias})=>{
     const prediction=offspring(s.lineage,bias)
     return {id,name:local?localNames[id]:name,upkeep:cost(prediction,habitat),detail:(local?'Local mates only. ':'')+'Expected on '+place(habitat)+' ground · '+describe(cost(prediction,habitat))+
-      (local?'. Narrow variation around this colony’s climate preference.':'. '+(bias===1?'Favors arid sites.':bias===-1?'Favors wet sites.':'Softens strong specializations.'))}
+      (local?'. Narrow variation around this colony’s climate preference.':'. '+(bias===1?'Favors arid sites.':bias===-1?'Favors wet sites.':'Softens strong specializations.'))+
+      (s.lineage?.species==='seed'?' '+grainTiming(prediction)+' on average.':'')}
   })
 }
 
@@ -261,16 +263,20 @@ function delivered(s,l,trip,a) {
     if(trip.escort)escortedHome(s,trip)
     if(e.policy==='escort'){s.sugar++;e.bonus++}
   }
-  const patch=s.mode==='natoma'&&s.foods[trip.source]
-  const damp=patch&&muddy(patch.x,patch.y)
-  if(l.species==='seed'&&damp)e.damp=(e.damp||0)+1
-  if(l.species==='seed'&&!damp&&s.heat<.4&&e.reserve+(e.tray?.n||0)<granary(s)){
-    e.grain++
-    e.reserve++
+  if(l.species==='seed'){
+    const patch=s.mode==='natoma'&&s.foods[trip.source]
+    const damp=patch&&muddy(patch.x,patch.y)
+    const before=e.grain
+    if(damp)e.damp=(e.damp||0)+1
+    else if(grainReady(s,a)&&e.reserve+(e.tray?.n||0)<granary(s)){
+      e.grain++
+      e.reserve++
+    }
+    if(s.pathId)grainDelivery(s,l,trip,a)
+    grainReceipt(s,a,e.grain-before,damp)
   }
   if(l.species==='fungus'&&trip.kind==='sugar')e.garden=Math.min(e.garden+1,12)
   if(s.pathId&&l.species==='fungus')gardenDelivery(s,l,trip,a)
-  if(s.pathId&&l.species==='seed')grainDelivery(s,l,trip,a)
 }
 
 // Older workers and migrants retain their own climate preference. Apply
@@ -425,7 +431,8 @@ function eraHTML(s,targets) {
       '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. A split closes access to ancestral males. Neighbors may still fly together.</p>'+
       '<div class="lineage-policies">'+option('open','Allow gene flow',next.corridor)+option('close','Isolate',!next.corridor)+'</div>')+
     splitPreview(s,next,targets)+
-    '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Next projection here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
+    '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Next projection here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+
+      (l.species==='seed'?'<br>'+grainTiming(next.climate)+' for future workers.':'')+'</p>'+
     '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Apply '+span+'-generation projection · 4 sugar + 1 protein</button>'+
     (blocked?'<p>'+blocked+'.</p>':'')+
     cohortHTML(s)+

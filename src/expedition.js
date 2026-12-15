@@ -4,7 +4,8 @@ import {recoveryHTML} from './recovery.js'
 import {missionTree,trainingAction,adaptationResult} from './mission-tree.js'
 import {adaptationAdvice} from './adaptation.js'
 import {needsShipment} from './pantry.js'
-import {chamberStatus,roseDuty} from './staffing.js'
+import {chamberStatus,roseDuty,roseCost} from './staffing.js'
+import {reserveLabel} from './reasons.js'
 import {rushAvailable} from './trail-path.js'
 import {washHTML} from './markers.js'
 import {studySite} from './fieldnotes.js'
@@ -18,6 +19,7 @@ import {pacificHTML} from './pacific.js'
 import {ageInfo} from './cohorts.js'
 import {cost as climateCost} from './lineage.js'
 import {biasOf} from './worker-traits.js'
+import {grainClock} from './grain-window.js'
 import {relayNote,linkName,crossingDeadline} from './relay.js'
 import {borderHTML} from "./border.js"
 import {crossingLinks} from './estrangement.js'
@@ -56,7 +58,10 @@ export function ecologyHTML(s){
   if(!e)return ''
   const duty=s.habitat==='garden'&&s.ecology.policy&&roseDuty(s)
   if(duty?.waiting)e.actions.find(a=>a.id==='policy').label='Cancel tender order'
-  return '<div class="habitat"><small>'+ (s.ecology.success?'HABITAT MASTERED':'HABITAT ORDERS')+'</small><h2>'+e.title+'</h2>'+desc(e.detail)+(duty?desc(duty.text):'')+'<div class="choices">'+e.actions.map(a=>button('habitat:'+a.id,a.label,'',a.disabled)).join('')+'</div></div>'
+  const cost=roseCost(s)
+  return '<div class="habitat"><small>'+ (s.ecology.success?'HABITAT MASTERED':'HABITAT ORDERS')+'</small><h2>'+e.title+'</h2>'+desc(e.detail)+(duty?desc(duty.text):'')+
+    (cost?'<p class="detail alarm">'+cost+'</p>':'')+
+    '<div class="choices">'+e.actions.map(a=>button('habitat:'+a.id,a.label,'',a.disabled)).join('')+'</div></div>'
 }
 function selectMigrant(a,n){
   if(readiness(a,n,1))return ''
@@ -69,7 +74,9 @@ function selectMigrant(a,n){
     const strength=size===1?'solo beetle lifts':size===-1?'slower with food':b.role
     const left=late<=seconds?'may die on the way':Math.floor(Math.max(0,early-seconds)/60)+'–'+Math.ceil((late-seconds)/60)+' min left'
     const txt='Send #'+b.number+' · '+strength+' · '+(upkeep>0?'+':'')+upkeep+'% sugar there'
-    return button('chooseMigrant:'+n.id+':'+b.id,txt+'<br>'+left+' · '+(b.career?.delivered||0)+' loads here')
+    // Her inherited schedule follows the destination's local time.
+    const grain=s.lineage?.species==='seed'?'<br>On arrival · '+grainClock(s,b,n.sim.time+seconds-s.time):''
+    return button('chooseMigrant:'+n.id+':'+b.id,txt+'<br>'+left+' · '+(b.career?.delivered||0)+' loads here'+grain)
   })
   return '<details><summary>Choose which sister to send</summary>'+desc('Spend 1 sugar. Remaining life depends on field work. The sugar estimate includes body size and local climate before weather.')+list.join('')+'</details>'
 }
@@ -247,10 +254,17 @@ export function bloodlineHTML(w){
   return crossingLinks(w)+queenHTML(w,a)+lineageHTML(a.sim,targets)+ancestryHTML(w)+button('campaign','Atlas')
 }
 
-function reserveControls(a){
+export function reserveControls(a){
   const s=a.sim,base=normalReserve(workers(s))
   const target=s.reserve===32?12:32
-  const effect=target>base?'More trips now, less fruit later':target<base?'Less buffer if a trail fails':'Will not grow with the colony'
-  return button('reserve:'+a.id,'Fix at '+target+' sugar · '+effect)+
-    (s.reserve?button('autoReserve:'+a.id,'Target '+s.reserve+' · resume Auto ('+base+')'):desc('Auto target '+base+' sugar · grows with the colony'))
+  const current=s.reserve||base
+  // A colony switching from 12 to 32 increases its target even if Auto
+  // would have called for 36. Compare with the order currently in effect.
+  const effect=next=>next>current?'More trips now, less fruit later':
+    next<current?'Less buffer if a trail fails':s.reserve?'Grows with the colony':'Will not grow with the colony'
+  const note=s.care?.stocking?' · temporary until demand eases':s.reserve?'':' · grows with the colony'
+  return desc(reserveLabel(s)+note)+
+    button('reserve:'+a.id,'Fix at '+target+' sugar · '+effect(target))+
+    (s.reserve?button('autoReserve:'+a.id,'Resume Auto ('+base+') · '+effect(base)):'')+
+    (s.care?.active?desc('Delegated care can raise Auto to 32. Fixed targets stay put.'):'')
 }

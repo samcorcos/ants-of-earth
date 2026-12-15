@@ -19,6 +19,8 @@ Open the local address printed in the terminal. Use the same browser profile and
 
 **Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.
 
+**Give a worker time to finish.** Click a scent at a daughter nest and visit another nest before she reaches it. She will finish the trip, then return to colony work. In Fair Oaks Park, watch a sister follow the shaded rim to the peach. Lifting Repeat in cloud cover can save a trip across the clearing. In a harvester nest, inspect the hours each sister can gather seeds before choosing who to send.
+
 **Play a short story.** Open the menu and choose **Turning points** in a modern browser. Try **A queen on foot**, choose a party and intercept her escort, then press Play. Open the menu again to rewind or return to your own colony. The five stories run from saved games on this device. They cannot affect your real colony or connect to multiplayer. Closing the tab ends the story.
 
 **Try a different route.** Menu → Restart → Fair Oaks & Lake Natoma → Fair Oaks Park. Click the peach and compare the green rim with the direct crossing as clouds pass. In the Atlas, select a nest and choose **Delegate care**. Your workers keep managing the nest during visits. Choose **Stop delegated care** to take over. After surviving summer at home with the Node server running, choose **Shared frontier** in the Atlas. You can review the plan before connecting. Your safe campaign pauses while the shared world keeps running.

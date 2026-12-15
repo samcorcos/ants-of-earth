@@ -1,4 +1,5 @@
 import {heat} from './terrain.js'
+import {grainCrew,grainOutlook} from './grain-window.js'
 
 // Flooded stores are carried out of two granaries. Grain recovered elsewhere
 // cannot refill them. The baseline is attached to the founding population.
@@ -11,9 +12,9 @@ export function coolSeconds(s){
   return cool
 }
 const ready=n=>dry(n)>=4
-const details=n=>dry(n)+' dry seeds · '+coolSeconds(n.sim)+'s cool · '+n.sim.ants.filter(a=>!a.rival&&!a.visiting&&a.role==='carrier').length+' Carriers'
+const details=n=>dry(n)+' dry seeds · '+coolSeconds(n.sim)+'s cool · '+n.sim.ants.filter(a=>!a.rival&&!a.visiting&&a.role==='carrier').length+' Carriers<br>'+grainOutlook(n.sim)
 const goal='Floodwater reaches two stores. Carry four wet seeds out of each. Each crew must gather four fresh seeds within 120 seconds.'
-const tip='Grain comes in on cool, dry trips. Use Send colony on fruit or Shift-click Send me to repeat. A trained runner can bring two seeds back at once.'
+const tip='Check Workers. Each sister must unload from dry ground during her own gathering hours. Use Send colony on fruit or Shift-click Send me to repeat. A trained runner can bring two seeds back at once.'
 export function rescueChoice(w,sites){
   const anchor=sites.find(n=>n.id===w.firstStore&&ready(n))
   return '<p>'+goal+' Choose the two nests whose workers will save the stores.</p><p>'+tip+'</p>'+
@@ -51,7 +52,7 @@ export function rescueBoard(w,rows){
   if(lost)return '<p>'+lost+'</p>'
   return '<strong>'+label+'</strong><p>'+goal+'</p><progress value="'+f.elapsed+'" max="120"></progress>'+
     '<div class="ending-ledger">'+pair.map(({n,count})=>'<div><span>'+n.name+' · '+count+'/4<small>'+
-      (n.sim.heat>=.4?'Hot':'Cool')+' · '+dry(n)+' dry seeds</small></span>'+
+      grainCrew(n.sim)+' · '+dry(n)+' dry seeds</small></span>'+
       (w.active===n.id?'<button data-act="orders">Orders</button>':'<button data-act="visit:'+n.id+'">Visit</button>')+'</div>').join('')+
     '</div><p>'+tip+'</p>'+button('withdraw','Withdraw and regroup')
 }

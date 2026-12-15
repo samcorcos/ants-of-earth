@@ -12,3 +12,11 @@ Choosing **Wait beside the crop** sent the worker back out at 19. The server sav
 | Raid at 31, then go for the fig at 40 | Wait and follow Guard | The raid drew the worker home. Each nest delivered four stock. |
 
 Run `python3 tests/frontier-wait.py` after building. The four branches passed in an isolated build. An inspection of the rival view caught a stale landing prompt on rejoin, which the replay now checks. All 146 tests passed with `node --test --test-concurrency=1 tests/server*.test.js tests/shared-field.test.js`, including the frontier v3 migration, two waiting workers and an ordinary district after a restart. These are scripted results. Human recognition of the opening and long-term balance remain untested.
+
+## Could Fallen peach spot the opening from the map?
+
+At second 27 the original map showed five guards at Dry creek, owner and yield. Selecting the nest showed ordinary claim and raid costs. The waiting worker and the next fig were visible only inside the shared patch.
+
+The revised map showed **Waiting · 21s**. Selecting Dry creek identified the split fig and offered a way to forage from Fallen peach. A raid at second 31 revealed the worker heading home empty, eight seconds from the gate with 17 seconds until the next fig. Fallen peach entered the patch from that panel and took the fig. This uses the existing visible journey. The rival's standing order stays private.
+
+The same four desktop branches passed with map checks. All 20 tests passed across `tests/frontier-sight.test.js`, `tests/frontier-flight.test.js`, `tests/server-wait.test.js` and `tests/shared-field.test.js`. A third player with a visible guard count and no stake in the patch saw no crop cue. The view cleared on capture. No human comprehension test has run.

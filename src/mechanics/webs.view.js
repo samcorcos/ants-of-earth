@@ -1,22 +1,39 @@
-import {radius,warning,empty,clear,webRisk} from '../webs.js'
+import {radius,warning,empty,clear,webRisk,visibleWeb,redLoss} from '../webs.js'
 import {dist} from '../terrain.js'
 
 export function webHint(s){
-  const w=s.web
+  const w=visibleWeb(s)
   if(!w)return null
   const seconds=Math.ceil(w.ready-s.time)
   if(w.clearing>0)return ['Breaking silk · '+Math.ceil(clear-w.clearing)+'s','Keep a worker near the spider until the web comes down.']
   const label=seconds<=0?'Web active':(w.losses?'Spider resetting':'Spider spinning')+' · '+seconds+'s'
+  if(seconds>0&&w.strike&&s.events.some(e=>e.time===w.strike&&e.text===redLoss))
+    return [label,'Red lost a load. If she gets home, her sisters may leave the patch open. Watch for stragglers.']
+  const f=s.foods[w.source]
+  if(f?.seen){
+    // Estimate the pressure from visible headings, never the rival's
+    // target, recruitment count or route through the nest.
+    let incoming=0,carriers=0
+    for(const a of s.ants){
+      if(!a.rival||!a.visible||a.inside||a.visiting)continue
+      if(a.load){if(dist(a,w)<200)carriers++;continue}
+      const d=dist(a,f)
+      if(a.moving&&d<250&&Math.cos(a.angle)*(f.x-a.x)+Math.sin(a.angle)*(f.y-a.y)>.8*d)incoming++
+    }
+    if(incoming>=2)return [label,incoming+' Red workers moving toward the '+f.name.toLowerCase()+'. Watch for a gap after the spider strikes.']
+    if(carriers)return [label,'Red carriers here too. Take food while the way is open or bend your trail around the silk.']
+  }
   return [label,'Carriers risk dropping food. Click the spider with an empty worker and stay 5s or bend the trail in Orders.']
 }
 
 export function webHTML(s){
-  if(!s.web)return ''
-  const w=s.web,food=s.foods[w.source]
+  const w=visibleWeb(s)
+  if(!w)return ''
+  const food=s.foods[w.source]
   const [title,detail]=webHint(s)
   return '<div class="web"><strong>'+title+' · '+food.name+'</strong>'+
     '<p class="detail">'+w.visits+' loaded crossings drew a spider. Sticky threads catch ground insects. In this model a snag costs the load and 15% health. '+detail+
-    ' A Guard can protect passing workers. Empty trails clear in '+empty+'s. Rain breaks silk.</p>'+
+    ' A guard protects both sides. A snagged Red carrier can warn her nest off the route for 35s. Empty trails clear in '+empty+'s. Rain breaks silk.</p>'+
     (food.amount&&food.seen?'<button data-act="plan:'+food.id+'">Reroute '+food.name+'</button>':'')+'</div>'
 }
 
@@ -35,7 +52,7 @@ function stroke(c,ink,size){
 // A tangle of guy lines with a few beads of dew. The spider faces approaching
 // carriers. A compact cephalothorax bears all four pairs of jointed legs.
 export function drawWeb(c,s,zoom=1,clean=false){
-  const w=s.web
+  const w=visibleWeb(s)
   if(!w)return
   const t=s.time-w.born,arm=Math.min(1,t/warning)
   c.save()
@@ -104,9 +121,15 @@ export function drawWeb(c,s,zoom=1,clean=false){
 export default {
   phase:'hazard',hint:webHint,draw:drawWeb,
   orders:webHTML,
+  // Keep the clickable food label off the spider and returning carriers.
+  below(s,f){
+    const w=visibleWeb(s)
+    return w&&w.y<f.y&&f.y-w.y<170&&Math.abs(f.x-w.x)<95
+  },
   routeWarning:(s,path)=>webRisk(s,path)?' · Crosses web':'',
-  loadedMove:s=>s.web?'Deliver your load before pulling silk':'',
+  loadedMove:s=>visibleWeb(s)?'Deliver your load before pulling silk':'',
   hit(s,p){
-    if(s.web&&dist(p,s.web)<42)return {type:'move',x:s.web.x,y:s.web.y}
+    const w=visibleWeb(s)
+    if(w&&dist(p,w)<42)return {type:'move',x:w.x,y:w.y}
   }
 }

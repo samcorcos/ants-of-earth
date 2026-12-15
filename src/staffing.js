@@ -4,6 +4,23 @@ export const freeTender=a=>candidate(a)&&!a.inside&&!a.load&&['idle','scout','fo
 const number=a=>'#'+String(a.number??a.id+1).padStart(2,'0')
 const local=s=>s.ants.filter(a=>!a.rival)
 
+// An assigned tender keeps her underlying role. Don't count her as a
+// forager again until she is released. A new player order can supersede
+// her errand before the next habitat update clears the old assignment.
+export const onErrand=a=>a.auto&&a.errand&&(a.reason===a.errand||a.errand==='marker')
+export const autoForager=a=>candidate(a)&&!a.visiting&&!onErrand(a)
+
+export function roseCost(s){
+  if(s.habitat!=='garden')return ''
+  const ants=local(s)
+  if(ants.length<2)return ''
+  const tender=ants.find(a=>a.id===s.ecology.staff&&onErrand(a))
+  const hands=ants.filter(autoForager)
+  if(tender&&!hands.length)return 'No free forager. Release the tender or give another worker General duty.'
+  if(!tender&&hands.length===1)return 'Tending takes your last free forager ('+number(hands[0])+'). Keep another General on Auto or gather food yourself.'
+  return ''
+}
+
 export function roseDuty(s){
   const ants=local(s),a=ants.find(a=>a.id===s.ecology.staff)
   if(ants.length<2)return {waiting:true,text:'Tender queued · needs 2 workers. '+(s.rooms?

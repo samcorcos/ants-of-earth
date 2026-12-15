@@ -1,8 +1,11 @@
+import {grainClock,grainTiming} from './grain-window.js'
+import {biasOf} from './worker-traits.js'
 import {harvestLink} from './harvest.js'
 import {fedBy} from './brood.js'
 import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
 import { explain, reservePause } from './reasons.js'
+import {autoForager,onErrand,roseCost} from './staffing.js'
 
 const duties = [
   ['general', 'auto', 'Forage and feed hungry larvae'],
@@ -13,8 +16,8 @@ const duties = [
 ]
 
 const cap = word => word[0].toUpperCase() + word.slice(1)
-const canGather = a => a.auto && (a.haul || ['carrier','general'].includes(a.role || 'general'))
-const canFeed = a => a.auto && !a.haul && ['nurse','general'].includes(a.role || 'general')
+const canGather = a => autoForager(a) || a.auto && a.haul && !a.visiting
+const canFeed = a => a.auto && !a.haul && !a.visiting && !onErrand(a) && ['nurse','general'].includes(a.role || 'general')
 const team = s => s.ants.filter(a => !a.rival)
 const duty = a => a.haul ? 'Repeat' : cap(a.role || 'general')
 // Older saves may have no personal record. Never infer a worker's past
@@ -47,6 +50,7 @@ function history(a) {
 function activity(a,pause) {
   if(pause)return pause.label
   if(a.errand==='marker'&&a.auto)return a.reason==='Trail renewed · returning'?'Trail renewed · returning':a.task==='idle'?'Renewing trail':'Walking to dry fork'
+  if(onErrand(a))return a.errand
   if (a.auto && a.task === 'idle') {
     if (a.role === 'guard') return 'Awaiting a forager'
     if (a.role === 'nurse') return 'On nursery duty'
@@ -62,6 +66,8 @@ function activity(a,pause) {
 
 function advice(s, worker) {
   const colony = team(s)
+  const cost=s.ecology?.policy&&roseCost(s)
+  if(cost)return cost
   const othersGather = colony.some(a => a !== worker && canGather(a))
   if (!othersGather && (!worker || !canGather(worker))) {
     if (!worker && colony.every(a => !a.auto)) {
@@ -110,6 +116,7 @@ export function inspectorHTML(s, a, button, row) {
     ${story ? '<div class="worker-history">'+story+'</div>' : ''}
     ${a.origin&&a.career?.originNumber?'<div class="worker-history">Arrived from '+a.origin+' · originally Worker '+a.career.originNumber+'</div>':''}
     ${frameHTML(a)}${historyNote}${harvestLink(s,a)}
+    ${l?.species==='seed'?'<div class="worker-history">'+grainClock(s,a)+' · '+grainTiming(biasOf(s,a))+'. Finish unloading a dry harvest in time to store a seed.</div>':''}
     ${a.career?.nurses?'<div class="worker-history">'+fedBy(a.career)+' in her birth nest.</div>':''}
     <p><strong>${pause?.why||a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
@@ -135,7 +142,8 @@ export function colonyHTML(s, button, row) {
     const name = 'Worker '+String(a.number ?? a.id+1).padStart(2,'0')
     const role = a.auto ? duty(a) : 'Manual'
     const label = '<b>'+name+'</b> · '+role+frameLabel(a)+
-      '<span class="detail">'+activity(a,reservePause(s,a))+(a.load?' · '+a.load:'')+'</span>'+
+      '<span class="detail">'+activity(a,reservePause(s,a))+(a.load?' · '+a.load:'')+
+        (s.lineage?.species==='seed'?' · '+grainClock(s,a):'')+'</span>'+
       '<span class="career-high">'+history(a).short+'</span>'
     return row(label, button('watch:'+a.id,'Follow')+button('inspect:'+a.id,'Inspect','inspect'))
   }).join('')
