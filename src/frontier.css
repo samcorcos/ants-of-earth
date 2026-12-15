@@ -1,0 +1,92 @@
+#frontier {
+  width:100vw;max-width:none;height:100dvh;max-height:none;
+  padding:0;border:0;background:radial-gradient(ellipse at 20% 10%,#293c2d,#111b17 80%);
+  color:var(--milk);overflow:auto;overscroll-behavior:contain;
+}
+#frontier::backdrop{background:#102219}
+#frontier main,.f-notice{max-width:1440px;margin:auto}
+#frontier main{padding:18px 28px 30px}
+.f-top,.f-split,.f-legend,.f-meters,.f-meters span,.f-options,.f-pressure{display:flex;align-items:center;gap:12px}
+.f-top{padding:11px 28px;border-bottom:1px solid var(--line);background:#131c18}
+.f-top>svg{color:var(--gold);width:32px;height:36px}
+#f-connection{margin-left:auto;font-size:13px;color:var(--leaf)}
+#frontier h2{font-size:27px;margin:6px 0;color:var(--milk)}
+#frontier p{margin:10px 0;line-height:1.5;color:#dddccb}
+#frontier button{background:#ffffff0e;padding:10px 12px}
+#frontier button:not(:disabled):hover{background:#ffffff1c}
+#frontier button.f-primary{color:#191f13;background:var(--gold);font-weight:600}
+#frontier button.f-primary:hover{background:#ffe7b0}
+#frontier button:disabled:not([data-front^=policy]){opacity:.56;cursor:default}
+#frontier button:focus-visible{outline:2px solid #fff}
+.f-notice:not(:empty){padding:8px 28px;background:#ffda8011;color:var(--gold)}
+.f-intro{max-width:545px;margin:4vh auto}
+.f-intro code{display:block;background:#161c18;padding:15px;margin:18px auto;user-select:text}
+.f-scene,.f-map{position:relative;background:linear-gradient(143deg,#334829,#253425 60%,#214037);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.f-scene{height:128px;margin-bottom:24px;display:grid;place-items:center}
+.f-scene svg:last-child{width:76px;height:76px;color:var(--gold);z-index:1;background:#1a221cef;border-radius:50%;padding:11px}
+.f-ground,.f-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.f-meters{flex-wrap:wrap;gap:14px}
+.f-meters span{font-size:19px;font-family:Georgia,serif;gap:6px}
+.f-meters svg{color:var(--gold)}
+.f-meters em{font:13px Arial,sans-serif;color:#dcdccb}
+.f-intro .f-meters{justify-content:space-between;margin:20px 0}
+.f-pressure{padding:16px;border:1px solid var(--line);border-radius:12px;color:var(--leaf);margin-bottom:13px}
+.f-danger,.f-caution{color:#ffb798!important}
+.f-pressure svg{width:32px;height:32px}
+.f-actions button{width:100%;justify-content:space-between;margin:7px 0}
+.f-actions b{color:var(--gold)}
+.f-grid{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:18px}
+.f-grid section{background:#182520ae;border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px}
+.f-grid section>button{width:100%;margin-top:7px}
+.f-grid section p{font-size:13px}
+.f-brief,.f-legend{font-size:13px;color:#d9d9bf}
+.f-split{justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.f-options{margin-top:8px;gap:4px}
+.f-options button{flex:1}
+.f-map{height:clamp(378px,54dvh,575px)}
+#frontier button.f-site{
+  position:absolute;transform:translate(-50%,-50%);flex-direction:column;
+  width:max-content;min-width:13%;padding:6px 10px;gap:0;line-height:1.35;
+  background:#0e1916eb;border:1px solid color-mix(in srgb,var(--team),transparent 48%);
+  box-shadow:0 4px 8px #07150c5c
+}
+#frontier button.f-site:hover{background:#314033}
+#frontier .f-site.f-picked{outline:2px solid var(--gold);outline-offset:2px}
+#frontier .f-site.f-from{border-color:var(--leaf);background:#203720}
+.f-site span{display:flex;align-items:center;font-weight:600;gap:5px;color:var(--team)}
+.f-site em{font-size:12px;color:var(--team);font-style:normal}
+.f-site svg{width:19px;height:19px}
+.f-legend{justify-content:space-around;margin:9px auto 14px;flex-wrap:wrap}
+.f-logs{display:grid;grid-template-columns:2fr 3fr;gap:12px}
+.f-logs ul{padding:0;margin:7px 0 0;list-style:none;font-size:13px;max-height:130px;overflow:auto}
+.f-logs li{padding:4px 0;border-top:1px solid var(--line)}
+@media(max-width:1030px){
+  #frontier main{padding:14px}
+  .f-grid{grid-template-columns:minmax(0,1fr) 274px;gap:12px}
+  #frontier .f-site{font-size:12px}
+  .f-logs{display:block}
+}
+@media(max-width:810px){
+  .f-grid{display:flex;flex-direction:column}
+  .f-grid>div:first-child{display:contents}
+  .f-logs{order:2}
+  .f-map{height:340px}
+  .f-legend{margin:0 auto}
+  .f-top{padding:8px 12px}
+  #frontier button.f-site{width:23%;padding:5px 2px}
+  .f-site em{font-size:11px}
+  .f-split{margin-bottom:0}
+}
+.f-list{margin-bottom:14px}
+.f-list summary{cursor:pointer;color:var(--gold)}
+.f-list div{max-height:150px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px;margin-top:6px}
+#frontier .f-expanded .f-site{min-width:0;padding:4px;line-height:1.2}
+#frontier .f-expanded .f-site:is(:focus,:hover,.f-picked){z-index:1}
+.f-regions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.f-regions button{flex-direction:column;line-height:1.1}
+.f-regions span{font-weight:400;font-size:12px}
+#frontier button[data-front=return]{width:100%;margin-bottom:8px;color:var(--gold)}
+.f-map.f-region-1{background:linear-gradient(145deg,#56482d,#4c5c4b,#274e60)}
+.f-map.f-region-2{background:linear-gradient(140deg,#415953,#1c554c,#22372f)}
+.f-map.f-region-3{background:linear-gradient(165deg,#286058,#424632,#244150)}
+@media(max-width:680px){.f-regions{grid-template-columns:repeat(2,1fr)}}

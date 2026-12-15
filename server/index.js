@@ -1,0 +1,185 @@
+import { createServer } from 'node:http'
+import { DatabaseSync } from 'node:sqlite'
+import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync, mkdirSync, chmodSync, renameSync, existsSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { homedir } from 'node:os'
+import { createRegion, migrate, apply, register, advance, snapshot, RuleError } from './region.js'
+
+const hash = token=>createHash('sha256').update(token).digest('hex')
+const developmentBundle = new URL('../dist/Ants-of-Earth.html',import.meta.url)
+const packagedBundle = new URL('../Ants-of-Earth.html',import.meta.url)
+const DAY = 86400
+
+function storage(path) {
+  if(path!==':memory:') mkdirSync(dirname(path),{recursive:true,mode:0o700})
+  const db=new DatabaseSync(path)
+  if(path!==':memory:') chmodSync(path,0o600)
+  const version=db.prepare('PRAGMA user_version').get().user_version
+  if(version>1) {
+    db.close()
+    throw new Error('Unknown database version. Use a newer server.')
+  }
+  if(!version) db.exec(`
+    BEGIN IMMEDIATE;
+    CREATE TABLE region (id INTEGER PRIMARY KEY, data TEXT NOT NULL, stamp INTEGER NOT NULL);
+    CREATE TABLE sessions (digest TEXT PRIMARY KEY, player INTEGER NOT NULL);
+    CREATE TABLE receipts (player INTEGER, key TEXT, command TEXT NOT NULL, PRIMARY KEY(player,key));
+    PRAGMA user_version=1;
+    COMMIT;
+  `)
+  return db
+}
+
+export function createFrontier({
+  path=process.env.ANTS_DB || join(homedir(),'.ants-of-earth','region.db'),
+  seed=Number(process.env.ANTS_SEED ?? randomBytes(4).readUInt32LE()),
+  now=()=>Math.floor(Date.now()/1000)
+}={}) {
+  const db=storage(path)
+  const read=db.prepare('SELECT data, stamp FROM region WHERE id=1')
+  const write=db.prepare('INSERT OR REPLACE INTO region VALUES(1, ?, ?)')
+  const lookup=db.prepare('SELECT player FROM sessions WHERE digest=?')
+  const previous=db.prepare('SELECT command FROM receipts WHERE player=? AND key=?')
+  const receipt=db.prepare('INSERT INTO receipts VALUES(?,?,?)')
+  const record=db.prepare('INSERT INTO sessions VALUES(?,?)')
+  const check=db.prepare('PRAGMA integrity_check').get()
+  if(check.integrity_check!=='ok') throw new Error('Failed database integrity check. Restore a backup before restarting.')
+  let lastBackup=now()
+  function backup() {
+    if(path===':memory:') return
+    const tmp=path+'.'+randomBytes(6).toString('hex')+'.tmp'
+    db.prepare('VACUUM INTO ?').run(tmp)
+    chmodSync(tmp,0o600)
+    renameSync(tmp,path+'.bak')
+    lastBackup=now()
+  }
+  if(!read.get()) write.run(JSON.stringify(createRegion(seed)),now())
+  else {
+    const row=read.get()
+    const w=JSON.parse(row.data)
+    if(path!==':memory:'&&(!existsSync(path+'.bak')||w.version===1)) backup()
+    if(w.version!==2) write.run(JSON.stringify(migrate(w,seed)),row.stamp)
+  }
+
+  // Serialize read/check/write, including the receipt, under one SQLite lock.
+  // Failure discards this command's in-memory region as well as its writes.
+  function processRequest(route,token,cmd) {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const row=read.get()
+      const world=JSON.parse(row.data)
+      const current=Math.max(row.stamp,now())
+      // Suspend absences beyond one day to bound work after a long shutdown.
+      advance(world,Math.min(current-row.stamp,DAY))
+      let id=token && lookup.get(hash(token))?.player
+      let cookie
+      if(!id && route==='/api/join') {
+        if(world.players.filter(p=>!p.ai).length>=64) throw new RuleError('Region full. Start another local world.')
+        id=register(world).id
+        cookie=randomBytes(32).toString('hex')
+        record.run(hash(cookie),id)
+      }
+      if(!id) throw new HTTPError(401,'Join this region first.')
+      const p=world.players[id-1]
+      if(route==='/api/order') {
+        const {key}=cmd
+        if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(key)) throw new HTTPError(400,'Missing order key.')
+        const signature=hash(JSON.stringify(cmd,Object.keys(cmd).sort()))
+        const prior=previous.get(id,key)
+        if(prior) {
+          if(prior.command!==signature) throw new HTTPError(409,'Order key already used.')
+        } else {
+          apply(world,p,cmd)
+          receipt.run(id,key,signature)
+        }
+      }
+      if(current>row.stamp || route!=='/api/state') write.run(JSON.stringify(world),current)
+      db.exec('COMMIT')
+      if(current-lastBackup>=300) {
+        try { backup() } catch (error) {console.error('Backup failed',error.message)}
+      }
+      return {cookie,body:snapshot(world,p)}
+    } catch(error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  const buckets=new Map()
+  function limit(id,interval,capacity) {
+    const time=Date.now()
+    const b=buckets.get(id)??{time,left:capacity}
+    b.left=Math.min(capacity,b.left+(time-b.time)/interval)
+    b.time=time
+    if(b.left<1) throw new HTTPError(429,'Slow down and retry.')
+    b.left--
+    buckets.set(id,b)
+    if(buckets.size>1024) buckets.delete(buckets.keys().next().value)
+  }
+
+  const server=createServer(async (req,res)=>{
+    const json=(status,data)=>{
+      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
+      res.end(JSON.stringify(data))
+    }
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('X-Frame-Options','DENY')
+    try {
+      const host=req.headers.host
+      if(!/^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/.test(host)) throw new HTTPError(403,'Loopback access only.')
+      if(req.headers.origin && req.headers.origin!=='http://'+host) throw new HTTPError(403,'Use the same origin.')
+      const route=req.url.split('?')[0]
+      if(req.method==='GET' && ['/', '/index.html', '/Ants-of-Earth.html'].includes(route)) {
+        const bundle=existsSync(developmentBundle)?developmentBundle:packagedBundle
+        if(!existsSync(bundle)) throw new HTTPError(503,'Run npm run build.')
+        const html=readFileSync(bundle)
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
+        return res.end(html)
+      }
+      if(!['/api/state','/api/join','/api/order'].includes(route)) throw new HTTPError(404,'Unknown path.')
+      const post=route!=='/api/state'
+      if(req.method!==(post?'POST':'GET')) throw new HTTPError(405,'Incorrect request method.')
+      const token=/(?:^|;\s*)ants_session=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1]
+      const known=token && lookup.get(hash(token))?.player
+      if(!known && route!=='/api/join') throw new HTTPError(401,'Join this region first.')
+      limit(known || req.socket.remoteAddress,100,60)
+      if(!known) limit('joins',1500,70)
+      let cmd={}
+      if(post) {
+        if(req.headers['content-type']?.split(';')[0]!=='application/json') throw new HTTPError(415,'Send JSON.')
+        let body=''
+        req.setEncoding('utf8')
+        for await (const chunk of req) {
+          body+=chunk
+          if(body.length>1024) throw new HTTPError(413,'Order too large.')
+        }
+        try { cmd=JSON.parse(body) } catch { throw new HTTPError(400,'Malformed request.') }
+        if(!cmd||typeof cmd!=='object'||Array.isArray(cmd))throw new HTTPError(400,'Invalid order.')
+      }
+      const {cookie,body}=processRequest(route,token,cmd)
+      if(cookie) res.setHeader('Set-Cookie','ants_session='+cookie+'; Path=/api; HttpOnly; SameSite=Strict; Max-Age=31536000')
+      json(200,body)
+    } catch(error) {
+      const status=error.status || (error instanceof RuleError ? 409 : 500)
+      if(status===500) console.error(error)
+      json(status,{error:status===500?'Frontier unavailable.':error.message})
+    }
+  })
+  server.requestTimeout=10000
+  server.headersTimeout=10000
+  server.on('close',()=>db.close())
+  return {server,backup}
+}
+
+class HTTPError extends Error {
+  constructor(status,message) { super(message); this.status=status }
+}
+
+if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const {server}=createFrontier()
+  server.listen(Number(process.env.PORT||5173),'127.0.0.1',()=>{
+    console.log('Ants of Earth at http://127.0.0.1:'+server.address().port)
+  })
+}

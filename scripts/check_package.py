@@ -59,10 +59,13 @@ def main():
         folder = Path(tmp) / "Ants of Earth"
         files = [HTML, ROOT / "play.py", ROOT / "START-HERE.txt"]
         with ZipFile(ROOT / "play" / "Ants-of-Earth.zip") as archive:
-            assert sorted(archive.namelist()) == sorted("Ants of Earth/" + f.name for f in files)
+            files += [ROOT / "server" / name for name in ("index.js", "region.js")]
+            def member(f):
+                return Path("server") / f.name if f.parent.name == "server" else Path(f.name)
+            assert sorted(archive.namelist()) == sorted("Ants of Earth/" + member(f).as_posix() for f in files)
             archive.extractall(tmp)
         for f in files:
-            assert (folder / f.name).read_bytes() == f.read_bytes(), f.name
+            assert (folder / member(f)).read_bytes() == f.read_bytes(), f.name
         server = subprocess.Popen(
             [sys.executable, "play.py", "--no-browser"], cwd=folder, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True,

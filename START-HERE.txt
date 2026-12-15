@@ -1,5 +1,5 @@
 ANTS OF EARTH
-Fair Oaks · Opening playtest
+Fair Oaks · Lineage campaign
 
 Extract the entire ZIP, then double-click Ants-of-Earth.html.
 Use a desktop browser with a mouse and keyboard. Everything runs locally.
@@ -9,6 +9,12 @@ If your browser blocks local games, you can run the optional launcher with
 Python 3.8 or newer. From the extracted folder, run python3 play.py on
 macOS or Linux, or py play.py on Windows. Keep the terminal open while
 you play. Press Ctrl+C there when you're done.
+
+For local multiplayer, start the included frontier with Node.js 24.
+In the extracted folder run node server/index.js and open the address
+it prints in two separate browser profiles. Stop play.py first.
+Choose Esc → Shared frontier. Each player has a private qualifying yard.
+The shared clock runs independently of solo play.
 
 The colony saves in this browser if local storage is available. Continue
 using the same file path and browser, or the same launcher. A restored
@@ -54,3 +60,16 @@ Try another season from the restart menu when you want a different start.
 
 Please tell us when you changed your mind, what surprised you after leaving
 the nest, and what you would do differently on a second attempt.
+
+FROM ONE NEST TO SEVEN
+
+Open Atlas with B. The world pauses while you plan. Send a queen after
+six workers emerge. Keep enough sugar at home for the next hot spell.
+Visit a daughter nest to direct workers there. Use the Atlas to post a
+guard, plan a chamber or stockpile sugar. Red can reach a site first.
+Contest a rival site from a neighboring nest and send a queen to claim it.
+
+For a quick start, Esc → Restart → Begin with an established colony
+replaces your current game. Choose your species above that button.
+Check Esc → Missions for your campaign goals and Lineage for evolution.
+X also offers 8× after your first six workers.

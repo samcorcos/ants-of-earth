@@ -2,11 +2,15 @@
 
 *Start in your backyard. Conquer the world.*
 
-## Play the opening
+## Play the campaign
 
 **[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [28-second gameplay clip](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
 
 Extract the ZIP and open **Ants-of-Earth.html** on a computer with a keyboard and mouse. Everything runs locally. If your browser blocks local files, run the included `python3 play.py` or `py play.py` with Python 3.8+. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
+
+**Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Restart replaces the active save. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
+
+**Play together locally** with Node 24. From the extracted ZIP, run `node server/index.js` instead of the Python launcher. Open the printed address in two separate browser profiles and choose Shared frontier. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
 
 ![A worker carrying sugar from a peach to her nest, captured in the game](play/peach.jpg)
 
@@ -27,7 +31,7 @@ Start **Beneath the oak**, try scarce fruit in **A lean summer**, or meet compet
 
 ## Development
 
-Tested with Node 24, npm, Python 3 and Chromium on Linux x64. The only npm dependency is a development bundler. The browser client and the standalone simulation share the same rules.
+Tested with Node 24, npm, Python 3 and Chromium on Linux x64. The downloadable game includes all runtime assets. The browser client and the standalone simulation share the same rules.
 
 ```sh
 npm ci
@@ -60,7 +64,7 @@ Use `--speed 1` for a real-time half hour. After packaging, stop the local serve
 
 ## Design brief
 
-This build covers a single-player opening in a [fictional yard](research/place.md) inspired by Fair Oaks. The [field dossier](research/pavement.md) flags which biology still needs verification. The design brief below describes long-term goals and questions from before the first build.
+The game begins in a [fictional yard](research/place.md) inspired by Fair Oaks. The [field dossier](research/pavement.md) flags which biology still needs verification. The design brief below describes long-term goals and questions from before the first build.
 
 Read the [original design plan](ants-of-earth.md) for the full campaign vision. This companion brief records the decisions we made afterward and the questions we'd like Fable to challenge before implementation.
 

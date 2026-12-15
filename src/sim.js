@@ -325,6 +325,7 @@ function work(s,a,c,dt){
     c.sugar--
     credit(a,'dug')
     c.rooms++
+    if(c.buildTo<=c.rooms)c.buildTo=0
     c.capacity+=3
     if(!a.rival) notify(s,'Chamber opened · room for three more','dig')
   }else if(job==='feed'&&c.protein){
@@ -403,7 +404,15 @@ function auto(s,a,c){
   }
   if(a.role!=='carrier'&&meals>waitingNurses) return nest(s,a,'feed')
   const base=a.rival?c:s.home
-  const sugarNeed=12-c.sugar-2*carriers.sugar
+  // A reserve target is a floor for autonomous demand. Higher targets commit
+  // more workers to foraging and deplete the nearest sweet sources earlier.
+  const goal=c.reserve||12
+  const sugarNeed=goal-c.sugar-2*carriers.sugar
+  if(!a.rival&&c.buildTo>c.rooms&&team.length>=2&&c.sugar>=5&&
+    team.length+c.brood.length>=c.capacity-1&&a.role==='general'&&
+    !team.some(b=>b.task==='dig'||(['home','tunnel'].includes(b.task)&&b.job==='dig'))){
+    return nest(s,a,'dig')
+  }
   const proteinNeed=6-c.protein-carriers.protein
   let best, score=-Infinity
   for(const f of s.foods){
@@ -427,7 +436,7 @@ function auto(s,a,c){
   if(best) return harvest(s,a,best)
   if(sugarNeed<=0&&proteinNeed<=0){
     if(!a.inside) return nest(s,a)
-    a.reason=c.sugar>=12&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
+    a.reason=c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
     a.wait=2+(a.id%7)/3
     return
   }

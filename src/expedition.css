@@ -1,0 +1,30 @@
+#panel.campaign{width:min(1120px,96vw);padding:20px 24px;max-height:95dvh}
+#panel.campaign h1{font-size:27px;margin-bottom:12px}
+.expedition{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr);gap:24px}
+#earth{width:100%;height:auto;aspect-ratio:650/460}
+.places,.mapTabs,.choices,.counts{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:7px 0 10px}
+.mapTabs{justify-content:flex-end}
+.mapTabs .chapter{margin-right:auto;background:#f8d68016;color:var(--gold)}
+.places button{font-size:12px;padding:8px}
+.places button:before{content:'';width:7px;height:7px;background:#b0b7a0;border-radius:50%}
+.places button.us:before{background:#bcf488}
+.places button.red:before{background:#ff8164}
+.places button.active{box-shadow:inset 0 0 0 1px var(--gold)}
+.dispatch{padding:8px 14px 14px;border-left:1px solid var(--line);max-height:calc(95dvh - 116px);overflow-y:auto}
+.dispatch h2,.habitat h2{margin:4px 0;font-size:24px}
+.dispatch hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+.dispatch .detail{margin:5px 0 12px}
+.counts{justify-content:space-between;color:#eeddb3;font-size:13px}
+#panel .dispatch button,#panel .flight{border:1px solid var(--line);margin:6px 0;text-align:left;width:100%;justify-content:flex-start}
+#panel .flight{display:block;padding:10px 13px}
+.flight b,.notice,.milestone b{color:var(--gold)}
+.flight span{display:block;font-size:13px;margin-top:4px;color:#e5e6d5}
+.alarm{color:#ffad95}
+.milestone,.habitat,.moving,.notice{border-radius:9px;padding:10px 13px;background:#d8e6af0b;margin:8px 0}
+.moving{color:#fff3c9;font-size:13px}
+.moving progress{display:block;width:100%;height:5px;accent-color:var(--gold);margin-top:4px}
+#panel button:disabled{opacity:.52;cursor:default}
+#territory{color:var(--gold);border:1px solid var(--line);font-weight:500}
+#territory.alert{background:var(--gold);color:#182415}
+@media(max-width:1100px){#stores button{padding:4px 7px}header{padding:0 8px;gap:4px}#brand{font-size:19px}}
+@media(max-width:820px){.expedition{display:block}.dispatch{max-height:none;border:none}#territory{font-size:12px}}

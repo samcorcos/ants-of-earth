@@ -1,0 +1,263 @@
+// The atlas owns one ordinary simulation per inhabited patch. No simulation
+// holds a reference back to the atlas, so a save is a plain JSON tree.
+import {createGame,step} from './sim.js'
+import {initHistory,recordHistory} from './history.js'
+import {prepareHabitat,tickHabitat} from './ecology.js'
+import {createLineage,founders,inherit,traits} from './lineage.js'
+
+const places=[
+  ['home','Oak Hollow','Raise a workforce under the oak.'],
+  ['garden','Rose Garden','Tend aphids or take fruit ahead of the rain.'],
+  ['house','Pantry Lane','A rich supply indoors. Traffic draws human attention.'],
+  ['creek','Willow Creek','Floodwater divides the meadow. Secure a route to the uplands.'],
+  ['desert','Mojave Wash','Trade distance for shelter as the sand heats up.'],
+  ['forest','Sierra Grove','Keep the nursery alive through changing moisture.'],
+  ['coast','Monterey Dunes','Gather between tides or build a breakwater.']
+]
+export const links=[['home','garden'],['home','house'],['garden','house'],['garden','creek'],['house','creek'],['creek','desert'],['creek','forest'],['creek','coast']]
+export const adjacent=(a,b)=>a!==b&&links.some(pair=>pair.includes(a)&&pair.includes(b))
+export const site=(w,id=w.active)=>w.nodes.find(n=>n.id===id)
+export const workers=s=>s.ants.filter(a=>!a.rival).length
+export const ours=w=>w.nodes.filter(n=>n.owner==='us')
+export const duration=n=>n.index>=4?75:n.id==='creek'?50:35
+export function campaign(s,species='trail'){
+  s.habitat='home'
+  s.lineage??=createLineage(species,s.seed)
+  initHistory(s)
+  const nodes=places.map(([id,name,detail],index)=>({id,name,detail,index,owner:index?'wild':'us',defense:0,ready:0}))
+  nodes[0].sim=s
+  const established=workers(s)>=6
+  return {nodes,active:'home',trips:[],time:s.time,tick:Math.round(s.time*30),seed:s.seed,species:s.lineage.species,
+    log:[],ledger:[],achieved:established?{opening:true}:{},redAt:Math.max(1080,s.time+80),won:false,unlocked:established}
+}
+function log(w,text,id){
+  w.log.push({time:w.time,text,id})
+  if(w.log.length>80)w.log.shift()
+  return text
+}
+export function visit(w,id){
+  if(id===w.active)return true
+  if(site(w,id)?.owner!=='us')return false
+  const s=site(w).sim
+  if(s&&!s.over){
+    const a=s.ants.find(a=>a.id===s.player)
+    if(a)a.auto=true
+  }
+  w.active=id
+  return true
+}
+export function cost(n){
+  return {sugar:n.index>=4?16:10,protein:n.index>=4?3:2}
+}
+export function blocked(w,n){
+  const a=site(w),s=a.sim
+  if(!adjacent(a.id,n.id))return 'Launch from a neighboring nest'
+  if(n.owner!=='wild')return 'This site is occupied'
+  if(w.trips.some(t=>t.kind==='found'&&t.to===n.id))return 'A founder is already on her way'
+  if(workers(s)<6)return 'Raise six workers before a flight'
+  if(a.ready>w.time)return 'Next queen in '+Math.ceil(a.ready-w.time)+'s'
+  if(n.index>=4&&!w.achieved.creek)return 'Meet the creek challenge first'
+  const c=cost(n)
+  if(s.sugar<c.sugar||s.protein<c.protein)return 'Gather '+c.sugar+' sugar and '+c.protein+' protein'
+  return ''
+}
+function send(w,a,n,kind,seconds,extra={}){
+  w.trips.push({from:a.id,to:n.id,kind,start:w.time,duration:seconds,progress:0,...extra})
+}
+export function launch(w,id,index){
+  const a=site(w),s=a.sim,n=site(w,id)
+  const reason=blocked(w,n)
+  if(reason)return reason
+  const option=founders(s,id)[index]
+  if(!option)return 'Choose a founder'
+  const c=cost(n)
+  const seed=(Math.imul(w.seed+1,733)+w.tick+79*n.index)>>>0
+  const lineage=inherit(s.lineage,id,option.id,seed)
+  s.sugar-=c.sugar;s.protein-=c.protein
+  a.ready=w.time+145
+  send(w,a,n,'found',duration(n),{lineage,seed})
+  return log(w,'Queen in flight to '+n.name+' · '+duration(n)+'s',id)
+}
+export function order(w,kind,id){
+  const a=site(w),s=a.sim,n=site(w,id)
+  if(!n)return 'Choose a site'
+  if(kind==='reserve'){
+    s.reserve=s.reserve===32?12:32
+    return s.reserve===32?'Build a 32 sugar reserve. More carriers will leave the nest.':'Gather up to 12 sugar. Spare labor returns to other duties.'
+  }
+  if(kind==='plan'){
+    s.buildTo=s.buildTo?0:Math.min(4,s.rooms+1)
+    return s.buildTo?'Sisters will dig the next chamber with five sugar and one space left.':'Digging left to you.'
+  }
+  if(kind==='defend'){
+    if(a.defense>=3)return 'All three entrances guarded'
+    if(s.sugar<4)return 'Need four sugar'
+    a.defense++;s.sugar-=4
+    return log(w,a.name+' · posted a defense at entrance '+a.defense,a.id)
+  }
+  if(kind==='aid'&&a!==n&&n.owner==='us'){
+    a.aid=a.aid===id?'':id
+    return a.aid?'Sending surplus to '+n.name:'Surplus stays here'
+  }
+  if(kind==='supply'&&a!==n&&n.owner==='us'){
+    if(s.sugar<7)return 'Need seven sugar to pack a convoy'
+    s.sugar-=6
+    send(w,a,n,'supply',adjacent(a.id,id)?25:65)
+    return log(w,'Six sugar traveling to '+n.name,id)
+  }
+  if(kind==='raid'&&n.owner==='red'&&adjacent(a.id,id)){
+    if(workers(s)<4||s.sugar<5)return 'Need four workers and five sugar'
+    if(w.trips.some(t=>t.kind==='raid'&&t.from===a.id))return 'Raid already underway'
+    const power=Math.floor(workers(s)/3)+a.defense
+    s.sugar-=5
+    send(w,a,n,'raid',22,{power})
+    return log(w,'Foragers contesting '+n.name+' · strength '+power,id)
+  }
+  if(kind==='split'&&a!==n&&n.owner==='us'){
+    n.owner='kin';n.aid=null
+    return log(w,n.name+' now follows its own lineage. Its workers keep foraging.',id)
+  }
+  if(kind==='exchange'&&n.owner==='kin'){
+    if(s.sugar<6||n.sim.protein<2)return 'Trade requires six sugar here and two protein there'
+    s.sugar-=6;n.sim.sugar+=6;n.sim.protein-=2;s.protein+=2
+    return log(w,'Kin traded two protein for six sugar',id)
+  }
+  return 'That route is unavailable'
+}
+function arrive(w,t){
+  const n=site(w,t.to),a=site(w,t.from)
+  if(t.kind==='found'){
+    if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.',a.id)
+    const s=createGame(t.seed)
+    s.habitat=n.id;s.lineage=t.lineage
+    s.sugar=5;s.protein=1;s.ants[0].auto=true
+    initHistory(s);prepareHabitat(s,n.id)
+    Object.assign(n,{sim:s,parent:a.id,owner:'us',born:w.time,ready:w.time+150,defense:0})
+    w.ledger.push({id:n.id,name:n.name,parent:a.name,born:w.time,seed:t.seed,lineage:structuredClone(t.lineage)})
+    return log(w,'First worker at '+n.name+' · visit the daughter nest',n.id)
+  }
+  if(t.kind==='supply'){
+    if(n.owner!=='us')return log(w,'Convoy lost its destination',t.from)
+    n.sim.sugar+=6;w.deliveries=(w.deliveries||0)+1
+    return log(w,n.name+' received six sugar',n.id)
+  }
+  if(t.kind==='red'){
+    if(n.owner!=='wild')return log(w,'Red turned back from '+n.name,n.id)
+    n.owner='red';n.defense=2;n.stores=5
+    return log(w,'Red settled '+n.name+' · raid to reopen the site',n.id)
+  }
+  if(t.kind==='raid'&&n.owner==='red'){
+    n.defense-=t.power
+    if(n.defense<=0){
+      n.owner='wild';n.defense=0
+      if(a.owner==='us')a.sim.sugar+=Math.min(5,n.stores)
+      return log(w,'Red withdrew from '+n.name+' · send a queen now',n.id)
+    }
+    return log(w,'Red held '+n.name+' · '+n.defense+' defense remains',n.id)
+  }
+  if(t.kind==='theft'&&n.owner==='us'&&a.owner==='red'){
+    if(n.defense){n.defense--;return log(w,'Guards repelled Red at '+n.name,n.id)}
+    const amount=Math.min(8,n.sim.sugar)
+    n.sim.sugar-=amount;a.stores+=amount
+    return log(w,'Red took '+amount+' sugar from '+n.name,n.id)
+  }
+}
+function red(w){
+  const home=site(w,'home').sim
+  const reds=w.nodes.filter(n=>n.owner==='red')
+  const source=reds.find(n=>n.stores>=5)
+  const base=source||site(w,'home')
+  const target=w.nodes.find(n=>n.owner==='wild'&&adjacent(n.id,base.id)&&n.index<4)
+  if(target&&(source||(!home.over&&home.rival.sugar>=3&&home.ants.some(a=>a.rival)))){
+    if(source)source.stores-=5
+    else home.rival.sugar-=3
+    send(w,base,target,'red',duration(target)+15)
+    log(w,'Red queens heading for '+target.name,target.id)
+  }else if(reds.length){
+    const raider=reds.find(n=>ours(w).some(a=>adjacent(a.id,n.id)))
+    const victim=raider&&ours(w).filter(a=>adjacent(raider.id,a.id)).sort((a,b)=>b.sim.sugar-a.sim.sugar)[0]
+    if(victim){
+      send(w,raider,victim,'theft',45)
+      log(w,'Red raiding '+victim.name+' in 45s · guard an entrance',victim.id)
+    }
+  }
+  w.redAt=w.time+185
+}
+export function mission(w){
+  const own=ours(w)
+  const economy=own.map(n=>n.sim.lineage.economy)
+  const [field,goal,label]={
+    trail:['runs',12,'Deliver along marked trails'],guard:['escorts',6,'Bring escorted loads home'],
+    seed:['grain',20,'Gather grain in cool weather'],fungus:['harvest',5,'Harvest fungus crops']
+  }[w.species]
+  const count=economy.reduce((sum,e)=>sum+(e?.[field]||0),0)
+  return [
+    ['opening','Raise six workers',own.some(n=>workers(n.sim)>=6)],
+    ['flight','Establish a second nest',own.length>=2],
+    ['garden','Master Rose Garden',site(w,'garden').sim?.ecology?.success],
+    ['house','Supply Pantry Lane safely',site(w,'house').sim?.ecology?.success],
+    ['creek','Survive Willow Creek',site(w,'creek').sim?.ecology?.success],
+    ['regions','Adapt in two distant regions',own.filter(n=>n.index>=4&&n.sim.ecology?.success).length>=2],
+    ['adapt','Guide selection through two eras',own.some(n=>n.sim.lineage.eras>=2)],
+    ['legacy',label+' · '+count+'/'+goal,count>=goal],
+    ['network','Deliver three convoys · '+(w.deliveries||0)+'/3',w.deliveries>=3]
+  ]
+}
+function second(w){
+  for(const n of w.nodes){
+    if(n.owner==='red'&&w.tick%900===0){
+      n.stores=Math.min(20,n.stores+1)
+      if(n.stores>8&&n.defense<5){n.stores-=3;n.defense++}
+    }
+    if(n.owner!=='us')continue
+    const s=n.sim,target=site(w,n.aid)
+    if(n.aid&&s.sugar>=16&&target?.owner==='us'&&target.sim.sugar<7&&!w.trips.some(t=>t.kind==='supply'&&t.to===n.aid)){
+      s.sugar-=6;send(w,n,target,'supply',adjacent(n.id,n.aid)?25:65)
+    }
+    if(s.sugar===0&&!n.warned){
+      n.warned=true
+      if(n.id!==w.active)log(w,n.name+' has run out of sugar',n.id)
+    }else if(s.sugar>=4)n.warned=false
+  }
+  if(w.time>=w.redAt&&w.unlocked)red(w)
+  if(!w.unlocked&&ours(w).some(n=>workers(n.sim)>=6)){
+    w.unlocked=true
+    log(w,'A queen can fly · choose a site in Atlas (B)','garden')
+  }
+  const goals=mission(w)
+  for(const [id,,met] of goals)if(met)w.achieved[id]=true
+  if(!w.won&&goals.every(([id])=>w.achieved[id])){
+    w.won=true
+    log(w,'Campaign complete · your lineage spans California',w.active)
+  }
+}
+// Called after the currently viewed patch has stepped and recorded its history.
+export function advance(w,dt){
+  w.tick++;w.time+=dt
+  for(const n of w.nodes){
+    const s=n.sim
+    if(!s||s.over||!['us','kin'].includes(n.owner))continue
+    if(n.id!==w.active)step(s,dt)
+    traits(s,dt)
+    if(n.id!=='home')tickHabitat(s,dt)
+    if(n.id!==w.active)recordHistory(s)
+  }
+  for(const t of w.trips){
+    t.progress=Math.min(1,(w.time-t.start)/t.duration)
+    if(t.progress===1)arrive(w,t)
+  }
+  w.trips=w.trips.filter(t=>t.progress<1)
+  for(const n of w.nodes){
+    if(n.sim?.over&&['us','kin'].includes(n.owner)){
+      n.owner='wild';n.defense=0
+      const entry=w.ledger.find(l=>l.seed===n.sim.seed)
+      if(entry)entry.ended=w.time
+      log(w,n.name+' fell · the surviving branches carry on',n.id)
+    }
+  }
+  if(!site(w).sim||site(w).sim.over){
+    const heir=ours(w)[0]
+    if(heir)w.active=heir.id
+  }
+  if(w.tick%30===0)second(w)
+}

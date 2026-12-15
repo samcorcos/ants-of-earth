@@ -1,0 +1,145 @@
+// node tests/campaign-run.js [trail|guard|seed|fungus] [--save file.json] [--verbose]
+// Start with the earned colony available in Restart. All changes after setup
+// come from the same commands and 30 Hz simulation steps used by the client.
+import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
+import {parseArgs} from 'node:util'
+import {mature} from './mature.js'
+import {advance, blocked, campaign, launch, mission, order, ours, site, visit, workers} from '../src/campaign.js'
+import {command, step} from '../src/sim.js'
+import {ecologyOrder} from '../src/ecology.js'
+import {recordHistory} from '../src/history.js'
+import {lineageOrder} from '../src/lineage.js'
+
+const {values, positionals} = parseArgs({
+  allowPositionals:true, options:{save:{type:'string'}, verbose:{type:'boolean'}}
+})
+const species = positionals[0] ?? 'trail'
+const w = campaign(mature().s, species)
+assert.equal(w.species, species, 'Choose trail, guard, seed or fungus')
+const start = w.tick
+const elapsed = () => (w.tick-start)/30
+const pending = (kind,to) => w.trips.some(t => t.kind===kind && t.to===to)
+const summary = () => ours(w).map(n => {
+  const label = n.id + (n.sim.ecology?.success ? '*' : '')
+  return [label,workers(n.sim),n.sim.sugar,n.sim.protein].join('/')
+}).join(' ')
+
+// Visit a colony only to issue an order. Leave one chamber to build and
+// stockpile for future flights once a second worker can help feed the brood.
+function manage({sim:s,id}){
+  const count = workers(s)
+  const here = () => assert.ok(visit(w,id))
+  if(count>=2 && s.reserve!==32){
+    here()
+    order(w,'reserve',id)
+  }
+  if(!s.rooms && !s.buildTo){
+    here()
+    order(w,'plan',id)
+  }
+  if(species==='trail' && !w.achieved.legacy){
+    for(const f of s.foods){
+      if(!f.seen || !f.amount || f.planned)continue
+      here()
+      command(s,{type:'trail',id:f.id,points:[]})
+    }
+  }
+  const role = {guard:'guard', fungus:'nurse'}[species]
+  if(role && count>=4 && !s.ants.some(a => !a.rival && a.role===role)){
+    const worker = s.ants.find(a => !a.rival && a.id!==s.player && !a.load && a.role==='general')
+    if(worker){
+      here()
+      command(s,{type:'role',role,id:worker.id})
+    }
+  }
+  if(id==='home' && elapsed()>=200 && s.lineage.eras<2 && s.sugar>=16 && s.protein>=3){
+    here()
+    lineageOrder(s,'canopy')
+    lineageOrder(s,'era')
+  }
+
+  const e = s.ecology
+  if(!e)return
+  function habitat(action){
+    here()
+    assert.ok(ecologyOrder(s,action))
+  }
+  if(['garden','house','forest'].includes(id) && !e.policy)habitat('policy')
+  if(id==='house' && e.exposure>=44 && !e.success && s.sugar>=2)habitat('hide')
+  if(id==='creek' && !e.secured && e.age%150>=75 && e.phase!=='Flood' && s.sugar>=2)habitat('levee')
+  if(id==='coast' && !e.success && count>=2){
+    if(!e.secured && e.phase!=='High tide' && s.sugar>=3)habitat('wall')
+    const beach = s.foods[2]
+    if(beach.seen && beach.amount && s.focus!==beach.id){
+      here()
+      command(s,{type:'assign',id:beach.id})
+    }
+  }else if(id==='coast' && s.focus!==-1){
+    here()
+    command(s,{type:'assign',id:-1})
+  }
+}
+
+function expand(from,to,index){
+  const source = site(w,from), target = site(w,to)
+  if(source.owner!=='us' || target.owner==='us' || pending('found',to))return
+  if(target.owner==='red'){
+    if(!pending('raid',to) && workers(source.sim)>=4 && source.sim.sugar>=5){
+      visit(w,from)
+      order(w,'raid',to)
+    }
+  }else if(!blocked({...w,active:from},target)){
+    visit(w,from)
+    launch(w,to,index)
+  }
+}
+
+function play(){
+  for(const n of ours(w))manage(n)
+  // Secure jam first. Retake the garden from Red and use the first mature
+  // daughter to settle the creek. Select mates for each distant climate.
+  expand('home','house',0)
+  expand('home','garden',1)
+  expand('house','creek',1)
+  expand('garden','creek',1)
+  expand('creek','desert',0)
+  expand('creek','forest',1)
+  expand('creek','coast',2)
+
+  // A rich daughter can rescue the home nest after the founding expense.
+  for(const n of ours(w)){
+    if(n.sim.sugar>=7 || pending('supply',n.id))continue
+    const donor = ours(w).filter(a => a.sim.sugar>=20).sort((a,b) => b.sim.sugar-a.sim.sugar)[0]
+    if(donor && visit(w,donor.id))order(w,'supply',n.id)
+  }
+}
+
+function complete(){
+  return w.won && ours(w).length===7 && ours(w).every(n => n.id==='home' || n.sim.ecology.success)
+}
+
+for(let i=0; i<3600 && ours(w).length && !complete(); i++){
+  if(i%5===0)play()
+  if(values.verbose && i%100===0)console.log(i, summary())
+  for(let j=0;j<30;j++){
+    const s = site(w).sim
+    step(s,1/30)
+    recordHistory(s)
+    advance(w,1/30)
+  }
+}
+for(const event of w.log){
+  if(values.verbose || event.text.includes('First worker') || event.text.includes('Campaign complete')){
+    console.log(Math.round(event.time)-start/30, event.text)
+  }
+}
+console.log(species,elapsed()+'s',mission(w).find(([id]) => id==='legacy')[1],w.deliveries+' convoys')
+console.log('Site*/workers/sugar/protein (* habitat solved)',summary())
+if(values.save){
+  const s = site(w).sim
+  const nodes = w.nodes.map(n => n.id===w.active ? {...n,sim:undefined} : n)
+  writeFileSync(values.save,JSON.stringify({s,realm:{...w,nodes},muted:true,scents:true,pendingFood:null}))
+}
+if(!complete())console.log('Unmet',mission(w).filter(([id]) => !w.achieved[id]))
+assert.ok(complete(),'Earn all missions with all seven sites alive and all six habitat challenges complete')

@@ -1,0 +1,500 @@
+// Deliberately compressed ecological cycles. Patches retain their simulation
+// IDs so discovery, competition, carrying and orders use ordinary worker AI.
+import {dist, point, route} from './terrain.js'
+
+const cycle = 150
+const bank = {x:1000,y:930}
+const titles = {
+  garden:'The rose stem', house:'Kitchen traffic', creek:'Rising water',
+  desert:'Dry wash', forest:'Damp litter', coast:'The wrack line'
+}
+const policies = {
+  garden:['Protect aphids','Release tender'],
+  house:['Hide at breakfast','Risk the counter'],
+  creek:['Staff the high bank','Release porter'],
+  desert:['Rest at noon','Work in the sun'],
+  forest:['Vent the nest','Seal vents'],
+  coast:['Recall at high tide','Forage through tide']
+}
+const valid = id => Object.hasOwn(titles,id)
+const group = s => s.ants.filter(a=>!a.rival)
+const phase = (s,t) => {
+  switch(s.habitat){
+    case 'garden': return t<65?'Bloom':t<105?'Ladybirds':'Rain'
+    case 'house': return t<65?'Quiet':t<115?'Breakfast':'Crumbs'
+    case 'creek': return t<65?'Low water':t<100?'Water rising':'Flood'
+    case 'desert': return t<45?'Dawn':t<115?'Noon':'Dusk'
+    case 'forest': return t<50?'Dew':t<105?'Spore bloom':'Dry air'
+    case 'coast': return t<60?'Low tide':t<90?'Tide rising':'High tide'
+  }
+}
+
+function report(s,text,kind='info'){
+  s.message=text
+  s.events.push({time:s.time,text,kind})
+  if(s.events.length>40) s.events.shift()
+}
+
+function achieve(s,text){
+  if(s.ecology.success)return
+  s.ecology.success=true
+  report(s,text)
+}
+
+function spill(s,kind,count,text){
+  const lost=Math.min(s[kind],count)
+  s[kind]-=lost
+  if(!lost)return
+  s.ecology.loss+=lost
+  report(s,text+' · lost '+lost+' '+kind,'alarm')
+}
+
+function replenish(f,count){
+  f.amount=Math.max(f.amount,count)
+  f.max=Math.max(f.max,f.amount)
+}
+
+// The returning worker must actually have unloaded. Sampling once per second
+// is sufficient as pantry handling alone takes three seconds.
+function receipts(e,ants){
+  const delivered=[]
+  for(const a of ants){
+    const prev=e.inbound[a.id]
+    if(prev&&a.career?.delivered>prev.delivered) delivered.push(prev.id)
+    if(a.load) e.inbound[a.id]={id:a.source,delivered:a.career?.delivered||0}
+    else delete e.inbound[a.id]
+  }
+  return delivered
+}
+
+export function prepareHabitat(s,id){
+  s.habitat=id
+  if(!valid(id)) return
+  if(s.ecology?.id===id)return
+  const e=s.ecology={id,age:0,phase:phase(s,0),fraction:0,policy:false,loss:0,
+    success:false,inbound:{},staff:null,exposure:0,harvest:0,secured:false,
+    swept:false,dues:0,breakfast:0,fed:s.stats.fed,dew:false}
+  const fruit=s.foods[0]
+  if(id==='garden'){
+    Object.assign(s.foods[3],{name:'Honeydew',amount:2,max:6})
+    fruit.amount=fruit.max=7
+  }
+  if(id==='house'){
+    fruit.name='Jam'
+    fruit.amount=fruit.max=36
+  }
+  if(id==='creek') e.policy=true
+  if(id==='desert'){
+    fruit.amount=fruit.max=5
+    e.policy=true
+  }
+  if(id==='coast') {
+    e.policy=true
+    s.foods[2].name='Stranded beetle'
+  }
+}
+
+// Reserve an actual available worker, never an abstract fraction of labor.
+// Give way immediately to player intervention, a change of job or a retreat.
+function release(s){
+  const e=s.ecology
+  const a=s.ants.find(b=>b.id===e.staff)
+  if(a?.errand && a.reason===a.errand&&a.auto){
+    Object.assign(a,{task:'idle',wait:0,path:[],target:null,reason:'Released from habitat duty'})
+  }
+  if(a) delete a.errand
+  e.staff=null
+}
+
+function staff(s,ants,target,description){
+  const e=s.ecology
+  let a=ants.find(b=>b.id===e.staff)
+  if(a&&(!a.auto||a.reason!==a.errand)){
+    delete a.errand
+    a=null
+    e.staff=null
+  }
+  if(!e.policy||ants.length<2){
+    release(s)
+    return false
+  }
+  if(!a){
+    a=ants.find(b=>b.auto&&!b.inside&&!b.load&&
+      (!b.role||['general','carrier'].includes(b.role))&&
+      ['idle','scout','forage'].includes(b.task))
+    if(!a)return false
+    e.staff=a.id
+    Object.assign(a,{source:-1,task:'move',target:point(target),path:route(s,a,target),
+      progress:0,reason:description,errand:description})
+  }
+  if(dist(a,target)<18){
+    Object.assign(a,{task:'guard',wait:3,path:[],target:null,moving:false})
+    return true
+  }
+  return false
+}
+
+export function ecologyOrder(s,action){
+  const e=s.ecology
+  if(!valid(s.habitat)||!e||s.over)return false
+  const id=typeof action==='string'?action:action?.id
+  if(id==='policy'){
+    e.policy=!e.policy
+    if(!e.policy) release(s)
+    report(s,policies[s.habitat][Number(!e.policy)])
+    return true
+  }
+  if(id==='wall'&&s.habitat==='coast'&&!e.secured&&s.sugar>=3&&e.phase!=='High tide'){
+    e.secured=true
+    s.sugar-=3
+    report(s,'Shell breakwater up for one tide · beach loads protected')
+    return true
+  }
+  if(id==='levee'&&s.habitat==='creek'&&s.sugar>=2&&!e.secured&&e.phase!=='Flood'){
+    s.sugar-=2
+    e.secured=true
+    release(s)
+    report(s,'Earth dam raised for the next flood')
+    return true
+  }
+  if(id==='hide'&&s.habitat==='house'&&s.sugar>=2&&e.exposure>0){
+    s.sugar-=2
+    e.exposure=0
+    report(s,'Kitchen scent masked')
+    return true
+  }
+  return false
+}
+
+// Local alarm scent discourages new journeys while leaving existing routes
+// and explicit player instructions intact. Never erase a longer rival alarm.
+function warn(s,f){
+  f.alarm=Math.max(f.alarm||0,s.time+2)
+}
+
+function garden(s,e,ants,delivered,t){
+  const stem=s.foods[3], fruit=s.foods[0]
+  // Generic fruit falls can reuse a depleted sugar patch after 30 minutes.
+  // A rose stem remains an aphid site, never a 20-load peach.
+  if(stem.max!==6)Object.assign(stem,{amount:2,max:6})
+  const arrived=staff(s,ants,stem,'Protecting aphids')
+  const guarding=arrived||ants.some(a=>!a.inside&&!a.load&&dist(a,stem)<90)
+  const contested=s.ants.some(a=>a.rival&&!a.inside&&dist(a,stem)<110)
+  e.guarded=guarding&&!contested
+  if(t===0){
+    replenish(fruit,7)
+    replenish(stem,2)
+    e.harvest=0
+  }
+  if(e.guarded&&t<105){
+    const adapted=!['seed','fungus'].includes(s.lineage?.species)
+    if(++e.dues>=(adapted?10:20)){
+      e.dues=0
+      e.dew=true
+      replenish(stem,Math.min(6,stem.amount+1))
+    }
+  }
+  if(t>=65&&t<105&&!e.guarded){
+    warn(s,stem)
+    if(t%10===0&&stem.amount)stem.amount--
+  }
+  if(t===105){
+    if(s.focus===fruit.id)s.focus=-1
+    report(s,'Rain washed away the peach. Honeydew can last until bloom.','alarm')
+  }
+  if(t>=105){fruit.amount=0;warn(s,fruit)}
+  e.harvest+=delivered.filter(id=>id===fruit.id).length
+  if(e.dew&&delivered.includes(stem.id)) achieve(s,'The aphids renewed a supply line')
+  if(e.harvest>=4&&t<105) achieve(s,'Four fruit loads secured before the rain')
+}
+
+function kitchen(s,e,ants,delivered,t){
+  const jam=s.foods[0]
+  const active=t>=65&&t<115
+  if(t===0){
+    e.exposure=0
+    e.swept=false
+    e.harvest=0
+    e.breakfast=0
+    replenish(jam,36)
+  }
+  if(e.swept)jam.amount=0
+  if(active&&e.policy)warn(s,jam)
+  if(active&&!e.swept){
+    const traffic=ants.filter(a=>!a.inside&&a.x>1210&&a.x<1430&&a.y>1000&&a.y<1280)
+    e.exposure=Math.min(100,e.exposure+traffic.length*11)
+    if(e.exposure>=100){
+      e.swept=true
+      jam.amount=0
+      if(s.focus===jam.id)s.focus=-1
+      s.trails=[]
+      e.loss++
+      report(s,'Footsteps! The jam was wiped away until the next quiet spell.','alarm')
+    }
+  }
+  const loads=delivered.filter(id=>id===jam.id).length
+  if(loads&&!e.swept){
+    // Condensed sugar is worth an extra unit, even outside breakfast.
+    s.sugar+=loads
+    e.harvest+=loads
+    if(active)e.breakfast+=loads
+  }
+  if(t===115&&!e.swept&&(e.harvest>=3||e.breakfast>0)){
+    achieve(s,'A safe jam trail survived breakfast')
+  }
+}
+
+function creek(s,e,ants,t){
+  if(t===0)e.secured=false
+  if(t<100&&!e.secured){
+    if(staff(s,ants,bank,'Moving stores to high ground')){
+      e.secured=true
+      report(s,'Porter secured the high bank before the flood')
+    }
+  }
+  if(t===100){
+    release(s)
+    if(e.secured)achieve(s,'The pantry stayed dry through a flood')
+    else spill(s,'sugar',Math.ceil(s.sugar/2),'Flood reached the lower pantry')
+  }
+  if(t>=100)for(const f of s.foods)if(f.y>1280)warn(s,f)
+}
+
+function desert(s,e,ants,t){
+  const heat=t>=45&&t<115
+  if(heat){
+    if(e.policy)for(const f of s.foods)if(f.x>1250)warn(s,f)
+    const outside=ants.filter(a=>!a.inside&&a.x>1250)
+    const climate=s.lineage?.genes?.climate||0
+    // Additional worker-seconds of upkeep in exposed ground.
+    s.energy+=outside.length*Math.max(.5,2-climate)
+  }
+  if(t===115&&s.sugar>=5&&ants.length>=3)achieve(s,'The colony made it to dusk with five sugar in reserve')
+}
+
+function forest(s,e,ants,t){
+  if(t===0){ e.secured=false; e.fed=s.stats.fed }
+  if(t>=50&&t<105&&e.policy){
+    e.secured=staff(s,ants,bank,'Clearing damp leaf litter')
+  }
+  if(t===105){
+    release(s)
+    if(e.secured&&e.policy){
+      s.protein+=s.lineage?.species==='fungus'?2:1
+      achieve(s,'Clean litter sheltered prey · protein secured')
+    }else if(s.protein) spill(s,'protein',Math.ceil(s.protein/2),'Mold spoiled the stores')
+    else if(s.stats.fed-e.fed>=2)achieve(s,'Brood fed before mold could spoil the stores')
+  }
+}
+
+function coast(s,e,ants,delivered,t){
+  if(t===0){
+    e.harvest=0
+    replenish(s.foods[2],8)
+    e.secured=false
+  }
+  if(t>=60&&e.policy&&!e.secured)for(const f of s.foods)if(f.y>1360)warn(s,f)
+  if(t>=90&&!e.secured){
+    for(const a of ants)if(!a.inside&&a.load&&a.y>1360){
+      a.load=null
+      a.job='enter'
+      a.reason='Returning empty after high tide'
+      e.loss++
+      report(s,'A wave swept a load off the wrack line','alarm')
+    }
+  }else{
+    const loads=delivered.filter(id=>s.foods[id].y>1360).length
+    if(loads){
+      s.sugar+=loads
+      e.harvest+=loads
+      if(e.harvest>=2)achieve(s,'Beach harvest secured · one extra sugar per dry load')
+    }
+  }
+}
+
+function advance(s){
+  const e=s.ecology, t=++e.age%cycle
+  const ants=group(s)
+  const delivered=receipts(e,ants)
+  e.phase=phase(s,t)
+  switch(s.habitat){
+    case 'garden':return garden(s,e,ants,delivered,t)
+    case 'house':return kitchen(s,e,ants,delivered,t)
+    case 'creek':return creek(s,e,ants,t)
+    case 'desert':return desert(s,e,ants,t)
+    case 'forest':return forest(s,e,ants,t)
+    case 'coast':return coast(s,e,ants,delivered,t)
+  }
+}
+
+export function tickHabitat(s,dt=1/30){
+  if(!valid(s.habitat)||!s.ecology||s.over)return
+  // Enter the guard task before a normal move completes and clears its
+  // reason. This keeps the porter available through the entire danger window.
+  const e=s.ecology
+  if(e.staff!=null){
+    const a=s.ants.find(b=>b.id===e.staff)
+    if(!a?.auto||a.reason!==a.errand||a.inside) release(s)
+    if(a?.errand&&a.reason===a.errand&&a.task==='move'&&a.target&&dist(a,a.target)<18){
+      Object.assign(a,{task:'guard',wait:3,path:[],target:null,moving:false})
+    }
+    if(a?.errand&&a.reason===a.errand&&a.task==='guard'&&a.auto) a.wait=3
+  }
+  s.ecology.fraction+=dt
+  while(s.ecology.fraction>=1-1e-8){
+    s.ecology.fraction-=1
+    advance(s)
+  }
+}
+
+export function ecologyView(s){
+  if(!valid(s.habitat)||!s.ecology)return null
+  const e=s.ecology,t=e.age%cycle
+  const actions=[{id:'policy',label:policies[s.habitat][Number(e.policy)]}]
+  let detail
+  switch(s.habitat){
+    case 'garden':
+      detail='Bank 4 peach loads before rain at 105s ('+e.harvest+'/4), or protect the west stem and haul honeydew. '+(e.guarded?'Guarded':'Ladybirds at 65s')+' · '+s.foods[3].amount+'/6 drops.'
+      break
+    case 'house':
+      detail='Jam '+e.harvest+'/3 · exposure '+e.exposure+'%. Bring 3 loads or 1 during breakfast (65–115s) without a wipe. Each adds 1 sugar. Ten worker-seconds on bright tiles during breakfast trigger cleaning.'
+      actions.push({id:'hide',label:'Mask scent · 2 sugar',disabled:s.sugar<2||!e.exposure})
+      break
+    case 'creek':
+      detail=(e.secured?'High bank ready. ':'Half the sugar is at risk. ')+'At 100s water rises. Protect stores with a free porter or build a dam for 2 sugar.'
+      actions.push({id:'levee',label:'Build dam · 2 sugar',disabled:s.sugar<2||e.secured||t>=100})
+      break
+    case 'desert':
+      detail='Open sand east costs extra energy at noon (45–115s). Rest shifts free workers west. Reach dusk at 115s with 3 workers and 5 sugar.'
+      break
+    case 'forest':
+      detail='Mold spoils half the protein at 105s. Venting ties up one worker during bloom and earns fresh prey. Or feed 2 larvae and empty the protein store before spoilage.'
+      break
+    case 'coast':
+      detail=(e.secured?'Shells protect this tide. ':'Carry loads north before high tide at 90s. ')+'Bank 2 beach loads ('+e.harvest+'/2) for 1 extra sugar each.'+(e.secured?'':' Recall diverts new trips inland at 60s.')
+      actions.push({id:'wall',label:'Breakwater · 3 sugar',disabled:s.sugar<3||e.secured||t>=90})
+      break
+  }
+  return {title:titles[s.habitat]+' · '+e.phase+' '+t+'s / 150s',detail,actions}
+}
+
+// Coordinates are in the same local atlas as the transport simulation.
+// Called over terrain and food, before ants and labels.
+export function drawHabitat(ctx,s,screen,zoom){
+  if(!s.ecology||!valid(s.habitat))return
+  const e=s.ecology,t=e.age%cycle
+  ctx.save()
+  const origin=screen({x:0,y:0})
+  ctx.translate(origin.x,origin.y)
+  ctx.scale(zoom,zoom)
+  const oval=(x,y,rx,ry,color,angle=0)=>{
+    ctx.beginPath()
+    ctx.ellipse(x,y,rx,ry,angle,0,2*Math.PI)
+    ctx.fillStyle=color
+    ctx.fill()
+  }
+  const line=(x,y,u,v,width,color)=>{
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    ctx.lineTo(u,v)
+    ctx.lineWidth=width
+    ctx.strokeStyle=color
+    ctx.stroke()
+  }
+  if(s.habitat==='garden'){
+    const stem=s.foods[3]
+    ctx.translate(stem.x,stem.y)
+    line(-108,130,55,-92,13,'#465c2c')
+    line(-110,130,53,-92,4,'#859445')
+    for(let i=0;i<4;i++){
+      const x=i*33-40,y=i%2?20:-18
+      oval(x,y,69,35,i%2?'#49683a':'#668542',.22*i-.65)
+      line(x-43,y+8,x+50,y-10,1,'#a8b75f')
+    }
+    for(let i=0;i<6;i++){
+      const x=Math.sin(i*2)*36,y=i*13-32
+      oval(x,y,7,5,'#203e24')
+      oval(x-1,y-1,6,4,'#b5ce53')
+      if(i<stem.amount)oval(x-8,y+6,3,3,'#ffe08c')
+    }
+    if(e.phase==='Ladybirds'&&!e.guarded){
+      const x=35+Math.sin(s.time)*10
+      oval(x,-37,11,9,'#331c10')
+      oval(x+3,-35,11,10,'#e75832')
+      for(const k of [-1,1])oval(x+4,-35+k*4,2.5,2,'#291b13')
+    }
+    ctx.translate(-stem.x,-stem.y)
+    if(e.phase==='Rain')for(let i=0;i<460;i++){
+      const x=(i*431+3200-s.time*50%3200)%3200,y=(i*137+s.time*320)%2200
+      line(x,y,x-4,y+21,1.5,'#cff6ff55')
+    }
+  }
+  if(s.habitat==='house'){
+    ctx.fillStyle=e.phase==='Breakfast'?'#ffd26966':'#dce0e536'
+    ctx.fillRect(1210,1000,220,280)
+    for(let i=0;i<=4;i++)line(1210+55*i,1000,1210+55*i,1280,2,'#43271355')
+    for(let i=0;i<=5;i++)line(1210,1000+i*56,1430,1000+i*56,2,'#43271355')
+    const f=s.foods[0]
+    if(f.amount){
+      oval(f.x,f.y,50,39,'#522519')
+      oval(f.x,f.y,48,36,'#9f1f34')
+      for(let i=0;i<15;i++)oval(f.x+Math.cos(i*2)*32,f.y+Math.sin(i*3)*22,4,2,'#ee8967',i)
+    }
+  }
+  if(s.habitat==='desert'){
+    const sand=ctx.createLinearGradient(1230,0,1370,0)
+    sand.addColorStop(0,'#ffcd7a00')
+    sand.addColorStop(1,e.phase==='Noon'?'#ffcd7a69':'#ffcd7a29')
+    ctx.fillStyle=sand
+    ctx.fillRect(1230,0,1970,2200)
+    for(let i=0;i<100;i++){
+      const x=1270+i*373%1880,y=i*183%2200
+      line(x,y,x+29,y+6,2,'#ffecb488')
+    }
+  }
+  if(s.habitat==='creek'||s.habitat==='forest'){
+    oval(bank.x,bank.y,72,49,'#301d13a3')
+    oval(bank.x,bank.y-8,70,47,e.secured?'#819355':'#93663e')
+    for(let i=0;i<14;i++){
+      const x=bank.x+Math.cos(i*2)*53,y=bank.y+Math.sin(i*2)*35-10
+      oval(x,y,15,8,i%2?'#cfa865':'#594021',i*.8)
+    }
+    if(s.habitat==='forest'){
+      for(let i=0;i<4;i++){
+        const x=bank.x+Math.sin(i*4)*26,y=bank.y+i*6-24
+        line(x,y,x-3,y+16,5,'#e2c7a1')
+        oval(x,y,12,7,'#ad5b42',.3)
+        oval(x-3,y-2,6,2,'#f2b899',.3)
+      }
+      if(e.phase==='Spore bloom')for(let i=0;i<36;i++){
+        oval(bank.x+Math.sin(i)*110,bank.y-((i*49+s.time*18)%150),1.7,1.7,'#fffac988')
+      }
+    }
+  }
+  if(s.habitat==='creek'||s.habitat==='coast'){
+    const shore=s.habitat==='coast'?1360:1280
+    const rise=s.habitat==='coast'?Math.min(1,Math.max(0,(t-60)/30)):Math.min(1,Math.max(0,(t-65)/35))
+    const y=shore+(1-rise)*340
+    const water=ctx.createLinearGradient(0,y,0,y+160)
+    water.addColorStop(0,'#8ad9eb44')
+    water.addColorStop(1,'#216d8588')
+    ctx.fillStyle=water
+    ctx.fillRect(0,y,3200,2200-y)
+    for(let i=0;i<160;i++){
+      const x=i*329%3200,v=y+(i*147)%Math.floor(2200-y)
+      line(x,v,x+20+10*Math.sin(s.time+i),v,2,'#c4eced66')
+    }
+    if(e.secured&&s.habitat==='coast'){
+      for(let x=0;x<3200;x+=18){
+        oval(x,shore,14,10,'#7e7159',.2)
+        oval(x,shore-3,11,9,'#efddb9',.1)
+      }
+    }
+    ctx.beginPath()
+    for(let x=0;x<=3200;x+=8)ctx.lineTo(x,y+5*Math.sin(.036*x+s.time*2))
+    ctx.strokeStyle='#b6eeef88'
+    ctx.lineWidth=3
+    ctx.stroke()
+  }
+  ctx.restore()
+}

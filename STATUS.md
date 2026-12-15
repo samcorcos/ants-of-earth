@@ -1,3 +1,18 @@
+# Campaign and frontier · 15 December 2026
+
+**[Download the desktop browser game](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)**. Extract the ZIP. Run `python3 play.py` inside the folder for solo play or `node server/index.js` with Node 24 for solo and the local shared frontier. Both use port 5173, so choose one. For a second player use another browser profile. The frontier is a local test, with persistent AI and multiplayer. No public service has been deployed.
+
+## What to try
+
+1. Keep your current colony or use **Esc → Restart → Begin with an established colony** to skip ahead. Restart replaces the current save. Choose a species before starting. The shortcut uses a real headless playthrough through the heat challenge.
+2. **B** opens the Atlas and pauses time. Start a flight to Rose Garden or Pantry Lane before Red arrives. Compare what the two mates cost their descendants in different habitats. Close the atlas to resume time. Visit a daughter nest and let your previous worker return to colony duties.
+3. Use the habitat orders, stockpile food, plan a chamber and send aid. Red can take sites and raid your reserves. Contest a neighboring site to reopen it. Survive the creek and launch into two distant habitats. Esc → Missions tracks objectives and Lineage models compressed generations.
+4. Choose **Shared frontier** from Esc to earn a place through a short server-side nursery challenge. The private yard cannot be attacked. Solo saves remain separate so edited food and progress cannot enter the multiplayer economy. See [server guide](server/README.md).
+
+Campaign regions use a fictional Fair Oaks yard, geographic outlines and invented ant habitats. Biology and compressed clocks are comparative models. [Campaign goal](MMO_GOAL.md) · [Map provenance](research/atlas.md) · [Playtests](PLAYTESTS.md)
+
+## Earlier milestone
+
 # Opening playtest · 15 December 2026 UTC
 
 **Playable.** [Download Ants of Earth](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip), extract it and open `Ants-of-Earth.html` in a desktop browser. The bundle includes the original art, sound, simulation and an optional Python launcher. No account or external game assets are required.

@@ -1,0 +1,178 @@
+"""Run npm run build, then python tests/campaign.py [--screenshots /tmp/expansion].
+
+Launch in fresh browser storage with a seed-42 colony grown by mature.js.
+All subsequent changes go through real game controls.
+"""
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from shutil import which
+import subprocess
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+
+HERE = Path(__file__).resolve().parent
+BUILD = HERE.parent / 'dist' / 'Ants-of-Earth.html'
+
+
+def play(page, url, screenshots):
+    def click(action):
+        area = ".places " if action.startswith("site:") else ""
+        page.locator(f'{area}[data-act="{action}"]:visible').click(timeout=6000)
+
+    def wait(condition):
+        page.wait_for_function(f"""() => {{
+            const w = window.debugWorld?.()
+            if (!w) return false
+            const home = w.nodes.find(n => n.id === 'home')
+            const garden = w.nodes.find(n => n.id === 'garden')
+            const house = w.nodes.find(n => n.id === 'house')
+            const s = debugGame(), a = s.ants.find(b => b.id === s.player)
+            return {condition}
+        }}""", timeout=60000)
+
+    def capture(name):
+        stats = page.evaluate('''() => {
+            const w = debugWorld(), s = debugGame()
+            return [w.active, Math.round(w.time), s.sugar, s.stats.delivered]
+        }''')
+        print(name, *stats, flush=True)
+        if screenshots:
+            page.screenshot(path=screenshots / f'{name}.png')
+
+    def pause():
+        page.keyboard.press('Space')
+        expect(page.locator('#pauseLabel')).to_be_visible()
+
+    def run():
+        page.keyboard.press('Space')
+        expect(page.locator('#pauseLabel')).to_be_hidden()
+
+    def persist():
+        # Pause first. Reload must preserve clocks and positions as well as ownership.
+        expect(page.locator('#pauseLabel')).to_be_visible()
+        saved = page.evaluate('debugWorld()')
+        page.keyboard.press('Escape')
+        click('save')
+        page.reload()
+        expect(page.locator('#pauseLabel')).to_be_visible()
+        assert page.evaluate('debugWorld()') == saved, 'World changed on reload'
+
+    page.goto(url)
+    expect(page.locator('#pauseLabel')).to_be_visible()
+    wait("s.history.won && w.active === 'home' && s.sugar >= 15")
+    start = page.evaluate('debugGame()')
+    page.keyboard.press('x')
+    page.keyboard.press('x')
+    expect(page.locator('#speed')).to_have_text('4×')
+    page.keyboard.press('b')
+    click('site:garden')
+    capture('01-choice')
+    click('found:0')
+    wait("w.trips.some(t => t.from === 'home' && t.to === 'garden')")
+    assert page.evaluate('debugGame().sugar') == start['sugar'] - 10
+    assert page.evaluate('debugGame().protein') == start['protein'] - 2
+    capture('02-departure')
+    page.keyboard.press('Escape')
+    run()
+    wait("w.trips.some(t => t.to === 'garden' && t.progress > 0)")
+    wait("garden.owner === 'us' && garden.sim")
+    pause()
+    page.keyboard.press('b')
+    click('site:garden')
+    capture('03-foothold')
+    click('visit:garden')
+    wait("w.active === 'garden'")
+    capture('04-garden')
+    home_tick = page.evaluate("debugWorld().nodes.find(n=>n.id==='home').sim.tick")
+    garden_tick = page.evaluate("debugGame().tick")
+    # Let the new worker choose her first trip. The home clock must advance too.
+    run()
+    wait(f"s.tick > {garden_tick + 90} && home.sim.tick > {home_tick} && s.sugar >= 7")
+    pause()
+    garden_sugar = page.evaluate("debugGame().sugar")
+    page.keyboard.press('b')
+    click('site:home')
+    click('supply:home')
+    wait("w.trips.some(t => t.from === 'garden' && t.kind === 'supply' && t.to === 'home')")
+    assert page.evaluate("debugGame().sugar") == garden_sugar - 6
+    capture('05-convoy')
+    click('visit:home')
+    wait("w.active === 'home'")
+    persist()
+    page.keyboard.press('x')
+    page.keyboard.press('x')
+    run()
+    wait("w.deliveries === 1 && house.owner === 'red' && garden.sim.ecology.phase === 'Rain'")
+    pause()
+    page.keyboard.press('b')
+    # Contest Pantry Lane while heading back to rescue the garden.
+    click('site:house')
+    reserves = page.evaluate("debugGame().sugar")
+    click('raid:house')
+    wait("w.trips.some(t => t.kind === 'raid' && t.from === 'home' && t.to === 'house')")
+    assert page.evaluate("debugGame().sugar") == reserves - 5
+    capture('06-contest')
+    click('site:garden')
+    click('visit:garden')
+    wait("w.active === 'garden' && s.foods[0].amount === 0")
+    capture('07-rain')
+
+    # Take over a worker when rain wipes out the peach. Return to the nest
+    # and go after whichever other discovered patch still has food.
+    page.keyboard.press('h')
+    run()
+    wait("a.inside && !a.load && a.task === 'idle' && !a.auto")
+    pause()
+    base = page.evaluate("debugGame().stats.delivered")
+    page.keyboard.press('o')
+    page.locator('[data-act^="go:"]:visible').first.click()
+    run()
+    wait("!a.auto && a.load && !a.inside")
+    wait(f"s.stats.delivered === {base+1} && a.inside")
+    wait("house.owner === 'wild' && !w.trips.some(t => t.kind === 'raid')")
+    pause()
+    capture('08-recovery')
+    persist()
+    wait("w.active === 'garden' && w.deliveries === 1 && home.owner === 'us' && garden.owner === 'us'")
+    print('PASS expansion, unattended nests, convoy, raid, rain response and save restoration')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--screenshots', type=Path)
+    args = parser.parse_args()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+    fixture = subprocess.check_output(['node', HERE / 'mature.js'], text=True)
+    assert json.loads(fixture)['s']['history']['won']
+    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        origin = f'http://127.0.0.1:{server.server_port}'
+        state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [
+            {'name': 'ants-of-earth.1', 'value': fixture}]}]}
+        browser = pw.chromium.launch(executable_path=which('chromium'))
+        page = browser.new_page(viewport={'width': 1440, 'height': 900}, storage_state=state)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        try:
+            play(page, f'{origin}/{BUILD.name}', args.screenshots)
+            assert not errors, errors
+        except Exception:
+            if args.screenshots:
+                page.screenshot(path=args.screenshots / 'failure.png')
+            print('Browser errors', errors)
+            print(page.locator('body').inner_text()[:1500])
+            raise
+        finally:
+            browser.close()
+            server.shutdown()
+
+
+if __name__ == '__main__':
+    main()
