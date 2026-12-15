@@ -1,0 +1,8 @@
+import {build} from 'esbuild'
+import {readFileSync, mkdirSync, writeFileSync} from 'node:fs'
+const bundle=await build({entryPoints:['src/game.js'], bundle:true,write:false, target:'es2020',legalComments:'none'})
+const read=name=>readFileSync('src/'+name,'utf8')
+const html=read('index.html').replace('/*style*/',()=>read('style.css')).replace('/*game*/',()=>bundle.outputFiles[0].text)
+mkdirSync('dist',{recursive:true})
+writeFileSync('dist/Ants-of-Earth.html',html)
+writeFileSync('dist/index.html',html)

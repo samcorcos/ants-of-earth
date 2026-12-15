@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Ants of Earth · Fair Oaks</title><style>/*style*/</style></head>
+<body>
+<canvas id="game" aria-label="Ants of Earth landscape"></canvas>
+<header>
+ <button id="brand" data-act="menu" title="Field guide and settings (Esc)"><span data-icon="ant"></span><span>Ants of Earth<small>FAIR OAKS · CALIFORNIA</small></span></button>
+ <div id="stores"></div>
+ <div id="clock"><span id="time">00:00</span><button data-act="pause" title="Pause (Space)" id="pause"></button><button data-act="speed" title="Change speed (X)" id="speed">1×</button><button data-act="menu" title="Field guide and settings (Esc)" data-icon="menu"></button></div>
+</header>
+<button id="goal" class="glass" data-act="journal"></button>
+<div id="toast" role="status"></div>
+<div id="pauseLabel" class="glass" hidden>PAUSED · SPACE TO RESUME</div>
+<div id="status" class="glass" data-act="inspect" role="button" tabindex="0"></div>
+<nav id="dock" class="glass"></nav>
+<div id="radar"><canvas id="map" width="360" height="248" title="Click to survey · F to follow"></canvas><div id="mapTools"><button data-act="minus" title="Zoom out">−</button><button data-act="follow" title="Follow worker (F)">Follow</button><button data-act="plus" title="Zoom in">+</button></div></div>
+<div id="shade" hidden><section id="panel" class="glass" role="dialog" aria-modal="true" aria-label="Field guide"></section></div>
+<script>/*game*/</script>
+</body></html>

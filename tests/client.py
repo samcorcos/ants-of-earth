@@ -1,0 +1,118 @@
+"""Run after npm run build with Python Playwright and Chromium installed.
+
+python tests/client.py [--screenshots /tmp/ants]
+"""
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from pathlib import Path
+from shutil import which
+
+from playwright.sync_api import expect, sync_playwright
+
+
+BUILD = Path(__file__).resolve().parents[1] / "dist" / "Ants-of-Earth.html"
+
+
+def play(page, screenshots, url):
+    # Only normal pointer/key input can affect gameplay. Read the simulation to
+    # check real deliveries, resource costs and save restoration behind the UI.
+    def wait_for(condition):
+        page.wait_for_function(
+            f"""() => {{
+                const s = window.debugGame?.()
+                if (!s) return false
+                const a = s.ants.find(ant => ant.id === s.player)
+                return {condition}
+            }}""",
+            timeout=45_000,
+        )
+
+    def capture(name):
+        if screenshots:
+            page.screenshot(path=screenshots / f"{name}.png")
+
+    page.goto(url)
+    wait_for("s.tick > 0 && !a.inside")
+    initial = page.evaluate("debugGame()")
+    peach = next(f for f in initial["foods"] if f["name"] == "Peach")
+    assert not peach["seen"]
+    capture("01-surface")
+    speed = page.locator("#speed")
+    expect(speed).to_have_text("1×")
+    speed.click()
+    expect(speed).to_have_text("2×")
+    page.keyboard.press("x")
+    expect(speed).to_have_text("4×")
+
+    # The undiscovered sweet scent is centered on its source.
+    pos = page.evaluate("p => worldToScreen(p)", peach)
+    page.mouse.click(pos["x"], pos["y"])
+    wait_for("a.load === 'sugar' && s.stats.delivered === 0")
+    capture("02-return")
+    wait_for("a.inside && !a.load && s.stats.delivered === 1")
+    stored = page.evaluate("debugGame()")
+    assert stored["sugar"] > initial["sugar"]
+    assert stored["foods"][peach["id"]]["amount"] < peach["amount"]
+    capture("03-pantry")
+
+    # Click the first excavation label on the underground canvas (1440 × 900).
+    page.mouse.click(913, 612)
+    wait_for("a.task === 'dig' && a.progress > 0.1")
+    capture("04-dig")
+    wait_for("s.rooms === 1")
+    dug = page.evaluate("debugGame()")
+    assert dug["capacity"] == stored["capacity"] + 3
+    assert dug["sugar"] < stored["sugar"]
+    page.locator('#dock [data-act="exit"]').click()
+    wait_for("!a.inside")
+    page.keyboard.press("Space")
+    expect(page.locator("#pauseLabel")).to_be_visible()
+    paused = page.evaluate("debugGame()")
+    page.wait_for_timeout(350)
+    assert page.evaluate("debugGame().tick") == paused["tick"]
+    capture("05-paused")
+    page.keyboard.press("Escape")
+    page.locator('#panel [data-act="save"]').click()
+    assert page.evaluate('JSON.parse(localStorage.getItem("ants-of-earth.1")).s') == paused
+    page.reload()
+    expect(page.locator("#pauseLabel")).to_be_visible()
+    restored = page.evaluate("debugGame()")
+    assert restored == paused, "Unexpected change in colony state after reload"
+    page.locator("#pause").click()
+    wait_for(f"s.tick > {paused['tick']}")
+    print(f"PASS: first delivery, excavation, exit, speed, pause and reload at tick {paused['tick']}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--screenshots", type=Path)
+    args = parser.parse_args()
+    if not BUILD.exists():
+        parser.error("Build missing. Run npm run build first.")
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+    handler = partial(SimpleHTTPRequestHandler, directory=BUILD.parent)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(executable_path=which("chromium"), headless=True)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            play(page, args.screenshots, f"http://127.0.0.1:{server.server_port}/{BUILD.name}")
+            assert not errors, errors
+        except Exception:
+            if args.screenshots:
+                page.screenshot(path=args.screenshots / "failure.png")
+            if errors:
+                print("Browser errors:", errors[:3])
+            raise
+        finally:
+            browser.close()
+            server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+{
+  "name": "ants-of-earth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test tests/*.test.js",
+    "bench": "node tests/bench.js",
+    "start": "node build.js && python3 -m http.server 5173 --bind 127.0.0.1 -d dist"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
