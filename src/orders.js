@@ -1,5 +1,6 @@
 import {hidingJam} from './kitchen.js'
-import {routeReport} from './haul.js'
+import {strong} from './descent.js'
+import {routeReport,soloCarrier} from './haul.js'
 import {plumReport} from './border.js'
 import {harvestLink} from './harvest.js'
 import {pantryTime} from './economy.js'
@@ -20,15 +21,18 @@ export function ordersHTML(s,button){
   const fuel=pantryTime(s,workers.length)
   const current=workers.find(a=>a.id===s.player)
   const name='Worker '+String(current.number??current.id+1).padStart(2,'0')
+  const lifting=sites.some(f=>f.heavy&&!strong(current)&&soloCarrier(s,f))
   function site(f){
     const repeating=current.haul?.source===f.id
+    const partner=f.heavy&&!strong(current)
+    const helper=partner&&soloCarrier(s,f)
     const plan=planRoute(s,f,f.planned?.points)
     const alert=f.id===0&&hidingJam(s)&&s.focus===0?' · Focus paused until 115s':f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
     const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
     return '<div class="site list" data-site="'+f.id+'">'+number+
-      '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+(f.heavy?' · Pair':'')+'</b> · '+f.amount+
-      '<span class="detail">'+plan.seconds+'s trip'+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
-      button('go:'+f.id,'Go')+(f.heavy||repeating?'':button('repeat:'+f.id,'Repeat'))+button('plan:'+f.id,f.planned?'Edit trail':'Trail')+
+      '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+(partner?' · Pair':f.heavy?' · Solo':'')+'</b> · '+f.amount+
+      '<span class="detail">'+plan.seconds+'s trip'+alert+(helper?' · #'+helper.number+' lifts alone':'')+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
+      button('go:'+f.id,'Go')+(helper?button('repeat:'+f.id+':'+helper.id,'Repeat #'+helper.number):partner||repeating?'':button('repeat:'+f.id,'Repeat'))+button('plan:'+f.id,f.planned?'Edit trail':'Trail')+
       button('focus:'+f.id,s.focus===f.id?'Selected':'Focus',null,s.focus===f.id?'active':'')+'</div>'
   }
   const available=sites.length?sites.map(site).join(''):'<p>Discover a patch of food to organize a trail. Follow a gold or coral scent outside the nest.</p>'
@@ -42,7 +46,8 @@ export function ordersHTML(s,button){
     '<div><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
     (advice?'<span class="detail">'+advice+'</span>':'')+
     '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
-    (sites.some(f=>!f.heavy)?'<span class="detail"><strong>Repeat</strong> sends '+name+' until the patch empties or danger interrupts. Shift-click known food to start or stop.</span>':'')+
+    (lifting?'<span class="detail">Give a large sister a beetle route with Repeat. Focus the others on a second patch.</span>':
+      sites.some(f=>!f.heavy||strong(current))?'<span class="detail"><strong>Repeat</strong> sends '+name+' until the patch empties or danger interrupts. Shift-click known food to start or stop.</span>':'')+
     routeReport(s)+
     harvestLink(s)+satelliteHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
 }

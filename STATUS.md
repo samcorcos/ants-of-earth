@@ -66,6 +66,8 @@
 
 - **19:11–19:19 UTC.** Shipped the satellite opening, revised worker anatomy, founding brood, overlapping neighbor flights and recovery after losing a district in solo. 724 tests and desktop scenarios passed on replay. An initial browser recovery check opened a new Oak, see PLAYTESTS. The 200h frozen empire still shows substantial idle labor. Tracking simultaneous drought and relay losses in another normal-speed desktop session.
 
+- **19:19–19:25 UTC.** Added first-sire probabilities, individual heavy prey trips and explicit evolutionary projections. Added native visitors to contested district fields and changed how climate bias affects movement after successive queens. 733 Node tests, desktop projection, creature and player races and packaging passed. A 1× opening continued to 50m52s with 28 workers and four home sites. A second long desktop session continues through post-victory seasons.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

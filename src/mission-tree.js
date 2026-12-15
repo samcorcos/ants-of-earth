@@ -1,5 +1,5 @@
 import {site,ours,workers,blocked,adjacent} from './campaign.js'
-import {branches} from './adaptation.js'
+import {branches,emergence} from './adaptation.js'
 import {species} from './lineage.js'
 import {icon} from './icons.js'
 
@@ -52,7 +52,7 @@ export function adaptationResult(w){
   const proof=w.adaptationRecord?.branches
   if(!proof?.length)return 'Selection recorded.'
   return 'Selection recorded. '+proof.map(b=>b.name+' · '+b.side+' · '+Math.abs(b.upkeep)+'% lower climate upkeep'+
-    (b.family?' · Worker '+b.family.number+' emerged in generation '+b.family.generation:'')).join('<br>')
+    (b.family?' · '+emergence(b.family):'')).join('<br>')
 }
 
 const begin={
@@ -79,7 +79,7 @@ export function missionTree(w,goals,training,history){
   const visit=daughter&&daughter.id!==w.active
   const ready=daughter&&(daughter.sim.lineage.replacements||daughter.sim.lineage.history?.at(-1)?.breeding)
   const focus=daughter?
-    '<div class="m-select"><span class="detail">'+(ready?'Let a new worker emerge here. Dig if the nursery is full.':'Select a local queen or advance an era, then raise a new worker.')+
+    '<div class="m-select"><span class="detail">'+(ready?'Let a worker of the current queen emerge. Dig if the nursery is full.':'Select a local queen or apply a projection, then raise a new worker.')+
     (visit?' Your current worker returns to Auto.':'')+'</span><button data-act="'+family.action+'">'+(visit?'Visit ':'')+daughter.name+' · Lineage →</button></div>':''
   const primary=nodes.find(x=>isNext(x.id))
   const [action,text]=primary?[primary.action,primary.hint]:trainingAction(w)

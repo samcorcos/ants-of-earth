@@ -49,7 +49,7 @@ with sync_playwright() as pw:
         assert 'Gen '+str(old['generation']) in cards.first.inner_text()
         assert 'Gen '+str(p.evaluate('debugGame().lineage.generation')) in cards.last.inner_text()
         cards.first.click()
-        note=p.locator('.worker-history',has_text='Raised in generation')
+        note=p.locator('.worker-history',has_text='Climate model · generation' if old['generation']>=250 else 'Raised in generation')
         assert 'generation '+str(old['generation']) in note.inner_text()
         snap('inspection')
         role='general' if before['role']=='carrier' else 'carrier'

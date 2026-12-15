@@ -1,3 +1,4 @@
+import {strong} from './descent.js'
 import {ledge} from './sunrise.js'
 import {parkPace,green} from './park.js'
 import {marshPace} from './natoma.js'
@@ -111,7 +112,7 @@ function caption(s,a,lens,paused,action){
   const choose=!a.load&&!lifting&&!['feed','dig','deposit','tunnel','forage','flee','home','drive'].includes(a.task)
   for(const kind of ['sugar','protein']){
     const f=choose&&cue(s,a,kind)
-    const title=f?.seen?f.name+(f.heavy?' · Pair':''):kind==='sugar'?'Sweet scent':'Savory scent'
+    const title=f?.seen?f.name+(f.heavy?strong(a)?' · Solo':' · Pair':''):kind==='sugar'?'Sweet scent':'Savory scent'
     write(ui[kind],f?title:'',f?'go:'+f.id:'')
   }
   write(ui.help,lifting?'Call sister':'','help')

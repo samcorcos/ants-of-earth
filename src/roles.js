@@ -24,6 +24,7 @@ function history(a) {
   const facts = [
     ['finds', 'found', 'patch', 'patches'],
     ['delivered', 'brought home', 'load', 'loads'],
+    ['solo', 'delivered', 'heavy load alone', 'heavy loads alone'],
     ['fed', 'served', 'meal', 'meals'],
     ['dug', 'dug', 'chamber', 'chambers'],
     ['escapes', 'survived', 'scare', 'scares']
@@ -91,7 +92,7 @@ export function inspectorHTML(s, a, button, row) {
   const climate=inherited?cost(inherited.climate,s.habitat):0
   const total=climate+22*(a.career?.frame?.size||0)
   const signed=x=>(x>0?'+':'')+x+'%'
-  const historyNote=inherited?'<div class="worker-history">Raised in generation '+inherited.generation+
+  const historyNote=inherited?'<div class="worker-history">'+(inherited.generation>=250?'Climate model · generation ':'Raised in generation ')+inherited.generation+
     ' · '+({fan:'Fan out',return:'Retrace',classic:'Roam'}[inherited.search]||'Roam')+
     '<br>Local climate '+signed(climate)+' · sugar use with body size '+signed(total)+
     (s.searchPolicy?' · scouting order overrides her preference':'')+'</div>':''

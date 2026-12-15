@@ -115,7 +115,7 @@ function entry(r){
   const opening=({lean:'A lean summer',crossing:'At the crossing'})[r.mode]??'Beneath the oak'
   const stats=[r.peak+(r.peak===1?' worker':' workers')+' at peak',r.loads+(r.loads===1?' load':' loads')+' stored']
   if(r.flights)stats.push(r.flights+(r.flights===1?' daughter nest':' daughter nests'))
-  if(r.generation)stats.push('Generation '+r.generation)
+  if(r.generation)stats.push('Generation '+r.generation+' in model')
   const action=playable(r.save)
     ? '<button data-act="restore:'+r.id+'">'+(r.lost?'Return before loss':'Resume')+' · '+clock(elapsed(r.save))+'</button>'
     : '<span class="detail">Story only</span>'

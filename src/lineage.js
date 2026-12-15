@@ -185,16 +185,13 @@ function advance(s) {
   const l=s.lineage,next=project(s),split=next.speciated&&!l.speciated
   s.sugar-=4
   s.protein--
-  // An era models a new population occupying the same jobs.
-  for(const a of s.ants)if(!a.rival&&a.career)delete a.career.inherited
-  // Brood in progress is also represented by the descendant population.
-  // Ordinary single-generation succession still preserves the egg's parents.
-  for(const b of s.brood||[])delete b.natal
+  // Project the current family's climate and flight traits into the same
+  // yard. Keep individual bodies, memories, migrants and earlier eggs intact.
   l.eras=(l.eras??0)+1
   for(const key of ['generation','season','isolation','speciated','divergence','corridor'])l[key]=next[key]
   l.genes={climate:next.climate,marker:next.marker}
   l.history.push({...next,split})
-  return split?'Model split · mating seasons have separated':'Generation '+l.generation+' · '+describe(cost(next.climate,next.habitat))
+  return split?'Model split · mating seasons have separated':'Projection · model generation '+l.generation+' · '+describe(cost(next.climate,next.habitat))
 }
 
 export function lineageOrder(s,action) {
@@ -361,17 +358,24 @@ function eraHTML(s) {
   const l=s.lineage,next=project(s),blocked=barrier(s)
   const offset=h=>(h.isolation??0)+'%'+(h.season>0?' early':h.season<0?' late':'')
   const option=(id,label,on)=>'<button data-act="lineage:'+id+'" aria-pressed="'+on+'">'+label+'</button>'
-  return '<h2>Breeding grounds · '+(l.eras??0)+' era'+(l.eras===1?'':'s')+'</h2>'+
+  return '<h2>Breeding grounds · '+(l.eras??0)+' projection'+(l.eras===1?'':'s')+'</h2>'+
     '<p>Choose which habitat produces more descendants. In this model wet ground favors rain tolerance and later flights. Dry ground favors heat tolerance and earlier flights.</p>'+
     '<div class="lineage-policies">'+option('canopy','Wet canopy',next.breeding==='canopy')+option('dune','Dry ridge',next.breeding==='dune')+'</div>'+
     (l.speciated?'<p><strong>New species in this model</strong> · This branch flies '+(l.season>0?'earlier':'later')+' than the ancestors. Their flight windows no longer overlap. You can still meet neighbors flying at the same time. Set both nests before granting independence.</p>'+
       '<div class="lineage-policies">'+option('neighbors','Allow neighbor flights',!!l.neighbors)+'</div>':
       '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. A split closes access to ancestral males. Neighbors may still fly together.</p>'+
       '<div class="lineage-policies">'+option('open','Allow gene flow',next.corridor)+option('close','Isolate',!next.corridor)+'</div>')+
-    '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Next era here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
-    '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Advance '+span+' generations · 4 sugar + 1 protein</button>'+
+    '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Projected upkeep here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
+    '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Apply '+span+'-generation projection · 4 sugar + 1 protein</button>'+
     (blocked?'<p>'+blocked+'.</p>':'')+
-    '<p>Each era models 250 generations of selection in this population. Workers and brood represent descendants after the jump. Their numbers and jobs carry over. Real ants do not live across generations. We use separated mating seasons as a game threshold for speciation. In nature the timing and evidence vary.</p>'
+    '<p>Try the projected climate, flight season and neutral marker in today’s yard. No time passes here. The current family uses the new climate cost. Older families and immigrants keep their traits. Every worker keeps her body and memories. Separated flights are a game threshold for speciation. Real species boundaries vary.</p>'
+}
+
+function modelCount(l){
+  const projections=(l.eras||0)*span
+  if(!projections)return 'Generation '+l.generation
+  const changes=l.generation-projections
+  return 'Model generation '+l.generation+' · '+projections+' projected + '+changes+' queen change'+(changes===1?'':'s')
 }
 
 export function lineageHTML(s) {
@@ -379,16 +383,16 @@ export function lineageHTML(s) {
   const model=ecology[l.species], kind=species.find(a=>a.id===l.species)
   const flights=l.history.filter(h=>h.choice).length
   const generations=l.history.map(h=>{
-    if(h.breeding)return '<li>Generation '+h.generation+' · '+(h.breeding==='canopy'?'Wet canopy':'Dry ridge')+
-      (h.split?' · Model split':h.corridor?' · Gene flow':' · Isolated')+
+    if(h.breeding)return '<li>Model Gen '+h.generation+' · '+(h.breeding==='canopy'?'Wet canopy':'Dry ridge')+
+      (h.split?' · Model split':h.corridor?' · Ancestral males':' · No ancestral males')+
       '<span>'+h.isolation+'% flight offset · '+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'
     const mate=mates.find(m=>m.id===h.choice)
-    return '<li>Generation '+h.generation+' · '+place(h.habitat)+' · '+(h.local?localNames[mate.id]:mate.name)+
+    return '<li>Model Gen '+h.generation+' · '+place(h.habitat)+' · '+(h.local?localNames[mate.id]:mate.name)+
       '<span>'+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'
   })
   const buttons=model.policy.map(([id,name,detail])=>'<button data-act="lineage:'+id+'" aria-pressed="'+(l.economy.policy===id)+'"><b>'+name+'</b><span>'+detail+'</span></button>').join('')
   return '<section class="lineage-pane">'+
-    '<div class="lineage-name">'+illustration(l)+'<div><small>Generation '+l.generation+'</small><h2>'+kind.name+'</h2><i>'+model.animal+'</i></div></div>'+
+    '<div class="lineage-name">'+illustration(l)+'<div><small>'+modelCount(l)+'</small><h2>'+kind.name+'</h2><i>'+model.animal+'</i></div></div>'+
     '<p>'+harvestReport(s,l)+'</p><div class="lineage-policies">'+buttons+'</div>'+
     shelfHTML(s)+harvesterHTML(s)+fungusHTML(s)+
     woodHTML(s)+
@@ -396,7 +400,7 @@ export function lineageHTML(s) {
     '<p>Here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
     familyHTML(s)+eraHTML({...s,lineage:l})+
     '<details><summary>Ancestry · '+flights+' founding flight'+(flights===1?'':'s')+'</summary>'+
-    '<p>Each flight skips a reproductive generation. Choose a mate’s population before departure. Offspring inherit an average climate preference with some variation. The marker can drift by chance without affecting survival.</p>'+
+    '<p>Each founding flight or succession adds one generation. Projections add 250 each. Choose a mate’s population before departure. Offspring inherit an average climate preference with some variation. The marker can drift by chance without affecting survival.</p>'+
     '<ol><li>Oak Hollow · founding queen<span>Marker '+l.origin.toFixed(2)+'</span></li>'+generations.join('')+'</ol>'+
     '<p>Divergence from the founder (climate and neutral marker only) · '+l.divergence+'/100. Shared colony scent · '+l.recognition+'/100. These separate estimates cannot establish a new species.</p></details>'+
     '<details><summary>Field note · '+kind.name+'</summary><p>'+model.note+' Geography is hypothetical. These are comparative models, with a shared opening and compressed founding.</p>'+

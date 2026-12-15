@@ -87,3 +87,11 @@ export function footing(w,n){
   const {cover}=habitat(local.code)
   return {cover,occupied:local.sites.filter(id=>w.nodes[id-1].owner).length}
 }
+
+// A positive fit favors this outward leg. Repeated selection can carry a
+// family past another arrival threshold, at a cost in the opposite season.
+// Keep the original pace on old Fig and Salmonberry routes.
+export function outwardPace(fit,district){
+  const gain=district?Math.min(.31,Math.abs(fit)*(.0009+.000025*Math.abs(fit))):Math.min(.2,Math.abs(fit)*.0068)
+  return 1+Math.sign(fit)*gain
+}

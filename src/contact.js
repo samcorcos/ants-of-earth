@@ -1,6 +1,7 @@
 // Follow the returning carrier's track in reverse. Red targets, food IDs and
 // route plans are private. We sample actual loaded movement and only give
 // the tracker another waypoint once she can sense it herself.
+import {strong} from './descent.js'
 import {dist,point} from './terrain.js'
 
 const lifetime=65
@@ -93,7 +94,7 @@ function pursue(s,command,b){
   if(m.index||dist(a,step)>20)return walk(s,a,command,step)
   const f=s.foods.find(f=>f.seen&&f.kind===m.cargo&&dist(step,f)<45&&dist(a,f)<radius)
   if(!f||!f.amount)return finish(s,'The patch was empty')
-  if(f.heavy)return finish(s,'Found '+f.name+' · send a pair',f)
+  if(f.heavy)return finish(s,'Found '+f.name+(strong(a)?' · '+name(a.number)+' can lift alone':' · send a pair'),f)
   m.source=f.id
   m.before=a.career?.delivered||0
   send(s,a,command,{type:'food',id:f.id})

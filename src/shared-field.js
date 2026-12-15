@@ -1,3 +1,4 @@
+import {outwardPace} from '../server/habitat.js'
 // The server sends positions, targets and arrival times. Interpolation here
 // only paints a leg already in progress. Food, tides and ownership stay remote.
 import {drawAnt} from './art.js'
@@ -224,6 +225,58 @@ export function soilReport(n,tick){
   if(g.pending)return 'Repeated takeovers · '+left+' until the standing crop runs out. Next yield '+Math.max(1,n.yield-1)+'. Scatter seeds to protect it.'
   return 'Trampled · '+n.yield+' of '+g.base+' yield. Regrowth in '+left+'. Poor ground attracts fewer invasions. Guards need food immediately after capture.'
 }
+// A ground beetle walks the open strip from the edge. The two flower and
+// fruit visitors fly. The server alone decides when a visit changes food.
+const feeding=(f,tick)=>f.cover==='roots'&&f.visitor?.sipUntil>tick&&f.crops[0].value>1
+function insect(c,v,now){
+  const visitor=v.f.visitor
+  const sipping=feeding(v.f,v.tick)
+  if(!visitor||!sipping&&visitor.until>v.tick)return
+  const {x,y}=v.f.crops[0],beetle=v.f.cover==='scrub',fly=v.f.cover==='roots'
+  const left=sipping?0:visitor.end?Math.max(0,visitor.end-v.tick-(now-v.epoch)/1000):visitor.seconds
+  const t=1-left/visitor.seconds,phase=now/60
+  if(visitor.end)trail(c,[{x,y:26},{x,y}],'#ffeb9577',2,[2,6])
+  c.save()
+  c.translate(x+(beetle?Math.sin(t*14)*4:Math.sin(t*13)*30),26+(y-26)*t)
+  oval(c,2,3,13,16,'#16131260')
+  const step=visitor.end?Math.sin(phase)*3:0
+  for(const d of [-1,1]){
+    for(let j=-1;j<=1;j++){
+      const swing=j?-step*d:step*d
+      trail(c,[{x:5*d,y:j*4},{x:13*d,y:j*7+swing},{x:17*d,y:j*13+swing}],'#18150f',1.8)
+    }
+    if(beetle)trail(c,[{x:d*3,y:13},{x:d*7,y:19},{x:d*13,y:21}],'#161914',1.4)
+  }
+  oval(c,0,-6,9,12,beetle?'#062230':fly?'#bc5a2c':'#eba92d')
+  if(beetle){
+    for(const d of [-1,1])oval(c,d*4,-6,3.5,10,'#257e73')
+    oval(c,-5,-8,1.5,6,'#86cdb6')
+  }else{
+    for(let j=0;j<3;j++)oval(c,0,-13+j*5,7,1.5,'#35291d')
+    for(const d of [-1,1])oval(c,d*11,-6,6,14,'#dff9f6cc',d*(.62+.12*Math.sin(phase*3)))
+  }
+  oval(c,0,6,8,7,'#20211f')
+  oval(c,0,13,5,5,'#0b1716')
+  for(const d of [-1,1])oval(c,d*4,12,fly?3:2,fly?4:2,fly?'#ed5639':'#a2ddc1')
+  c.restore()
+  label(c,visitor.name+(sipping?' · feeding':visitor.end?' · '+Math.ceil(left)+'s':''),x+104,34)
+}
+function creatureReport(f,tick){
+  const a=f.visitor
+  if(!a)return ''
+  const next=f.crops[0].ready-tick
+  if(a.end)return a.name+' arrives in '+(a.end-tick)+'s. Your worker wins a tie.'
+  if(feeding(f,tick))return 'Fruit fly feeding · '+f.crops[0].value+' drops left. One fewer every 3s until one remains.'
+  if(a.until>tick){
+    const wait=a.until-tick
+    if(a.took>tick)return 'Beetle fed. Next crop in '+next+'s, beetle rests for '+wait+'s.'
+    return a.name+' rests for '+wait+'s.'+(a.sipUntil>tick?' Some food remains.':'')
+  }
+  if(next>0)return a.name+' waits for fresh food.'
+  const goal={scrub:'takes the loose seeds',roots:'sips juice from the split fruit every 3s',marsh:'takes up to 2 nectar'}[f.cover]
+  return a.name+' · '+a.seconds+'s after you leave it '+goal+'. You win a tie.'
+}
+
 function paint(v,now) {
   const {c,canvas,f,i}=v
   if(!canvas.isConnected)return
@@ -261,8 +314,9 @@ function paint(v,now) {
     food(c,p,j)
     c.globalAlpha=1
     const sowing=j && mine?.scatter && v.plots[i] && !v.plots[i].sown
-    label(c,p.name+(fresh?(sowing?' · scatter':' +'+p.value):' · '+(p.ready-v.tick)+'s'),p.x,p.y+(j?40:-42),fresh)
+    label(c,p.name+(fresh?(sowing?' · scatter':' +'+p.value):' · '+(p.ready-v.tick)+'s'),p.x,p.y+(j?40:f.visitor?52:-42),fresh)
   })
+  insect(c,v,now)
   for(let j=0;j<f.gates.length;j++){
     const gate=f.gates[j],a=f.workers[j]
     if(f.cover){
@@ -282,8 +336,8 @@ function paint(v,now) {
     }
     drawAnt(c,{...at,id:-130-j,rival:j!==i,load:a?.load?'sugar':null},now*.001)
   }
-  const moving=f.workers.some(a=>a?.leg)
-  if(f.wet||moving){
+  const moving=f.visitor?.end||f.workers.some(a=>a?.leg)
+  if(f.wet||moving||feeding(f,v.tick)){
     // Idle water needs far fewer redraws than a walking ant.
     function next(t){
       if(!canvas.isConnected)return
@@ -328,9 +382,16 @@ function familyPanel(content,s,n,v,worker) {
   }else if(!(field.coast&&i===1))path.push({x:field.pools[i].x,y:60})
   path.push(fruit)
   v.example=path
-  if(panel.hidden)return
   const legs=path.slice(1).map((p,j)=>Math.hypot(p.x-path[j].x,p.y-path[j].y))
-  const trip=b=>legs.reduce((time,d)=>time+Math.ceil(d/(48*(1+Math.max(-.2,Math.min(.2,b*.0068))))),0)
+  const trip=(b,segments=legs)=>segments.reduce((time,d)=>time+Math.ceil(d/(48*outwardPace(b,field.cover))),0)
+  if(field.visitor){
+    const current=field.wet?-bias:bias
+    const safe=trip(current)
+    const direct=trip(current,[Math.hypot(fruit.x-gate.x,fruit.y-gate.y)])
+    const short=!field.blocked&&direct<safe?' · Straight across in '+direct+'s':''
+    v.forecast='From the gate · Clear path '+safe+'s'+short+'.'
+  }
+  if(panel.hidden)return
   const pair=b=>trip(-b)+'s wet · '+trip(b)+'s dry'
   const source=b=>b>0?'Sun':b<0?'Shade':'Mixed'
   const title=gen?'Generation '+gen+' · '+pair(bias):'Raise a daughter · 8 stock + 2 guards'
@@ -350,7 +411,13 @@ function familyPanel(content,s,n,v,worker) {
   for(const b of panel.querySelectorAll('[data-mate]')){
     const mate={shade:-100,mixed:0,sun:100}[b.dataset.mate]
     b.disabled=!!reason||!!brood
-    b.lastElementChild.textContent=pair(Math.round((bias+mate)/2))
+    const mean=Math.round((bias+mate)/2)
+    // A sampled family can sit on either side of a whole-second cutoff.
+    const range=x=>{
+      const fast=trip(x+2),slow=trip(x-2)
+      return fast===slow?fast:fast+'–'+slow
+    }
+    b.lastElementChild.textContent=field.cover?range(-mean)+'s wet · '+range(mean)+'s dry':pair(mean)
   }
 }
 
@@ -380,6 +447,7 @@ export function sharedField(content,s,id,v,esc,send) {
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">${f.cover?esc(f.crops[0].name):f.coast?"Berry":"Fig"}</button><button data-food="${i%2+1}">Seed</button><button data-home>Home</button></div>
+      <p class="sf-visitor ff-instructions" hidden></p>
       <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
       <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, forgo 1 stock to protect a crop or restore one layer at rain. Taught trails repeat this as needed.</p></div>
       <div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>
@@ -432,7 +500,11 @@ export function sharedField(content,s,id,v,esc,send) {
   }
   const plots=f.sites.map(id=>s.nodes.find(n=>n.id===id)?.ground)
   const occupied=f.sites.map(id=>s.nodes.find(n=>n.id===id)?.owner).map(o=>o===s.me.id?'kin':o)
+  if(v.tick!==s.tick||v.f?.visitor?.end!==f.visitor?.end)v.epoch=performance.now()
   Object.assign(v,{f,tick:s.tick,allowed:true,plots,occupied})
+  const visitor=content.querySelector('.sf-visitor')
+  visitor.hidden=!f.visitor
+  visitor.textContent=creatureReport(f,s.tick)
   familyPanel(content,s,n,v,worker)
   const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
   garden.hidden=!n.ground&&!worker?.scatter
@@ -451,7 +523,8 @@ export function sharedField(content,s,id,v,esc,send) {
     const note={roots:'Stumps block the trail in every season.',marsh:'Flooded hollows turn back workers, even on the way home.',scrub:'Bare ground gets too hot to cross in the dry season.'}[f.cover]
     content.querySelector('.sf-tide').textContent=(f.wet?'Wet':'Dry')+' for '+f.changeIn+'s · '+count+' other '+(count===1?'nest':'nests')
     content.querySelector('[data-pack]').textContent=v.trace?'Hide path':'Preview a clear path'
-    content.querySelector('.sf-pack').textContent=note+' '+(v.trace?'Follow the white dots one turn at a time.':'Food goes to the first arrival. Both seed caches are shared.')
+    const guide=v.trace?'Follow the white dots one turn at a time.':f.visitor?'':'Food goes to the first arrival. Both seed caches are shared.'
+    content.querySelector('.sf-pack').textContent=note+' '+(f.visitor?v.forecast+' ':'')+guide
   } else if(f.coast){
     const held=worker?.berryUntil
     const pack=content.querySelector('[data-pack]')

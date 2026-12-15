@@ -125,7 +125,7 @@ export function openPacific(w,api,chosen){
       const watch=watchPort(w)
       const rest=p.phase==='rest',m=rest?p.month:(p.month===5?10:5)
       const plan=p.choice==='auto'?p.learned[m]||'beach':p.choice
-      body+='<small>'+p.residents+' of 3 refuges intact · Gen '+p.sim.lineage.generation+'</small><b class="pc-motion"></b>'
+      body+='<small>'+p.residents+' of 3 refuges intact · Model Gen '+p.sim.lineage.generation+'</small><b class="pc-motion"></b>'
       if(!rest&&p.phase!=='lost')body+='<p>'+monthName(p.month)+' · '+p.sim.pacific.mm+' mm · '+trailName(p.route)+'<br>'+(p.first?'Automatic return · first drop at '+p.first.toFixed(1)+'s':'First run · teaching the route')+'</p>'
       if(p.phase!=='lost')body+=button('follow',follow?'Whole trail':'Follow the worker')+
         '<small>Next · '+monthName(m)+' · '+layout(id,m).mm+' mm</small>'+routes(p.choice)+

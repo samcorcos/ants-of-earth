@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     for label,a,gen in [('older',old,old['career']['inherited']['generation']),('new',new,sim['lineage']['generation'])]:
         act('workers')
         act('inspect:'+str(a['id']))
-        note=p.locator('#panel .worker-history',has_text='Raised in generation')
+        note=p.locator('#panel .worker-history',has_text='Climate model · generation' if gen>=250 else 'Raised in generation')
         expect(note).to_contain_text('generation '+str(gen))
         note.scroll_into_view_if_needed()
         snap(label)

@@ -54,6 +54,6 @@ export function payInvitation(s,d){
 export function pedigree(f){
   const source=f?.source
   if(!source)return ''
-  return source.name+' · Gen '+source.generation+' queen '+source.queen.map(binary).join(' / ')+
+  return source.name+' · Model Gen '+source.generation+' queen '+source.queen.map(binary).join(' / ')+
     ' → son '+binary(source.male)+' · variable loci '+f.before+' → '+varying(f)+'/4'
 }

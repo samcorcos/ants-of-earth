@@ -1,3 +1,4 @@
+import {strong} from './descent.js'
 // One named carrier, one known source. Keep the standing role for later.
 // Colony priorities and the other carriers are deliberately untouched.
 const busy=(s,a)=>a.rival||a.visiting||a.errand||a.afterDrop||
@@ -5,12 +6,21 @@ const busy=(s,a)=>a.rival||a.visiting||a.errand||a.afterDrop||
 
 export function repeatBlock(s,a,f){
   if(!f?.seen||!f.amount)return 'Patch empty'
-  if(f.heavy)return 'A beetle may need a partner'
+  if(f.heavy&&!strong(a))return 'A beetle may need a partner'
   if(f.alarm>s.time||a.task==='flee')return 'Alarm on the trail'
   if(busy(s,a))return 'Another assignment needs her'
   if(a.health<.8)return 'Rest at the nest'
   if(a.load&&a.source!==f.id)return 'Return the current load first'
   return ''
+}
+
+// Only free haulers or workers already servicing this beetle can be
+// delegated remotely. Leave chosen roles, protected tasks and cargo intact.
+export function soloCarrier(s,f){
+  if(!f?.heavy)return
+  return s.ants.find(a=>a.id!==s.player&&a.auto&&!a.haul&&strong(a)&&
+    ['general','carrier'].includes(a.role)&&
+    (a.task==='idle'||a.source===f.id&&(a.task==='forage'||a.load))&&!repeatBlock(s,a,f))
 }
 
 export function releaseRoute(s,a,reason){
@@ -31,7 +41,7 @@ export function startRoute(s,a,f,harvest,notify){
   releaseRoute(s,a,'New route')
   a.haul={source:f.id,loads:0}
   a.auto=true
-  if(!a.load)harvest(s,a,f,'Repeating the '+f.name+' run')
+  if(!a.load&&!(f.heavy&&a.task==='forage'&&a.source===f.id))harvest(s,a,f,'Repeating the '+f.name+' run')
   notify(s,'Worker '+a.number+' · repeating '+f.name+' alone')
 }
 

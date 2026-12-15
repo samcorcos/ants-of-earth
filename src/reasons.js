@@ -1,3 +1,4 @@
+import {strong} from './descent.js'
 // Describe observable conditions now. Stores and orders can change between
 // dispatch and inspection, so avoid inventing a past reason from today's stock.
 export function explain(s,a){
@@ -48,7 +49,7 @@ export function explain(s,a){
       const stock=f.kind==='sugar'?c.sugar+' of 12 sugar':c.protein+' of 6 protein'
       const motive=!a.auto?'Your harvest order takes priority.':c.focus===f.id?'The colony is focused here.':
         'The pantry holds '+stock+' toward its reserve.'
-      return motive+' '+(f.heavy?'Two workers must meet to lift this prey.':'She returns with one load if food remains.')
+      return motive+' '+(f.heavy?strong(a)?'She can lift this prey alone.':'She needs a partner to lift this prey.':'She returns with one load if food remains.')
     }
     case 'move':
       return a.auto&&a.role==='guard'?'She returns to the entrance to wait for another forager.':'She stops at the selected destination.'

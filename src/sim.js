@@ -2,7 +2,7 @@ import {hidingJam} from './kitchen.js'
 import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
-import {releaseRoute,startRoute,haulStep} from './haul.js'
+import {releaseRoute,startRoute,haulStep,soloCarrier} from './haul.js'
 import {flush,hopStep} from './hopper.js'
 import {takeLeaf} from './litter.js'
 import {recordClash} from './clash.js'
@@ -223,6 +223,13 @@ export function canBend(s,a){
 }
 
 export function command(s,c){
+  if(c.type==='repeat'&&c.helper!=null&&!s.over){
+    const f=s.foods[c.id],b=soloCarrier(s,f)
+    if(!b||b.id!==c.helper)return notify(s,'This sister is busy')
+    startRoute(s,b,f,harvest,notify)
+    if(b.haul)releaseShift(s,b,'Assigned a route')
+    return
+  }
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
@@ -418,8 +425,10 @@ function work(s,a,c,dt){
       recordSearch(s,a)
       if(a.sharedPick)weighFruit(s,a,units)
       const packed=packDeposit(s,a,units)
-      notify(s,packed?'Packed '+packed+' '+a.load+' for export':'Stored '+units+' '+a.load,'delivery')
       const f=s.foods[a.source]
+      const solo=f?.heavy&&strong(a)&&a.pairedAt==null
+      if(solo)credit(a,'solo')
+      notify(s,packed?'Packed '+packed+' '+a.load+' for export':solo?'Worker '+a.number+' lifted '+f.name+' alone · +1 protein':'Stored '+units+' '+a.load,'delivery')
       if(f){
         f.taught=true
         f.fades=s.time+240
@@ -798,7 +807,7 @@ function perceive(s){
         credit(a,'finds')
         if(s.opening?.active)shareFind(s,a,f)
         f.seen=true
-        notify(s,f.name+' found · '+f.kind+(f.heavy?' for two':''))
+        notify(s,f.name+' found · '+f.kind+(f.heavy?strong(a)?' · Worker '+a.number+' can lift alone':s.ants.some(b=>!b.rival&&strong(b))?' · pair or one large sister':' for two':''))
       }
     }
     if(!a.rival&&a.moving&&a.load&&s.tick%12===0){

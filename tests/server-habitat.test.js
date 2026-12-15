@@ -167,3 +167,93 @@ test('one finite seed cache per side, no cash on pickup, no stale-field or priva
   assert.equal(view(w,13).workers[4].auto,undefined)
   assert.equal(view(w,13).workers[4].earned,undefined)
 })
+
+test('on a solitary landing a beetle takes the head but leaves a second chance during its rest',()=>{
+  const w=setup([21])
+  assert.equal(view(w,21).visitor.name,'Ground beetle')
+  assert.equal(w.grounds,undefined)
+  command(w,21,'move',view(w,21).steps[4])
+  go(w,6)
+  command(w,21,'move',0)
+  const restored=fork(w)
+  go(restored,20)
+  const f=view(restored,21)
+  assert.equal(f.visitor.ate,9)
+  assert.equal(f.visitor.until,114)
+  assert.equal(f.crops[0].ready,74)
+  assert.equal(post(restored,21).earned,0)
+  for(const t of [65,66]){
+    const run=fork(restored)
+    go(run,t)
+    command(run,21,'move',0)
+    const replay=fork(run)
+    go(replay,89)
+    assert.equal(post(replay,21).earned,t===66?2:0)
+    assert.equal(view(replay,21).visitor.until,114)
+  }
+})
+
+test('equal arrival favors the worker and a new nest cannot cancel an insect already traveling',()=>{
+  const w=setup([13])
+  command(w,13,'move',0)
+  go(w,9)
+  assert.equal(post(w,13).load,1)
+  assert.equal(view(w,13).visitor.ate,undefined)
+  go(w,21)
+  assert.equal(post(w,13).earned,5)
+
+  const other=setup([21])
+  command(other,21,'move',1)
+  go(other,5)
+  founder(other,13)
+  assert.equal(view(other,13).visitor.end,9)
+  go(other,10)
+  assert.equal(view(other,13).crops[0].ready,74)
+  assert.equal(view(other,13).visitor,undefined)
+  assert.equal(post(other,21).earned,1)
+})
+
+function expanded(region,site){
+  const w=createRegion(42)
+  while(w.regions.length<=region){
+    const vacancy=w.nodes.find(n=>!n.owner)
+    assert.ok(vacancy && w.players.length<288)
+    founder(w,vacancy.id)
+  }
+  founder(w,site)
+  return w
+}
+
+test('a hoverfly leaves nectar, then a taught route can collect a full share',()=>{
+  const w=expanded(19,229)
+  assert.equal(view(w,229).visitor.name,'Hoverfly')
+  assert.equal(view(w,229).crops[0].value,2)
+  command(w,229,'move',0)
+  go(w,7)
+  assert.equal(view(w,229).crops[0].value,1)
+  go(w,9)
+  assert.equal(post(w,229).sipped,1)
+  go(w,21)
+  assert.equal(post(w,229).earned,1)
+  command(w,229,'teach')
+  go(w,82)
+  assert.equal(post(w,229).earned,3)
+})
+
+test('a fruit fly drains exposed juice while a forager makes the longer turn',()=>{
+  const opening=expanded(17,205)
+  for(const direct of [true,false]){
+    const w=fork(opening)
+    assert.equal(view(w,205).visitor.name,'Fruit fly')
+    if(!direct){
+      command(w,205,'move',{x:251,y:135})
+      go(w,5)
+    }
+    command(w,205,'move',0)
+    go(w,11)
+    const restart=fork(w)
+    assert.equal(post(restart,205).sipped,direct?1:2)
+    go(restart,24)
+    assert.equal(post(restart,205).earned,direct?3:2)
+  }
+})

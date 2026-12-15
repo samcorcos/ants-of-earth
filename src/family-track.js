@@ -35,7 +35,7 @@ function track(w,n){
       '<circle cx="'+x+'" r="4" fill="'+(climate<0?'#8cced5':'#eabe73')+'"/>'+
       '<text x="420" text-anchor="end">'+pct(upkeep)+'</text></g>'
   })
-  return '<small>'+esc(n.name.toUpperCase())+' · CLIMATE COST HERE</small>'+
+  return '<small>'+esc(n.name.toUpperCase())+' · MODEL GENERATIONS · CLIMATE COST HERE</small>'+
     '<svg viewBox="0 0 426 '+(29+rows.length*26)+'" role="img" aria-label="Founding queen and recent generations. Climate cost on '+esc(n.name)+' ground">'+
     '<g fill="#b1c7b3" font-size="12"><text x="16" y="13">Gen</text><text x="53" y="13">Nest</text><text x="151" y="13">Mate or habitat</text>'+
     '<text x="263" y="13">Wet</text><text x="352" y="13" text-anchor="end">Dry</text><text x="420" y="13" text-anchor="end">Sugar</text></g>'+rows.join('')+'</svg>'
@@ -56,7 +56,7 @@ export function livingFamilies(w,n){
   function card(a){
     const gen=a.career?.inherited?.generation??l.generation
     const detail=size(a)>0?'Lifts beetles alone':size(a)<0?'Slower with food':'Ordinary pace'
-    return '<button data-act="inspect:'+a.id+'"><b>Inspect #'+String(a.number).padStart(2,'0')+' · Gen '+gen+'</b>'+
+    return '<button data-act="inspect:'+a.id+'"><b>Inspect #'+String(a.number).padStart(2,'0')+' · Model Gen '+gen+'</b>'+
       '<span>'+detail+'<br>'+pct(climate(a))+' climate · '+pct(total(a))+' total</span></button>'
   }
   const previous=veterans.length===1?'One worker still follows an earlier family.':

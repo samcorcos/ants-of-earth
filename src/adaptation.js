@@ -39,12 +39,16 @@ export function adapted(w){
   return !!adaptationProof(w)
 }
 
+export function emergence(f){
+  return 'Worker '+f.number+(f.generation>=250?' emerged under model generation ':' emerged in generation ')+f.generation
+}
+
 export function adaptationAdvice(w){
   const rows=branches(w).map(b=>{
     const label=b.upkeep<0?Math.abs(b.upkeep)+'% lower':b.upkeep?b.upkeep+'% higher':'ordinary'
     const progress=b.workers<4?b.workers+'/4 workers':!b.fed?'needs sugar':b.ready?'settled':'try local selection'
-    const family=b.family?' · Worker '+b.family.number+' emerged in generation '+b.family.generation:''
+    const family=b.family?' · '+emergence(b.family):''
     return '<li>'+b.name+' · '+b.side+' · '+label+' family upkeep · '+progress+family+'</li>'
   }).join('')
-  return 'Keep one wet branch (Garden, Creek or Sierra) and one dry branch (Pantry, Mojave or Dunes). Each needs four resident workers, sugar and lower climate upkeep. Independent kin count. At one of these sites, let a worker emerge after local selection or from a new queen. Open Lineage there. Dig if the nursery is full.'+(rows?'<ul>'+rows+'</ul>':'')
+  return 'Keep one wet branch (Garden, Creek or Sierra) and one dry branch (Pantry, Mojave or Dunes). Each needs four resident workers, sugar and lower climate upkeep. Independent kin count. At one of these sites, let a worker of the current queen emerge after a projection or succession. Earlier queens’ eggs keep their parents. Open Lineage there. Dig if the nursery is full.'+(rows?'<ul>'+rows+'</ul>':'')
 }

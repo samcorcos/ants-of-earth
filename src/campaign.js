@@ -24,7 +24,7 @@ import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,re
 import {recolonize} from './recolonize.js'
 import {severPledges,pledgeStep} from './pledge.js'
 import {seasonStep} from './seasons-long.js'
-import {hatchFrame} from './descent.js'
+import {hatchFrame,nextFamilySeed} from './descent.js'
 import {mobilize,partyNames,returnParty} from './foray.js'
 import {departureBlock,depart,arriveSpecial} from './budding.js'
 import {recordTrace} from './tracememory.js'
@@ -128,8 +128,8 @@ function foundingFlight(w,a,n,index,pass){
   // The family draw belongs to this mother's next flight. The ground
   // belongs to the site, even if an unrelated colony later settles there.
   n.groundSeed??=n.sim?.groundSeed??n.sim?.seed??(Math.imul(w.seed+1,733)+79*n.index)>>>0
+  const familySeed=nextFamilySeed(s)
   s.queensSent=(s.queensSent||0)+1
-  const familySeed=(Math.imul(s.seed+1,0x27d4eb2d)+Math.imul(s.queensSent,0x9e3779b9))>>>0
   const seed=(familySeed+Math.imul(n.index,0x85ebca6b))>>>0
   const lineage=inherit(s.lineage,id,option.id,familySeed)
   delete s.lineage.investment

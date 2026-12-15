@@ -18,7 +18,7 @@ const maxMemories=16
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
 const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-const title=r=>'Gen '+r.generation+' · '+clock(r.start)+' · Worker '+r.worker+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
+const title=r=>'Model Gen '+r.generation+' · '+clock(r.start)+' · Worker '+r.worker+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
 function addPoint(r,p){
   const path=r.path
   const last=path.at(-1)
@@ -225,7 +225,7 @@ export function mountTrace(panel,w,id,interruption=false){
     root.querySelector('.trace-fate').textContent=(r.sampled?'Sampled · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
       (r.pass?' · Rose Garden via '+r.pass.via+' · '+r.pass.seconds+'s':'')+
       (r.destination?' · Packed for '+pick(w,r.destination).name:'')+
-      (n.sim?.seed===r.seed&&!n.sim.over?' · Current generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')
+      (n.sim?.seed===r.seed&&!n.sim.over?' · Current model generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')
     ratio=0;close=false;walking=!reduced
     redraw()
   }

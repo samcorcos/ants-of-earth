@@ -91,7 +91,7 @@ function install(w,n,option){
   l.successionLog??=[]
   l.successionLog.push(record)
   if(l.successionLog.length>10)l.successionLog.splice(1,1)
-  return title+' · generation '+l.generation+' at '+n.name+' · upkeep '+pct(from)+' → '+pct(upkeep)
+  return title+' · model generation '+l.generation+' at '+n.name+' · upkeep '+pct(from)+' → '+pct(upkeep)
 }
 export function queenOrder(w,action){
   const n=w.nodes.find(n=>n.id===w.active)
@@ -147,7 +147,7 @@ export function queenHTML(w,n){
       (donor&&l.speciated&&!c.speciated?'<br>Restores overlap with ancestral flights':'')+
       (donor?'<br>'+pedigree(c.family)+'<br>6 sugar and 2 protein here · 1 protein there':'')+'</span></button>').join('')+
     (budget(s)?'':'<p>Need 10 sugar and 3 protein before replacement.</p>'):''
-  const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Gen '+r.generation+' · '+r.queen+(r.cross?'<span>'+r.cross+'</span>':'')+
+  const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Model Gen '+r.generation+' · '+r.queen+(r.cross?'<span>'+r.cross+'</span>':'')+
     '<span>'+pct(r.from)+' → '+pct(r.upkeep)+' here · '+labels[r.search]+' · scent '+r.previousRecognition+' → '+r.recognition+'</span></li>').join('')
   const invite=offers.length?'<p>Compare the daughter from '+options[2].title+' with the same daughter mated to a neighboring male. A son carries a single set from his queen, from an unfertilized egg. His nest must feed five more larvae before its next flight. Keep at least 12 sugar and 3 protein here to invite him.</p>':
     options.length&&w.nodes.some(d=>d.owner==='kin')?'<details><summary>Why no males from independent nests?</summary><p>A neighbor needs six adults, five meals since its last flight, 16 sugar, 5 protein and no launch planned. Both nests need overlapping flights and clear weather. Allow gene flow at each nest, or allow neighbor flights after a split.</p></details>':''
@@ -158,5 +158,5 @@ export function queenHTML(w,n){
     (line?'<p>Average sugar per new worker includes climate and size. Small sisters carry food more slowly. Large sisters can lift beetles alone. Each birth is a new draw.</p><div class="lineage-policies">'+line+'</div>':'')+invite+control+
     (history?'<details><summary>Queen replacements here · '+l.replacements+' total</summary><ol>'+history+'</ol></details>':'')+
     '<p>An outside mate shifts flight timing halfway toward his population’s season. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+
-    '<p>One generation passes for the breeding population. Living workers keep their size, climate tolerance and scouting tendency. Only eggs laid after succession inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
+    '<p>Each succession adds one generation to the model. Living workers keep their size, climate tolerance and scouting tendency. Only eggs laid after succession inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
 }

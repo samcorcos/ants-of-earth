@@ -50,7 +50,7 @@ test('one locally selected generation must emerge before a wet and dry pair can 
   assert.ok(!adapted(w))
 })
 
-test('old eggs keep their parents through succession but an era replaces both cohorts',()=>{
+test('a projection cannot turn eggs laid before succession into adaptation proof',()=>{
   const [w,s]=pair()
   queenOrder(w,'0')
   assert.equal(s.lineage.generation,2)
@@ -62,13 +62,22 @@ test('old eggs keep their parents through succession but an era replaces both co
   assert.equal(copy.lineage.cohort,undefined)
   recordCohort(copy,{}, {number:8})
   assert.equal(copy.lineage.cohort.generation,2)
+  const brood=structuredClone(s.brood)
   lineageOrder(s,'dune')
   lineageOrder(s,'era')
-  assert.ok(s.brood.every(b=>!b.natal))
-  s.brood.find(b=>b.stage==='pupa').progress=.99999
-  step(s)
-  assert.equal(s.lineage.cohort.generation,252)
-  assert.equal(s.ants.find(a=>a.number===7).career.inherited,undefined)
+  assert.deepEqual(s.brood,brood)
+  const resumed=JSON.parse(JSON.stringify(s))
+  resumed.brood.find(b=>b.stage==='pupa').progress=.99999
+  step(resumed)
+  const prior=resumed.ants.find(a=>a.number===7)
+  assert.equal(prior.career.inherited.generation,1)
+  assert.deepEqual(prior.career.frame,copy.ants.find(a=>a.number===7).career.frame)
+  assert.equal(resumed.lineage.cohort,undefined)
+  resumed.brood.push({stage:'pupa',progress:.99999})
+  resumed.pupae++
+  step(resumed)
+  assert.equal(resumed.lineage.cohort.generation,252)
+  assert.equal(resumed.lineage.cohort.number,8)
 })
 
 test('an inherited era alone cannot count as local selection',()=>{

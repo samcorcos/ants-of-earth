@@ -19,7 +19,7 @@ function changes(row){
   const eras=history.slice(first)
   const origin=row.parent?'From '+row.parent+(flight?.choice?' · '+names[flight.choice]:''):'Founding queen'
   const since=row.born==null?'':' · '+stamp(row.born)
-  const local=eras.map(h=>'<li>Gen '+h.generation+' · '+(h.breeding==='canopy'?'Wet canopy':'Dry ridge')+
+  const local=eras.map(h=>'<li>Model Gen '+h.generation+' · '+(h.breeding==='canopy'?'Wet canopy':'Dry ridge')+
     ' · '+pct(cost(h.climate,row.id))+(h.split?' · Flight seasons split':'')+'</li>').join('')
   return '<p>'+origin+since+(row.special?' · '+row.special:'')+'</p>'+
     (local?'<ol>'+local+'</ol><p>Selection here used '+4*eras.length+' sugar and '+eras.length+' protein.</p>':'')
@@ -50,13 +50,13 @@ function branch(a,row){
   const state=row.lost?'Lost':n===a?'Here':n.owner==='kin'?'Independent':''
   const upkeep=l.generation?cost(l.genes.climate,row.id):0
   const stat=(label,value)=>'<span>'+label+'<b>'+value+'</b></span>'
-  const queens=(l.successionLog||[]).map(r=>'<li>Gen '+r.generation+' · '+r.queen+' · upkeep '+pct(r.from)+' → '+pct(r.upkeep)+
+  const queens=(l.successionLog||[]).map(r=>'<li>Model Gen '+r.generation+' · '+r.queen+' · upkeep '+pct(r.from)+' → '+pct(r.upkeep)+
     ' · scent '+r.previousRecognition+' → '+r.recognition+'</li>').join('')
   const details=row.lost?(row.ended!=null?'<p>Lost at '+stamp(row.ended)+'.</p>':'')+
     (row.archive?'<p>Only the founding record survives.</p>':'')+finalReport(row):
     n===a?'':comparison(a,n)
   return '<details class="branch"><summary><span class="branch-title">'+row.name+
-    ' <em>'+state+'</em></span><span class="branch-generation">Gen '+l.generation+'</span>'+
+    ' <em>'+state+'</em></span><span class="branch-generation">Model Gen '+l.generation+'</span>'+
     '<span class="branch-stats">'+stat('Divergence',l.divergence??0)+stat('Scent',l.recognition??100)+
     stat('Isolation',(l.isolation??0)+'%'+(l.season>0?' early':l.season<0?' late':''))+stat('Upkeep',pct(upkeep))+'</span></summary>'+
     '<div class="branch-body">'+changes(row)+(queens?'<p>Local queen succession · '+l.replacements+'</p><ol>'+queens+'</ol>':'')+details+'</div></details>'

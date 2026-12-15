@@ -701,7 +701,7 @@ function historyStrip(ui){
       const earlier=n.sim?.over||n.sim?.seed!==r.seed
       const label=broken?'Last supply run':earlier?'Earlier settlement':r.fate
       const rank=broken?5:n.id===ui.selected?4:earlier?3:r.fate.endsWith('lost')?2:1
-      const age=earlier?'Earlier settlement':n.sim.lineage?.generation>r.generation?'Earlier generation':'Current settlement'
+      const age=earlier?'Earlier settlement':n.sim.lineage?.generation>r.generation?'Earlier model generation':'Current settlement'
       const detail=broken?'Supply halted · '+n.lineBreak.cause:age+' · '+r.fate
       rows.push({n,r,index,label,rank,detail,broken})
     })
@@ -716,7 +716,7 @@ function historyStrip(ui){
   select.add(new Option('Trail memories · '+rows.length+issue))
   for(const {n,r,label} of rows){
     const when=Math.floor(r.start/60)+':'+String(Math.floor(r.start%60)).padStart(2,'0')
-    select.add(new Option(n.name+' · Worker '+r.worker+' · '+r.name+' · '+label+' · Gen '+r.generation+' · '+when))
+    select.add(new Option(n.name+' · Worker '+r.worker+' · '+r.name+' · '+label+' · Model Gen '+r.generation+' · '+when))
   }
   const canvas=ui.canvas,tabs=canvas.previousElementSibling
   if(tabs?.classList.contains('mapTabs'))tabs.append(select)
@@ -772,7 +772,7 @@ function historyMap(ui,c,action){
   const color=r.cargo==='sugar'?gold:red
   const step=level<0?'Replay':level===0||!local[n.id]?'See trail':level===1?'Fair Oaks':'California'
   const next=()=>historyZoom(ui,-1)
-  const label=n.name+' · Worker '+r.worker+' · Gen '+r.generation
+  const label=n.name+' · Worker '+r.worker+' · Model Gen '+r.generation
   if(level<0){
     const path=new Path2D()
     for(const p of r.path)path.lineTo(left+p.x*k,top+p.y*k)

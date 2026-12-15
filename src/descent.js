@@ -27,6 +27,10 @@ export function varying({queen,sires}){
   return copyCount[[...queen,...sires].reduce((mask,h)=>mask|(h^queen[0]),0)]
 }
 
+export function nextFamilySeed(s){
+  return (Math.imul(s.seed+1,0x27d4eb2d)+Math.imul((s.queensSent||0)+1,0x9e3779b9))>>>0
+}
+
 export function foundFamily(parent,child,seed){
   const origin=parent.family??ancestral
   const rng=draw(seed^0xb187ec07)
@@ -115,7 +119,7 @@ export function familyHTML(s){
   const samples=workers.filter(a=>a.career?.frame?.genes).map(a=>'#'+a.number+' · '+a.career.frame.genes.map(code).join(' / ')).join('<br>')
   const buttons=Object.entries(choices).map(([id,[title,detail]])=>
     '<button data-act="lineage:mate-'+id+'" aria-pressed="'+(id===paid)+'" '+(!paid&&(workers.length<6||s.protein<2)?'disabled':'')+'><b>'+title+'</b><span>'+detail+'</span></button>')
-  const history=l.history.filter(h=>h.family).map(h=>'<li>Generation '+h.generation+' · '+flightNote(h.family)+
+  const history=l.history.filter(h=>h.family).map(h=>'<li>Model Gen '+h.generation+' · '+flightNote(h.family)+
     '<span>Queen '+h.family.queen.map(code).join(' / ')+' · sires '+h.family.sires.map(code).join(' + ')+'</span></li>').join('')
   return '<h2>Next mating flight</h2>'+
     (f?'<p>'+flightNote(f)+'<br>Small sisters '+list(-1)+'<br>Large sisters '+list(1)+'</p>':'')+
@@ -124,7 +128,7 @@ export function familyHTML(s){
       'One random sire is free. Spend 2 protein now to widen the search for the next flight. Launch costs still apply. Traits depend on both parents.')+'</p>'+
     '<div class="lineage-policies">'+buttons.join('')+'</div>'+
     '<details><summary>Family record · how size passes down</summary>'+
-    '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation limits sires to local variants. This model omits mutation. If the whole family has the same variant at one locus, only incoming genes can restore variation there.</p>'+
+    '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation from the ancestral population limits founding flights to local mates. A neighbor with overlapping flights can still contribute a male at succession if both nests allow it. This model omits mutation. If the whole family has the same variant at one locus, only incoming genes can restore variation there.</p>'+
     '<p>Count the ones in a worker’s two sets. At most two gives a small sister and at least six gives a large one. Mates influence the odds. A leafcutter raised on two meals grows large regardless of the count. The four loci, mating options and work rates are game rules. Real size also depends on larval development. Evidence for paternal effects comes from some leafcutters and varies by species.</p>'+
     (samples?'<p>'+samples+'</p>':'')+
     (history?'<ol>'+history+'</ol>':'')+'</details>'

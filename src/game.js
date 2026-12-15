@@ -45,7 +45,7 @@ import {moveHint,drawExodus} from './exodus.js'
 import {groupHTML,groupOrder,drawGroup} from './groups.js'
 import {gate,drawShaft} from './entrances.js'
 import {drawBiome} from './biomes.js'
-import {campaign,site,advance,visit,order,launch,blocked,adjacent} from './campaign.js'
+import {campaign,site,advance,visit,order,launch,blocked,adjacent,cost} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
 import {startMapHTML,bindLand} from './start-map.js'
 import {isWindow} from './cover.js'
@@ -55,6 +55,8 @@ import {sunriseBerry} from './sunrise.js'
 import {drawEarth,descendNatoma,returnSunrise} from './earth.js'
 import {ecologyOrder,ecologyView,drawHabitat} from './ecology.js'
 import {nurseryHTML,eggWindow,foundingGoal} from './brood.js'
+import {chooseSire} from './mate-choice.js'
+import {strong,frameLabel} from './descent.js'
 import {lineageOrder} from './lineage.js'
 import {openFrontier} from './frontier.js'
 import {mature} from './mature.js'
@@ -494,7 +496,7 @@ function surface(){
 
     const waiting=a.task==='waiting'&&a.source===f.id
     const scent=farSweet(s,f,a)?'Far sweet scent':f.id===0&&openingFork(s,a)?'Near sweet scent':sweet?'Sweet scent':'Savory scent'
-    const text=f.seen?f.name+' · '+f.amount+(f.heavy?' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):scent
+    const text=f.seen?f.name+' · '+f.amount+(f.heavy?strong(a)?' · Solo':' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):scent
     // Keep the beetle's long label out of the jumping animal's path.
     const jump=s.ecology?.hopper
     const below=f.id===2&&jump?.to&&!jump.caught&&!jump.gone
@@ -736,7 +738,7 @@ function hud(){
   if(crossing){
     html('goal','<small>SOUTH BANK · PEACH FOUND '+icon('map')+'</small><b>Return to Sunrise</b><span>Choose a trail home. The ledge protects your load when the river floods.</span><div class="eta">Plan crossing · U</div>')
   }else html('goal',inside?'<small>ATLAS '+icon('map')+'</small><b>'+next+'</b><span>'+cycle()+'</span>':'<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
-  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
+  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
   const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   html('dock',actions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
@@ -837,7 +839,7 @@ function openPanel(name,interruption=false){
     }
     case 'branch':
       title='Release '+site(realm,selected).name+'?'
-      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
+      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Flight settings stay in place. If this branch can fly with neighbors, you may invite one of its sons at succession. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
       break
     case 'notes':
       title='Field notes'
@@ -1213,6 +1215,14 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
+  if(type==='mates'){
+    const n=site(realm,selected)
+    if(!n||blocked(realm,n))return
+    notice=chooseSire(s,arg,cost(n).protein)
+    save()
+    openPanel('campaign')
+    return
+  }
   if(['site','found','habitat','delegate','planwork','refuge','freeRefuge','respond','reserve','move1','move3','chooseMigrant','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg
     else if(type==='found')notice=launch(realm,selected,id)
@@ -1259,7 +1269,11 @@ function action(key){
     case 'pause':paused=!paused;sound(paused?'pause':'resume');keys.clear();return
     case 'speed':speed=speed===1?2:speed===2?4:speed===4&&realm.unlocked?8:1;return
     case 'plan':return openRoute(id)
-    case 'repeat':return act(type,{id})
+    case 'repeat':{
+      const helper=key.split(':')[2]
+      if(helper!=null)return send(type,{id,helper:Number(helper)})
+      return act(type,{id})
+    }
     case 'releaseHaul':{
       const carrier=s.ants.find(a=>a.id===id)
       if(carrier?.haul){

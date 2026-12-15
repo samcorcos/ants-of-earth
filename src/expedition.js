@@ -32,6 +32,7 @@ import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
 import {readiness,freeSpaces,available} from './migration.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission} from './campaign.js'
+import {mateHTML} from './mate-choice.js'
 import {foundingStatus} from './brood.js'
 import {founders,species,lineageHTML} from './lineage.js'
 import {ecologyView} from './ecology.js'
@@ -167,7 +168,7 @@ function choices(w,n,next){
     (locked?'<strong>'+locked+'</strong>'+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
-      '<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s,n.id,duration(n)))
+      mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s,n.id,duration(n)))
 }
 export function expeditionHTML(w,id,notice,next,flight=false){
   const n=site(w,id),a=site(w)

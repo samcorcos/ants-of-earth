@@ -1,4 +1,4 @@
-import {ordinary,spot,habitat} from './habitat.js'
+import {ordinary,spot,habitat,outwardPace} from './habitat.js'
 import { capacity } from './corridor.js'
 // Independent shared patches. Movement uses absolute server times so visiting,
 // leaving and restoring a save mid-trip cannot change an arrival or harvest.
@@ -68,7 +68,7 @@ function walk(a,to,tick) {
   // paths. A returning worker's load and movement rules are unchanged.
   const land=a.land&&habitat(a.land)
   const fit=((land?land.moist(tick):wet(tick,a.coast))?-1:1)*(a.cohort?.bias??0)
-  const pace=a.returning?1:1+Math.max(-.2,Math.min(.2,fit*.0068))
+  const pace=a.returning?1:outwardPace(fit,land)
   const duration=Math.max(1,Math.ceil(dist(a,to)/((a.load?34:48)*pace)))
   let first=1
   const dx=to.x-a.x,dy=to.y-a.y
@@ -90,7 +90,46 @@ function walk(a,to,tick) {
   } else a.leg={start:tick,end:tick+duration,to:point(to)}
 }
 
-function start(w,n,a,path) {
+// A lone colony shares its first ripe crop with a local insect. Encounters
+// begin on departure, without cost for unopened or abandoned patches.
+// These are invented timings for feeding guilds, not species distributions.
+const visitors={
+  scrub:{name:'Ground beetle',seconds:9},
+  marsh:{name:'Hoverfly',seconds:7},
+  roots:{name:'Fruit fly',seconds:7}
+}
+const alone=(w,sites,id)=>sites.every(i=>!w.nodes[i-1].owner||w.nodes[i-1].owner===id)
+function wake(w,n,a,f){
+  if(!a.land||f.wild?.end||f.wild?.until>w.tick||f.ready[0]>w.tick||w.players[n.owner-1].ai)return
+  if(!alone(w,spot(w,n).local.sites,n.owner))return
+  f.wild={end:w.tick+visitors[habitat(a.land).cover].seconds}
+}
+function feed(f,land,tick){
+  // Workers take precedence at exact ties. A visitor never removes a load
+  // in transit. A fed beetle rests through the next ripening.
+  const wild=f.wild
+  delete wild.end
+  if(f.ready[0]>tick){wild.until=tick+15;return}
+  const food=land.food(0,tick)
+  wild.ate=tick
+  wild.until=tick+food.renew+40
+  if(land.cover==='scrub')wild.took=f.ready[0]=tick+food.renew
+  else wild.sipUntil=tick+food.renew
+}
+function sip(f,land,tick){
+  const wild=f?.wild
+  if(!(wild?.sipUntil>tick))return 0
+  const taken=land.cover==='marsh'?2:1+Math.floor((tick-wild.ate)/3)
+  return Math.min(taken,land.food(0,tick).value-1)
+}
+function visitor(w,local,p,f,land){
+  const wild=f?.wild
+  if(!wild?.end && !(wild?.sipUntil>w.tick) && !alone(w,local.sites,p.id))return
+  return {...visitors[land.cover],...wild}
+}
+
+function start(w,n,a,path,f=host(w,n)) {
+  wake(w,n,a,f)
   // This is a rotating work post. Only change the worker at the gate.
   if(n.family?.generation && n.family.generation!==a.cohort?.generation){
     a.cohort={generation:n.family.generation,bias:n.family.bias,firstTrip:w.tick}
@@ -197,7 +236,7 @@ export function fieldOrder(w,n,c,check) {
       if(a.leg && dist(a,a.steps.at(-1)??gate(a))>1) a.steps.push(point(a))
       a.queue=[]
       walk(a,target,w.tick)
-    } else start(w,n,a,[target])
+    } else start(w,n,a,[target],f)
     a.auto=false
     a.duty=false
     a.report='Following your direction.'
@@ -270,6 +309,7 @@ function arrive(w,f,a,log,remember) {
   if(blocked) {
     a.load=null
     delete a.picked
+    delete a.sipped
     if(a.land){
       const land=habitat(a.land)
       a.retry=land.blocked(w.tick)?w.tick+land.change(w.tick):w.tick
@@ -308,7 +348,8 @@ function arrive(w,f,a,log,remember) {
       }
       const planted=a.scatter && a.load>1 && sow(w,n)
       if(planted)remember(w,p,'seed',n.name+' · A worker left a viable seed. Visit the site to see who benefits at germination.',n)
-      const amount=reserved||packed||spoiled||planted?0:Math.min(food.value,capacity(p)-p.stock)
+      const amount=reserved||packed||spoiled||planted?0:Math.min(food.value-(a.sipped??0),capacity(p)-p.stock)
+      delete a.sipped
       p.stock+=amount
       a.trips++
       a.earned+=amount
@@ -331,12 +372,18 @@ function arrive(w,f,a,log,remember) {
     a.report='Choose the next turn or a food source.'
     return
   }
-  if(f.ready[source]>w.tick) a.report='Another worker got there first.'
+  if(f.ready[source]>w.tick) a.report=source===0 && f.wild?.took===f.ready[0]?
+    'The beetle got the seeds.':'Another worker got there first.'
   else {
     a.load=source+1
+    if(source===0&&a.land&&f.wild?.sipUntil){
+      a.sipped=sip(f,habitat(a.land),w.tick)
+      delete f.wild.sipUntil
+    }
     if(a.coast||a.land)a.picked=w.tick
     f.ready[source]=w.tick+atCrop(a,source,w.tick).renew
-    a.report='Carrying '+plants(a)[source].name.toLowerCase()+' home.'
+    a.report='Carrying '+plants(a)[source].name.toLowerCase()+' home.'+
+      (a.sipped?' A '+visitors[habitat(a.land).cover].name.toLowerCase()+' took '+a.sipped+' stock.':'')
   }
   home(w,a)
 }
@@ -351,7 +398,7 @@ export function groundClock(w){
   return clock
 }
 function schedule(clock,id,f){
-  let at=Infinity
+  let at=f.wild?.end??Infinity
   for(const a of f.workers)if(a?.leg&&a.leg.end<at)at=a.leg.end
   if(at===Infinity)return
   if(!clock.due.has(at))clock.due.set(at,[])
@@ -375,7 +422,9 @@ export function advanceField(w,log,remember,clock) {
   // Arrival order is independent of how many clients requested snapshots.
   for(const id of ids.sort((a,b)=>a-b)){
     const f=w.grounds[id]
-    arrivals(w,f,log,remember,spot(w,w.nodes[id-1]).local.sites.length)
+    const {local}=spot(w,w.nodes[id-1])
+    arrivals(w,f,log,remember,local.sites.length)
+    if(f.wild?.end===w.tick)feed(f,habitat(local.code),w.tick)
     schedule(clock,id,f)
   }
 }
@@ -407,7 +456,7 @@ export function fieldHarvest(w) {
   for(const id in w.grounds) {
     const f=w.grounds[id],local=spot(w,w.nodes[id-1]).local
     harvest(w,f,false,local)
-    if(!f.workers.some(Boolean)&&f.ready.every(t=>t<=w.tick))delete w.grounds[id]
+    if(!f.wild?.end&&!(f.wild?.until>w.tick)&&!f.workers.some(Boolean)&&f.ready.every(t=>t<=w.tick))delete w.grounds[id]
   }
 }
 function harvest(w,f,coast,local) {
@@ -485,10 +534,13 @@ export function grounds(w,p,nodes,region){
     if(shown.has(local.id))continue
     shown.add(local.id)
     const {sites,code}=local,land=habitat(code),f=w.grounds?.[local.id]
-    views.push({id:local.id,sites,steps:land.steps.slice(0,sites.length),names:sites.map(id=>w.nodes[id-1].name),gates:land.gates.slice(0,sites.length),
+    views.push({id:local.id,sites,visitor:visitor(w,local,p,f,land),steps:land.steps.slice(0,sites.length),names:sites.map(id=>w.nodes[id-1].name),gates:land.gates.slice(0,sites.length),
       region:w.regions[n.region].name,cover:land.cover,pools:land.pools,blocked:land.blocked(w.tick),
       wet:land.moist(w.tick),changeIn:land.change(w.tick),
-      crops:land.crops.map((_,i)=>({...land.food(i,w.tick),ready:f?.ready[i]??0})),
+      crops:land.crops.map((_,i)=>{
+        const food=land.food(i,w.tick)
+        return {...food,value:food.value-(i?0:sip(f,land,w.tick)),ready:f?.ready[i]??0}
+      }),
       workers:sites.map((id,i)=>{
         const a=f?.workers[i]
         if(!a)return null
