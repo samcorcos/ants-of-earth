@@ -265,7 +265,7 @@ export function nestTargets(s,w,h) {
   if(pupa) {
     const seconds=Math.ceil((1-pupa.progress)*240)
     const target=targets.find(t=>t.type==='feed')
-    target.detail='Pupa '+Math.floor(pupa.progress*100)+'%  ·  '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left'
+    target.detail='First sister · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left'
   }
   if(needProtein&&!sitter)targets.find(t=>t.type==='feed').labelAction='exit'
   const narrow=w<600

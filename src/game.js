@@ -552,7 +552,7 @@ function objective(a){
   if(s.incursion){
     const raid=realm.trips.find(t=>t.kind==='theft'&&t.to===realm.active)
     const left=raid?(1-raid.progress)*raid.duration:s.incursion.ends-s.time
-    return ['Raid · '+clock(Math.max(0,Math.ceil(left-1e-6))),'Hold the glowing entrance with a field party (P) or post guards from the Atlas.']
+    return ['Raid · '+clock(Math.max(0,Math.ceil(left-1e-6))),'Press P to hold the glowing entrance, or post guards from the Atlas.']
   }
   const clash=clashHint(s,a)
   if(clash)return clash
@@ -620,7 +620,7 @@ function objective(a){
   const goal=lateObjective(s)
   if(goal)return goal
   if(s.rooms<4){const room=eggWindow(s);if(room.full)return [room.working?'Making room':'Make room',room.tip]}
-  if(sisters().length<2)return ['The first sister','A pupa is developing. Scout new food or start digging while you wait.']
+  if(sisters().length<2)return ['The first sister',s.rooms?'You made room for brood. Scout for a second fruit trail while the first pupa develops.':'A pupa is developing. Scout new food or start digging while you wait.']
   if(!s.contact)return ['Beyond the stones','Your sisters can keep a trail working. Explore the eastern slab or call help at a beetle.']
   if(s.rooms<4)return ['A foothold','Expand the nursery and defend access to food. Try a different trail if a rival interferes.']
   return ['Under the oak','Can this colony feed itself? Give your workers autonomy and watch the trails change.']
@@ -915,6 +915,12 @@ function action(key){
     save()
     return
   }
+  if(type==='joinScout'){
+    if(modal)closePanel()
+    act(type,{id})
+    save()
+    return
+  }
   if(type==='opening'){
     const result=openingOrder(s,arg,command)
     save()
@@ -1185,6 +1191,10 @@ document.addEventListener('keydown',e=>{
     else if(dist(player(),gate(s,player()))<75)act('enter')
     else toast('Get closer to food or the nest')
     return
+  }
+  if(k==='l'&&!$('opening').hidden){
+    const lift=$('opening').querySelector('[data-act^="joinScout:"]')
+    if(lift)return action(lift.dataset.act)
   }
   if(k==='l'&&hopperPrompt(s,player()))return act('flush')
   if(k==='l'&&litterPrompt(s,player()))return act('litter')

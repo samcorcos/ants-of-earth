@@ -72,6 +72,10 @@ export function advanceOpening(s){
 
 export function openingOrder(s,arg,command){
   if(arg.startsWith('track-'))return contactOrder(s,arg.slice(6),command)
+  if(arg==='pass'){
+    if(s.opening?.active)s.opening.passed=true
+    return 'Scouting continues'
+  }
   if(arg==='hide'){
     if(!s.opening)s.opening={}
     s.opening.hidden=true
@@ -92,6 +96,36 @@ export function openingOrder(s,arg,command){
     fruit:role==='carrier'?fruit.id:null,sugarBefore:s.sugar,fedBefore:s.stats.fed,
     foundBefore:a.career?.finds||0,loadsBefore:a.career?.delivered||0,finds:0,loads:0}
   return name(a.number)+(a.load?' · will unload first':' · two minutes on '+(role==='scout'?'scouting duty':fruit.name.toLowerCase()))
+}
+
+// One sighting belongs to the scout who actually made it. Keep it
+// across a reload without introducing a new map of undiscovered patches.
+export function shareFind(s,a,f){
+  const o=s.opening
+  if(o.role!=='scout'||a.id!==o.id||!f.heavy||f.amount<2)return
+  if(o.beetle==null||s.foods[o.beetle].amount<2||dist(f,s.home)<dist(s.foods[o.beetle],s.home))
+    o.beetle=f.id
+}
+export function pairedFind(s){
+  const o=s.opening
+  if(!o?.active||o.passed||o.role!=='scout'||o.beetle==null||s.over||s.focus>=0)return
+  const food=s.foods[o.beetle],scout=lead(s,o)
+  const here=s.ants.find(a=>a.id===s.player)
+  if(!here||!scout)return
+  const partner=here===scout?s.ants.find(a=>a!==scout&&!a.rival&&a.number===1):here
+  if(!food?.seen||food.amount<2||!food.heavy||food.alarm>s.time||!scout?.auto||scout.role!=='scout')return
+  for(const a of [partner,scout]){
+    if(!a||a.load||a.visiting||a.errand||a.afterDrop||s.group?.members.some(m=>m.id===a.id)||
+      !['scout','idle','forage','move','waiting'].includes(a.task))return
+  }
+  if(here===scout&&(!partner.auto||partner.role!=='general'))return
+  return {scout,partner,food}
+}
+
+export function pairedReceipt(s,a){
+  const o=s.opening,lift=o.lift
+  if(a.load!=='protein'||a.source!==lift.source||a.pairedAt!==lift.picked||lift.picked==null||a.id!==o.id&&a.id!==lift.partner)return
+  if(!lift.back.includes(a.id))lift.back.push(a.id)
 }
 
 function summary(o){
@@ -115,12 +149,22 @@ function card(s,panel){
   if(o?.active){
     const a=lead(s,o)
     const remaining=label(Math.max(0,Math.ceil(o.start+period-s.time-1e-6)))
-    return '<small>'+name(o.number)+' · '+(o.role==='scout'?'Scout':s.foods[o.fruit].name)+' · '+remaining+'</small>'+close+
+    const pair=pairedFind(s)
+    const offer=pair?'<p>Beetle · two protein. End the search to lift it together?</p><div><button data-act="joinScout:'+pair.food.id+'">Lift together · L</button>'+button('pass','Keep scouting')+'</div>':''
+    if(offer)return '<small>'+name(o.number)+' · Found prey</small>'+close+offer
+    return '<small>'+name(o.number)+' · '+(o.role==='scout'?'Scout':s.foods[o.fruit].name)+' · <time>'+remaining+'</time></small>'+close+
       '<p>'+summary(o)+' · '+s.sugar+' sugar in store</p><div>'+
       (!panel&&a&&a.id!==s.player?'<button data-act="watch:'+a.id+'">Follow her</button>':'')+button('end','End shift')+'</div>'
   }
   if(o?.ended!=null){
     if(!panel&&s.time-o.ended>45)return ''
+    if(o.lift){
+      const k=o.lift.back.length
+      const status=k===2?'Both loads home':s.time<o.lift.until?'Two workers called':'Lift report'
+      return '<small>'+name(o.number)+' · Beetle</small>'+close+
+        '<p>'+status+' · '+k+'/2 protein delivered.</p>'+
+        (k&&s.larvae&&s.protein?'<button data-act="feed">Feed a larva</button>':'')
+    }
     return '<small>'+name(o.number)+' · Field report</small>'+close+
       '<p>'+o.reason+' · '+summary(o)+'.<br>Sugar '+o.sugarBefore+' → '+o.sugarAfter+' · '+count(o.fed,'larva','larvae')+' fed by the colony.</p>'+
       (panel?'':'<small>O · Review trails</small>')
@@ -166,6 +210,12 @@ export function drawOpening(s,w,hidden){
   const html=hidden||document.getElementById('handoff')?'':
     s.habitat==='home'?contactHTML(s)||card(s,false)||borderCard(s):daughterCard(w,s)
   if(root._html===html)return
+  const time=/<time>([0-9:]+)<\/time>/
+  if(root._html&&html.includes('<time>')&&root._html.replace(time,'')===html.replace(time,'')){
+    root.querySelector('time').textContent=html.match(time)[1]
+    root._html=html
+    return
+  }
   root._html=html
   root.hidden=!html
   const act=root.contains(document.activeElement)&&document.activeElement.dataset.act

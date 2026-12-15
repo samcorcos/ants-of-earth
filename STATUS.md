@@ -50,6 +50,8 @@
 
 - **18:03–18:15 UTC.** Desktop exclusively by user request at 18:09. [One male, two different families](PLAYTESTS.md#one-male-two-different-families) shows outcrossing, a vacancy delay, local hunting and two different river crossings. The verified build passed 603 tests, both launchers and an offline desktop reopen. Mouse and keyboard tests covered succession, harvest policy, the shared frontier, coastal prey, a lost load and two delivered loads. Also began a normal-speed desktop session with the next opening changes. Major gaps include late-game surplus and stagnant territory, scale, and independent human play.
 
+- **18:15–18:20 UTC.** [First field assignment](PLAYTESTS.md#first-field-assignment) connects the scout’s discovery to a real paired lift, explains the border plum shortcut and clarifies the summer challenge. 609 automated tests, both launchers, offline reopening, keyboard, mouse, fresh and resumed decisions passed. Nearly 201 minutes into the active run. Six parallel assignments continue, including independent AI biology review. No human expert review has occurred. Priority now is an early commitment with later consequences in each species’ campaign.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

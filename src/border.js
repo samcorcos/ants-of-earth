@@ -42,7 +42,13 @@ export function recount(s,a){
   delete a.crossed
   if(!b||b.done||a.visiting||a.source!==b.food||a.load!=='sugar'||!note)return
   const side=a.rival?'red':'ours'
-  if(!b[side]||note.at>b[side].at)b[side]=note
+  if(!b[side]||note.at>b[side].at){
+    if(!a.rival){
+      if(s.stats.delivered===1)b.farFirst=true
+      note.returned=s.time
+    }
+    b[side]=note
+  }
 }
 
 export function challenge(w,send,log){
@@ -107,16 +113,48 @@ export function passText(s){
   return where+(c===0?'Open':(c>0?'Us ':'Red ')+Math.abs(c)+'/3')+' · '+(s.focus===b.food?'Release':'Focus carriers')
 }
 
+// A worker can see a changed ring before a load reaches the pantry.
+// Only returned reports qualify for flight. Never read b.marks from Orders.
+export function plumReport(s){
+  const b=s.border
+  if(!b?.view||b.done||!s.foods[b.food]?.seen)return
+  const count=b.ours?.at>b.view.at?b.ours.strength:b.view.marks
+  const flight=b.ours?.strength===3
+  const marks=(count<0?'Red ':'')+Math.abs(count)+'/3'
+  const title='Border plum #'+(b.food+1)
+  let next
+  if(flight)next='Flight needs 4 workers, 10 sugar, 2 protein.'
+  else if(s.ants.some(a=>!a.rival&&a.load==='sugar'&&a.crossed?.strength===3))
+    next='Bring the marked load home to open the Pantry Lane shortcut.'
+  else if(!s.foods[b.food].amount)
+    next='Picked clean. The regular queen flight is still possible.'
+  else if(count<0)next='Each pickup erases one Red mark. Then build three of yours.'
+  else if(count===3)next='Bring a load home with all three marks for the shortcut.'
+  else next=(count===2?'One more pickup':'Pick this plum '+(count?'twice more':'three times'))+' for the Pantry Lane flight.'
+  return {food:b.food,title,marks,next,flight}
+}
+
 export function borderCard(s){
   const b=s.border
   if(!b?.view||b.hidden||b.done||busy(s))return ''
   const close='<button class="short-close" aria-label="Dismiss shortcut" data-act="hidePass">×</button>'
+  // While she is the only forager, Focus needs Auto. Give her the direct
+  // route back once she has actually banked the first load.
+  if(b.farFirst&&s.time-b.ours?.returned<40&&roster(s)===1){
+    const a=s.ants.find(a=>!a.rival)
+    if(!a.auto&&a.task==='idle'){
+      const r=plumReport(s)
+      if(r&&(r.flight||s.foods[b.food].amount))return '<small>Border plum · '+r.marks+'</small>'+close+
+        '<p>'+r.next+'</p>'+(r.flight?'<button data-act="site:house">Review flight</button>':
+        '<button data-act="orders">Orders → Go #'+(b.food+1)+'</button>')
+    }
+  }
   if(b.ours?.strength===3&&s.time-b.review<(b.shown?120:75))
     return '<small>Pantry Lane · 26s</small>'+close+
       '<p>A carrier reported three marks. Fly with four workers at home for 10 sugar and 2 protein.</p>'+
       '<button data-act="site:house">Review flight</button>'
   if(!b.shown&&s.time-b.intro<55&&s.foods[b.food].amount)
-    return '<small>Border plum</small>'+close+
+    return '<small>Border plum #'+(b.food+1)+'</small>'+close+
       '<p>Each pickup erases one rival mark or adds yours. Bring three home for a shortcut to Pantry Lane. Red can too.</p>'+
       '<button data-act="seePass">See plum</button>'
   return ''
@@ -136,7 +174,12 @@ export function borderHTML(w,n){
   if(b.redLaunch!=null)return '<p>Red opened a shortcut here. A carrier brought word of three marks from the border plum. Each of your pickups could erase one.</p>'
   if(b.took!=null)return '<p>Your valley queen took the route opened by three plum marks at Oak Hollow.</p>'
   if(b.done||!b.view||w.active!=='home'||n.owner!=='wild'||w.trips.some(t=>t.to===n.id&&t.kind==='found'))return ''
-  if(b.ours?.strength!==3)return '<p>At Oak Hollow, pick the border plum to erase a Red mark or add one of yours. Either side can fly early once a carrier returns with three marks.</p>'
+  if(b.ours?.strength!==3){
+    const r=plumReport(s)
+    if(!r)return ''
+    return '<p>'+r.title+' · Last seen '+r.marks+'. '+r.next+'</p>'+
+      (s.foods[b.food].amount?'<button data-act="orders">Open Orders</button>':'')
+  }
   const ready=trailPermit(w)
   return '<section class="habitat"><small>Border plum · 3/3 · 26 seconds</small>'+
     '<p>The last load carried three marks. A newer delivery can close the shortcut. At least four workers must stay home. Valley foragers soften strong specializations.</p>'+

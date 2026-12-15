@@ -11,7 +11,7 @@ import {marshPace} from './natoma.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {stamp,witness,recount} from './border.js'
-import {advanceOpening,releaseShift} from './opening.js'
+import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {migrationSense,proposeMove} from './exodus.js'
 import {redGoal,redReceipt} from './red-reserve.js'
@@ -233,6 +233,17 @@ export function command(s,c){
   if(['feed','dig'].includes(c.type)&&(a.task===c.type||(['home','tunnel'].includes(a.task)&&a.job===c.type))) return
   const f=s.foods.find(v=>v.id===c.id)
   switch(c.type){
+    case 'joinScout': {
+      const pair=pairedFind(s)
+      if(!pair||pair.food.id!==c.id)return notify(s,'No free pair at this find')
+      const {scout,food,partner}=pair
+      releaseShift(s,scout,'Called to the beetle')
+      a.auto=false
+      harvest(s,partner,food,'Meeting Worker '+scout.number+' at the beetle')
+      harvest(s,scout,food,'Lifting with Worker '+partner.number)
+      s.opening.lift={source:food.id,partner:partner.id,back:[],until:s.time+90}
+      return notify(s,'Two workers heading to the beetle')
+    }
     case 'flush':return flush(s,a,command)
     case 'litter':return takeLeaf(s,a,command,notify)
     case 'nutrition':return notify(s,nutrition(s,c.plan))
@@ -359,6 +370,7 @@ function work(s,a,c,dt){
     c[a.load]+=units
     credit(a,'delivered')
     c.stats.delivered++
+    if(s.opening?.lift)pairedReceipt(s,a)
     if(s.hunt)huntReceipt(s,a)
     if(s.border&&a.crossed)recount(s,a)
     if(a.rival){redReceipt(s,a);proposeMove(s,a)}
@@ -527,7 +539,9 @@ function auto(s,a,c){
   surface(s,a,{x:base.x+Math.cos(heading)*r,y:base.y+Math.sin(heading)*r},'scout','Searching for fresh supplies')
 }
 
-function pick(s,a,f){
+function pick(s,a,f,partner){
+  if(partner)a.pairedAt=s.tick
+  else delete a.pairedAt
   if(s.border)stamp(s,a,f)
   a.load=f.kind
   a.source=f.id
@@ -603,7 +617,12 @@ function arrive(s,a){
           reset(a)
           return
         }
-        if(f.amount>=2) pick(s,b,f)
+        const lift=s.opening?.lift
+        if(lift&&lift.source===f.id&&lift.picked==null&&s.time<=lift.until&&
+          ((a.id===lift.partner&&b.id===s.opening.id)||(b.id===lift.partner&&a.id===s.opening.id)))
+          lift.picked=s.tick
+        if(f.amount>=2)pick(s,b,f,a)
+        return pick(s,a,f,b)
       }
       return pick(s,a,f)
     }
@@ -727,6 +746,7 @@ function perceive(s){
       else{
         if(a.task==='scout'&&a.auto) reset(a)
         credit(a,'finds')
+        if(s.opening?.active)shareFind(s,a,f)
         f.seen=true
         notify(s,f.name+' found · '+f.kind+(f.heavy?' for two':''))
       }

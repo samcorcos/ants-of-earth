@@ -7,7 +7,7 @@ const escape = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;
 const workers = s => s.ants.reduce((n,a) => n + !a.rival, 0)
 const hot = s => s.heat >= 0.4
 const ready = (s,n) => n >= 8 && s.sugar >= 3
-const challenge = 'Keep 8 workers and at least 3 sugar from a heat warning until the slab cools.'
+const challenge = 'Heat returns every 16 minutes. Once you have 8 workers, keep all eight and at least 3 sugar through any full hot spell. You can try again next time.'
 
 function place(s,p) {
   const dx = p.x-s.home.x, dy = p.y-s.home.y
@@ -81,7 +81,9 @@ export function recordHistory(s) {
       const f = s.foods[b.source]
       if (!f) continue
       if (b.auto && !m.carry) remember('carry','An independent carrier collected '+f.name.toLowerCase()+' '+place(s,f))
-      if (f.heavy) remember('pair','Two workers lifted a beetle '+place(s,f))
+      if (f.heavy && b.pairedAt!=null) remember('pair','Two workers lifted a beetle '+place(s,f))
+      if (f.heavy && b.pairedAt==null && b.career?.frame?.size===1)
+        remember('soloLift','Worker '+b.number+' lifted a beetle alone '+place(s,f))
     }
   }
   if (s.contact && !m.neighbor) {
@@ -132,7 +134,7 @@ export function lateObjective(s) {
     const room=eggWindow(s)
     if(room.full)return [room.working?'Making room':'Room for eight',room.tip]
   }
-  if (n < 4 && !h?.firsts.pair && s.foods.some(f => f.seen && f.heavy && f.amount))
+  if (n < 4 && !h?.firsts.pair && !h?.firsts.soloLift && s.foods.some(f => f.seen && f.heavy && f.amount))
     return ['Two sets of jaws','Try calling a helper at a beetle, or keep a carrier on fruit and seek smaller prey.']
   if (n < 4 && !s.contact)
     return ['Beyond the stones','Leave the trail to your sisters. Scout east across the slab or search nearby for protein.']
