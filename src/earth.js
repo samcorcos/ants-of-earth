@@ -6,11 +6,14 @@ import {drawBiome} from './biomes.js'
 import {drawHabitat} from './ecology.js'
 import {drawShaft} from './entrances.js'
 import {drawAnt,drawFood} from './art.js'
+import {fairOaks,homeAnchor,projected,riverPlan,riverOverlay} from './river-plan.js'
 import {placeName} from './place.js'
 // Regional and global outlines are derived from Natural Earth (research/atlas.md).
 const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d201a'
 const tau=Math.PI*2
-const local={home:[118,235],garden:[278,97],house:[325,312],creek:[418,180]}
+// Project the actual Willow Creek nest and river landmarks, so the pin
+// stays over the entrance as the creek board comes into focus.
+const local={home:homeAnchor({}),garden:[278,97],house:[325,312],creek:projected(1150,1200)}
 const regional={creek:[264,181],coast:[246,250],forest:[313,179],desert:[423,308]}
 import {links as edges,supplyRoute} from './supply.js'
 const cache=new WeakMap()
@@ -49,7 +52,6 @@ function tree(c,x,y,r){
 }
 // The hydrography uses the CC0 NHD layers. Tree cover, fields and playable
 // sites are invented. Place seeds locate a scenario near a named river bend.
-const homeAnchor=world=>({38620524:[187,286],38633778:[272,200]})[world.seed]||local.home
 function grounds(c,rand){
   c.fillStyle='#7d854c'
   c.fillRect(0,0,650,460)
@@ -305,7 +307,7 @@ function drawNetwork(c,ui,action){
   const info=reports.get(current.id)
   const plans=[]
   const active=w.trips.map(t=>({...t,trip:t,path:pathOf(t),
-    broken:t.kind==='supply'&&pathOf(t).slice(1).some(id=>!owned(node(id)))}))
+    broken:t.kind==='supply'&&(t.interrupted||pathOf(t).slice(1).some((id,i)=>!owned(node(id))||t.stops?.[i]!=null&&t.stops[i]!==node(id).sim.seed))}))
   for(const [a,b] of edges){
     const on=owned(node(a))&&owned(node(b))
     lane(c,a,b,on?'#b4cbb4a3':'#a4a9977a',on?2.5:1.4,on?[]:[2,6])
@@ -424,6 +426,7 @@ function focusWorker(ui,a){
   const g=ui.ground
   const spot=workerSpot(g.site.sim,a)
   g.focus=a.id
+  if(g.preview)return draw(ui)
   g.x=spot.x;g.y=spot.y
   g.step=Math.max(2,g.step)
   glide(ui)
@@ -457,7 +460,7 @@ function groundZoom(ui,dir,at){
   const step=Math.max(0,Math.min(magnify.length-1,g.step-dir))
   if(step===g.step)return
   const center=at||frame
-  if(!at&&dir<0&&!g.step){
+  if(!at&&dir<0&&!g.step&&!g.preview){
     const s=g.site.sim
     const f=workerSpot(s,s.ants.find(a=>a.id===g.focus))
     g.x=f.x;g.y=f.y
@@ -489,6 +492,74 @@ function glide(ui){
   animate(start)
 }
 
+function crossing(ui){
+  const g=ui.ground
+  if(g.site.id!=='creek')return
+  if(g.preview){
+    g.preview=null
+    Object.assign(g,g.before)
+  }else{
+    const plan=riverPlan(g.site.sim)
+    if(!plan)return
+    g.before={x:g.x,y:g.y,step:g.step}
+    Object.assign(g,{preview:plan,x:1010,y:1620,step:1})
+  }
+  glide(ui)
+}
+function inspectRoute(ui,bridge){
+  const g=ui.ground,p=g.preview
+  if(!p)return
+  if(p.bridge){
+    const route=bridge?p.bridge:p.direct
+    ui.onVisit?.(g.site.id,null,{id:p.id,points:route.waypoints})
+  }else if(p.scout){
+    const a=validWorkers(g.site.sim).find(a=>a.id===g.focus)
+    if(a&&!a.load&&!a.inside)ui.onVisit?.(g.site.id,a.id,{scout:p.scout})
+  }
+}
+function crossingControls(ui,c,action,focus){
+  const g=ui.ground,p=g.preview
+  const title=p?'Close crossing · R':'River crossing · R'
+  plate(c,250,10,155,34,p?gold:ink+'ef',gold)
+  text(c,327,28,title,p?ink:gold,14)
+  action(327,27,155,35,()=>crossing(ui),title)
+  if(!p)return 'R previews the river crossing.'
+  plate(c,13,49,205,29,ink+'ec')
+  text(c,115,64,'Peak water · '+p.phase,'#a4ecff',14)
+  const {k,tx,ty}=g.pose
+  const x=tx+k*910,y=ty+k*1410
+  if(x>124&&x<636&&y>100&&y<284){
+    plate(c,x-118,y-13,97,26,ink+'ee')
+    text(c,x-70,y,'Dry log  ›',mint,14)
+  }
+  const label=(x,y,width,caption,active,cb)=>{
+    plate(c,x,y,width,36,active?gold:ink+'f5',gold)
+    text(c,x+width/2,y+19,caption,active?ink:gold,14)
+    action(x+width/2,y+18,width,36,cb,caption)
+  }
+  c.fillStyle=ink+'f4';c.beginPath();c.roundRect(11,293,628,54,13);c.fill()
+  const note=p.bridge?p.food+' · review a trail':p.scout?'Explore the south bank':'Far bank depleted'
+  const detail=p.bridge?'Flood · dashed trail slows recruiting. Return over the log for +1 sugar.':
+    p.scout?'Scout with a free worker. A loaded return over the log during flood earns +1 sugar.':
+    'Return over the log with a load during the flood to earn +1 sugar.'
+  text(c,111,309,note,cream,14)
+  text(c,325,332,detail,cream,14,'normal')
+  if(p.bridge){
+    const direct='1  Direct · ~'+p.direct.seconds+'s'
+    const bridge='2  Log · ~'+p.bridge.seconds+'s'
+    label(216,284,197,direct,false,()=>inspectRoute(ui,false))
+    label(423,284,204,bridge,true,()=>inspectRoute(ui,true))
+    return [p.phase,note,direct,bridge,detail].join('. ')
+  }
+  if(p.scout&&focus&&!focus.inside&&!focus.load){
+    const caption='1  Scout far bank · '+workerName(focus)
+    label(335,284,295,caption,true,()=>inspectRoute(ui,false))
+    return [p.phase,note,detail,caption].join('. ')
+  }
+  if(p.scout)text(c,429,309,'Pick a free worker · ‹  ›',gold,14)
+  return [p.phase,note,detail].join('. ')
+}
+
 function groundView(ui,c,action,pose){
   const g=ui.ground,s=g.site.sim
   g.pose=pose||groundPose(g)
@@ -518,6 +589,7 @@ function groundView(ui,c,action,pose){
     }
     if(g.step<2)dot(c,f.x,f.y,8/k,null,cargoColor(f.kind),1.6/k)
   }
+  if(g.preview)riverOverlay(c,g.preview,k)
   if(g.step<2){
     dot(c,s.home.x,s.home.y,11/k,null,mint,2/k)
     if(s.shaft)dot(c,s.shaft.x,s.shaft.y,8/k,null,mint,2/k)
@@ -569,7 +641,8 @@ function groundView(ui,c,action,pose){
       action(x,y+29,72,24,()=>focusWorker(ui,under[(under.indexOf(focus)+1)%under.length]),'Cycle underground workers')
     }
   }
-  ui.canvas.setAttribute('aria-label',g.site.name+' ground. '+status+'. Select a worker or use left and right. Enter follows. Drag to pan. Plus and minus zoom. G returns to the atlas.')
+  const hint=g.site.id==='creek'&&ui.onVisit?crossingControls(ui,c,action,focus):''
+  ui.canvas.setAttribute('aria-label',g.site.name+' ground. '+status+'. Select a worker or use left and right. Enter follows. Drag to pan. Plus and minus zoom. G returns to the atlas. '+hint)
 }
 
 function anchor(ui){
@@ -612,8 +685,8 @@ function fly(ui,inward,at,duration=410){
     }
     if(match){
       const {tx,ty,k}=ui.ground.pose
-      const scale=k/.095
-      const dx=tx-scale*52,dy=ty-scale*114
+      const scale=k/fairOaks.scale
+      const dx=tx-scale*fairOaks.x,dy=ty-scale*fairOaks.y
       const r=1+t*(scale-1)
       c.drawImage(first,t*dx,t*dy,650*r,460*r)
       c.globalAlpha=t
@@ -685,7 +758,7 @@ function draw(ui,pose){
       const select=hub?zoom(0):()=>onSelect(id)
       const title=hub?'Zoom to the neighborhood':id==='home'&&placeName(world.seed)?n.name+' · '+placeName(world.seed):n.name
       const w=Math.max(110,label.length*8.3+30)
-      const [cx,cy]=level===0?[x,y+41]:({
+      const [cx,cy]=level===0?[x,id==='creek'?y-41:y+41]:({
         creek:[171,171],coast:[155,265],forest:[391,153],desert:[500,295]
       })[id]
       if(chosen)dot(c,x,y,22,'#ffcc592e',gold,2.4)
@@ -706,7 +779,7 @@ function draw(ui,pose){
     }
     if(level===0){
       const name=placeName(world.seed)
-      if(name)text(c,sites.home[0],sites.home[1]-32,name,cream,14)
+      if(name)text(c,sites.home[0],sites.home[1]+69,name,cream,14)
       plate(c,460,31,175,32,ink+'df',gold)
       text(c,547,48,'Beyond the creek',gold,15)
       action(547,47,175,36,zoom(1),'View regional sites')
@@ -732,7 +805,7 @@ function draw(ui,pose){
   names.forEach((name,i)=>{
     const x=210+115*i
     if(!ground&&!ui.supply&&level===i)plate(c,x-56,411,112,32,gold)
-    text(c,x,428,name,!ui.supply&&i===level?ink:cream,15)
+    text(c,x,428,name,!ground&&!ui.supply&&i===level?ink:cream,15)
     action(x,427,114,42,zoom(i),name)
   })
   plate(c,513,406,119,42,showing?gold:ink+'ea',gold)
@@ -776,7 +849,7 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
       if(button)return button
       const a=ui.ground?.nearest(x,y)
       if(a)return {hint:workerName(a)+' · '+(a.load||a.task),
-        click:()=>ui.ground.focus===a.id&&ui.ground.step>=2?follow(ui):focusWorker(ui,a)}
+        click:()=>!ui.ground.preview&&ui.ground.focus===a.id&&ui.ground.step>=2?follow(ui):focusWorker(ui,a)}
     }
     canvas.onpointerdown=e=>{
       ui.moved=false
@@ -819,6 +892,8 @@ export function drawEarth(canvas,world,selectedId,onSelect,onVisit){
       if(e.ctrlKey||e.metaKey||e.altKey)return
       if(e.key.toLowerCase()==='s')toggleSupply(ui)
       else if(e.key.toLowerCase()==='g')openGround(ui)
+      else if(ui.ground&&e.key.toLowerCase()==='r')crossing(ui)
+      else if(ui.ground?.preview&&(e.key==='1'||e.key==='2'&&ui.ground.preview.bridge))inspectRoute(ui,e.key==='2')
       else if(e.key==='+'||e.key==='=')change(-1)
       else if(e.key==='-')change(1)
       else if(e.key==='Enter')ui.ground?follow(ui):ui.onSelect(ui.selected)

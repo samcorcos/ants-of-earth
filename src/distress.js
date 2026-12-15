@@ -1,3 +1,4 @@
+import {shortage} from './shortage.js'
 // Rebuild alerts from live tasks and the time-stamped campaign log. No wall
 // clock, extra event stream or independent save format to get out of sync.
 import {seasonForecast,seasonOrder} from './seasons-long.js'
@@ -68,7 +69,7 @@ function flood(n){
   }
 }
 
-export function distressQueue(w){
+export function distressQueue(w,full=false){
   const items=[]
   for(const t of w.trips){
     if(t.kind!=='theft'&&t.kind!=='move')continue
@@ -85,6 +86,11 @@ export function distressQueue(w){
         detail:'Workers '+t.party.map(a=>'#'+a.number).join(', ')+' have space reserved here.',
         actions:button('inspectSite:'+n.id,'View site')})
     }
+  }
+  for(const n of w.nodes){
+    if(!n.sim?.pledge)continue
+    const risk=shortage(w,n,full)
+    if(risk)items.push(risk)
   }
   const creek=site(w,'creek')
   if(creek?.owner==='us'&&creek.sim&&!creek.sim.over){
@@ -133,7 +139,7 @@ function item(a,detail){
   </section>`
 }
 export function distressHTML(w,notice){
-  const alerts=distressQueue(w)
+  const alerts=distressQueue(w,true)
   return '<div class="d-queue">'+(notice?'<p role="status">'+esc(notice)+'</p>':'')+
     '<p>Time is paused. Post guards, build a dam or shelter a plum without leaving your nest. Leading a defense moves you to the threatened site and sets speed to 1×.</p>'+
     (alerts.map(a=>item(a,true)).join('')||'<p>All quiet.</p>')+'</div>'

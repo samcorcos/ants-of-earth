@@ -1,6 +1,7 @@
 // A single voluntary job for one sister. Progress belongs to the ordinary
 // simulation, so it follows the nest through saves and changes of camera.
 import {pantryTime} from './economy.js'
+import {planRoute} from './trail.js'
 import {dist} from './terrain.js'
 
 const period=120
@@ -78,6 +79,7 @@ export function openingOrder(s,arg,command){
   }
   const choice=openingChoice(s)
   const [role,worker,source]=arg.split('-')
+  if(role==='scout'&&!s.sugar)return 'Bring sugar home before scouting'
   if(s.opening?.ended!=null||!choice||choice.a.id!==Number(worker)||choice.fruit.id!==Number(source)||!['scout','carrier'].includes(role))
     return 'The route or staffing changed. Review Orders.'
   const {a,fruit}=choice
@@ -90,6 +92,16 @@ export function openingOrder(s,arg,command){
 
 function summary(o){
   return o.role==='scout'?count(o.finds,'new patch','new patches'):count(o.loads,'delivery','deliveries')
+}
+
+// Use the same projected pantry circuit as the Orders map. Recalculate at
+// most once per game second on the HUD, even at high rendering frame rates.
+let estimate
+function roundTrip(s,f){
+  const sec=Math.floor(s.time)
+  if(estimate?.food!==f||estimate.sec!==sec||estimate.plan!==f.planned)
+    estimate={food:f,sec,plan:f.planned,seconds:planRoute(s,f,f.planned?.points).seconds}
+  return estimate.seconds
 }
 
 function card(s,panel){
@@ -109,20 +121,27 @@ function card(s,panel){
       '<p>'+o.reason+' · '+summary(o)+'.<br>Sugar '+o.sugarBefore+' → '+o.sugarAfter+' · '+count(o.fed,'larva','larvae')+' fed by the colony.</p>'+
       (panel?'':'<small>O · Review trails</small>')
   }
+  if(!panel&&(!s.history?.handoff?.dismissed||!s.stats.delivered||team(s).length>5))return ''
   const choice=openingChoice(s)
-  if(!choice)return ''
+  if(!choice){
+    const waiting=s.ants.find(a=>!a.rival&&a.auto&&a.number===2&&a.task==='waiting')
+    if(waiting&&s.focus<0&&s.foods[waiting.source]?.heavy&&team(s).length<6)
+      return '<small>Worker 02 · Paired lift</small>'+close+
+        '<p>She needs a partner at the beetle. Join her there. Short shifts open after the lift when fruit is in reach.</p>'
+    return ''
+  }
   const {a,fruit,fuel}=choice
   if(!panel){
     // Offer when the first trip has borne fruit and an alternate patch
     // matters. Do not interrupt a handoff or pester a mature colony.
-    if(!s.history?.handoff?.dismissed||!s.stats.delivered||team(s).length>5||
-      (fruit.amount>5&&s.foods.filter(f=>f.seen&&f.amount&&f.kind==='sugar').length>1))return ''
+    if(fruit.amount>5&&s.foods.filter(f=>f.seen&&f.amount&&f.kind==='sugar').length>1)return ''
   }
   const ids='-'+a.id+'-'+fruit.id
+  const risk=fuel<period?'<strong>Stores may run out during a scouting shift.</strong> ':''
   return '<small>'+name(a.number)+' · Two minutes</small>'+close+
-    '<p>'+fruit.name+' · '+count(fruit.amount,'load')+' left. Stores last '+label(fuel)+' at this size.</p>'+
-    '<p>Scout for a backup or haul fruit now. She’ll skip nursing either way.</p><div>'+
-    button('scout'+ids,'Scout')+button('carrier'+ids,'Haul '+fruit.name.toLowerCase())+'</div>'
+    '<p>'+fruit.name+' · '+count(fruit.amount,'load')+' · ~'+roundTrip(s,fruit)+'s trip. Stores last '+label(fuel)+' at this size.</p>'+
+    '<p>'+risk+'Scout for a backup or haul fruit now. She’ll skip nursing either way.</p><div>'+
+    (s.sugar?button('scout'+ids,'Scout'):'')+button('carrier'+ids,'Haul '+fruit.name.toLowerCase())+'</div>'
 }
 
 export function openingHTML(s){

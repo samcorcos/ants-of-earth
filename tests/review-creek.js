@@ -1,5 +1,6 @@
 // node tests/review-creek.js [--save /tmp/creek.json] [--flood]
 // node tests/review-creek.js --incident /tmp/incident.json
+// node tests/review-creek.js --raid /tmp/raid.json
 // node tests/review-creek.js --relief
 // Compare how many workers to move after Willow Creek is settled. Every
 // variant starts at the same moment from earned seed 42 and uses orders.
@@ -16,7 +17,7 @@ import {groupOrder} from '../src/groups.js'
 import {pledgeOrder} from '../src/pledge.js'
 
 const {values} = parseArgs({options:{
-  save:{type:'string'},flood:{type:'boolean'},incident:{type:'string'},relief:{type:'boolean'}
+  save:{type:'string'},flood:{type:'boolean'},incident:{type:'string'},raid:{type:'string'},relief:{type:'boolean'}
 }})
 
 function run(w,seconds){
@@ -52,6 +53,20 @@ function dig(w,id){
 const start = campaign(mature().s)
 const origin = start.tick
 settle(start,'home','house',0)
+if(values.raid){
+  // Let Red settle the garden, fund its own workforce and pick targets.
+  // Keep a comparable save at dispatch, before any intervention.
+  const threat=()=>start.trips.find(t=>t.kind==='theft'&&t.to==='house'&&!t.local)
+  until(start,threat,1500)
+  const trip=threat(),enemy=site(start,trip.from)
+  assert.equal(enemy.redNest.rival.outgoing,3)
+  assert.equal(trip.redTeam.length,3)
+  assert.ok(trip.redTeam.every(a=>!enemy.redNest.ants.some(b=>b.id===a.id)))
+  console.log('Red sent three workers from',enemy.name,'at',(start.tick-origin)/30,
+    'seconds. Workers remaining',enemy.redNest.ants.length,'and sugar',enemy.stores)
+  save(start,values.raid)
+  process.exit(0)
+}
 dig(start,'house')
 order(start,'reserve','house')
 enter(start,'home')
@@ -99,10 +114,11 @@ function incident(){
   return w
 }
 
-// Respond to every raid with a field party. After the first one, compare
-// moving labor, sending one convoy, sharing surplus, and packing fresh loads.
+// Respond to raids with a field party. Compare aid 20 seconds ahead of
+// the first flood against orders during the flood. The two invitations
+// always wait until age 132 to avoid changing supply and labor together.
 // In the committed branch Pantry Lane also funds guards and two other nests.
-function relief(base,plan,committed=false){
+function relief(base,plan,committed=false,orderAt=132){
   const w=structuredClone(base)
   const creek=site(w,'creek'), house=site(w,'house'), desert=site(w,'desert')
   let empty=0,invites=0,stock,departure,handled
@@ -117,7 +133,7 @@ function relief(base,plan,committed=false){
       groupOrder(s,'gate')
       enter(w,'creek')
     }
-    if(t===132){
+    if(t===orderAt){
       const s=enter(w,'house')
       if(committed){
         if(s.reserve===32)order(w,'reserve','house')
@@ -146,7 +162,7 @@ function relief(base,plan,committed=false){
     }
   }
   assert.equal(desert.owner,'us')
-  return {committed,stock,plan,invites,packed:house.sim.pledge?.sent||0,empty,departure,
+  return {orderAt,committed,stock,plan,invites,packed:house.sim.pledge?.sent||0,empty,departure,
     settled:Math.round(creek.sim.time),pantrySugar:house.sim.sugar,pantryWorkers:workers(house.sim)}
 }
 
@@ -263,7 +279,8 @@ if(values.incident){
   console.log('Pantry stock at decision, cargo sent by pledge, seconds empty at Creek, flight timing and final donor resources')
   console.table([
     ...['solo','invite','supply','aid','pledge'].map(plan=>relief(base,plan)),
-    ...['aid','pledge'].map(plan=>relief(base,plan,true))
+    ...['aid','pledge'].map(plan=>relief(base,plan,true)),
+    ...[false,true].flatMap(used=>['aid','pledge'].map(plan=>relief(base,plan,used,80)))
   ])
 }else if(values.flood){
   const base=fourMigrants()

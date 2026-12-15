@@ -1,0 +1,24 @@
+#documentary{display:none}
+body.lens #documentary{
+  display:flex;align-items:center;gap:6px;position:fixed;bottom:20px;left:50%;
+  transform:translateX(-50%);width:max-content;max-width:96vw;
+  background:#131b15ed;border:1px solid var(--line);box-shadow:0 6px 22px #0006;
+  padding:8px 10px 8px 16px;border-radius:15px;
+}
+#documentary div{width:245px;padding-right:8px}
+#documentary strong{display:block;font-size:13px;font-weight:normal}
+#documentary button{padding:10px 12px;font-size:13px;background:#fff2c110}
+#documentary [data-film=sugar],#documentary [data-film=help]{color:var(--gold)}
+#documentary [data-film=protein]{color:#ffaa8c}
+#documentary button:hover{background:#f9ce8440}
+#documentary [data-film=mode]{color:var(--leaf)}
+#documentary [data-film=back]{color:var(--ink);background:var(--gold)}
+body.lens #toast{top:18px;bottom:auto}
+@media(max-width:950px){
+  body.lens #documentary{gap:4px;padding:6px;bottom:8px;flex-wrap:wrap;justify-content:center}
+  #documentary div{padding:3px 6px;width:196px}
+  #documentary button{padding:9px 8px;font-size:12px}
+}
+@media(max-width:740px){
+  #documentary div{width:100%;text-align:center}
+}

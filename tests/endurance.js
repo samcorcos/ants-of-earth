@@ -1,9 +1,10 @@
 // node tests/campaign-run.js trail --save /tmp/night.json
 // node tests/endurance.js /tmp/night.json [--hours 10] [--resume]
 // node tests/endurance.js /tmp/night.json --report [--hours 2]
-// Each .endurance.json checkpoint atomically replaces the previous one. It
-// contains the complete realm and every 5 minute sample, so no earlier samples
-// disappear after SIGINT. The original player save is never overwritten.
+// A .endurance.json checkpoint atomically replaces the previous one. It
+// contains the realm and every five-minute sample up to that point. Increase
+// --checkpoint to 12 to write once an hour in long runs. The original player
+// save is never overwritten.
 import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 import {createHash} from 'node:crypto'
@@ -13,11 +14,14 @@ import {step} from '../src/sim.js'
 import {recordHistory} from '../src/history.js'
 
 const {positionals,values}=parseArgs({allowPositionals:true,options:{
-  hours:{type:'string',default:'10'},resume:{type:'boolean'},report:{type:'boolean'}
+  hours:{type:'string',default:'10'},resume:{type:'boolean'},report:{type:'boolean'},
+  checkpoint:{type:'string',default:'1'}
 }})
 const input=positionals[0]??'/tmp/night.json'
 const file=input+'.endurance.json'
 const target=Math.round(Number(values.hours)*3600)
+const cadence=Number(values.checkpoint)
+assert.ok(Number.isSafeInteger(cadence)&&cadence>0,'Use a positive number of samples per checkpoint')
 assert.ok(Number.isSafeInteger(target)&&target>0,'Use a positive number of hours')
 const source=readFileSync(input)
 const hash=createHash('sha256').update(source).digest('hex')
@@ -33,6 +37,14 @@ assert.equal(state.hash,hash,'Save changed since the last checkpoint')
 const {w,start,initial,samples}=state
 const elapsed=()=>Math.round((w.tick-start)/30)
 const alive=n=>['us','kin'].includes(n.owner)&&!n.sim.over
+const observers=new Map(w.nodes.map(n=>[n.id,n.sim.events.at(-1)]))
+
+function saveSize(){
+  // Match the client format, which stores the active simulation only once.
+  const s=site(w).sim
+  const nodes=w.nodes.map(n=>n.sim===s?{...n,sim:undefined}:n)
+  return Buffer.byteLength(JSON.stringify({s,realm:{...w,nodes},muted:true,scents:true,pendingFood:null}))
+}
 
 function stock(n){
   const s=n.sim
@@ -42,13 +54,29 @@ function stock(n){
     rivals:s.ants.filter(a=>a.rival&&!a.visiting).length,rivalSugar:s.rival.sugar,
     trips:s.stats.delivered,loss:s.stats.lost,fed:s.stats.fed,redTrips:s.rival.stats.delivered,
     age:s.ageLosses||0,redAge:s.rival.ageLosses||0,
+    issued:s.issued||0,ground:s.groundSeed??s.seed,generation:s.lineage.generation,eras:s.lineage.eras,
+    split:s.lineage.speciated,genes:{...s.lineage.genes},
+    frames:s.ants.filter(a=>!a.rival).reduce((x,a)=>{x[1+(a.career?.frame?.size||0)]++;return x},[0,0,0]),
+    pledge:s.pledge?.sent||0,over:s.over,
+    ...(s.over?{cause:s.events.findLast(e=>e.text.startsWith('Colony lost'))?.text??s.message}:{}),
     webs:s.spider?.built||0,snags:s.spider?.lost||0,habitatLoss:s.ecology?.loss||0
   }
 }
 function observe(n,r){
-  if(!alive(n))return
   const s=n.sim
+  const last=observers.get(n.id)
+  if(last!==s.events.at(-1)){
+    for(const e of s.events.slice(s.events.lastIndexOf(last)+1)){
+      if(e.text.startsWith('Worker lost')||e.text.startsWith('Colony lost')){
+        const cause=e.text.split(' · ').at(-1)
+        r.causes[cause]=(r.causes[cause]||0)+1
+      }
+    }
+    observers.set(n.id,s.events.at(-1))
+  }
+  if(!alive(n))return
   r.seconds++
+  r.crisis+=Number(!!s.climate?.closed)
   r.low=Math.min(r.low,s.sugar)
   r.high=Math.max(r.high,s.sugar)
   r.zero+=Number(!s.sugar)
@@ -72,7 +100,7 @@ function observe(n,r){
 function sample(seconds){
   const clock=performance.now()
   const rows=w.nodes.map(n=>({seconds:0,low:n.sim.sugar,high:n.sim.sugar,zero:0,thin:0,
-    hungry:0,minCrew:n.sim.ants.filter(a=>!a.rival).length,
+    hungry:0,causes:{},crisis:0,minCrew:n.sim.ants.filter(a=>!a.rival).length,
     workerSeconds:0,idle:0,scout:0,loaded:0,flee:0,webSeconds:0,raidSeconds:0,queueSeconds:0,foodSeconds:0}))
   const events=[]
   let last=w.log.at(-1)
@@ -91,12 +119,15 @@ function sample(seconds){
     w.nodes.forEach((n,i)=>observe(n,rows[i]))
   }
   const sites=w.nodes.map((n,i)=>({...stock(n),...rows[i]}))
-  samples.push({from,to:elapsed(),sites,events})
+  const bytes=saveSize()
+  samples.push({from,to:elapsed(),sites,events,bytes})
   state.wall+=(performance.now()-clock)/1000
-  writeFileSync(file+'.tmp',JSON.stringify(state))
-  renameSync(file+'.tmp',file)
+  if(samples.length%cadence===0||elapsed()>=target||!w.nodes.some(alive)){
+    writeFileSync(file+'.tmp',JSON.stringify(state))
+    renameSync(file+'.tmp',file)
+  }
   const sugar=sites.map(n=>n.owner==='us'?n.sugar:n.owner).join(' ')
-  console.log(elapsed()+'s', 'sugar',sugar,'events',events.length,'wall',Math.round(state.wall)+'s')
+  console.log(elapsed()+'s', 'sugar',sugar,'events',events.length,'save',bytes,'wall',Math.round(state.wall)+'s')
 }
 
 function report(to){
@@ -128,7 +159,7 @@ if(!values.report){
   console.log('checkpoint',file,'seed',w.seed,'initial sugar',initial.map(n=>n.sugar).join(' '))
   while(elapsed()<target&&w.nodes.some(alive)){
     sample(Math.min(300,target-elapsed()))
-    if(elapsed()%7200===0&&elapsed()<target)report(elapsed())
+    if(elapsed()%(target>36000?180000:7200)===0&&elapsed()<target)report(elapsed())
   }
 }
 report(target)

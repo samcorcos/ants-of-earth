@@ -68,6 +68,10 @@ export function createFrontier({
   // SQLite's data_version detects changes from another database connection.
   const version=db.prepare('PRAGMA data_version')
   let cached, revision
+  // A rejected order must not force the next client to replay hours of AI.
+  // Keep at most one immutable, pre-order snapshot of a long catch-up.
+  // Never put a player's tentative actions or receipts in this snapshot.
+  let replay
   function execute(world,{route,token,cmd,scope}) {
     if(scope!==undefined && scope!=='home' && !world.regions[scope]) throw new HTTPError(400,'Unknown region.')
     let id=token && lookup.get(hash(token))?.player
@@ -103,17 +107,33 @@ export function createFrontier({
     db.exec('BEGIN IMMEDIATE')
     try {
       const currentVersion=version.get().data_version
-      if(!cached || currentVersion!==revision) {
-        const row=read.get()
-        cached={world:JSON.parse(row.data),stamp:row.stamp}
+      const time=now()
+      if(currentVersion!==revision) {
+        cached=replay=undefined
         revision=currentVersion
       }
+      if(!cached) {
+        if(replay && time<replay.stamp+replay.elapsed) replay=undefined
+        const row=replay??read.get()
+        cached={world:JSON.parse(row.data),stamp:row.stamp}
+      }
       const {world,stamp}=cached
-      const current=Math.max(stamp,now())
-      advance(world,Math.min(current-stamp,DAY))
-      const responses=batch.map(entry=>execute(world,entry))
+      const current=Math.max(stamp,time)
+      const elapsed=Math.min(current-stamp,DAY)
+      const done=replay?.elapsed??0
+      advance(world,elapsed-done)
+      if(elapsed>=60 && elapsed>done)
+        replay={stamp,elapsed,data:JSON.stringify(world)}
+      const responses=batch.map((entry,index)=>{
+        try { return execute(world,entry) }
+        catch(error) {
+          if(error instanceof RuleError || error instanceof HTTPError) error.rejected=index
+          throw error
+        }
+      })
       if(current>stamp || batch.some(r=>r.route!=='/api/state')) write.run(JSON.stringify(world),current)
       db.exec('COMMIT')
+      replay=undefined
       cached.stamp=current
       if(current-lastBackup>=300) {
         try { backup() } catch (error) {console.error('Backup failed',error.message)}
@@ -121,6 +141,7 @@ export function createFrontier({
       return responses
     } catch(error) {
       cached=null
+      if(!(error instanceof RuleError || error instanceof HTTPError)) replay=undefined
       if(db.isTransaction) db.exec('ROLLBACK')
       throw error
     }
@@ -131,13 +152,13 @@ export function createFrontier({
       const responses=commit(batch)
       batch.forEach((entry,i)=>entry.resolve(responses[i]))
     } catch(error) {
-      // A rejected command must neither cancel unrelated orders nor leak
-      // mutations. Replay smaller ordered batches from the rolled-back state.
-      // Unexpected errors (including storage failures) fail the entire batch.
-      if(batch.length>1 && (error instanceof RuleError || error instanceof HTTPError)) {
-        const mid=Math.floor(batch.length/2)
-        processBatch(batch.slice(0,mid))
-        processBatch(batch.slice(mid))
+      // Replay the valid prefix as one group, then recheck the failing order
+      // against committed state. A rejection in slot zero has no uncommitted
+      // dependencies. Unexpected errors still fail the entire group.
+      if(batch.length>1 && Number.isInteger(error.rejected)) {
+        if(error.rejected===0) batch[0].reject(error)
+        else processBatch(batch.slice(0,error.rejected))
+        processBatch(batch.slice(error.rejected||1))
       } else for(const entry of batch) entry.reject(error)
     }
   }

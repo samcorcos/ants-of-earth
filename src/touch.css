@@ -101,3 +101,19 @@
   #status .detail{display:none}
   #dock button{min-width:43px}
 }
+/* While observing the underground view on a touch screen there is no F key.
+   Keep just the existing Follow control visible, without duplicating an order. */
+@media(pointer:coarse){
+  body:not(.lens) #status:not([hidden])~#radar[hidden]:not(:has(button.active)){
+    display:block!important;bottom:12px;right:12px;padding:2px
+  }
+  #radar[hidden] #map,#radar[hidden] #mapTools button:not([data-act="follow"]){display:none}
+  #radar[hidden] #mapTools{padding:0}
+  #radar[hidden] #mapTools button{font-size:14px;color:var(--gold)}
+}
+@media(pointer:coarse) and (max-width:920px) and (min-height:521px){
+  body:not(.lens) #status:not([hidden])~#radar[hidden]:not(:has(button.active)){bottom:94px}
+}
+@media(max-height:520px) and (min-width:621px){
+  #pauseLabel{top:auto;bottom:74px;padding:6px 10px}
+}

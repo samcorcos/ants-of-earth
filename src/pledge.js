@@ -1,3 +1,4 @@
+import {rememberPacker,lineBreak,lineReport} from './shipment.js'
 // A standing shipment is assembled at the pantry from actual returning loads.
 // Goods in the basket cannot be spent locally or pledged a second time.
 import {supplyRoute,supplyTime} from './supply.js'
@@ -15,6 +16,7 @@ function release(s){
   delete s.pledge
 }
 export function severPledges(w,id){
+  for(const t of w.trips)if(t.kind==='supply'&&t.route?.slice(1).includes(id))t.interrupted??=id
   for(const n of w.nodes)if(n.sim?.pledge&&(n.id===id||n.sim.pledge.to===id))release(n.sim)
 }
 
@@ -41,7 +43,7 @@ export function packDeposit(s,a,units){
   if(amount){
     s[p.kind]-=amount
     p.packed+=amount
-    p.last={number:a.number,id:a.id,time:s.time}
+    rememberPacker(s,a,p)
   }
   return amount
 }
@@ -81,6 +83,11 @@ export function pledgeStep(w,a,send,log){
   const {state,route}=assess(w,a,p)
   p.state=state
   if(source!==p.source)log(w,a.name+' switched to '+named(s.foods[p.source])+' for '+n.name,a.id)
+  if(['blocked','dry','reserve'].includes(state)&&(state!==old||!a.lineBreak)){
+    const cause=state==='dry'?named(s.foods[p.source])+' ran dry':
+      state==='reserve'?a.name+' fell below its '+floor(p.kind)+' '+p.kind+' reserve':'Relay disconnected'
+    lineBreak(w,a,n.id,p.kind,cause)
+  }
   if(state!==old&&['blocked','dry'].includes(state))log(w,a.name+' → '+n.name+' · '+describe(p),a.id)
   if(!route)return
   send(w,a,n,'supply',supplyTime(route),{route,cargo:p.kind,packedBy:p.last?.number})
@@ -102,10 +109,10 @@ function followLine(a){
 }
 export function pledgeHTML(w,a,n){
   const s=a.sim,p=s.pledge
-  let html=''
+  let html=lineReport(w,a)
   if(p){
     const f=s.foods[p.source]
-    html='<hr><small>SUPPLY LINE · '+node(w,p.to).name+'</small><p>'+named(f)+' · '+describe(p)+
+    html+='<hr><small>SUPPLY LINE · '+node(w,p.to).name+'</small><p>'+named(f)+' · '+describe(p)+
       '<br>'+p.packed+'/'+p.needed+' '+p.kind+' packed · '+p.sent+' sent'+
       (p.last?'<br>Last load by Worker '+p.last.number:'')+'</p><button data-act="pledge:stop">Stop · unpack '+p.packed+'</button>'+followLine(a)
   }

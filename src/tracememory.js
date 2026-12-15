@@ -1,3 +1,4 @@
+import {tripList} from './shipment.js'
 // Sparse, serializable return journeys. A snapshot belongs to the site, even
 // after abandonment, succession or refounding. No artist's route is invented.
 import {terrain} from './terrain.js'
@@ -72,6 +73,10 @@ export function recordTrace(w,n){
     addPoint(r,a)
     if(!a.load){
       finish(n,r,w,a.career?.delivered>r.prior?'Delivered':'Load lost')
+      const p=s.pledge
+      if(r.fate==='Delivered'&&p?.last?.id===a.id&&p.last.time===s.time){
+        n.exportTrip={...r,destination:p.to,carrierKey:p.last.key}
+      }
       delete runs[a.id]
     }
   }
@@ -86,7 +91,7 @@ function pick(w,id){
 }
 export function traceHTML(w,id){
   const n=pick(w,id)
-  const list=n.memories??[]
+  const list=tripList(n)
   return '<section class="trace-book"><small>'+escape(n.name)+' · '+list.length+' saved</small>'+
     (!list.length?'<p>No return journeys recorded here yet. Bring a load home or let a carrier work while you explore.</p>':
     '<select aria-label="Saved journey">'+list.map((r,i)=>'<option value="'+i+'">'+escape(title(r))+'</option>').join('')+'</select>'+
@@ -111,10 +116,11 @@ function snapshot(r){
 }
 
 // Render a replay without moving the live camera or ticking the simulation.
-export function mountTrace(panel,w,id){
+export function mountTrace(panel,w,id,interruption=false){
   const n=pick(w,id)
   const root=panel.querySelector('.trace-book')
-  if(!root||!n.memories?.length)return
+  const list=tripList(n)
+  if(!root||!list.length)return
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d')
   const slider=root.querySelector('input'),choose=root.querySelector('select')
   const output=root.querySelector('output')
@@ -163,7 +169,7 @@ export function mountTrace(panel,w,id){
     draw(performance.now())
   }
   function load(){
-    r=n.memories[Number(choose.value)]
+    r=list[Number(choose.value)]
     image=snapshot(r)
     total=0;steps=[0]
     const xx=r.path.map(p=>p.x),yy=r.path.map(p=>p.y)
@@ -177,6 +183,7 @@ export function mountTrace(panel,w,id){
     const gate=r.shaft&&dist(r.path.at(-1),r.shaft)<70?'east shaft':'nest'
     const outcome=r.fate==='Delivered'?'Delivered via the '+gate:r.fate
     root.querySelector('.trace-fate').textContent=(r.sampled?'Sampled · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
+      (r.destination?' · Packed for '+pick(w,r.destination).name:'')+
       (n.sim?.seed===r.seed?' · Current generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')
     ratio=0;close=false;walking=!reduced
     redraw()
@@ -184,6 +191,7 @@ export function mountTrace(panel,w,id){
   play.onclick=()=>{if(ratio===1)ratio=0;walking=!walking;redraw()}
   zoom.onclick=()=>{close=!close;redraw()}
   slider.oninput=()=>{walking=false;ratio=Number(slider.value)/1000;redraw()}
+  if(interruption&&n.lineBreak?.prior)choose.value=String(list.findIndex(r=>r.end===n.lineBreak.prior.end&&r.worker===n.lineBreak.prior.worker))
   choose.onchange=load
   load()
 }

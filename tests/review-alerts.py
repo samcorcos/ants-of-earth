@@ -1,9 +1,11 @@
-"""python tests/review-alerts.py [--speed 1] [--screenshots /tmp/alerts]
+"""python tests/review-alerts.py [--earned] [--speed 1] [--screenshots /tmp/alerts]
 
-Replay the same earned raid while a migrant arrives and the creek floods.
+Give Red two sightings while an earned migrant arrives and the creek floods.
 Compare the cost of ignoring Red, posting a guard and leading a field party.
+Use --earned for an independent regional attack without seeded sightings.
 """
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 from shutil import which
@@ -16,7 +18,19 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = 'http://localhost'
 
 
-def branch(browser, build, fixture, plan, speed, folder):
+def add_sightings(save):
+    # Control only Red's observations. The simulation has to find and pay
+    # three actual idle workers, dispatch them and resolve the engagement.
+    data = json.loads(save)
+    pantry = next(n['sim'] for n in data['realm']['nodes'] if n['id'] == 'house')
+    jam = pantry['foods'][0]
+    pantry['rival']['intel']['crossings'] = [
+        dict(key=f'fixture-{age}', at=pantry['time'] - age, x=jam['x'], y=jam['y'])
+        for age in (35, 10)]
+    return json.dumps(data)
+
+
+def branch(browser, build, fixture, plan, speed, folder, earned):
     storage = {'cookies': [], 'origins': [{'origin': ORIGIN, 'localStorage': [
         {'name': 'ants-of-earth.1', 'value': fixture}]}]}
     p = browser.new_page(viewport={'width': 1280, 'height': 800}, storage_state=storage)
@@ -51,17 +65,22 @@ def branch(browser, build, fixture, plan, speed, folder):
     def sugar():
         return p.evaluate('debugWorld().nodes.find(n=>n.id==="house").sim.sugar')
 
-    until('h.incursion && c.incoming && c.ecology.phase==="Flood"')
+    if earned:
+        until('h.incursion && h.incursion.ends-h.time<=15')
+    else:
+        until('h.incursion && c.incoming && c.ecology.phase==="Flood"')
+    assert p.evaluate('debugWorld().trips.some(t=>t.kind==="theft" && t.to==="house" && t.redTeam?.length===3)')
     expect(lead).to_be_visible()
-    expect(p.locator('#distress .d-move')).to_be_visible()
-    origin = p.evaluate('debugWorld().trips.find(t=>t.kind==="move").party[0].origin')
     snap('raid')
-    until('h.incursion && !c.incoming && c.time>=115')
-    assert p.evaluate('origin=>debugGame().ants.some(a=>a.origin===origin)', origin)
-    for kind in ('raid', 'settled', 'flood'):
-        expect(p.locator('#distress .d-' + kind)).to_be_visible()
-    expect(lead).to_be_visible()
-    snap('migrant')
+    if not earned:
+        expect(p.locator('#distress .d-move')).to_be_visible()
+        origin = p.evaluate('debugWorld().trips.find(t=>t.kind==="move").party[0].origin')
+        until('h.incursion && !c.incoming && c.time>=115')
+        assert p.evaluate('origin=>debugGame().ants.some(a=>a.origin===origin)', origin)
+        for kind in ('raid', 'settled', 'flood'):
+            expect(p.locator('#distress .d-' + kind)).to_be_visible()
+        expect(lead).to_be_visible()
+        snap('migrant')
     if plan == 'guard':
         press('Escape')
         p.locator('#panel [data-act="save"]').click()
@@ -70,7 +89,7 @@ def branch(browser, build, fixture, plan, speed, folder):
         expect(lead).to_be_visible()
         before = sugar()
         post.click()
-        assert p.evaluate('debugWorld().active') == 'creek'
+        assert p.evaluate('debugWorld().active') == ('home' if earned else 'creek')
         assert sugar() == before - 4
         snap('post')
     if plan == 'party':
@@ -96,6 +115,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--speed', type=int, choices=(1, 4), default=4)
     parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--earned', action='store_true')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
@@ -103,12 +123,13 @@ def main():
     print('Build', sha256(build).hexdigest(), flush=True)
     with TemporaryDirectory() as temp:
         file = Path(temp) / 'raid.json'
-        run(['node', ROOT / 'tests/review-creek.js', '--incident', file], check=True)
-        fixture = file.read_text()
+        mode = '--raid' if args.earned else '--incident'
+        run(['node', ROOT / 'tests/review-creek.js', mode, file], check=True)
+        fixture = file.read_text() if args.earned else add_sightings(file.read_text())
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
         try:
-            idle, guard, party = [branch(browser, build, fixture, plan, args.speed, args.screenshots)
+            idle, guard, party = [branch(browser, build, fixture, plan, args.speed, args.screenshots, args.earned)
                                   for plan in ('ignore', 'guard', 'party')]
         finally:
             browser.close()

@@ -1,6 +1,7 @@
 // An occupied foreign site runs the same Red workers and food patches as
 // a contested yard. Keep the old n.stores number for Atlas and trip saves.
 import {createGame,step} from './sim.js'
+import {dist,passable,route,point} from './terrain.js'
 import {seasonForecast} from './seasons-long.js'
 
 export function settleRed(w,n){
@@ -85,13 +86,13 @@ export function redVictim(source,candidates,time){
 }
 
 export function redReturn(n,t,outcome,amount=0){
-  const s=n.redNest
+  const s=t.local?n.sim:n.redNest
   const active=t.local?n.sim?.seed===t.sourceSeed:s&&t.redTeam&&s.seed===t.redSeed&&n.owner==='red'
   if(active&&outcome!=='cancel'){
     n.redVisits??={}
     n.redVisits[t.to]={at:t.start+t.duration,payoff:outcome==='loot'?amount-4:-4}
   }
-  if(!active||t.local)return ''
+  if(!active||!t.redTeam)return ''
   const team=t.redTeam
   delete t.redTeam
   const loss=outcome==='scattered'?team.length:outcome==='guarded'?1:0
@@ -104,7 +105,7 @@ export function redReturn(n,t,outcome,amount=0){
       target:null,task:'idle',reason:'Back from the raid',wait:0,source:-1,raidMate:null})
     s.ants.push(a)
   }
-  s.rival.sugar=n.stores
+  if(!t.local)s.rival.sugar=n.stores
   return loss?' · Red lost '+loss+(loss===1?' worker':' workers')+' at '+n.name:''
 }
 
@@ -127,7 +128,135 @@ export function redRegionHTML(n){
   const status=r.outgoing?'Three workers away. Intercept them at your entrance.':
     s.quiet>s.time?'Raids and repairs halted for '+Math.ceil(s.quiet-s.time)+'s.':
     raidReady(n)?'Enough workers and sugar to raid.':
-    'Raiding needs four workers, three free, and six sugar.'
-  return '<p>'+s.ants.length+' workers here · '+r.stats.delivered+' loads delivered · '+r.stats.lost+' lost.<br>'+
-    status+' A contest costs Red up to two sugar and stops new raids and repairs for two minutes.</p>'
+    'Red needs four workers here, three free, and six sugar to raid.'
+  return '<p>'+s.ants.length+' Red '+(s.ants.length===1?'worker':'workers')+' here · '+
+    r.stats.delivered+' loads delivered · '+r.stats.lost+' workers lost.<br>'+
+    status+' Even if Red holds, they spend up to two sugar and pause raids and repairs for two minutes.</p>'
+}
+
+// A passing worker recognizes traffic only on a stretch of ground she
+// actually crossed. The trip token prevents counting the same sister three
+// times when several scouts pass her. It does not affect the score.
+const range=185,retention=90,lead=25
+const close=(a,b)=>dist(a,b)<range
+const recent=(s,report)=>s.time-report.at<retention
+const residents=s=>s.ants.filter(a=>a.rival&&!a.visiting)
+const atGate=(s,a)=>a.inside||dist(a,s.rival)<80
+
+function observeTrail(s,scout,carrier){
+  const key=carrier.id+'-'+(carrier.career?.delivered||0)
+  if(scout.observed?.some(o=>o.key===key))return
+  const signal={key,at:s.time,...point(carrier)}
+  scout.observed??=[]
+  scout.observed.push(signal)
+  if(scout.observed.length>8)scout.observed.shift()
+  // Players see their own exposed carrier, never a hidden scout's memory.
+  const watch=s.redWatch
+  if(!watch||!recent(s,watch)){
+    const source=s.foods[carrier.source]
+    s.redWatch={...signal,number:carrier.number}
+    if(source?.seen&&close(source,scout))s.redWatch.patch=source.name
+    return true
+  }
+  if(close(watch,signal)&&watch.key!==key)watch.repeat=true
+}
+
+function scoutTraffic(s,team){
+  const board=s.rival.intel
+  if(!board)return
+  board.crossings=(board.crossings||[]).filter(o=>recent(s,o))
+  let seen=false
+  for(const scout of team){
+    if(scout.observed)scout.observed=scout.observed.filter(o=>recent(s,o))
+    if(scout.visible&&!scout.inside&&scout.task!=='flee'){
+      for(const a of s.ants){
+        if(a.rival||a.inside||a.load!=='sugar'||dist(a,s.home)<145||!close(scout,a))continue
+        if(observeTrail(s,scout,a))seen=true
+      }
+    }
+    if(!atGate(s,scout)||!scout.observed)continue
+    for(const signal of scout.observed){
+      if(board.crossings.some(o=>o.key===signal.key))continue
+      board.crossings.push(signal)
+      if(board.crossings.length>12)board.crossings.shift()
+    }
+  }
+  return seen
+}
+
+function raidRoute(s){
+  const alerts=s.rival.intel?.crossings||[]
+  return alerts.find(o=>s.time-o.at>=lead&&alerts.some(b=>o.key!==b.key&&close(o,b)))
+}
+
+export function localRaidNote(s){
+  const mark=s.redWatch
+  if(!mark||!recent(s,mark))return ''
+  const origin='Red saw Worker '+mark.number+' on a fruit run. '
+  if(mark.repeat)return 'Two fruit runs exposed. Post a guard in Atlas or rally at the entrance (P).'
+  if(mark.patch)return 'Red spotted Worker '+mark.number+' at '+mark.patch+'. Focus another source in Orders (O) to avoid a raid.'
+  return origin+'Detour around the red ring. A second load could draw a raid.'
+}
+
+export function localRaidStep(w,send,log){
+  // A contested export line can drain the donor below the reserve needed
+  // for its next shipment. No rival reads another nest's stock or orders.
+  const sites=w.nodes.filter(n=>n.owner==='us'&&n.sim&&!n.sim.over)
+  if(sites.length<4||w.nodes.some(n=>n.owner==='red')||w.nextLocal>w.time+retention)return
+  for(const n of sites){
+    const s=n.sim,team=residents(s),r=s.rival
+    if(team.length<4||r.outgoing)continue
+    if(scoutTraffic(s,team))log(w,n.name+' · '+localRaidNote(s),n.id)
+    if(w.nextLocal>w.time||r.sugar<8||w.trips.some(t=>t.kind==='theft'))continue
+    const signal=raidRoute(s)
+    if(!signal)continue
+    const party=team.filter(a=>healthy(a)&&a.health===1&&atGate(s,a)).slice(0,3)
+    if(party.length<3)continue
+    r.sugar-=4
+    r.outgoing=party.length
+    s.ants=s.ants.filter(a=>!party.includes(a))
+    r.intel.crossings=[]
+    delete s.redWatch
+    w.nextLocal=w.time+185
+    send(w,n,n,'theft',45,{field:true,local:true,sourceSeed:s.seed,destSeed:s.seed,
+      redTeam:party,approach:point(signal)})
+    log(w,'Red raiding '+n.name+' in 45s · Red workers '+party.map(a=>a.number).join(', ')+' followed a fruit line',n.id)
+    return
+  }
+}
+
+// On a local raid the original workers reappear on the observed approach.
+// The same IDs survive saving in transit and fighting in the field.
+export function arriveLocal(s,t){
+  if(!t.local||!t.redTeam||!t.approach)return false
+  const entry=s.shaft||s.home
+  const heading=Math.atan2(t.approach.y-entry.y,t.approach.x-entry.x)
+  t.raiders=[]
+  t.door=point(entry)
+  t.redTeam.forEach((member,i)=>{
+    const angle=heading+(i-1)*.09
+    const start=passable(s,{x:entry.x+520*Math.cos(angle),y:entry.y+520*Math.sin(angle)})
+    const a={...member,...start,auto:false,inside:false,task:'move',visiting:true,
+      target:point(entry),path:route(s,start,entry),visible:false,reason:'Following exposed fruit carriers'}
+    // Do not alias mutable field state to the off-site roster across saves.
+    a.career={...member.career}
+    a.crumbs=[]
+    s.ants.push(a)
+    t.raiders.push(a.id)
+  })
+  s.incursion={entry:point(entry),ends:s.time+20}
+  return true
+}
+
+export function drawLocalWatch(ctx,s,zoom){
+  const mark=s.redWatch
+  if(!mark||!recent(s,mark))return
+  ctx.save()
+  ctx.strokeStyle='#ff8964'
+  ctx.lineWidth=2/zoom
+  ctx.setLineDash([6/zoom,7/zoom])
+  ctx.beginPath()
+  ctx.arc(mark.x,mark.y,range,0,2*Math.PI)
+  ctx.stroke()
+  ctx.restore()
 }

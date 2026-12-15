@@ -1,3 +1,5 @@
+import {addRelief} from './shortage.js'
+import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
 import {drawOpening,openingOrder,openingHTML} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
@@ -16,7 +18,7 @@ import {archiveRun,archiveHTML,restoreRun} from './archive.js'
 import {traceHTML,mountTrace} from './tracememory.js'
 import {endingOrder} from './endings.js'
 import {drawIncursion} from './incursion.js'
-import {field3D} from './field3d.js'
+import {documentary} from './documentary.js'
 import {groupHTML,groupOrder,drawGroup} from './groups.js'
 import {gate,drawShaft} from './entrances.js'
 import {drawBiome} from './biomes.js'
@@ -333,9 +335,9 @@ function surface(){
     }else if(!lens)circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     drawAnt(ctx,ant,time)
   }
-  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
   drawAir(ctx,s,time)
-  if(editing)drawPlan(ctx,s,editing.plan,zoom)
+  if(editing){drawLocalWatch(ctx,s,zoom);drawPlan(ctx,s,editing.plan,zoom)}
   else if(survey)drawTactics(ctx,s,time,world(hover),zoom)
   ctx.restore()
   const grad=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.26,w*.5,h*.5,Math.hypot(w,h)*.55)
@@ -458,6 +460,7 @@ function objective(a){
     const view=ecologyView(s)
     if(view)return [view.title,'B · Habitat orders in Atlas. '+view.detail]
   }
+  if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us'))return ['A queen is ready','Open Atlas (B) to choose a founding site before Red. Each flight costs sugar and protein.']
   if(s.ecology && !s.rooms && s.sugar>0)return ['Make room for settlers','Dig a chamber. A neighboring nest can then send workers through the Atlas.']
@@ -547,7 +550,7 @@ function finishRoute(type){
 }
 
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
-function openPanel(name){
+function openPanel(name,interruption=false){
   if(s.over&&!['end','archive','place'].includes(name))return
   if(lens)toggleLens()
   if(name==='end')sound('pause')
@@ -646,7 +649,7 @@ function openPanel(name){
   drawDistress(realm,name,!!(editing||s.over))
   $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>FAIR OAKS · '+clock(s.time)+'</small><h1>'+title+'</h1>'+body
   $('shade').hidden=false;$('panel').scrollTop=0
-  if(name==='memory')mountTrace($('panel'),realm,selected)
+  if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
   if(name==='orders')bindAtlas(s)
   if(name==='campaign')drawEarth($('earth'),realm,selected,id=>action('site:'+id),followAt)
   $('panel').querySelector('button')?.focus({preventScroll:true})
@@ -708,6 +711,11 @@ function action(key){
     save()
     return
   }
+  if(type==='relief'){
+    notice=addRelief(realm,arg,key.split(':')[2])
+    save();openPanel('distress')
+    return
+  }
   if(type==='distress'){notice='';openPanel('distress');return}
   if(type==='inspectSite'){selected=arg;notice='';openPanel('campaign');return}
   if(type==='post'||type==='dam'||type==='shelter'){
@@ -763,6 +771,7 @@ function action(key){
     $('panel').scrollTop=top
     return
   }
+  if(type==='replayBreak'){selected=arg;openPanel('memory',true);return}
   if(type==='packer'){followAt(arg,Number(key.split(':')[2]));return}
   if(type==='pledge'){notice=pledgeOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
   if(type==='climate'){notice=seasonOrder(realm,arg,key.split(':')[2]);save();openPanel('campaign');return}
@@ -802,7 +811,7 @@ function action(key){
     case 'scene':
       changeScene(!inside)
       follow=false;survey=!inside
-      toast('Observing · F to follow your worker')
+      toast(matchMedia('(pointer:coarse)').matches?'Observing · Tap Follow to return':'Observing · F to follow your worker')
       return
     case 'survey':
       if(inside){changeScene(false);survey=true}
@@ -894,7 +903,7 @@ function frame(now){
   const macro=$('field3d')
   if(s.over){macro.hidden=true;requestAnimationFrame(frame);return}
   macro.hidden=!lens||inside||!!editing
-  if(!macro.hidden)macro.hidden=!field3D(macro,s,dt,keys)
+  if(lens)macro.hidden=!documentary(macro,s,dt,keys,lens,paused,action)
   if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover,!!lens)
   else if(macro.hidden)surface()
   canvas.style.cursor=lens?'zoom-out':!editing&&hit(hover)?'pointer':'crosshair'

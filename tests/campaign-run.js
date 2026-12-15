@@ -1,4 +1,5 @@
-// node tests/campaign-run.js [trail|guard|seed|fungus] [--save file.json] [--qualified|--alternate] [--isolate] [--verbose]
+// node tests/campaign-run.js [trail|guard|seed|fungus] [--seed 42] [--at seconds] [--save file.json] [--qualified|--alternate] [--isolate] [--verbose]
+// --at stops at a whole second after expansion starts, before issuing the next orders.
 // --qualified stops after every habitat succeeds, ready for a player to pick the ending.
 // --isolate closes gene flow at Oak Hollow and maintains selection for five eras.
 // Start with the earned colony available in Restart. All changes after setup
@@ -16,13 +17,17 @@ import {cost, lineageOrder} from '../src/lineage.js'
 
 const {values, positionals} = parseArgs({
   allowPositionals:true, options:{
-    save:{type:'string'}, verbose:{type:'boolean'}, qualified:{type:'boolean'},
-    alternate:{type:'boolean'}, isolate:{type:'boolean'}
+    save:{type:'string'}, at:{type:'string'}, verbose:{type:'boolean'}, qualified:{type:'boolean'},
+    alternate:{type:'boolean'}, isolate:{type:'boolean'},seed:{type:'string',default:'42'}
   }
 })
 assert.ok(!values.qualified || !values.alternate,'Pick either --qualified or --alternate')
+const at=values.at===undefined?null:Number(values.at)
+assert.ok(at===null||Number.isInteger(at)&&at>=0&&at<=3600,'Use --at with whole seconds from 0 to 3600')
 const species = positionals[0] ?? 'trail'
-const w = campaign(mature().s, species)
+const seed=Number(values.seed)
+assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'Use a valid unsigned 32-bit seed')
+const w = campaign(mature(seed).s, species)
 assert.equal(w.species, species, 'Choose trail, guard, seed or fungus')
 const start = w.tick
 const elapsed = () => (w.tick-start)/30
@@ -182,6 +187,7 @@ function finish(){
 }
 
 for(let i=0; i<3600 && ours(w).length && !complete(); i++){
+  if(at!==null&&elapsed()>=at)break
   if(i%5===0)play()
   if(ready() && !w.finale && !values.qualified)finish()
   if(choice==='graft' && started!==undefined){
@@ -197,19 +203,20 @@ for(let i=0; i<3600 && ours(w).length && !complete(); i++){
     advance(w,1/30)
   }
 }
+if(at!==null)assert.equal(elapsed(),at,'The campaign ended before this checkpoint')
 for(const event of w.log){
   if(values.verbose || event.text.includes('First worker') || event.text.includes('Campaign complete')){
     console.log(Math.round(event.time)-start/30, event.text)
   }
 }
-console.log(species,elapsed()+'s',w.finale?.status || 'qualified',mission(w).find(([id]) => id==='legacy')[1],w.deliveries+' convoys')
+console.log(species,elapsed()+'s',w.finale?.status || (complete()?'qualified':'checkpoint'),mission(w).find(([id]) => id==='legacy')[1],w.deliveries+' convoys')
 if(w.won)console.log(w.finale.title, w.finale.record)
 const oak = site(w,'home').sim.lineage
 const split = ours(w).filter(n => n.sim.lineage.speciated).map(n => n.name)
 console.log('Oak Hollow',oak.eras,'eras',oak.isolation+'% isolation. Speciated nests',split.join(', ') || 'none')
 const upkeep = habitat => cost(oak.genes.climate,habitat)
 console.log('Projected upkeep change for this lineage', ['home','forest','desert'].map(id => id+' '+upkeep(id)+'%').join(', '))
-if(values.isolate){
+if(values.isolate&&complete()){
   assert.ok(oak.speciated && oak.history.some(h => h.split),'Expected a recorded split at Oak Hollow')
   assert.ok(upkeep('forest')<0 && upkeep('desert')>0,'Wet specialization must carry a cost in the desert')
 }
@@ -219,5 +226,5 @@ if(values.save){
   const nodes = w.nodes.map(n => n.id===w.active ? {...n,sim:undefined} : n)
   writeFileSync(values.save,JSON.stringify({s,realm:{...w,nodes},muted:true,scents:true,pendingFood:null}))
 }
-if(!complete())console.log('Unmet',mission(w).filter(([id]) => !w.achieved[id]))
-assert.ok(complete(),'Earn all missions with all seven sites alive and all six habitat challenges complete')
+if(at===null&&!complete())console.log('Unmet',mission(w).filter(([id]) => !w.achieved[id]))
+if(at===null)assert.ok(complete(),'Earn all missions with all seven sites alive and all six habitat challenges complete')

@@ -1,3 +1,4 @@
+import {failedStop} from './shipment.js'
 // Shared atlas graph. Each convoy reserves its directed legs until arrival.
 // Opposing traffic has its own lane. A busy bridge can force a longer haul.
 export const links=[
@@ -43,7 +44,7 @@ export function supplyArrived(w,t){
   // them. Legacy trips were direct, so they only require a live recipient.
   const path=itinerary(t)
   if(t.from===t.to||path[0]!==t.from||path.at(-1)!==t.to)return false
-  if(!path.slice(1).every(id=>open(w,id)))return false
+  if(t.interrupted||t.route&&failedStop(w,t)||!path.slice(1).every(id=>open(w,id)))return false
   w.deliveries=(w.deliveries||0)+1
   w.routes??=[]
   const key=[t.from,t.to].sort().join(':')

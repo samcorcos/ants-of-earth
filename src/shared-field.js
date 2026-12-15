@@ -111,7 +111,7 @@ function pose(v,i,now) {
   const a=v.f.workers[i]??v.f.gates[i]
   if(!a.leg)return {...a,angle:i?Math.PI:0}
   const {to,end}=a.leg
-  const frac=Math.min(1,(now-v.updated)/1000/Math.max(1,end-v.tick))
+  const frac=Math.max(0,Math.min(1,(now-v.updated[i])/1000/Math.max(1,end-v.tick)))
   return {x:a.x+(to.x-a.x)*frac,y:a.y+(to.y-a.y)*frac,
     moving:frac<1,angle:Math.atan2(to.y-a.y,to.x-a.x)}
 }
@@ -154,7 +154,16 @@ function paint(v,now) {
     }
     drawAnt(c,{...at,id:-130-j,rival:j!==i,load:a?.load?'sugar':null},now*.001)
   }
-  if(f.wet||f.workers.some(a=>a?.leg))v.frame=requestAnimationFrame(t=>paint(v,t))
+  const moving=f.workers.some(a=>a?.leg)
+  if(f.wet||moving){
+    // Idle water needs far fewer redraws than a walking ant.
+    function next(t){
+      if(!canvas.isConnected)return
+      if(t-now<(moving?30:100))v.frame=requestAnimationFrame(next)
+      else paint(v,t)
+    }
+    v.frame=requestAnimationFrame(next)
+  }
 }
 
 export function sharedKey(view,key) {
@@ -194,7 +203,7 @@ export function sharedField(content,s,id,v,esc,send) {
     const canvas=content.querySelector('canvas')
     const c=canvas.getContext('2d')
     c.scale(2,2)
-    v={canvas,c,i,send}
+    v={canvas,c,i,send,updated:[0,0]}
     canvas.onclick=e=>{
       const box=canvas.getBoundingClientRect()
       const x=Math.round((e.clientX-box.left)*width/box.width),y=Math.round((e.clientY-box.top)*height/box.height)
@@ -209,7 +218,11 @@ export function sharedField(content,s,id,v,esc,send) {
     content.querySelector('[data-teach]').onclick=()=>send({action:'teach'})
   }
   if(v.f?.wet!==f.wet)v.bed=terrain(f)
-  if(v.tick!==s.tick)v.updated=performance.now()
+  for(const j of [0,1]){
+    const prev=v.f?.workers[j]?.leg, next=f.workers[j]?.leg
+    if(v.tick!==s.tick || prev?.start!==next?.start || prev?.to.x!==next?.to.x || prev?.to.y!==next?.to.y)
+      v.updated[j]=performance.now()
+  }
   Object.assign(v,{f,tick:s.tick,allowed:true})
   const incoming=s.routes.find(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) && r.owner!==s.me.id)
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'

@@ -1,0 +1,130 @@
+import {field3D} from './field3d.js'
+import {dist,exposed} from './terrain.js'
+import {beach,riverWet} from './locality.js'
+
+// Probe only on first entry. A software GPU can take seconds per field frame.
+// Keep the live overhead view responsive unless the player asks for perspective.
+let default3D
+function hardware(){
+  const test=document.createElement('canvas')
+  test.width=test.height=1
+  let gl
+  try{
+    gl=test.getContext('webgl2',{failIfMajorPerformanceCaveat:true})
+    if(!gl)return false
+    const ext=gl.getExtension('WEBGL_debug_renderer_info')
+    const driver=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):''
+    return !/swiftshader|llvmpipe|lavapipe|software|softpipe/i.test(driver)
+  }catch{return false}
+  finally{gl?.getExtension('WEBGL_lose_context')?.loseContext()}
+}
+const buttons=[
+  ['sugar','Collect fruit'],['protein','Collect prey'],['help','Call a sister for this beetle'],
+  ['auto','Change control of this worker'],['next','Return this worker to Auto and follow the next sister'],
+  ['pause','Pause or resume play'],['mode','Switch between perspective and overhead'],['back','Return to the colony view']
+]
+let controls
+function create(){
+  const bar=document.createElement('nav')
+  bar.id='documentary'
+  bar.setAttribute('aria-label','Macro view')
+  bar.innerHTML='<div><small></small><strong></strong></div>'
+  const nodes={title:bar.querySelector('small'),status:bar.querySelector('strong')}
+  for(const [id,title] of buttons){
+    const b=document.createElement('button')
+    b.dataset.film=id
+    b.title=title
+    b.onclick=()=>{
+      if(id==='mode'){
+        nodes.session.side=!nodes.session.side
+        nodes.session.manual=true
+        nodes.session.opening=nodes.session.side
+        nodes.session.still=null
+      }else nodes.act(b.value)
+    }
+    bar.append(b)
+    nodes[id]=b
+  }
+  document.getElementById('shade').before(bar)
+  return nodes
+}
+function write(el,label,action){
+  if(el.textContent!==label)el.textContent=label
+  if(el.hidden===!!label)el.hidden=!label
+  if(action)el.value=action
+}
+
+function terrain(s,a){
+  if(a.inside)return 'Nest'
+  if(s.habitat==='creek'&&riverWet(a))return s.ecology.phase==='Flood'?'Flood':'Riverbed'
+  if(s.habitat==='coast'&&beach(a))return s.ecology.phase==='High tide'?'High tide':'Beach'
+  if(exposed(a.x,a.y))return s.heat>=.4?'Hot slab':'Pavement'
+  if(a.x>1880&&a.x<2230)return 'Shaded crack'
+  return ''
+}
+
+// Only offer the same visible and scented finds as in the plan view. Pick
+// the nearer trail when there is a choice. Do not reveal unseen locations.
+function cue(s,a,kind){
+  let best,distance=Infinity
+  for(const f of s.foods){
+    if(!f.amount||f.kind!==kind)continue
+    const d=dist(a,f)
+    if((f.seen||(!a.inside&&d<530))&&d<distance){best=f;distance=d}
+  }
+  return best
+}
+
+function caption(s,a,lens,paused,action){
+  const ui=controls??=create()
+  ui.act=action;ui.session=lens
+  const team=s.ants.filter(b=>!b.rival)
+  const next=team[(team.indexOf(a)+1)%team.length]
+  const subject='Worker '+String(a.number).padStart(2,'0')
+  const location=terrain(s,a)
+  write(ui.title,subject+(location?' · '+location:''))
+  const status=a.load?'Carrying '+a.load:a.task==='idle'&&!a.auto?'Choose a scent or release to Auto':a.reason
+  write(ui.status,status||a.task)
+  const lifting=a.task==='waiting'
+  const choose=!a.load&&!lifting&&!['feed','dig','deposit','tunnel','forage','flee','home','drive'].includes(a.task)
+  for(const kind of ['sugar','protein']){
+    const f=choose&&cue(s,a,kind)
+    const title=f?.seen?f.name+(f.heavy?' · Pair':''):kind==='sugar'?'Sweet scent':'Savory scent'
+    write(ui[kind],f?title:'',f?'go:'+f.id:'')
+  }
+  write(ui.help,lifting?'Call sister':'','help')
+  write(ui.auto,a.auto?'Take over':'Auto','auto')
+  write(ui.next,next!==a?'Follow '+String(next.number).padStart(2,'0'):'','watch:'+next.id)
+  write(ui.pause,paused?'Play':'Pause','pause')
+  write(ui.mode,a.inside?'':lens.opening?'Focusing…':lens.failed?'Overhead':lens.side?'Overhead':'3D')
+  ui.mode.disabled=!!lens.failed
+  write(ui.back,'Back','lens')
+}
+
+export function documentary(canvas,s,dt,keys,lens,paused,action){
+  const a=s.ants.find(b=>b.id===s.player)
+  if(!a)return false
+  if(!a.inside&&default3D===undefined)default3D=hardware()
+  lens.side??=default3D
+  let shown=false
+  if(lens.opening){
+    caption(s,a,lens,paused,action)
+    lens.opening=false
+    return false
+  }
+  if(!a.inside&&lens.side){
+    // A paused frame already lives on the canvas. Leave it alone unless
+    // viewport, worker or camera changes while planning the next order.
+    const stamp=paused?[s.player,s.tick,innerWidth,innerHeight].join('/'):null
+    shown=!!stamp&&lens.still===stamp||field3D(canvas,s,dt,keys,!default3D,paused)
+    lens.still=stamp
+    if(!shown){lens.failed=true;lens.side=false}
+    else if(!lens.manual){
+      // Catch slow drivers even when browser privacy settings mask GPU info.
+      lens.slow=dt>.12?(lens.slow||0)+1:0
+      if(lens.slow>=6){lens.side=default3D=false;shown=false}
+    }
+  }
+  caption(s,a,lens,paused,action)
+  return shown
+}

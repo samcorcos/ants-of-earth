@@ -2,8 +2,8 @@
 import { createGame, command, step } from './sim.js'
 import { initHistory, recordHistory } from './history.js'
 
-export function mature() {
-  const s = createGame(42, 'oak')
+export function mature(seed=42) {
+  const s = createGame(seed, 'oak')
   initHistory(s)
   const orders = new Map([
     [0, {type:'move', x:1460, y:1060}], [8, {type:'food', id:0}],

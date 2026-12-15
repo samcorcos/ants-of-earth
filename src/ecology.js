@@ -1,3 +1,4 @@
+import {kitchenStep,kitchenExposure,kitchenOrders,kitchenOrder,drawKitchen} from './kitchen.js'
 import {roseStatus,roseStep} from './rose.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
@@ -59,13 +60,13 @@ function replenish(f,count){
 // The returning worker must actually have unloaded. Sampling once per second
 // is sufficient as pantry handling alone takes three seconds.
 function receipts(e,ants){
-  const delivered=[]
+  const delivered=[],inbound={}
   for(const a of ants){
     const prev=e.inbound[a.id]
     if(prev&&a.career?.delivered>prev.delivered) delivered.push(prev.id)
-    if(a.load) e.inbound[a.id]={id:a.source,delivered:a.career?.delivered||0}
-    else delete e.inbound[a.id]
+    if(a.load)inbound[a.id]={id:a.source,delivered:a.career?.delivered||0}
   }
+  e.inbound=inbound
   return delivered
 }
 
@@ -144,6 +145,7 @@ export function ecologyOrder(s,action){
   const e=s.ecology
   if(!valid(s.habitat)||!e||s.over)return false
   const id=typeof action==='string'?action:action?.id
+  if(s.habitat==='house'&&kitchenOrder(s,id,report))return true
   if(id==='policy'){
     e.policy=!e.policy
     if(!e.policy) release(s)
@@ -224,11 +226,11 @@ function kitchen(s,e,ants,delivered,t){
     e.breakfast=0
     replenish(jam,36)
   }
+  kitchenStep(s,ants,t,report)
   if(e.swept)jam.amount=0
   if(active&&e.policy)warn(s,jam)
   if(active&&!e.swept){
-    const traffic=ants.filter(a=>!a.inside&&a.x>1210&&a.x<1430&&a.y>1000&&a.y<1280)
-    e.exposure=Math.min(100,e.exposure+traffic.length*11)
+    e.exposure=Math.min(100,e.exposure+kitchenExposure(s,ants))
     if(e.exposure>=100){
       e.swept=true
       jam.amount=0
@@ -413,7 +415,7 @@ export function ecologyView(s){
       detail='Bank 4 peach loads before rain at 105s ('+e.harvest+'/4), or protect the west stem and haul honeydew. '+roseStatus(e)+' · '+s.foods[3].amount+'/6 drops.'
       break
     case 'house':
-      detail='Jam '+e.harvest+'/3 · exposure '+e.exposure+'%. Bring 3 loads or 1 during breakfast (65–115s) without a wipe. Each adds 1 sugar. Ten worker-seconds on bright tiles during breakfast trigger cleaning.'
+      detail=kitchenOrders(s,actions)
       actions.push({id:'hide',label:'Mask scent · 2 sugar',disabled:s.sugar<2||!e.exposure})
       break
     case 'creek':
@@ -506,6 +508,7 @@ export function drawHabitat(ctx,s,screen,zoom){
       oval(f.x,f.y,48,36,'#9f1f34')
       for(let i=0;i<15;i++)oval(f.x+Math.cos(i*2)*32,f.y+Math.sin(i*3)*22,4,2,'#ee8967',i)
     }
+    drawKitchen(ctx,s,zoom)
   }
   if(s.habitat==='desert'){
     const sand=ctx.createLinearGradient(1230,0,1370,0)

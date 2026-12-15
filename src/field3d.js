@@ -65,8 +65,8 @@ function grassBlade(){
   return geometry
 }
 
-function start(canvas){
-  const context=canvas.getContext('webgl2',{antialias:true,alpha:false})
+function start(canvas,reduced){
+  const context=canvas.getContext('webgl2',{antialias:!reduced,alpha:false})
   if(!context)return null
   const renderer=new WebGLRenderer({canvas,context})
   const camera=new PerspectiveCamera(40,1,5,1300)
@@ -81,7 +81,7 @@ function start(canvas){
   fill.position.set(12,37,-98)
   scene.add(fill)
   const groundImage=document.createElement('canvas')
-  groundImage.width=3200;groundImage.height=2200
+  groundImage.width=reduced?1600:3200;groundImage.height=reduced?1100:2200
   const map=new CanvasTexture(groundImage)
   map.colorSpace=SRGBColorSpace
   const terrain=new Mesh(new PlaneGeometry(3200,2200),new MeshBasicMaterial({map}))
@@ -98,7 +98,7 @@ function start(canvas){
   alarm.renderOrder=3
   scene.add(alarm)
   const chitin=new MeshPhongMaterial({specular:0x827064,shininess:44})
-  const shell=batch(scene,new SphereGeometry(1,16,10),chitin,900)
+  const shell=batch(scene,new SphereGeometry(1,reduced?10:16,reduced?7:10),chitin,900)
   const limbs=batch(scene,new CylinderGeometry(.75,1,1,6),chitin,1500)
   const stone=batch(scene,new DodecahedronGeometry(1,0),new MeshLambertMaterial(),1200)
   const blade=batch(scene,grassBlade(),new MeshLambertMaterial({side:DoubleSide}),1400)
@@ -110,7 +110,7 @@ function start(canvas){
   c.fillStyle=g;c.fillRect(0,0,64,64)
   const shadow=batch(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
-  return {scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
+  return {reduced,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
     groups:[shell,limbs,stone,blade,shadow],poses:new Map(),track:new Vector3()}
 }
 
@@ -184,7 +184,7 @@ function worker(r,s,a){
     limb(elbow,tip,.29,leg)
     limb(tip,P(30,tip.y-.74,side*(9.4+3.85*Math.sin(t))),.41,shell)
     for(let j=-1;j<=1;j++){
-      const step=(gait+(side*(j||-1)>0 ? .5 : 0))%1
+      const step=(gait+(side*(j===0?-1:1)>0 ? .5 : 0))%1
       const swing=clamp((step-.6)/.4,0,1)
       const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*step)
       const raised=effort*Math.sin(Math.PI*swing)
@@ -369,6 +369,7 @@ function refreshGround(r,s){
   const state=[s.seed,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,Math.round(s.heat*5)].join('/')
   if(state===r.state)return
   const c=r.map.image.getContext('2d')
+  if(r.reduced)c.setTransform(.5,0,0,.5,0,0)
   drawYard(c,s)
   drawBiome(c,s)
   drawShaft(c,s)
@@ -386,6 +387,7 @@ function refreshGround(r,s){
 // Sample real display intervals, never accelerated game time. Ignore isolated
 // startup spikes. A longer recovery window prevents switching back and forth.
 function quality(r,dt){
+  if(r.reduced)return
   if(!r.samples)r.samples=[]
   if(dt<=0||dt>.25)return
   r.samples.push(dt)
@@ -398,10 +400,13 @@ function quality(r,dt){
   r.samples.length=0
 }
 
-function render(r,canvas,s,a,dt,keys){
+function render(r,canvas,s,a,dt,keys,still){
   quality(r,dt)
   const aspect=(canvas.clientWidth||960)/(canvas.clientHeight||540)
-  const w=Math.max(1,Math.round(Math.min(canvas.clientWidth*devicePixelRatio||960,r.low?576:1240,Math.sqrt((r.low?187000:960000)*aspect))))
+  // Spend a single high-resolution frame when pausing to study the animal.
+  const limit=still?1240:r.reduced?480:r.low?576:1240
+  const pixels=still?960000:r.reduced?129600:r.low?187000:960000
+  const w=Math.max(1,Math.round(Math.min(canvas.clientWidth*devicePixelRatio||960,limit,Math.sqrt(pixels*aspect))))
   const h=Math.max(1,Math.round(w/aspect))
   if(w!==canvas.width||h!==canvas.height)r.renderer.setSize(w,h,false)
   r.camera.aspect=aspect
@@ -412,9 +417,20 @@ function render(r,canvas,s,a,dt,keys){
     r.world=s
     r.follow=a
     r.poses.clear()
+    r.lead=v(0,0,0)
   }
   const driving=keys&&['w','a','s','d'].some(k=>keys.has(k))
-  r.track.lerp(v(a.x,7,a.y),1-Math.exp(-Math.max(0,dt)*(driving?15:10)))
+  // Look a short distance down the actual path. Keep the world axes fixed
+  // for steering and bound drift through reversals or accelerated travel.
+  const old=r.poses.get(a)
+  const aim=v(a.x,7,a.y)
+  if(old&&s.time>old.time){
+    const direction=v(a.x-old.x,0,a.y-old.y)
+    const look=direction.multiplyScalar(.28/(s.time-old.time)).clampLength(0,driving?10:16)
+    r.lead.lerp(look,1-Math.exp(-Math.max(0,dt)*5))
+  }
+  if(!still)r.track.lerp(aim.clone().add(r.lead),1-Math.exp(-Math.max(0,dt)*(driving?15:10)))
+  r.track.sub(aim).clampLength(0,13).add(aim)
   r.time=s.time
   const distance=clamp(1/aspect,1,1.85)
   r.camera.position.copy(r.track).add(v(0,48*distance,100*distance))
@@ -430,14 +446,14 @@ function render(r,canvas,s,a,dt,keys){
   r.renderer.render(r.scene,r.camera)
 }
 
-export function field3D(canvas,s,dt,keys){
+export function field3D(canvas,s,dt,keys,reduced=false,still=false){
   const a=s.ants.find(p=>p.id===s.player)
   if(!a||a.inside||!canvas)return false
   try{
-    if(!cameras.has(canvas))cameras.set(canvas,start(canvas))
+    if(!cameras.has(canvas))cameras.set(canvas,start(canvas,reduced))
     const r=cameras.get(canvas)
     if(!r||r.renderer.getContext().isContextLost())return false
-    render(r,canvas,s,a,dt,keys)
+    render(r,canvas,s,a,dt,keys,still)
     return true
   }catch(error){
     console.warn('3D unavailable, using overhead view',error)

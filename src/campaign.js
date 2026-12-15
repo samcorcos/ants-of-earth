@@ -1,4 +1,5 @@
-import {redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed} from './red-region.js'
+import {shipmentStops,shipmentReport} from './shipment.js'
+import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed} from './red-region.js'
 import {recolonize} from './recolonize.js'
 import {severPledges,pledgeStep} from './pledge.js'
 import {seasonStep} from './seasons-long.js'
@@ -75,6 +76,10 @@ export function blocked(w,n){
   return ''
 }
 function send(w,a,n,kind,seconds,extra={}){
+  if(kind==='supply'&&extra.route){
+    extra.senderSeed=a.sim.seed
+    extra.stops=shipmentStops(w,extra.route)
+  }
   w.trips.push({from:a.id,to:n.id,kind,start:w.time,duration:seconds,progress:0,...extra})
 }
 export function launch(w,id,index){
@@ -180,7 +185,9 @@ function arrive(w,t){
     return log(w,(t.special?.kind==='bud'?'Two sisters at ':'First worker at ')+n.name+' · visit the daughter nest'+report,n.id)
   }
   if(t.kind==='supply'){
-    if(!supplyArrived(w,t))return log(w,'Convoy lost its route to '+n.name,t.from)
+    const received=supplyArrived(w,t)
+    shipmentReport(w,t,received)
+    if(!received)return log(w,'Convoy lost its route to '+n.name,t.from)
     if(t.cargo==='protein'){
       n.sim.protein+=3
       return log(w,n.name+' received three protein',n.id)
@@ -253,17 +260,6 @@ function red(w){
       send(w,raider,victim,'theft',45,{...redDeparture(raider),field:true,destSeed:victim.sim.seed})
       log(w,'Red raiding '+victim.name+' in 45s · guard an entrance',victim.id)
     }
-  }else if(ours(w).length>=4){
-    // A prosperous rival under the slab can finance an expedition even
-    // after all open sites are settled. Quiet patches stay quiet.
-    const sources=ours(w).filter(n=>n.sim.rival.sugar>=8&&n.sim.ants.filter(a=>a.rival&&!a.visiting).length>=4)
-    const a=sources.find(n=>ours(w).some(b=>adjacent(n.id,b.id)))
-    const victim=a&&redVictim(a,ours(w).filter(n=>adjacent(a.id,n.id)),w.time)
-    if(victim){
-      a.sim.rival.sugar-=4
-      send(w,a,victim,'theft',45,{field:true,local:true,sourceSeed:a.sim.seed,destSeed:victim.sim.seed})
-      log(w,'Rivals from '+a.name+' raiding '+victim.name+' in 45s',victim.id)
-    }
   }
   w.redAt=w.time+(departures===w.trips.length&&target?5:185)
 }
@@ -307,6 +303,7 @@ function second(w){
     }else if(s.sugar>=4)n.warned=false
   }
   if(w.time>=w.redAt&&w.unlocked)red(w)
+  localRaidStep(w,send,log)
   if(!w.unlocked&&ours(w).some(n=>workers(n.sim)>=6)){
     w.unlocked=true
     log(w,'A queen can fly · choose a site in Atlas (B)','garden')
@@ -355,7 +352,7 @@ function advanceTick(w,dt){
     if(t.field&&!t.raiders&&t.progress>=1-20/t.duration&&t.progress<1){
       const n=site(w,t.to)
       if(n.owner==='us'&&raiding(w,t)){
-        arriveParty(n.sim,t)
+        if(!arriveLocal(n.sim,t))arriveParty(n.sim,t)
         log(w,'Red at '+n.name+' · intercept at the glowing entrance',n.id)
       }
     }

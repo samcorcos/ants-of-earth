@@ -94,7 +94,7 @@ After five minutes of activity, the next successful request writes a consistent 
 
 ## Reproduce validation
 
-From a source checkout run `node --test tests/server*.test.js` for command, recovery, replay, migration and time checks. Run `python tests/frontier.py` after building, with Python Playwright and Chromium installed, for two browser profiles. Run `node server/bench.js` for the synthetic load test. Temporary benchmark databases and credentials are isolated from regular play.
+From a source checkout run `node --test tests/server*.test.js tests/load-replay.test.js tests/shared-field.test.js tests/orchard.test.js` for command, recovery, replay, migration and time checks. Run `python tests/frontier.py` after building, with Python Playwright and Chromium installed, for two browser profiles. Run `node server/bench.js` for the synthetic load test. Temporary benchmark databases and credentials are isolated from regular play.
 
 Before batching requests, a Linux x64 cloud run used Node 24.22.3 on an AMD EPYC 9V74. Each row represents twelve synchronized bursts, alternating snapshot polls and persistent policy changes. Each client joined and qualified separately. The clock advances 15 simulated seconds per burst. Clients and server shared one process, so RSS includes both and earlier runs. Restart time includes one hour of elapsed-world recovery and the first request.
 
@@ -105,7 +105,7 @@ Before batching requests, a Linux x64 cloud run used Node 24.22.3 on an AMD EPYC
 | 128 | 32 | 192 | 18 | 618 | 501.1 | 235 | 4.1 | 45.8 |
 | 256 | 32 | 289 | 24 | 346 | 2215.2 | 314 | 11.1 | 196.1 |
 
-At the 256-client limit this first run exceeded the client's two-second polling interval at p95. The server now groups up to 64 requests ready in the same event loop turn. It advances the clock once per group, applies orders in sequence and serializes each player's reply before the next order. One SQLite commit persists the world, sessions and receipts before any successful reply. A rejected order triggers rollback and retry in smaller groups to isolate the failure. Many rejections can therefore slow a burst. A storage failure fails the whole group. Clients can safely retry with the same keys.
+At the 256-client limit this first run exceeded the client's two-second polling interval at p95. The server now groups up to 64 requests ready in the same event loop turn. It advances the clock once per group, applies orders in sequence and serializes each player's reply before the next order. One SQLite commit persists the world, sessions and receipts before any successful reply. A rejected order rolls the group back. The server replays the successful prefix together and then checks the failed order against committed state. Many rejections can therefore slow a burst. A storage failure fails the whole group. Clients can safely retry with the same keys.
 
 We repeated `node server/bench.js 256` three times per version on the same machine, alternating which version ran first. Each run measured 3,072 requests after setup with 32 AI and 289 sites.
 
@@ -198,3 +198,37 @@ We replayed all 1,005 worlds with the same seeds, openings and scripted actions.
 Early prototypes that charged both recruitment and guard duty left aggressive colonies empty in 63–96% of occupied samples across four seeds. With the founding provisions and automatic foraging, less than 0.1% of samples were empty for each strategy. All 25 offline comparisons passed.
 
 The tradeoff is lower long-term survival, especially for constant expansion. Only 21 aggressive entrants retained their original nest for two hours, compared with 72 using Root and an automatic outpost. With one recovery allowed, both approaches ended with 221 entrants holding territory. The scripts do not adapt their policies to the food forecast, so this measures the cost of an unattended strategy.
+
+
+## Authenticated load with the shared worker patch
+
+These commands create temporary worlds, synthetic identities and loopback traffic. The browser check needs a fresh build, Python Playwright and Chromium. The HTTP checks need only Node.js 24.
+
+```sh
+python tests/load-browser.py --seconds 30
+node tests/load-frontier.js 2 32 128 256 --ai
+node tests/load-frontier.js 256 --hours=2 --live=30
+```
+
+The extracted ZIP passed a 30-second race with two independent Chromium profiles using the ordinary server clock and the packaged Node command. The two workers competed for one fig. One delivered four stock, the other came back empty. Both profiles rejoined after a server restart. The 104 API requests during the check had p95 42.5 ms and maximum 64.5 ms.
+
+In the synthetic HTTP tests each client joins, earns sanctuary access, founds a nest and keeps its own cookie. Two clients race for one fig and the winner teaches her route. The server is a separate process. Peak RSS excludes the HTTP driver. The synchronized phases measure wall time through response parsing, with six bursts of regional polls, six bursts of policy writes, and four mixed bursts including stale yard commands from already qualified players. Every eighth client in the mixed phase submits a stale request, including the first. Shared Linux x64 machine, Node 24.22.3, AMD EPYC 9V74.
+
+| Clients | Polls/s | Poll p95 ms | Writes/s | Write p95 ms | Mixed p95 ms | Server peak MiB | DB KiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 71 | 51 | 49 | 71 | 26 | 49 | 112 |
+| 32 | 507 | 73 | 340 | 170 | 151 | 66 | 180 |
+| 128 | 724 | 426 | 773 | 204 | 305 | 97 | 404 |
+| 256 | 652 | 411 | 719 | 375 | 1,060 | 148 | 696 |
+
+A cold restart exposed an expensive case. Eight clients reconnected after two simulated hours with obsolete yard orders. Each rejection could force another replay of the same absence. The server now keeps one serialized copy of elapsed simulation before applying any orders when a gap reaches a minute. It drops that copy on commit, storage failure, a clock correction behind the checkpoint or an external SQLite change. A rejected command still earns no receipt and leaves persisted state untouched.
+
+With 256 identities, restart through the first valid state after those eight rejections took 5.45 seconds in the original run, 1.94 seconds with the replay copy alone and 1.09 seconds after isolating failures by position in the batch. These are individual observations on a machine with varying load. Ordinary request latency varied too. The mixed burst still exceeded the worker view's 750 ms polling delay at p95.
+
+Three additional matched sessions with 32 identities alternated run order. Median restart through the first valid state fell from 1,794 to 825 ms. Median CPU time in the new server process through all 32 reconnects fell from 1,145 to 524 ms. Mixed-burst p95 fell from 155 to 99 ms by median, with one pair slower after the change.
+
+In a simulation-only check, 32, 128 and 256 computer-controlled colonies simulated one day in 1.62, 3.69 and 8.09 seconds respectively. The last world had 518 sites and 226 trips still underway. This worst case would use an entire eight-second browser request timeout before transport and disk costs. The live server runs 32 regional AI founders. Treat all these figures as local test results.
+
+The longer 256-client run wrote one policy change per minute per client for two simulated hours. The 30,720 additional accepted orders took SQLite from 700 to 3,796 KiB, including regular clock-driven backup activity. The driver then used a real 30-second observation window with staggered browser-style delays. Two clients waited 750 ms between responses and subsequent requests, the rest waited two seconds, and every fifth request changed policy. This produced 3,812 requests, median 9 ms, p95 210 ms and maximum 534 ms. The server peaked at 215 MiB RSS.
+
+The final database had 35,053 order receipts and occupied 3,856 KiB, with 207 KiB of serialized world state. A 3,608 KiB backup took 72 ms. The driver uses short numeric keys. Browser orders use longer random keys, so allow extra space. Order history grows even when the geography stays fixed. The server reads, writes and backs up one SQLite world synchronously. Keep an eye on free space, protect both database files, and plan for latency during absence recovery. Pruning order keys without a compatible retry policy could let an old expedition run twice. The current code keeps all receipts.

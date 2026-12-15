@@ -142,3 +142,15 @@ test('confirming a short job as her permanent role survives expiry',()=>{
   run(s,121)
   assert.equal(a.role,'scout')
 })
+
+test('a paired lift delays the choice, and the pantry warning shows her time commitment',()=>{
+  const s=earned()
+  const a=openingChoice(s).a
+  Object.assign(a,{task:'waiting',load:null,source:2})
+  assert.match(openingHTML(s),/partner at the beetle/)
+  Object.assign(a,{task:'idle',source:-1})
+  s.sugar=1
+  assert.match(openingHTML(s),/s trip.+Stores may run out/)
+  s.sugar=0
+  assert.doesNotMatch(openingHTML(s),/data-act="opening:scout-/)
+})

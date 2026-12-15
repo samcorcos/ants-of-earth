@@ -388,3 +388,11 @@ test('vent work pauses at the site, survives a save and releases the worker afte
   }
   assert.deepEqual(JSON.parse(JSON.stringify(s)),restored)
 })
+
+test('a worker lost en route leaves no stale receipt or phantom harvest',()=>{
+  const s=found('garden')
+  s.ecology.inbound[10000]={id:0,delivered:1}
+  play(s,2)
+  assert.ok(!s.ecology.inbound[10000])
+  assert.equal(s.ecology.harvest,0)
+})

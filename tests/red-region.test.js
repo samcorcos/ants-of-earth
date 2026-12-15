@@ -137,3 +137,28 @@ test('an attack from the Atlas reaches a real occupied site and defeats it befor
   assert.equal(w.trips[0].spoils,2)
   assert.ok(Number.isInteger(garden.groundSeed))
 })
+
+test('a regional drought can dislodge Red when it removes the last exposed fruit',()=>{
+  const exposed=region(0)
+  exposed.w.climateStart=4500
+  exposed.w.tick=(4500+2*2040+360)*30
+  exposed.w.time=exposed.w.tick/30
+  const calm=structuredClone(exposed)
+  calm.w.climateStart+=10000
+  run(exposed,360)
+  run(calm,360)
+  assert.equal(exposed.n.owner,'wild')
+  assert.equal(calm.n.owner,'red')
+  assert.ok(calm.n.redNest.rival.stats.delivered>0)
+})
+
+test('an occupied nest cannot inherit a different settlement’s expedition or route memory',()=>{
+  const state=ready(),{w,n}=state
+  const trip={...redDeparture(n),to:'home',start:w.time,duration:45}
+  contestRed(n,true,4)
+  w.tick++
+  settleRed(w,n)
+  const before=JSON.stringify(n)
+  redReturn(n,trip,'loot',8)
+  assert.equal(JSON.stringify(n),before)
+})

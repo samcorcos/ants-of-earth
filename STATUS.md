@@ -14,6 +14,8 @@
 
 - **15:28–15:43 UTC.** About 44 active minutes. A web package built from the ZIP passed an offline close, reopen and restore. The private server is listening on 4173, with no HTTP portal configured. No external service published. Shipped optional sister assignments, phone controls, geographic zoom, fixed terrain across refounding, real costs for Red settlements, responsive ladybirds and a two-player foraging patch. Clean package passed 302 automated tests and both launcher checks. The old timed raid fixture timed out after Red stopped raiding on schedule. Preserve its collision coverage with controlled timing and replay against earned threats. [Comparison and limits](PLAYTESTS.md#worker-choices-and-a-shared-patch). Next address failing shipments after a carrier migrates, observed local raids and aging lineages. Longer-horizon trials are running.
 
+- **15:43–16:00 UTC.** About 61 active minutes. Added a shipment history that follows migrating workers, local raids driven by sightings, a choice of river crossings, kitchen traffic and a faster server replay. Passed 320 tests, both extracted launchers, offline browser restore and both scripted and earned raid checks. [Drought and raid evidence](PLAYTESTS.md#two-donors-in-a-drought). Next test whether inherited differences and delegated care improve long-term survival.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |
