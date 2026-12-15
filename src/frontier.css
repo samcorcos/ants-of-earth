@@ -120,3 +120,25 @@
   #frontier .f-site b{white-space:normal;line-height:1.12}
   #frontier button.f-site{max-width:22%;padding:6px}
 }
+#frontier button[data-front=book]{color:var(--gold);border:1px solid #edcd7d50}
+.f-book{max-width:1100px;margin:0 auto}
+.f-book .f-split{margin-bottom:0}
+.f-goals,.f-pages{display:grid;gap:12px;margin-top:18px}
+.f-goals{grid-template-columns:repeat(4,minmax(0,1fr))}
+.f-pages{grid-template-columns:repeat(2,minmax(0,1fr))}
+.f-book section{display:flex;flex-direction:column;background:#131d18c2;border-radius:15px;border:1px solid var(--line);padding:16px;line-height:1.5}
+#frontier .f-goals h2{font-size:23px;line-height:1.1;margin-top:16px}
+#frontier .f-goals p{font-size:14px;flex:1}
+.f-goals section.f-selected{background:#314530;border-color:#e2c979}
+.f-seal{width:52px;height:52px}
+.f-goals section span,.f-pages strong{color:var(--leaf)}
+#frontier .f-goals .f-primary:disabled{opacity:1}
+.f-pages small{margin-bottom:8px}
+.f-pages ul{list-style:none;margin:0;padding:0;max-height:125px;overflow:auto}
+.f-pages button{margin-top:10px}
+@media(max-width:910px){
+  .f-goals{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:530px){
+  .f-goals,.f-pages{grid-template-columns:1fr}
+}

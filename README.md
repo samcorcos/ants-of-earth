@@ -6,11 +6,11 @@
 
 **[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Atlas to worker tour](play/atlas-tour.mp4) · [First food run](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
 
-Extract the ZIP and open **Ants-of-Earth.html** on a computer with a keyboard and mouse. Everything runs locally. If your browser blocks local files, run the included `python3 play.py` or `py play.py` with Python 3.8+. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
+Extract the ZIP. With Node 24 installed, run `node server/index.js` in the extracted folder and open the printed address in Chrome. For solo only, run `python3 play.py` or `py play.py` with Python 3.8+. You can also open **Ants-of-Earth.html** directly in browsers that permit local games. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
 
 **Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 
-**Play together locally** with Node 24. From the extracted ZIP, run `node server/index.js` instead of the Python launcher. Open the printed address in two separate browser profiles and choose Shared frontier. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
+**Play together locally** using the Node server. Open the printed address in two separate browser profiles and choose Esc → Shared frontier. Secure a private nursery, choose a region and try for a lineage charter. Your solo game stays separate. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
 
 ![A worker carrying sugar in the outdoor 3D macro view](play/worker.jpg)
 
@@ -36,6 +36,10 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 Start **Beneath the oak**, try scarce fruit in **A lean summer**, or meet competing foragers **At the crossing**. Esc → Restart lets you replay your seed or choose another opening. Starting over replaces the active colony.
 
 ![A worker tending a larva while the older pupa develops in the nest cutaway](play/nursery.jpg)
+
+**Try a different opening.** Choose Esc → Restart → Choose a Fair Oaks site. [Three pins](research/place-selection.md) sit on an actual American River bend. The site names, food and terrain are fictional. A lean start makes every supply count. At Upper Reach, Red can reach the peach before you do.
+
+**Bring help or race ahead.** A wood ant bud takes two experienced sisters from home. A leafcutter queen can take a starter culture from a staffed garden. [Biology notes](research/budding.md) explain the simplifications. Compare living and lost branches in Lineage.
 
 ## Development
 

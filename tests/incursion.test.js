@@ -68,3 +68,23 @@ test('a released branch can rejoin without losing its own history',()=>{
   assert.equal(n.sim.seed,seed)
   assert.equal(n.sim.sugar,sugar+12)
 })
+
+test('keep the daughter branch, release the parent, return to surviving kin after a collapse',()=>{
+  const w=campaign(structuredClone(colony))
+  launch(w,'garden',0)
+  run(w,36)
+  const original=site(w).sim
+  w.active='garden'
+  order(w,'split','home')
+  assert.equal(site(w,'home').owner,'kin')
+  const before=original.time
+  run(w,2)
+  assert.ok(original.time>before)
+  site(w).sim.over=true
+  advance(w,1/30)
+  assert.equal(w.active,'home')
+  assert.equal(site(w).owner,'us')
+  assert.equal(site(w).sim,original)
+  assert.ok(w.ledger.at(-1).ended)
+  assert.match(w.log.at(-1).text,/Kin at Oak Hollow/)
+})

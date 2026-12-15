@@ -157,3 +157,22 @@ Run `node tests/campaign-run.js trail --save /tmp/win.json` with trail, guard, s
 - Two Chromium profiles exercised the server after restart, loss and recovery, plus a pact and trade. A 203-second voyage lost its departure site, a 202-second alternative delivered. See [server benchmarks](server/README.md) for AI turnover, offline survival, throughput and limits.
 
 Repeat after `npm run package` with Python Playwright and system Chromium. Run tests/campaign.py, tests/archive.py, tests/groups.py, tests/field3d.py, tests/frontier.py --voyages and tests/endings.py with a qualified fungus save. Run `python3 scripts/check_package.py` with port 5173 free. Most timing here measures automated execution. Uncoached play remains the test of whether any of these decisions earns a replay.
+
+## River and lineage comparison
+
+After introducing the Fair Oaks river, reran the eight endings with ordinary gene flow and then repeated each with `--isolate`. All sixteen reached victory. The scripted strategy had to change when the harvesters reached a hot garden with a full granary. Digging storage at cooler sites allowed the planting finale to succeed. The runner uses flood protection. The driftwood route and bonus were exercised separately.
+
+| Species | Gene flow, seconds from established start | Isolated branch, seconds |
+| --- | ---: | ---: |
+| Pavement | 2,117 | 2,117 |
+| Wood ant | 2,681 | 2,767 |
+| Harvester | 2,591 | 2,591 |
+| Leafcutter | 2,592 | 2,592 |
+
+After the two first flights, the old colony spent five eras in isolation. Only Oak Hollow formed a new species. The open run spent two eras and reached 14% mating isolation. The five-era run reached 100%. Projected upkeep in a wet forest dropped from −8% relative to baseline to −28%. In the desert the same branch became much dearer to feed, rising from +13% to +42%. This comparison changes both duration and gene flow. These are game coefficients.
+
+Additional Chromium checks covered choosing a pin, restoring a local game, comparing seven lineages, changing nests, and leading a remote defense while the camera was in Pantry Lane. The same neighboring raid took eight sugar without intervention and none after the player used Lead defense and ordered four sisters to the entrance. A separate east-shaft test saved twelve sugar. Two wood ant sisters arrived with 17 and 13 earlier deliveries. No human observations have been substituted for these scripts.
+
+Run `python3 tests/intercept.py`, `python3 tests/ancestry.py`, `python3 tests/place.py` and `python3 scripts/check_frontier_package.py` after building. `python3 tests/frontier.py --voyages` also covers earning a charter witnessed by a treaty partner, loss in transit and a successful Bloom trade.
+
+The most useful next observation is the first time a player chooses to leave a successful branch. Does a remote emergency invite personal action, or is the player just clearing alerts? If the player consistently ignores the garden after completing it, prioritize giving that site a continuing use in other colonies.

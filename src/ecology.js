@@ -1,12 +1,12 @@
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
-import {beach,drawTide} from './locality.js'
+import {beach,drawTide,drawRiver,riverWet,onBridge} from './locality.js'
 import {dist, point, route} from './terrain.js'
 
 const cycle = 150
 const bank = {x:1000,y:930}
 const titles = {
-  garden:'The rose stem', house:'Kitchen traffic', creek:'Rising water',
+  garden:'The rose stem', house:'Kitchen traffic', creek:'American River bend',
   desert:'Dry wash', forest:'Damp litter', coast:'Monterey Bay'
 }
 const policies = {
@@ -84,7 +84,11 @@ export function prepareHabitat(s,id){
     fruit.name='Jam'
     fruit.amount=fruit.max=36
   }
-  if(id==='creek') e.policy=true
+  if(id==='creek'){
+    e.policy=true
+    // Keep the far-bank cricket accessible via the log on every new board.
+    Object.assign(s.foods[11],{x:810,y:1840})
+  }
   if(id==='desert'){
     fruit.amount=fruit.max=5
     e.policy=true
@@ -245,6 +249,20 @@ function kitchen(s,e,ants,delivered,t){
   }
 }
 
+// Assess the line a worker would follow from the nest. A player can keep
+// a flooded route open by drawing bends at both ends of the driftwood.
+function crossesWater(s,f){
+  const planned=f.planned&&f.planned.placed>=(f.fell||0)
+  const path=planned?f.planned.path:f.taught&&f.line?.length?[s.home,...f.line]:[s.home,...route(s,s.home,f)]
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1], b=path[i], count=Math.ceil(dist(a,b)/12)
+    for(let j=1;j<=count;j++){
+      if(riverWet({x:a.x+(b.x-a.x)*j/count,y:a.y+(b.y-a.y)*j/count}))return true
+    }
+  }
+  return false
+}
+
 function creek(s,e,ants,t){
   if(t===0)e.secured=false
   if(t<100&&!e.secured){
@@ -258,7 +276,14 @@ function creek(s,e,ants,t){
     if(e.secured)achieve(s,'The pantry stayed dry through a flood')
     else spill(s,'sugar',Math.ceil(s.sugar/2),'Flood reached the lower pantry')
   }
-  if(t>=100)for(const f of s.foods)if(f.y>1280)warn(s,f)
+  if(t>=100){
+    for(const f of s.foods)if(f.seen&&f.amount&&crossesWater(s,f))warn(s,f)
+    for(const a of ants){
+      if(a.load&&onBridge(a)&&a.y>1410)a.onLog=true
+      if(a.onLog&&onBridge(a)&&a.y<=1410)a.bridgeLoad=true
+      if(!a.load||!onBridge(a))delete a.onLog
+    }
+  }
 }
 
 function desert(s,e,ants,t){
@@ -316,6 +341,15 @@ function coast(s,e,ants,delivered,t){
 function advance(s){
   const e=s.ecology, t=++e.age%cycle
   const ants=group(s)
+  if(s.habitat==='creek')for(const a of ants){
+    if(a.bridgeLoad&&a.career?.delivered>e.inbound[a.id]?.delivered){
+      s.sugar++
+      e.harvest++
+      report(s,'Dry crossing · a load over the log earned one extra sugar')
+    }
+    if(!a.load)delete a.bridgeLoad
+    if(t<100||!a.load)delete a.onLog
+  }
   const delivered=receipts(e,ants)
   e.phase=phase(s,t)
   switch(s.habitat){
@@ -362,7 +396,7 @@ export function ecologyView(s){
       actions.push({id:'hide',label:'Mask scent · 2 sugar',disabled:s.sugar<2||!e.exposure})
       break
     case 'creek':
-      detail=(e.secured?'High bank ready. ':'Half the sugar is at risk. ')+'At 100s water rises. Protect stores with a free porter or build a dam for 2 sugar.'
+      detail=(e.secured?'High bank ready. ':'Half the sugar is at risk. ')+'Use a porter or dam before 100s. In flood, crews avoid wet trails. Mark both ends of the log west of home. Bring loads north over it for +1 sugar each.'
       actions.push({id:'levee',label:'Build dam · 2 sugar',disabled:s.sugar<2||e.secured||t>=100})
       break
     case 'desert':
@@ -473,23 +507,6 @@ export function drawHabitat(ctx,s,screen,zoom){
     }
   }
   if(s.habitat==='coast')drawTide(ctx,s,Math.min(1,Math.max(0,(t-60)/30)))
-  if(s.habitat==='creek'){
-    const rise=Math.min(1,Math.max(0,(t-65)/35))
-    const y=1280+(1-rise)*340
-    const water=ctx.createLinearGradient(0,y,0,y+160)
-    water.addColorStop(0,'#8ad9eb44')
-    water.addColorStop(1,'#216d8588')
-    ctx.fillStyle=water
-    ctx.fillRect(0,y,3200,2200-y)
-    for(let i=0;i<160;i++){
-      const x=i*329%3200,v=y+(i*147)%Math.floor(2200-y)
-      line(x,v,x+20+10*Math.sin(s.time+i),v,2,'#c4eced66')
-    }
-    ctx.beginPath()
-    for(let x=0;x<=3200;x+=8)ctx.lineTo(x,y+5*Math.sin(.036*x+s.time*2))
-    ctx.strokeStyle='#b6eeef88'
-    ctx.lineWidth=3
-    ctx.stroke()
-  }
+  if(s.habitat==='creek')drawRiver(ctx,s,Math.min(1,Math.max(0,(t-65)/35)))
   ctx.restore()
 }

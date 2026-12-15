@@ -1,0 +1,15 @@
+.place-picker{position:relative}
+.place-picker>input{position:absolute;opacity:0;width:1px;height:1px}
+.place-map{position:relative;border-radius:12px;overflow:hidden;border:1px solid #ffdf9a45}
+.place-map svg{width:100%;height:auto}
+.place-map label{position:absolute;width:48px;height:48px;transform:translate(-50%,-50%);cursor:pointer;display:grid;place-items:center}
+.place-map label:after{content:"";width:12px;height:12px;border-radius:50%;background:var(--pin,#f7fff3);border:3px solid #14281e;box-shadow:0 1px 4px #0008}
+.place-map label b{position:absolute;bottom:36px;background:var(--pin,#12261eef);color:var(--pin-text,#fff8df);font-size:12px;line-height:1.1;padding:6px 9px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 5px #192b1c44}
+.place-map label:hover b{outline:1px solid var(--gold)}
+.place-picker>section,.place-picker button span{display:none}
+#place-bend:checked~.place-bend,#place-hook:checked~.place-hook,#place-reach:checked~.place-reach,
+#place-bend:checked~.row .place-bend,#place-hook:checked~.row .place-hook,#place-reach:checked~.row .place-reach{display:block}
+#place-bend:checked~.place-map [for=place-bend],#place-hook:checked~.place-map [for=place-hook],#place-reach:checked~.place-map [for=place-reach]{--pin:var(--gold);--pin-text:#172319}
+.place-picker input:focus-visible~.place-map{outline:2px solid var(--gold)}
+#panel .place-picker .place-foot{margin:10px 0 0;font-size:12px;color:#bbc5b2}
+@media(max-width:400px){.place-map label b{font-size:11px;padding:5px 6px}}

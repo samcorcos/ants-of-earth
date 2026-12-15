@@ -10,6 +10,9 @@ const free=(s,a)=>!a.rival&&a.id!==s.player&&a.auto&&!a.load&&!a.errand&&
     a.task==='tunnel'&&a.job==='exit')
 const count=s=>s.groupSize||2
 const active=(s,g)=>g.members.map(m=>worker(s,m.id)).filter(Boolean)
+const threatened=s=>s.incursion&&s.incursion.ends>s.time
+const east=(s,p)=>s.shaft&&dist(p,s.shaft)<1
+const doorName=(s,p)=>east(s,p)?'east entrance':'main entrance'
 
 function asWorker(s,a,order){
   const prior=s.player
@@ -110,7 +113,9 @@ function coordinate(s,g){
   for(const [i,a] of team.entries()){
     const angle=i*Math.PI*2/team.length+s.time*.07
     const around=p=>({x:p.x+Math.cos(angle)*44,y:p.y+Math.sin(angle)*44})
-    if(g.mode==='rally'){
+    if(g.mode==='gate'){
+      direct(s,a,around(g.anchor),'Holding the '+doorName(s,g.anchor))
+    }else if(g.mode==='rally'){
       direct(s,a,around(g.anchor),'Holding your rally point')
     }else if(g.mode==='follow'){
       direct(s,a,around(lead.inside?s.home:lead),'Covering '+label(lead),lead)
@@ -136,11 +141,16 @@ export function groupOrder(s,action){
     s.groupSize=Number(action.slice(5))
     return 'Next order · up to '+count(s)+' sisters'
   }
-  if(!/^(follow|rally|defend-\d+|intercept-\d+)$/.test(action))return 'Choose a group order'
+  if(!/^(follow|rally|gate|defend-\d+|intercept-\d+)$/.test(action))return 'Choose a group order'
   const [mode,raw]=action.split('-'),id=Number(raw)
   const lead=worker(s,s.player)
   if(!lead)return 'Select a worker first'
   const g={mode,lead:lead.id,members:[],anchor:point(lead.inside?s.home:lead),elapsed:0}
+  if(mode==='gate'){
+    if(!threatened(s))return 'No entrance is under attack'
+    g.anchor=point(s.incursion.entry)
+    g.ends=s.incursion.ends
+  }
   if(mode==='intercept'){
     const enemy=target(s,id)
     if(!enemy)return 'The rival is out of sight'
@@ -162,7 +172,9 @@ export function groupOrder(s,action){
     a.role='guard'
     a.source=-1
     if(a.inside){
-      asWorker(s,a,{type:'move',...g.anchor})
+      // Come up the actual threatened shaft, including when the selected
+      // worker is in the field on the far side of the map.
+      asWorker(s,a,mode==='gate'?{type:east(s,g.anchor)?'east':'exit'}:{type:'move',...g.anchor})
       a.auto=true
     }
   }
@@ -174,11 +186,14 @@ export function groupOrder(s,action){
 export function stepGroup(s,dt=1/30){
   const g=s.group
   if(!g||s.over)return
+  if(g.mode==='gate'&&(!s.incursion||s.incursion.ends!==g.ends||s.time>=g.ends))
+    return end(s,false,'Raid over · sisters released to their usual duties')
   g.members=g.members.filter(m=>{
     const a=worker(s,m.id)
     if(!a)return false
+    const emerging=g.mode==='gate'&&a.task==='idle'&&!a.inside
     if(!a.auto||a.role!=='guard'||a.reason.startsWith('Taking up ')||
-      a.load||!['tunnel','escort','move','flee'].includes(a.task)){
+      a.load||(!emerging&&!['tunnel','escort','move','flee'].includes(a.task))){
       if(a.role==='guard'&&!a.reason.startsWith('Taking up '))a.role=m.role
       return false
     }
@@ -189,13 +204,14 @@ export function stepGroup(s,dt=1/30){
   g.elapsed+=dt
   // A tunnel exit can finish directly on a rally point. Take over the
   // temporary walk immediately, before arrival hands the ant back to AI.
-  if(g.elapsed>=.3||active(s,g).some(a=>a.task==='move')){
+  if(g.elapsed>=.3||active(s,g).some(a=>a.task==='move'||a.task==='idle')){
     g.elapsed=0
     coordinate(s,g)
   }
 }
 
 function description(s,g){
+  if(g.mode==='gate')return 'Holding the '+doorName(s,g.anchor)
   if(g.mode==='rally')return 'Holding the rally point'
   if(g.mode==='intercept')return 'Intercepting a rival'
   if(g.mode==='defend')return 'Guarding the '+s.foods[g.food].name+' line'
@@ -215,7 +231,11 @@ export function groupHTML(s){
   const patrols=s.foods.filter(f=>f.seen&&f.amount).map(f=>button('defend-'+f.id,(f.id+1)+' · '+f.name+' · '+f.amount+' left · '+Math.round(dist(f,s.home)/100)+' strides',!freeCount)).join('')
   const enemies=s.ants.filter(b=>b.rival&&b.visible&&!b.inside)
     .map(b=>button('intercept-'+b.id,'Intercept '+(b.load?'carrier':'scout')+' · '+Math.round(dist(b,lead)/100)+' strides',!freeCount)).join('')
-  return '<div class="group-panel">'+team+'<p>'+freeCount+' available for orders. Each committed worker leaves her usual job. A new order replaces the last one.</p>'+
+  const alarm=threatened(s)?'<section><small>RAID · '+doorName(s,s.incursion.entry).toUpperCase()+' · '+Math.ceil(s.incursion.ends-s.time)+'s LEFT</small>'+
+    '<p>'+(east(s,s.incursion.entry)?'Send four if you can. The east shaft lacks the main entrance’s protection. ':'')+
+    'Sisters return to work when the raid ends.</p>'+
+    '<button class="primary" data-act="group:gate" '+(!freeCount?'disabled':'')+'>Hold threatened entrance</button></section>':''
+  return '<div class="group-panel">'+alarm+team+'<p>'+freeCount+' available for orders. Each committed worker leaves her usual job. A new order replaces the last one.</p>'+
     '<small>GROUP SIZE</small><div>'+[1,2,4].map(n=>button('size-'+n,n+'',false,count(s)===n)).join('')+'</div>'+
     '<div>'+button('follow','Escort '+label(lead),!freeCount)+button('rally','Hold here',!freeCount)+'</div>'+
     '<p>Hold here protects your current position. An escort follows you, then guards the entrance while you are below.</p>'+
@@ -236,7 +256,7 @@ export function drawGroup(ctx,s,zoom){
     ctx.arc(p.x,p.y,r,0,Math.PI*2)
     ctx.stroke()
   }
-  if(g.mode==='rally')ring(g.anchor,110)
+  if(g.mode==='rally'||g.mode==='gate')ring(g.anchor,110)
   if(g.mode==='defend'){
     ctx.beginPath()
     for(const p of knownRoute(s,s.foods[g.food]))ctx.lineTo(p.x,p.y)

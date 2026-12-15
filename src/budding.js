@@ -1,0 +1,87 @@
+import {worker} from './sim.js'
+
+// The regular atlas rules still check the route, provisions and queen.
+// Both additional options use the Valley foragers mating pool.
+function sisters(s){
+  // A generalist can forage and feed the brood even if the other worker is
+  // a specialist. Never pull a worker off a loaded trip or a field party.
+  return s.ants.filter(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.load&&!a.errand&&
+    a.health>=.8&&a.cooldown<=s.time&&a.task==='idle'&&
+    (a.inside||Math.hypot(a.x-s.home.x,a.y-s.home.y)<75)&&
+    !s.group?.members.some(m=>m.id===a.id))
+    .sort((a,b)=>Number(b.role==='general')-Number(a.role==='general'))
+    .slice(0,2)
+}
+
+export function departureBlock(s){
+  if(s.lineage?.species==='guard'){
+    const team=sisters(s)
+    if(team.length<2)return 'Need two healthy, idle sisters on Auto at home. Your selected worker stays.'
+    if(team[0].role!=='general')return 'Set one idle sister to General so she can forage and feed brood.'
+    return ''
+  }
+  if(s.lineage?.species==='fungus'){
+    if(s.lineage.economy.garden<3)return 'Bring home fruit to collect three leaves.'
+    if(!s.ants.some(a=>!a.rival&&a.role==='nurse'&&a.auto&&a.inside))
+      return 'Staff the garden with a Nurse underground.'
+    return ''
+  }
+  return 'This species uses a regular founding flight.'
+}
+
+export function specialHTML(s){
+  if(!['guard','fungus'].includes(s.lineage?.species))return ''
+  const reason=departureBlock(s)
+  const wood=s.lineage.species==='guard'
+  const detail=wood?
+    'The ordinary flights above simplify wood ant founding. In a bud, a queen walks with workers from her old nest. The trip takes 15 seconds longer. Both sisters leave your workforce to start the new nest together. If the site is taken, they can return to a surviving parent nest.':
+    'Leafcutter queens carry a tiny piece of their home fungus. Spend three leaves from a staffed garden to tend the crop before departure. The daughter starts with one crop 75% grown. Assign a Nurse there to finish it.'
+  const preview=wood&&!reason?'Workers '+sisters(s).map(a=>a.number).join(' and ')+' depart · '+
+    (s.ants.filter(a=>!a.rival).length-2)+' stay':wood?'Send two sisters':'Spend three leaves'
+  return '<hr><small>'+(wood?'COLONY BUDDING':'STARTER GARDEN')+'</small><p class="detail">'+detail+'</p>'+
+    '<button data-act="found:3" class="flight" '+(reason?'disabled':'')+'><b>'+preview+
+    '</b><span>'+(reason||'Valley foragers · same sugar and protein cost')+'</span></button>'
+}
+
+export function depart(s,name){
+  if(departureBlock(s))return null
+  if(s.lineage.species==='fungus'){
+    s.lineage.economy.garden-=3
+    return {kind:'garden',label:'Starter garden',delay:0}
+  }
+  const party=sisters(s)
+  s.ants=s.ants.filter(a=>!party.includes(a))
+  // Reserve the spaces for the return trip until the destination is secure.
+  s.outgoing=(s.outgoing||0)+party.length
+  return {kind:'bud',label:'Colony bud',delay:15,party,origin:name,sourceSeed:s.seed,left:s.time}
+}
+
+export function arriveSpecial(a,t,s){
+  const b=t.special
+  if(!b||b.settled)return ''
+  b.settled=true
+  if(b.kind==='garden'){
+    if(!s)return ' The starter garden was lost.'
+    Object.assign(s.lineage.economy,{garden:1,progress:.75})
+    return '. Assign a Nurse to finish the first crop.'
+  }
+  const home=a.sim?.seed===b.sourceSeed?a.sim:null
+  if(home)home.outgoing=Math.max(0,(home.outgoing||0)-b.party.length)
+  if(!s){
+    if(!home||home.over||!['us','kin'].includes(a.owner))return ' The sisters lost their way home.'
+    home.ants.push(...b.party)
+    return ' Both sisters returned to '+a.name+'.'
+  }
+  // Use the normal first worker slot for one migrant. There is no free
+  // third worker. IDs and display numbers are local to the receiving nest.
+  const slots=[s.ants.find(v=>v.id===s.player),worker(s)]
+  b.party.forEach((migrant,i)=>{
+    const age=b.left-(migrant.career?.born??b.left)+t.duration
+    Object.assign(slots[i],{
+      auto:true,role:migrant.role,health:migrant.health,
+      origin:migrant.origin||b.origin,originNumber:migrant.originNumber??migrant.number,
+      career:{...slots[i].career,...migrant.career,born:s.time-age},reason:'Budded from '+b.origin
+    })
+  })
+  return '. Dig a chamber to make room for more brood.'
+}

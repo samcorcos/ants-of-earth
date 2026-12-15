@@ -68,9 +68,38 @@ export function createFrontier({
   // SQLite's data_version detects changes from another database connection.
   const version=db.prepare('PRAGMA data_version')
   let cached, revision
-  // Serialize read/check/write, including the receipt, under one SQLite lock.
-  // Failure discards this command's in-memory region as well as its writes.
-  function processRequest(route,token,cmd,scope) {
+  function execute(world,{route,token,cmd,scope}) {
+    if(scope!==undefined && scope!=='home' && !world.regions[scope]) throw new HTTPError(400,'Unknown region.')
+    let id=token && lookup.get(hash(token))?.player
+    let cookie
+    if(!id && route==='/api/join') {
+      if(world.players.filter(p=>!p.ai).length>=MAX_PLAYERS) throw new RuleError('Region full. Start another local world.')
+      id=register(world).id
+      cookie=randomBytes(32).toString('hex')
+      record.run(hash(cookie),id)
+    }
+    if(!id) throw new HTTPError(401,'Join this region first.')
+    const p=world.players[id-1]
+    if(route==='/api/order') {
+      const {key}=cmd
+      if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(key)) throw new HTTPError(400,'Missing order key.')
+      const signature=hash(JSON.stringify(cmd,Object.keys(cmd).sort()))
+      const prior=previous.get(id,key)
+      if(prior) {
+        if(prior.command!==signature) throw new HTTPError(409,'Order key already used.')
+      } else {
+        apply(world,p,cmd)
+        receipt.run(id,key,signature)
+      }
+    }
+    // Freeze this exact response before the next order changes its objects.
+    return {cookie,body:JSON.stringify(snapshot(world,p,scope))}
+  }
+
+  // Coalesce only requests already received in this event-loop turn. One
+  // durable SQLite commit covers the world, identities and all order keys.
+  // Replies are delivered in order and only after the commit succeeds.
+  function commit(batch) {
     db.exec('BEGIN IMMEDIATE')
     try {
       const currentVersion=version.get().data_version
@@ -80,45 +109,48 @@ export function createFrontier({
         revision=currentVersion
       }
       const {world,stamp}=cached
-      if(scope!==undefined && scope!=='home' && !world.regions[scope]) throw new HTTPError(400,'Unknown region.')
       const current=Math.max(stamp,now())
-      // Suspend absences beyond one day to bound work after a long shutdown.
       advance(world,Math.min(current-stamp,DAY))
-      let id=token && lookup.get(hash(token))?.player
-      let cookie
-      if(!id && route==='/api/join') {
-        if(world.players.filter(p=>!p.ai).length>=MAX_PLAYERS) throw new RuleError('Region full. Start another local world.')
-        id=register(world).id
-        cookie=randomBytes(32).toString('hex')
-        record.run(hash(cookie),id)
-      }
-      if(!id) throw new HTTPError(401,'Join this region first.')
-      const p=world.players[id-1]
-      if(route==='/api/order') {
-        const {key}=cmd
-        if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(key)) throw new HTTPError(400,'Missing order key.')
-        const signature=hash(JSON.stringify(cmd,Object.keys(cmd).sort()))
-        const prior=previous.get(id,key)
-        if(prior) {
-          if(prior.command!==signature) throw new HTTPError(409,'Order key already used.')
-        } else {
-          apply(world,p,cmd)
-          receipt.run(id,key,signature)
-        }
-      }
-      if(current>stamp || route!=='/api/state') write.run(JSON.stringify(world),current)
-      const body=snapshot(world,p,scope)
+      const responses=batch.map(entry=>execute(world,entry))
+      if(current>stamp || batch.some(r=>r.route!=='/api/state')) write.run(JSON.stringify(world),current)
       db.exec('COMMIT')
       cached.stamp=current
       if(current-lastBackup>=300) {
         try { backup() } catch (error) {console.error('Backup failed',error.message)}
       }
-      return {cookie,body}
+      return responses
     } catch(error) {
       cached=null
-      db.exec('ROLLBACK')
+      if(db.isTransaction) db.exec('ROLLBACK')
       throw error
     }
+  }
+
+  function processBatch(batch) {
+    try {
+      const responses=commit(batch)
+      batch.forEach((entry,i)=>entry.resolve(responses[i]))
+    } catch(error) {
+      // A rejected command must neither cancel unrelated orders nor leak
+      // mutations. Replay smaller ordered batches from the rolled-back state.
+      // Unexpected errors (including storage failures) fail the entire batch.
+      if(batch.length>1 && (error instanceof RuleError || error instanceof HTTPError)) {
+        const mid=Math.floor(batch.length/2)
+        processBatch(batch.slice(0,mid))
+        processBatch(batch.slice(mid))
+      } else for(const entry of batch) entry.reject(error)
+    }
+  }
+
+  const queue=[]
+  function flush() {
+    while(queue.length) processBatch(queue.splice(0,64))
+  }
+  function enqueue(route,token,cmd,scope) {
+    return new Promise((resolve,reject)=>{
+      if(!queue.length) setImmediate(flush)
+      queue.push({route,token,cmd,scope,resolve,reject})
+    })
   }
   const buckets=new Map()
   function limit(id,interval,capacity) {
@@ -177,9 +209,10 @@ export function createFrontier({
         if(!/^\d{1,3}$/.test(scope)) throw new HTTPError(400,'Unknown region.')
         scope=Number(scope)
       }
-      const {cookie,body}=processRequest(route,token,cmd,scope)
+      const {cookie,body}=await enqueue(route,token,cmd,scope)
       if(cookie) res.setHeader('Set-Cookie','ants_session='+cookie+'; Path=/api; HttpOnly; SameSite=Strict; Max-Age=31536000')
-      json(200,body)
+      res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'})
+      res.end(body)
     } catch(error) {
       const status=error.status || (error instanceof RuleError ? 409 : 500)
       if(status===500) console.error(error)
@@ -188,7 +221,7 @@ export function createFrontier({
   })
   server.requestTimeout=10000
   server.headersTimeout=10000
-  server.on('close',()=>db.close())
+  server.on('close',()=>{flush();db.close()})
   return {server,backup}
 }
 

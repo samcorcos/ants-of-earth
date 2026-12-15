@@ -88,6 +88,9 @@ def play(browser, tmp, screenshots):
         two = qualify(second, 3)
         assert one['id'] != two['id']
         expect(second.locator('.f-grid')).to_contain_text('Relief teams left · 2/2')
+        control(second, 'book').click()
+        order(second, 'charter:guard')
+        control(second, 'book').click()
         order(second, 'policy:harvest')
         expect(second.locator('.f-grid')).not_to_contain_text('Relief teams left')
         second.close()
@@ -108,6 +111,7 @@ def play(browser, tmp, screenshots):
         expect(control(first, 'site:3')).to_contain_text('Yours', timeout=12000)
         expect(control(second, 'site:3')).to_contain_text(one['name'])
         expect(second.locator('#f-who')).to_have_text(two['name'])
+        expect(control(second, 'book')).to_contain_text('Lasting watch · 1/2')
         control(second, 'region:1').click()
         control(second, 'site:13').click()
         state = order(second, 'found')
@@ -116,6 +120,11 @@ def play(browser, tmp, screenshots):
         order(first, 'offer:'+str(two['id']))
         state = order(second, 'accept:'+str(one['id']))
         assert state['deals'][0]['accepted']
+        control(second, 'book').click()
+        state = order(second, 'charter:fungus')
+        assert next(c for c in state['me']['charters'] if c['species']=='guard')['count']==1
+        capture(second, 'charters')
+        control(second, 'book').click()
         tick(75)
         control(second, 'cross:4').click()
         state = order(second, 'supply')
@@ -123,11 +132,18 @@ def play(browser, tmp, screenshots):
         control(first, 'cross:13').click()
         state = order(first, 'trade')
         assert any(r['type']=='trade' and r['to']==13 for r in state['routes'])
+        # Slower recruitment leaves room at the receiving nest for treaty support.
+        order(first, 'policy:harvest')
         capture(first, 'crossing')
         tick(158)
         expect(first.locator('.f-logs')).to_contain_text('The crossing paid out')
         expect(first.locator('.f-logs')).to_contain_text('Reinforcements arrived.')
         capture(first, 'arrival')
+        expect(control(second, 'book')).to_contain_text('Shared shelter · Earned', timeout=12000)
+        control(second, 'book').click()
+        expect(second.locator('.f-pages')).to_contain_text('Shared shelter at Mill pond')
+        capture(second, 'earned')
+        control(second, 'book').click()
         assert len(state['regions']) >= 16 and state['region'] == 1
         assert len(state['nodes']) < sum(r['count'] for r in state['regions'])
         control(first, 'atlas').click()
@@ -139,6 +155,9 @@ def play(browser, tmp, screenshots):
         capture(first, 'auckland')
         control(first, 'return').click()
         expect(first.locator('.f-grid h2').first).to_have_text('Fair Oaks')
+        control(first, 'book').click()
+        expect(first.locator('.f-pages')).to_contain_text(two['name']+' · Shared shelter at Mill pond')
+        control(first, 'book').click()
         first.keyboard.press('Escape')
         expect(first.locator('#frontier')).to_have_count(0)
         expect(first.locator('[data-act="frontier"]')).to_be_visible()
@@ -161,7 +180,11 @@ def voyage(browser, tmp, screenshots, source, destination, survives):
         two = qualify(second, destination, region=4)
         order(first, 'offer:'+str(two['id']))
         order(second, 'accept:'+str(one['id']))
+        control(first, 'book').click()
+        order(first, 'charter:seed')
+        control(first, 'book').click()
         control(first, 'cross:'+str(destination)).click()
+        expect(first.locator('.f-grid')).to_contain_text('Arrival season · Bloom')
         state = order(first, 'trade')
         trip = next(r for r in state['routes'] if r['type']=='trade')
         assert trip['arrival'] >= 180
@@ -171,6 +194,7 @@ def voyage(browser, tmp, screenshots, source, destination, survives):
         path.replace(clock)
         outcome = 'Overseas stores arrived' if survives else 'The trade route closed'
         expect(first.locator('.f-logs')).to_contain_text(outcome, timeout=12000)
+        expect(control(first, 'book')).to_contain_text('Bloom harvest · '+('Earned' if survives else '0/1'))
         if survives:
             expect(second.locator('.f-grid .f-brief').first).to_contain_text('Trade +1 guard')
         if screenshots:

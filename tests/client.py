@@ -74,6 +74,10 @@ def play(page, screenshots, url):
     dug = page.evaluate("debugGame()")
     assert dug["capacity"] == stored["capacity"] + 3
     assert dug["sugar"] < stored["sugar"]
+    # Queen visits and visits to another site share a verb. G stays local.
+    page.keyboard.press('g')
+    wait_for("a.task === 'tunnel' && a.job === 'visit'")
+    assert page.evaluate("debugWorld().active") == "home"
     page.locator('#dock [data-act="exit"]').click()
     wait_for("!a.inside")
     page.keyboard.press("Space")

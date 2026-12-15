@@ -1,5 +1,6 @@
-// node tests/campaign-run.js [trail|guard|seed|fungus] [--save file.json] [--qualified|--alternate] [--verbose]
+// node tests/campaign-run.js [trail|guard|seed|fungus] [--save file.json] [--qualified|--alternate] [--isolate] [--verbose]
 // --qualified stops after every habitat succeeds, ready for a player to pick the ending.
+// --isolate closes gene flow at Oak Hollow and maintains selection for five eras.
 // Start with the earned colony available in Restart. All changes after setup
 // come from the same commands and 30 Hz simulation steps used by the client.
 import assert from 'node:assert/strict'
@@ -11,10 +12,13 @@ import {command, step} from '../src/sim.js'
 import {ecologyOrder} from '../src/ecology.js'
 import {endingOrder} from '../src/endings.js'
 import {recordHistory} from '../src/history.js'
-import {lineageOrder} from '../src/lineage.js'
+import {cost, lineageOrder} from '../src/lineage.js'
 
 const {values, positionals} = parseArgs({
-  allowPositionals:true, options:{save:{type:'string'}, verbose:{type:'boolean'}, qualified:{type:'boolean'}, alternate:{type:'boolean'}}
+  allowPositionals:true, options:{
+    save:{type:'string'}, verbose:{type:'boolean'}, qualified:{type:'boolean'},
+    alternate:{type:'boolean'}, isolate:{type:'boolean'}
+  }
 })
 assert.ok(!values.qualified || !values.alternate,'Pick either --qualified or --alternate')
 const species = positionals[0] ?? 'trail'
@@ -56,8 +60,9 @@ function manage({sim:s,id}){
       command(s,{type:'role',role,id:worker.id})
     }
   }
-  if(id==='home' && elapsed()>=200 && s.lineage.eras<2 && s.sugar>=16 && s.protein>=3){
+  if(id==='home' && elapsed()>=200 && s.lineage.eras<(values.isolate?5:2) && s.sugar>=16 && s.protein>=3){
     here()
+    if(values.isolate && s.lineage.corridor)lineageOrder(s,'close')
     lineageOrder(s,'canopy')
     lineageOrder(s,'era')
   }
@@ -146,6 +151,16 @@ function finish(){
       lineageOrder(site(w).sim,'shelter')
     }
   }
+  if(choice==='sow'){
+    // Sowing empties the two richest granaries. A hot donor cannot refill
+    // hers yet. Dig extra storage at cool nests so fresh grain counts too.
+    for(const n of ours(w)){
+      const s = n.sim
+      if(s.heat>=.4 || s.buildTo || s.rooms>=4 || workers(s)<s.capacity-1)continue
+      visit(w,n.id)
+      order(w,'plan',n.id)
+    }
+  }
   const result = endingOrder(w,choice)
   assert.equal(w.finale?.status,'running',String(result))
   started = elapsed()
@@ -189,6 +204,15 @@ for(const event of w.log){
 }
 console.log(species,elapsed()+'s',w.finale?.status || 'qualified',mission(w).find(([id]) => id==='legacy')[1],w.deliveries+' convoys')
 if(w.won)console.log(w.finale.title, w.finale.record)
+const oak = site(w,'home').sim.lineage
+const split = ours(w).filter(n => n.sim.lineage.speciated).map(n => n.name)
+console.log('Oak Hollow',oak.eras,'eras',oak.isolation+'% isolation. Speciated nests',split.join(', ') || 'none')
+const upkeep = habitat => cost(oak.genes.climate,habitat)
+console.log('Projected upkeep change for this lineage', ['home','forest','desert'].map(id => id+' '+upkeep(id)+'%').join(', '))
+if(values.isolate){
+  assert.ok(oak.speciated && oak.history.some(h => h.split),'Expected a recorded split at Oak Hollow')
+  assert.ok(upkeep('forest')<0 && upkeep('desert')>0,'Wet specialization must carry a cost in the desert')
+}
 console.log('Site*/workers/sugar/protein (* habitat solved)',summary())
 if(values.save){
   const s = site(w).sim

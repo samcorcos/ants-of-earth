@@ -444,3 +444,128 @@ test('harvesting, short reserves and another surviving site prevent emergency re
     assert.equal(b.relief,2)
   }
 })
+
+test('pact relief earns one lasting public honor only when guards arrive',async t=>{
+  const {client,elapse,restart,backup}=await setup(t)
+  const a=client(),b=client()
+  await a.request('join',{})
+  await a.order({type:'charter',species:'fungus'},409)
+  const pa=await a.qualify(),pb=await b.qualify()
+  await a.order({type:'charter',species:'bogus'},409)
+  const choose={type:'charter',species:'fungus',key:'pick',count:1,earnedAt:5}
+  const blank=await a.order(choose)
+  assert.equal(blank.me.charters.length,4)
+  assert.ok(blank.me.charters.every(c=>!c.count && c.earnedAt===null))
+  await a.order({type:'found',to:6})
+  await b.order({type:'found',to:7})
+  await a.order({type:'offer',to:pb.id})
+  await b.order({type:'accept',to:pa.id})
+  elapse(15)
+  const cmd={type:'supply',from:6,to:7,key:'supplies'}
+  const sent=await a.order(cmd)
+  assert.deepEqual(sent.honors,[])
+  await restart()
+  elapse(11)
+  const received=await a.order(cmd)
+  const record=received.me.charters.find(c=>c.species==='fungus')
+  assert.equal(record.earnedAt,26)
+  assert.equal(record.site,'Honeydew stand')
+  await a.order({type:'charter',species:'guard'})
+  backup()
+  await restart(true)
+  const restored=await a.order(choose)
+  assert.equal(restored.me.charter,'guard')
+  assert.deepEqual(restored.me.charters,received.me.charters)
+  const neighbor=await b.state()
+  assert.deepEqual(neighbor.honors,[{name:pa.name,title:record.title,site:record.site,tick:26}])
+  assert.deepEqual(neighbor.players.find(p=>p.id===pa.id),{id:pa.id,name:pa.name,earned:['fungus']})
+  assert.deepEqual((await b.request('state',null,200,{'X-Ants-Region':'1'})).honors,[])
+})
+
+function charterGame(species,from,to) {
+  const w=createRegion(), a=register(w), b=register(w)
+  for(const p of w.players) p.ai=false
+  for(const p of [a,b]) for(const action of opening) apply(w,p,{type:'yard',action})
+  apply(w,a,{type:'found',to:from})
+  apply(w,b,{type:'found',to})
+  if(species) apply(w,a,{type:'charter',species})
+  return {w,a,b}
+}
+
+test('Bloom harvest checks the season and treaty at delivery, including the exact transition',()=>{
+  for(const [start,depart,earned] of [[96,96,299],[97,97,null],[300,397,null],[397,397,600]]) {
+    const {w,a,b}=charterGame('seed',20,53)
+    advance(w,start)
+    apply(w,a,{type:'offer',to:b.id})
+    apply(w,b,{type:'accept',to:a.id})
+    advance(w,depart-start)
+    apply(w,a,{type:'trade',from:20,to:53})
+    advance(w,203)
+    assert.equal(snapshot(w,a).me.charters.find(c=>c.species==='seed').earnedAt,earned)
+    assert.equal(snapshot(w,b).honors.length,earned===null?0:1)
+  }
+})
+
+test('only trade between retained personal outposts earns Living bridge',()=>{
+  const {w,a,b}=charterGame('trail',4,13)
+  apply(w,a,{type:'offer',to:b.id})
+  apply(w,b,{type:'accept',to:a.id})
+  apply(w,a,{type:'trade',from:4,to:13})
+  advance(w,300)
+  assert.equal(a.records,undefined)
+  // Establish a second outpost along a different trail across the border.
+  const home=w.nodes.find(n=>!n.owner && n.region===0 && n.links.some(id=>w.nodes[id-1].region!==0 && !w.nodes[id-1].owner))
+  const c=register(w)
+  for(const action of opening) apply(w,c,{type:'yard',action})
+  apply(w,c,{type:'charter',species:'trail'})
+  apply(w,c,{type:'found',to:home.id})
+  advance(w,15)
+  const to=home.links.find(id=>w.nodes[id-1].region!==0 && !w.nodes[id-1].owner)
+  apply(w,c,{type:'claim',from:home.id,to})
+  advance(w,120)
+  apply(w,c,{type:'trade',from:home.id,to})
+  const due=w.routes[0].arrival
+  advance(w,due-w.tick)
+  assert.equal(c.records.trail.earnedAt,due)
+})
+
+test('defenses persist through defeat and switching, without changing combat or income',()=>{
+  function duel(species) {
+    const {w,a,b}=charterGame(species,4,3)
+    advance(w,60)
+    apply(w,b,{type:'claim',from:3,to:4})
+    advance(w,11)
+    if(species) {
+      assert.equal(a.records.guard.count,1)
+      apply(w,a,{type:'charter',species:'trail'})
+      apply(w,a,{type:'charter',species:'guard'})
+    }
+    apply(w,b,{type:'claim',from:3,to:4})
+    advance(w,45)
+    apply(w,b,{type:'claim',from:3,to:4})
+    advance(w,11)
+    assert.equal(w.nodes[3].owner,b.id)
+    if(species) {
+      assert.equal(a.records.guard.count,2)
+      assert.equal(a.records.guard.earnedAt,82)
+      assert.equal(snapshot(w,a).honors.length,1)
+    }
+    return {nodes:w.nodes,stock:[a.stock,b.stock],routes:w.routes}
+  }
+  assert.deepEqual(duel('guard'),duel())
+})
+
+
+test('a full nest and an inactive charter each prevent a supply award',()=>{
+  for(const full of [false,true]) {
+    const {w,a,b}=charterGame('fungus',6,7)
+    apply(w,a,{type:'offer',to:b.id})
+    apply(w,b,{type:'accept',to:a.id})
+    advance(w,full?60:15)
+    apply(w,a,{type:'supply',from:6,to:7})
+    if(!full) apply(w,a,{type:'charter',species:'trail'})
+    advance(w,11)
+    assert.equal(w.nodes[6].guard,12)
+    assert.equal(a.records,undefined)
+  }
+})

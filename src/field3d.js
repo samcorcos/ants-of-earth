@@ -3,12 +3,13 @@
 import {
   WebGLRenderer, PerspectiveCamera, Scene, Color, Fog, HemisphereLight, DirectionalLight,
   Vector3, Quaternion, Object3D, InstancedMesh, Mesh, MeshPhongMaterial,
-  MeshLambertMaterial, MeshBasicMaterial, PlaneGeometry, DodecahedronGeometry,
+  MeshLambertMaterial, MeshBasicMaterial, RingGeometry, PlaneGeometry, DodecahedronGeometry,
   SphereGeometry, CylinderGeometry, BufferGeometry, Float32BufferAttribute, CanvasTexture, DoubleSide, SRGBColorSpace
 } from 'three'
 import {drawYard} from './yard.js'
 import {drawBiome} from './biomes.js'
 import {drawHabitat} from './ecology.js'
+import {beach,drawSea,drawRiver,riverWet,rim} from './locality.js'
 import {drawShaft} from './entrances.js'
 
 const cameras=new WeakMap()
@@ -91,10 +92,11 @@ function start(canvas){
   base.renderOrder=-1
   base.position.set(1600,-1,1100);base.rotation.x=-Math.PI/2
   scene.add(base)
-  const water=new Mesh(new PlaneGeometry(3200,960),
-    new MeshBasicMaterial({color:0x428fa6,transparent:true,opacity:.48,depthWrite:false}))
-  water.rotation.x=-Math.PI/2
-  scene.add(water)
+  const alarm=new Mesh(new RingGeometry(.972,1,96),
+    new MeshBasicMaterial({color:0xff8059,transparent:true,depthWrite:false}))
+  alarm.rotation.x=-Math.PI/2
+  alarm.renderOrder=3
+  scene.add(alarm)
   const chitin=new MeshPhongMaterial({specular:0x827064,shininess:44})
   const shell=batch(scene,new SphereGeometry(1,16,10),chitin,900)
   const limbs=batch(scene,new CylinderGeometry(.75,1,1,6),chitin,1500)
@@ -108,7 +110,7 @@ function start(canvas){
   c.fillStyle=g;c.fillRect(0,0,64,64)
   const shadow=batch(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
-  return {scene,renderer,camera,map,base,water,shell,limbs,stone,blade,shadow,
+  return {scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,
     groups:[shell,limbs,stone,blade,shadow],poses:new Map(),track:new Vector3()}
 }
 
@@ -246,21 +248,62 @@ function food(r,f,a){
 
 // A stable lattice follows the camera. Keep a low corridor between eye and
 // subject so a tall plant or nearby stone cannot obscure the selected worker.
+// Reuse the plan view's shorelines and gradients, with a separate texture
+// so the moving water never requires uploading the entire yard again.
+function waterways(r,s,x,z){
+  const coast=s.habitat==='coast'
+  if(!coast&&s.habitat!=='creek'){
+    if(r.water)r.water.visible=false
+    return
+  }
+  if(!r.water){
+    const surface=document.createElement('canvas')
+    surface.width=1600;surface.height=1100
+    const map=new CanvasTexture(surface)
+    map.colorSpace=SRGBColorSpace
+    r.water=new Mesh(new PlaneGeometry(3200,2200),
+      new MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+    r.water.rotation.x=-Math.PI/2
+    r.water.renderOrder=1
+    r.scene.add(r.water)
+  }
+  const phase=s.ecology.age%150
+  const rise=clamp(coast?(phase-60)/30:(phase-65)/35,0,1)
+  // The ocean shape translates as a whole, the river widens around its bed.
+  const level=coast?1:Math.round(rise*64)/64
+  const state=s.habitat+'/'+level
+  if(r.waterState!==state){
+    const map=r.water.material.map
+    const c=map.image.getContext('2d')
+    c.setTransform(.5,0,0,.5,0,0)
+    c.clearRect(0,0,3200,2200)
+    if(coast)drawSea(c,s,level)
+    else drawRiver(c,s,level)
+    map.needsUpdate=true
+    r.waterState=state
+  }
+  r.water.visible=true
+  r.water.position.set(1600,.26,1100+(coast?210*(1-rise):0))
+  if(coast){
+    const wall=s.ecology.secured
+    for(const [i,[X,Z,angle]] of rim.entries()){
+      if(Math.hypot(x-X,z-Z)>440)continue
+      const yaw=new Quaternion().setFromAxisAngle(up,-angle)
+      if(wall)r.stone.add(v(X,.42,Z),10,6,7,i%2?0xefd8b8:0xffdeac,yaw)
+      else r.stone.add(v(X,.4,Z+3*Math.sin(i*21)),8,1.4,2+i%3,i%3?0x595327:0x7c5c30,yaw)
+    }
+  }
+}
+
 function landscape(r,s,a){
   const x=a.x,z=a.y
   r.base.visible=x<520||z<520||x>2680||z>2040
-  const coast=s.habitat==='coast'
-  r.water.visible=coast||s.habitat==='creek'
-  if(r.water.visible){
-    const phase=s.ecology.age%150
-    const rising=clamp(coast?(phase-60)/30:(phase-65)/35,0,1)
-    const edge=(coast?1360:1280)+340*(1-rising)
-    r.water.position.set(1600,.26,edge+480+2*Math.sin(s.time))
-    if(coast&&s.ecology.secured){
-      for(let X=Math.max(0,x-360);X<Math.min(3200,x+360);X+=18){
-        r.stone.add(v(Math.floor(X/18)*18,.4,1360),14,7,10,0xefd8b8)
-      }
-    }
+  waterways(r,s,x,z)
+  r.alarm.visible=!!s.incursion
+  if(s.incursion){
+    const entry=s.incursion.entry
+    r.alarm.position.set(entry.x,.43,entry.y)
+    r.alarm.scale.setScalar(76+8*Math.sin(s.time*4))
   }
   const house=s.habitat==='house'
   for(const o of s.obstacles){
@@ -288,13 +331,17 @@ function landscape(r,s,a){
       const d=Math.hypot(X-x,Z-z)
       if(d>(r.low?310:436) || Z>z+70 || Math.abs(X-x)>(z-Z)*.82+114 ||
         gates.some(p=>Math.hypot(X-p.x,Z-p.y)<40))continue
+      // Keep the driftwood crossing clear of procedural stones and reeds.
+      if(s.habitat==='creek'&&Math.abs(X-910)<38&&Math.abs(Z-1410)<180)continue
       const gravel=rand()
       if(gravel<.77&&(!r.low||d<175)){
         const size=.29+rand()**3*3.5
         r.stone.add(v(X,0,Z),size*1.24,size*.69,size,house?0xd2a96c:gravel<.52?0xa87752:0x866045)
         if(d<170)shadowAt(r,X+size*.27,Z-size*.3,size*2.3,size*1.58)
       }
-      if(house||(X>1820&&X<2280)||gravel<.82||(r.water.visible&&Z>r.water.position.z-480))continue
+      if(house||(X>1820&&X<2280)||gravel<.82||
+         (s.habitat==='coast'&&beach({x:X,y:Z}))||
+         (s.habitat==='creek'&&riverWet({x:X,y:Z})))continue
       const tall=clamp((Math.abs(X-x)+Math.max(0,z-Z)-48)/82,0,1)
       if(tall<.07)continue
       const arid=s.habitat==='desert'||s.habitat==='coast'
@@ -319,7 +366,7 @@ function landscape(r,s,a){
 }
 
 function refreshGround(r,s){
-  const state=[s.seed,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.heat>=.4].join('/')
+  const state=[s.seed,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,Math.round(s.heat*5)].join('/')
   if(state===r.state)return
   const c=r.map.image.getContext('2d')
   drawYard(c,s)

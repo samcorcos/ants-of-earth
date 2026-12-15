@@ -1,3 +1,4 @@
+import {placeHTML,placeStart,placeName} from './place.js'
 import {archiveRun,archiveHTML,restoreRun} from './archive.js'
 import {traceHTML,mountTrace} from './tracememory.js'
 import {endingOrder} from './endings.js'
@@ -61,7 +62,7 @@ function toggleLens(){
   keys.clear()
 }
 function trapKeys(e){
-  const stops=Array.from($('panel').querySelectorAll('button,summary,[tabindex="0"]'))
+  const stops=Array.from($('panel').querySelectorAll('button:not(:disabled),summary,[tabindex="0"]'))
   if(!stops.length)return
   const i=stops.indexOf(document.activeElement)
   stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
@@ -109,7 +110,7 @@ function start(seed=42,restore=false,mode='oak',established=false){
   s=loaded?.s||(established?mature().s:createGame(seed,mode))
   realm=loaded?.realm||campaign(s,chosen)
   site(realm).sim=s
-  selected=realm.active;notice='';chosen=realm.species;atlasRead=realm.log.length
+  selected=realm.active;notice='';chosen=realm.species;atlasRead=realm.log.at(-1)
   $('brand').querySelector('small').textContent=site(realm).name.toUpperCase()+' · CA'
   initHistory(s);tripUntil=birthUntil=0
   muted=loaded?.muted??muted; scents=loaded?.scents??scents
@@ -183,9 +184,15 @@ function tick(){
   if(a.id!==s.player||a.task==='flee')pendingFood=null
   sampleMotion(s)
   const won=recordHistory(s)
+  const incursion=realm.nodes.find(n=>n.sim?.incursion)
   const last=realm.log.at(-1),victory=realm.won,qualified=realm.qualified
   advance(realm,1/30)
-  if(site(realm).sim!==s){inhabit();return}
+  if(site(realm).sim!==s){
+    const lastNest=realm.nodes.find(n=>n.sim===s)
+    inhabit()
+    report('THE LINEAGE SURVIVES',(lastNest?.name||'Your nest')+' fell. Continue from '+site(realm).name+'.','campaign','Review','map',30000)
+    return
+  }
   if(realm.log.at(-1)!==last){
     const e=realm.log.at(-1)
     report('ATLAS · B',e.text,'site:'+e.id,'View','map',16000)
@@ -212,6 +219,11 @@ function tick(){
   if(won){
     sound('birth')
     report('SUMMER SURVIVORS','Your colony held through the heat','journal','See your story','journal',30000)
+  }
+  const attack=realm.nodes.find(n=>n.owner==='us'&&n.sim.incursion)
+  if(attack&&attack!==incursion){
+    report('RAID · '+attack.name.toUpperCase(),'Red is at the '+(attack.sim.shaft?'east shaft':'main entrance')+'.','intercept:'+attack.id,'Lead defense','workers',20000/speed)
+    sound('alarm')
   }
   if(!victory&&realm.won)report('LINEAGE VICTORY',realm.finale.title,'missions','Your ending','journal',60000)
   else if(!qualified&&realm.qualified)report('FINAL CHAPTER','Choose a challenge for your lineage','missions','Choose','journal',60000)
@@ -450,7 +462,7 @@ function hud(){
   const a=player()
   if(!a)return
   html('territory',icon('map')+'Atlas')
-  $('territory').classList.toggle('alert',realm.log.length!==atlasRead)
+  $('territory').classList.toggle('alert',realm.log.at(-1)!==atlasRead)
   html('time',clock(s.time))
   html('pause',icon(paused?'play':'pause'))
   html('speed',speed+'×')
@@ -509,7 +521,7 @@ function finishRoute(type){
 
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
 function openPanel(name){
-  if(s.over&&!['end','archive'].includes(name))return
+  if(s.over&&!['end','archive','place'].includes(name))return
   if(lens)toggleLens()
   if(name==='end')sound('pause')
   if(!modal)previousFocus=document.activeElement
@@ -522,7 +534,11 @@ function openPanel(name){
     case 'campaign':
       title='Colony atlas'
       body=expeditionHTML(realm,selected,notice)
-      notice='';atlasRead=realm.log.length
+      notice='';atlasRead=realm.log.at(-1)
+      break
+    case 'place':
+      title='Choose a starting site'
+      body=placeHTML()
       break
     case 'archive':
       title='Lineage archives'
@@ -542,7 +558,7 @@ function openPanel(name){
       break
     case 'branch':
       title='Release '+site(realm,selected).name+'?'
-      body='<p>This branch will manage itself. Trade for protein or reunite later by sending twelve sugar.</p>'+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
+      body='<p>This branch will manage itself. Its trails close to your convoys. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
       break
     case 'notes':
       title='Field notes'
@@ -576,11 +592,11 @@ function openPanel(name){
       break
     case 'end':case 'restart':
       title=name==='end'?'The last worker':'Begin again?'
-      body=btn('archive','Lineage archives')+seasonsHTML(s,btn)+restartHTML(chosen)+(name==='end'?trendsHTML(s)+journalHTML(s):'')
+      body=btn('archive','Lineage archives')+btn('place','Choose a Fair Oaks site','map')+seasonsHTML(s,btn)+restartHTML(chosen)+(name==='end'?trendsHTML(s)+journalHTML(s):'')
       break
     default:
       title='Ants of Earth'
-      body='<p>Fair Oaks, California · '+({lean:'A lean summer',crossing:'At the crossing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign','Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
+      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign','Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<h2>Walk the trail</h2><p>Click to move. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
@@ -604,13 +620,18 @@ function closePanel(){
   }
 }
 function action(key){
-  if(s.over&&!['archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
+  if(s.over&&!['place','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
   const [type,arg]=key.split(':'),id=Number(arg)
   if(editing){
     if(type==='undo')editing.points.pop()
     if(type==='resetpath')editing.points=[]
     if(['apply','release','discard'].includes(type))finishRoute(type)
     if(editing)updateRoute()
+    return
+  }
+  if(type==='settleHere'){
+    const p=placeStart(arg)
+    if(p)return start(p.seed,false,p.mode)
     return
   }
   if(type==='restore'){
@@ -635,7 +656,15 @@ function action(key){
   }
   if(type==='ending'){const top=$('panel').scrollTop;toast(endingOrder(realm,arg));save();openPanel('missions');$('panel').scrollTop=top;return}
   if(type==='lineage'){const top=$('panel').scrollTop;toast(lineageOrder(s,arg));save();openPanel('lineages');$('panel').scrollTop=top;return}
-  if(type==='visit'){if(visit(realm,arg)){closePanel();inhabit()}return}
+  if(type==='intercept'){
+    birthUntil=0
+    if(!site(realm,arg)?.sim?.incursion||!visit(realm,arg))return toast('The raid is over')
+    if(s!==site(realm).sim)inhabit()
+    speed=1
+    openPanel('groupPanel')
+    return
+  }
+  if(type==='visit'&&arg){if(visit(realm,arg)){closePanel();inhabit()}return}
   if(type==='branch'){selected=arg;openPanel('branch');return}
   if(['site','found','habitat','planwork','reserve','move1','move3','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg
@@ -647,7 +676,7 @@ function action(key){
   }
   if(type==='campaign'&& !['lineages','missions','branch'].includes(modal))selected=realm.active
   if(type==='inspect')inspectId=arg==null?s.player:id
-  if(['memory','archive','groupPanel','campaign','missions','lineages','notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
+  if(['place','memory','archive','groupPanel','campaign','missions','lineages','notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
   if(type==='sound'){muted=!muted;sound(muted?'mute':'unmute');openPanel('menu');return}
   closePanel()
   switch(type){

@@ -238,9 +238,39 @@ function nursery(w) {
   w.nodes.push(n)
 }
 
+// Only resolved frontier events count. Keep the small record on the lineage
+// so a lost nest, a policy change or a full event log never erases it.
+const charters = [
+  {species:'trail',title:'Living bridge',goal:1,hint:'Complete a trade between two regions you own. Hold both ends until arrival.'},
+  {species:'guard',title:'Lasting watch',goal:2,hint:'Repel two raids or claims at your nests. Defenses carry over after defeat.'},
+  {species:'seed',title:'Bloom harvest',goal:1,hint:'Send an overseas trade that arrives during Bloom at its destination.'},
+  {species:'fungus',title:'Shared shelter',goal:1,hint:'Send supplies to a pact partner. Their nest must have room for guards on arrival.'}
+]
+
+function progress(w,p,species,n) {
+  if(p.charter!==species) return
+  const {goal,title}=charters.find(c=>c.species===species)
+  p.records??={}
+  const record=p.records[species]??={count:0}
+  if(record.count>=goal) return
+  record.count++
+  if(record.count<goal) return
+  Object.assign(record,{earnedAt:w.tick,site:n.name})
+  const region=w.regions[n.region]
+  region.honors??=[]
+  region.honors.unshift({name:p.name,title,site:n.name,tick:w.tick})
+  if(region.honors.length>8) region.honors.pop()
+  log(w,p.name+' earned '+title+' at '+n.name+'.',[p.id],n.region)
+}
+
 export function apply(w,p,c) {
   if (c.type==='yard') return train(p,c.action)
   requireRule(p.qualified,'Secure the sanctuary first.')
+  if (c.type==='charter') {
+    requireRule(charters.some(k=>k.species===c.species),'Choose a lineage charter.')
+    p.charter=c.species
+    return
+  }
   if (c.type==='policy') {
     requireRule(['harvest','guard'].includes(c.policy),'Choose guard or harvest.')
     p.policy=c.policy
@@ -310,6 +340,7 @@ export function apply(w,p,c) {
 function besiege(w,n) {
   n.siegeUntil=w.tick+75
   const p=w.players[n.owner-1]
+  progress(w,p,'guard',n)
   if(p.policy!=='guard' || !n.mustered || n.readyAt>w.tick || n.guard>=5 ||
      (p.relief??2)<=0 || p.stock<12 || w.nodes.some(o=>o!==n && o.owner===p.id)) return
   p.stock-=12
@@ -332,6 +363,8 @@ function arrive(w,r) {
     const overseas=Math.max(n.region,origin.region)>=4
     credit(p,overseas?8:4)
     credit(partner,overseas?8:4)
+    if(partner===p) progress(w,p,'trail',n)
+    if(overseas && season(w.regions[n.region],w.tick)==='Bloom') progress(w,p,'seed',n)
     if(overseas) {
       p.bonus[origin.region]=w.tick+90
       partner.bonus[n.region]=w.tick+90
@@ -341,6 +374,7 @@ function arrive(w,r) {
   }
   if (r.type==='supply' || friendly) {
     if (friendly && r.type!=='raid') {
+      if(r.type==='supply' && n.owner!==p.id && n.guard<12) progress(w,p,'fungus',n)
       n.guard=Math.min(12,n.guard+5)
       if(n.guard===12) n.mustered=true
       dispatch('Reinforcements arrived.')
@@ -473,7 +507,7 @@ export function snapshot(w,p,scope) {
   const people=new Set([p.id,...deals.flatMap(d=>[d.from,d.to])])
   let wild=0
   const residents=w.regions.map(()=>new Set())
-  const regions=w.regions.map(({log,...r})=>({...r,season:season(r,tick),
+  const regions=w.regions.map(({log,honors,...r})=>({...r,season:season(r,tick),
     changeIn:r.id<4?0:300-tick%300,bonusUntil:p.bonus[r.id]||0,
     wild:0,count:0,owned:0,players:0,incoming:0,departures:0,hostiles:0}))
   for (const n of w.nodes) {
@@ -506,7 +540,14 @@ export function snapshot(w,p,scope) {
   const nodes=scoped?w.nodes.filter(n=>visible.has(n.id)):w.nodes
   for(const n of nodes) people.add(n.owner)
   const players=w.players.filter(v=>v.qualified&&(!scoped||people.has(v.id)))
-    .map(({id,name,ai})=>ai?{id,name,ai}:{id,name})
+    .map(({id,name,ai,records})=>{
+      if(ai) return {id,name,ai}
+      const earned=records && Object.keys(records).filter(k=>records[k].earnedAt!=null)
+      return earned?.length?{id,name,earned}:{id,name}
+    })
   const log=scoped?[...new Set([...p.chronicle,...w.regions[region].log])].slice(0,24):w.log
-  return {tick,nodes,routes,log,regions,wild,me:p,players,deals,region}
+  const {records,...me}=p
+  me.charters=charters.map(c=>({...c,count:0,earnedAt:null,site:null,...records?.[c.species]}))
+  const honors=w.regions[region??firstHome?.region??0].honors??[]
+  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors}
 }

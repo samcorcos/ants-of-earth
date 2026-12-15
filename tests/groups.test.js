@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
 import {groupHTML,groupOrder,stepGroup} from '../src/groups.js'
 import {dist,point} from '../src/terrain.js'
+import {campaign,advance,site} from '../src/campaign.js'
+import {mature} from '../src/mature.js'
 
 function run(s,seconds){
   for(let i=0;i<seconds*30;i++){
@@ -149,4 +151,67 @@ test('guards withdraw from a stronger party before contact',()=>{
   assert.match(groupOrder(s,'rally'),/withdrew/)
   assert.equal(s.group,null)
   assert.equal(s.ants.at(-1).task,'flee')
+})
+
+test('a stale raid alert cannot interrupt a current assignment',()=>{
+  const s=sisters()
+  groupOrder(s,'follow')
+  const prior=structuredClone(s.group)
+  for(const raid of [undefined,{entry:point(s.home),ends:s.time}]){
+    s.incursion=raid
+    assert.match(groupOrder(s,'gate'),/No entrance/)
+    assert.deepEqual(s.group,prior)
+    assert.doesNotMatch(groupHTML(s),/group:gate/)
+  }
+  s.incursion={entry:point(s.home),ends:s.time+20}
+  assert.match(groupOrder(s,'gate'),/1 assigned · Holding the main entrance/)
+  assert.deepEqual(s.group.anchor,s.home)
+  delete s.incursion
+  stepGroup(s)
+  assert.equal(s.group,null)
+  assert.equal(s.ants.at(-1).role,'carrier')
+})
+
+test('a distant leader can send the same four workers through the east entrance to stop a field raid',()=>{
+  function play(w,seconds){
+    for(let i=0;i<seconds*30;i++){
+      step(site(w).sim)
+      advance(w,1/30)
+    }
+  }
+  const w=campaign(mature().s),s=site(w).sim
+  command(s,{type:'shaft'})
+  play(w,38)
+  assert.ok(s.shaft)
+  command(s,{type:'move',x:760,y:920})
+  Object.assign(site(w,'garden'),{owner:'red',stores:0,defense:2})
+  w.trips.push({kind:'theft',field:true,from:'garden',to:'home',start:w.time,duration:45,progress:0})
+  play(w,26)
+  assert.deepEqual(s.incursion.entry,s.shaft)
+  assert.equal(s.ants.filter(a=>a.visiting).length,3)
+  assert.ok(dist(s.ants[0],s.shaft)>700)
+  assert.match(groupHTML(s),/EAST ENTRANCE/)
+  assert.match(groupHTML(s),/class="primary" data-act="group:gate"/)
+  groupOrder(s,'size-4')
+  const control=structuredClone(w)
+  assert.match(groupOrder(site(control).sim,'rally'),/4 assigned/)
+  assert.match(groupOrder(s,'gate'),/4 assigned · Holding the east entrance/)
+  assert.deepEqual(s.group.anchor,s.shaft)
+  const team=s.group.members
+  const guards=team.map(m=>s.ants.find(a=>a.id===m.id))
+  assert.ok(guards.every(a=>a.inside&&a.job==='exit'))
+  play(w,3)
+  assert.ok(guards.every(a=>!a.inside&&dist(a,s.shaft)<65))
+  const copy=JSON.parse(JSON.stringify(w))
+  play(w,17)
+  play(copy,17)
+  play(control,20)
+  assert.match(control.log.at(-1).text,/took 12 sugar/)
+  assert.match(w.log.at(-1).text,/scattered Red/)
+  assert.equal(s.sugar,site(control).sim.sugar+12)
+  assert.equal(s.incursion,undefined)
+  assert.equal(s.group,null)
+  assert.ok(guards.every((a,i)=>a.role===team[i].role))
+  assert.deepEqual(w.log,copy.log)
+  assert.equal(site(copy).sim.sugar,s.sugar)
 })

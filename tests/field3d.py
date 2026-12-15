@@ -19,6 +19,7 @@ bundle = run([root / 'node_modules/.bin/esbuild', '--bundle', '--global-name=fie
              cwd=root, text=True, capture_output=True, check=True,
              input="""
 export {field3D} from './src/field3d.js'
+export {arriveParty,withdrawParty} from './src/incursion.js'
 export {prepareHabitat} from './src/ecology.js'
 export {createGame, step, command} from './src/sim.js'
 """).stdout
@@ -73,6 +74,38 @@ with sync_playwright() as pw:
         s.time+=2
     }''')
     draw('second-shaft')
+    page.evaluate("""()=>{
+        window.party={}
+        field.arriveParty(s,party)
+        Object.assign(s.ants[0],{x:s.shaft.x,y:s.shaft.y+70})
+        s.time+=2
+    }""")
+    draw('incursion')
+    page.evaluate("""()=>{
+        field.withdrawParty(s,party)
+        field.prepareHabitat(s,'coast')
+        s.ants[0].load=null
+        // Sample a patch of ground just beyond the right antenna. Monterey
+        // has a narrow inlet north of the old straight-line shore and dry
+        // ground south of that line at the opposite headland.
+        window.patch=(x,y,age)=>{
+            Object.assign(s.ants[0],{x:x-24,y:y+8})
+            s.ecology.age=age
+            s.time+=2
+            if(!frame())throw Error('Shore failed to draw')
+            const gl=c.getContext('webgl2'), pixels=new Uint8Array(4*8*8)
+            gl.readPixels(c.width/2+c.height*.272-4,c.height*.47-4,8,8,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+            let blue=0
+            for(let i=0;i<pixels.length;i+=4)blue+=pixels[i+2]-pixels[i]
+            return blue/64
+        }
+    }""")
+    low = page.evaluate('patch(1152,1295,20)')
+    draw('low-tide')
+    high = page.evaluate('patch(1152,1295,100)')
+    draw('high-tide')
+    headland = page.evaluate('patch(2830,1410,100)')
+    assert high > low + 35 and headland < high - 35, (low,high,headland)
     for habitat, age in [('coast', 110), ('creek', 100)]:
         page.evaluate('''([id,age])=>{
           field.prepareHabitat(s,id)
@@ -82,6 +115,11 @@ with sync_playwright() as pw:
         }''',[habitat,age])
         draw(habitat)
 
+    river = page.evaluate('patch(1013,1397,100)')
+    bridge = page.evaluate('patch(910,1410,100)')
+    draw('driftwood')
+    assert river > bridge + 35, (river,bridge)
+
     assert page.evaluate("""()=>{
       const unsupported=document.createElement('canvas')
       unsupported.getContext('2d')
@@ -89,4 +127,4 @@ with sync_playwright() as pw:
     }""")
     assert not errors, errors
     browser.close()
-    print('WebGL2, movement, cargo, adaptive resize, shaft, water, isolation and fallback passed.')
+    print('WebGL2, movement, cargo, adaptive resize, shaft, incursion, mapped tide, river, isolation and fallback passed.')

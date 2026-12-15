@@ -1,3 +1,5 @@
+import {ancestryHTML} from './ancestry.js'
+import {specialHTML} from './budding.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML} from './endings.js'
 import {readiness,freeSpaces} from './migration.js'
@@ -44,7 +46,7 @@ function choices(w,n){
         button('supply:'+n.id,route?'Send 6 sugar · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
         button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
-        migration(a,n)+(n.id!=='home'?button('branch:'+n.id,'Grant independence…'):''))
+        migration(a,n)+button('branch:'+n.id,'Grant independence…'))
   }
   if(n.owner==='kin')return stock(n.sim)+desc('This branch governs itself. Its history lives on.')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)
   if(n.owner==='red'){
@@ -55,11 +57,11 @@ function choices(w,n){
   const locked=blocked(w,n)
   const c=cost(n)
   return '<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
-    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. She raises her first brood from reserves. The founding period is compressed.')+
+    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Wood ant queens need help. Regular flights simplify that dependence.':'She raises her first brood from reserves.')+' The founding period is compressed.')+
     (locked?'<strong>'+locked+'</strong>'+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
-      '<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join(''))
+      '<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s))
 }
 export function expeditionHTML(w,id,notice){
   const n=site(w,id),a=site(w)
@@ -71,7 +73,7 @@ export function expeditionHTML(w,id,notice){
     '<div class="places">'+w.nodes.map(b=>button('site:'+b.id,b.name,(b===n?'active ':'')+b.owner)).join('')+'</div>'+
     '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
     (notice?'<p class="notice">'+notice+'</p>':'')+
-    w.trips.map(t=>'<div class="moving">'+tripNames[t.kind]+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
+    w.trips.map(t=>'<div class="moving">'+ (t.special?.label||tripNames[t.kind])+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
     '<hr><small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail)+choices(w,n)+button('memory','Trail memories')+
     '<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
     (w.log.length?w.log.slice(-6).reverse().map(e=>link(e.id,clock(e.time)+' · '+e.text)).join(''):desc(w.unlocked?'Send a mating flight to Rose Garden or Pantry Lane before Red arrives.':'Red is scouting for new ground. Raise six workers to launch a mating flight.'))+
@@ -99,6 +101,5 @@ export function missionsHTML(w){
     (w.qualified?endingsHTML(w):'')+mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+(w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(hints[i])+'</div>').join('')+button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){
-  return lineageHTML(site(w).sim)+'<h2>Flights & descendants</h2>'+
-    w.ledger.slice().reverse().map(l=>'<div class="list">'+l.parent+' → '+l.name+' · Gen '+l.lineage.generation+(l.ended?' · lost':'')+'</div>').join('')+button('campaign','Atlas')
+  return lineageHTML(site(w).sim)+ancestryHTML(w)+button('campaign','Atlas')
 }

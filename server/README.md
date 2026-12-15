@@ -15,6 +15,19 @@ This is a local multiplayer experiment. Keep it on loopback. It trusts the opera
 5. At an international port, try a long-distance exchange. Travel adds 180 seconds. Each end gains eight stock plus 90 seconds of faster local recruitment. Send the trade early in a pact so it arrives while the agreement is active. Outside California, the north and south have opposite five-minute blooming seasons. Bloom adds one stock per harvest for each site in the region.
 6. Leave Guard active while away for faster reinforcement, or harvest for extra stock. Your last stronghold can call two emergency teams per founding. The site must be at least two minutes old and have reached 12 guards. If an attack is repelled with fewer than five guards left, Guard spends 12 stock to restore 12 guards and lift the siege. A successful capture cannot be reversed this way. Teams also serve AI defenders. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
 
+## Lineage charters
+
+Once the sanctuary is secure, choose a charter or keep playing without one. Switch freely. The server checks the active charter when an expedition arrives, including while you are away. Only events resolved in this shared world count. Progress and honors stay with your local identity across defeats, refoundings and restarts. Charters give no combat or income bonus.
+
+| Lineage | Honor | What counts |
+| --- | --- | --- |
+| Pavement ant | Living bridge | Complete a trade across a regional border while holding both ends yourself. |
+| Red wood ant | Lasting watch | Repel two raids or claims. Different nests and different opponents count. |
+| Red harvester | Bloom harvest | Send an overseas trade that reaches its destination in Bloom. At a season change, the new season applies. |
+| Leafcutter | Shared shelter | Send supplies to another player under a pact. Their nest needs room for at least one guard when the supplies arrive. |
+
+Each honor records its site and world time once. Other players can see your earned titles. Each region remembers its eight most recent honors independently of the ordinary event log.
+
 ## World and persistence
 
 Sixteen public regions span California and twelve other locations around Earth. Their approximate coordinates are hand-entered. Each contains twelve initial sites. Long-distance links stand in for transport via ports and shipping. Site positions are schematic and do not represent observed colonies or precise habitat boundaries. The synchronized blooming seasons are a game simplification. The terrain, species behavior, trails, production and sites are fictional game abstractions. Both AI and players use the same claim, raid and income rules. Each region starts with two AI founders. Sixteen interconnected trail maps share one world clock.
@@ -35,9 +48,9 @@ After five minutes of activity, the next successful request writes a consistent 
 
 ## Reproduce validation
 
-From a source checkout run `node --test tests/server.test.js` for command, recovery, replay, migration and time checks. Run `python tests/frontier.py` after building, with Python Playwright and Chromium installed, for two browser profiles. Run `node server/bench.js` for the synthetic load test. Temporary benchmark databases and credentials are isolated from regular play.
+From a source checkout run `node --test tests/server*.test.js` for command, recovery, replay, migration and time checks. Run `python tests/frontier.py` after building, with Python Playwright and Chromium installed, for two browser profiles. Run `node server/bench.js` for the synthetic load test. Temporary benchmark databases and credentials are isolated from regular play.
 
-A Linux x64 cloud run used Node 24.22.3 on an AMD EPYC 9V74. Each row represents twelve synchronized bursts, alternating snapshot polls and persistent policy changes. Each client joined and qualified separately. The clock advances 15 simulated seconds per burst. Clients and server shared one process, so RSS includes both and earlier runs. Restart time includes one hour of elapsed-world recovery and the first request.
+Before batching requests, a Linux x64 cloud run used Node 24.22.3 on an AMD EPYC 9V74. Each row represents twelve synchronized bursts, alternating snapshot polls and persistent policy changes. Each client joined and qualified separately. The clock advances 15 simulated seconds per burst. Clients and server shared one process, so RSS includes both and earlier runs. Restart time includes one hour of elapsed-world recovery and the first request.
 
 | HTTP clients | AI | Sites | Max sites in scoped response | Requests/s | p95 ms | Peak RSS MiB | Backup ms | Restart ms |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -46,7 +59,16 @@ A Linux x64 cloud run used Node 24.22.3 on an AMD EPYC 9V74. Each row represents
 | 128 | 32 | 192 | 18 | 618 | 501.1 | 235 | 4.1 | 45.8 |
 | 256 | 32 | 289 | 24 | 346 | 2215.2 | 314 | 11.1 | 196.1 |
 
-At the 256-client limit the 95th percentile exceeded the client's two-second polling interval. Expect lag when many players act simultaneously. The single SQLite writer still rewrites the saved world on every successful order. World and log sizes are bounded, but the SQLite order receipt table grows over time.
+At the 256-client limit this first run exceeded the client's two-second polling interval at p95. The server now groups up to 64 requests ready in the same event loop turn. It advances the clock once per group, applies orders in sequence and serializes each player's reply before the next order. One SQLite commit persists the world, sessions and receipts before any successful reply. A rejected order triggers rollback and retry in smaller groups to isolate the failure. Many rejections can therefore slow a burst. A storage failure fails the whole group. Clients can safely retry with the same keys.
+
+We repeated `node server/bench.js 256` three times per version on the same machine, alternating which version ran first. Each run measured 3,072 requests after setup with 32 AI and 289 sites.
+
+| Version | Requests/s, median | p95 ms, median | p95 ms, range | Peak RSS MiB, range |
+| --- | ---: | ---: | ---: | ---: |
+| One transaction per request | 402 | 1296.3 | 1175.4–1766.5 | 286–313 |
+| Batched transactions | 1267 | 258.4 | 168.5–635.7 | 270–282 |
+
+These synchronized bursts favor grouping. Sparse traffic will see fewer opportunities to share a commit. The single SQLite writer still rewrites the saved world once per group with updates. World and log sizes are bounded, but the SQLite order receipt table grows over time.
 
 A separate simulation-only test delegated 256 colonies to AI and reached 518 sites in one simulated hour, computed in 284.42 ms. It excludes rendering, HTTP and persistence.
 
@@ -66,3 +88,16 @@ Run `node server/absence.js` to compare the same 42 openings before and after gi
 | Cairns Trail | 5 | 6 | 0/7 | 0/7 |
 
 At Mill pond, the reserve often bought time for rival pressure to move elsewhere. At the two contested food sites in Fair Oaks, every unattended nest still fell within ten minutes. For a longer absence, choose a less contested site and leave stores unspent. These are seeded AI matchups with no human opponents. They do not imply a safe duration against another player.
+
+## Repeat after introducing charters
+
+One additional Linux loopback run of `node server/bench.js 2 32 128 256` on the charter build. The restart measurement includes advancing an hour after loading. These are simulated sessions using the HTTP API. Browser tests use two profiles.
+
+| Clients | Sites | Requests/s | p95 ms | Peak RSS MiB | SQLite KiB | Backup ms | Restart + hour ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 192 | 214 | 17.3 | 65 | 120 | 5.6 | 67.6 |
+| 32 | 192 | 701 | 77.0 | 118 | 188 | 5.0 | 59.3 |
+| 128 | 192 | 1,025 | 269.3 | 235 | 440 | 7.1 | 82.4 |
+| 256 | 289 | 1,460 | 505.4 | 299 | 748 | 7.6 | 89.6 |
+
+With all colonies scripted and no database or HTTP traffic, an hour of regional simulation took 46, 58, 101 and 188 milliseconds for 32, 64, 128 and 256 AI respectively. Each regional nest uses aggregate rules. This measures a different simulation from the individual ants in a solo habitat.

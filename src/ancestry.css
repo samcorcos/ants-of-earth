@@ -1,0 +1,13 @@
+.ancestry{font-size:13px;line-height:1.4;margin:16px 0;font-variant-numeric:tabular-nums}
+.ancestry summary{cursor:pointer;color:var(--leaf);padding:10px 0}
+.branch,.branch-archive{border-top:1px solid var(--line)}
+.branch-title{font-size:15px;font-weight:600}
+.branch-title em{color:var(--gold);font-size:12px;font-weight:400}
+.branch-generation{float:right;color:#dedfd0}
+.branch-stats{display:grid;grid-template-columns:1.2fr .8fr 1fr 1fr;margin-top:6px;color:#ccd1c4;font-size:12px}
+.branch-stats b{display:block;color:var(--milk);font-size:15px}
+.branch[open]{background:#ffffff06}
+.branch-body{border-left:2px solid var(--leaf);padding:1px 0 8px 13px}
+.branch-actions{display:flex;gap:8px;flex-wrap:wrap}
+.branch-body ol{list-style:none;padding:0;margin:4px 0;color:var(--leaf)}
+.branch-archive summary,.branch-archive em{color:#e9b693}

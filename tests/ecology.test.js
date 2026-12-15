@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
-import {beach} from '../src/locality.js'
+import {beach,riverWet} from '../src/locality.js'
 import {prepareHabitat,tickHabitat,ecologyOrder,ecologyView} from '../src/ecology.js'
 
 function found(id,auto=false){
@@ -217,4 +217,42 @@ test('a level route across the bay alternates between dry land and the inlet',()
   assert.equal(beach(s.home),false)
   assert.equal(beach(s.rival),false)
   assert.equal(beach(s.foods[2]),true)
+})
+
+test('at Fair Oaks the bend floods several crossings while the driftwood remains dry',()=>{
+  assert.deepEqual([650,910,1194,1450,1840].map(x=>riverWet({x,y:1550})),
+    [true,false,true,false,true])
+  const s=found('creek')
+  assert.equal(riverWet(s.home),false)
+  assert.equal(riverWet(s.rival),false)
+  assert.equal(riverWet(s.foods[2],0),false)
+  assert.equal(riverWet(s.foods[2],1),true)
+})
+
+test('a marked log crossing keeps a cricket route open and pays only on delivery',()=>{
+  const s=found('creek')
+  ecologyOrder(s,'levee')
+  play(s,100)
+  const f=s.foods[11]
+  f.seen=true
+  const shortcut=structuredClone(s)
+  command(s,{type:'trail',id:f.id,points:[{x:910,y:1230},{x:910,y:1590}]})
+  play(s,2)
+  play(shortcut,2)
+  assert.ok(shortcut.foods[f.id].alarm>shortcut.time)
+  assert.ok(!(f.alarm>s.time))
+  for(const game of [s,shortcut])command(game,{type:'food',id:f.id})
+  play(s,20)
+  assert.ok(s.ants[0].bridgeLoad)
+  assert.equal(s.ecology.harvest,0)
+  const saved=JSON.parse(JSON.stringify(s))
+  play(s,18)
+  play(saved,18)
+  play(shortcut,38)
+  assert.equal(shortcut.stats.delivered,1)
+  assert.equal(s.stats.delivered,1)
+  assert.equal(s.sugar,shortcut.sugar+1)
+  assert.equal(s.ecology.harvest,1)
+  assert.equal(saved.sugar,s.sugar)
+  assert.equal(saved.ecology.harvest,1)
 })

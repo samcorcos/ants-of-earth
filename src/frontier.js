@@ -141,7 +141,8 @@ function plans(s,from,to){
       if(regionOf(from)!==regionOf(to)){
         const value=ocean(from,to)?8:4
         const gain=to.owner===s.me.id?2*value+' stock for your colony':value+' stock each'
-        const bonus=ocean(from,to)?' Each end raises 1 more guard per site each harvest for 90s.':''
+        const forecast=arrivalSeason(s,to,distance(from,to))
+        const bonus=ocean(from,to)?' Each end raises 1 more guard per site each harvest for 90s. Arrival season · '+esc(forecast)+'.':''
         const treaty=s.deals.find(d=>d.accepted&&(d.from===to.owner||d.to===to.owner))
         const expires=treaty && treaty.expires<s.tick+distance(from,to)
         orders='<p>Send 3 guards for '+gain+' if both ends remain friendly and unchanged on arrival.'+bonus+'</p>'+
@@ -164,7 +165,8 @@ function diplomacy(s){
     const label=!deal?button('offer:'+p.id,'Offer access'):
       !deal.accepted&&deal.to===s.me.id?button('accept:'+p.id,'Accept',true):
       (deal.accepted?'Allied':'Pending')+' · '+Math.max(0,deal.expires-s.tick)+'s'
-    return `<div class="f-split"><b>${esc(p.name)}</b>${label}</div>`
+    const titles=charters(s).filter(c=>p.earned?.includes(c.species)).map(c=>esc(c.title))
+    return `<div class="f-split"><b>${esc(p.name)}${titles.length?'<small>'+titles.join(' · ')+'</small>':''}</b>${label}</div>`
   }).join('')
   return card('SHARED TRAILS', '<p>Five minutes of mutual access. Send reinforcements, share a harvest bonus and suspend attacks.</p>'+
     (rows||'<p>Open this server in a separate browser profile and qualify another colony to negotiate.</p>'))
@@ -260,8 +262,94 @@ function claimsPreview(s,from,to){
   return 'Likely to fall to one wave unless reinforced.'
 }
 
+// A charter gives the same world a different goal. Only server-confirmed
+// results enter the record. This screen never reads a solo lineage or save.
+const charters = s => s.me.charters??[]
+const activeCharter = s => charters(s).find(c=>c.species===s.me.charter)
+function charterLabel(s){
+  const c=activeCharter(s)
+  if(!c)return 'Choose a charter'
+  return esc(c.title)+' · '+(c.earnedAt!=null?'Earned':c.count+'/'+c.goal)
+}
+function emblem(key){
+  const designs={
+    trail:['#a6deea','M5 35V24Q26 1 47 24V35M5 27Q26 8 47 27M12 18V7M40 18V7M4 39q6-5 12 0t12 0t12 0t10 0'],
+    guard:['#ffb888','M26 5Q13 13 7 13Q7 35 26 45Q45 35 45 13Q39 13 26 5ZM14 25Q26 14 38 25Q26 36 14 25ZM26 21a4 4 0 1 0 .1 0'],
+    seed:['#f8d275','M26 45V13M24 35Q9 35 8 21Q23 22 24 35ZM28 30Q29 16 43 15Q42 29 28 30ZM26 21Q16 12 26 4Q36 12 26 21Z'],
+    fungus:['#d8b5f5','M7 28Q26-8 45 28ZM23 29L18 43H34L29 29M15 27Q18 22 26 21Q34 22 37 27M12 35L5 42M40 35L47 42']
+  }
+  const [color,path]=designs[key]??designs.trail
+  return `<svg class="f-seal" aria-hidden="true" viewBox="0 0 52 52">
+    <circle cx="26" cy="26" r="25" stroke="${color}" fill="#0c201d"/>
+    <path d="${path}" stroke="${color}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+}
+function arrivalSeason(s,to,eta){
+  const r=regions(s).find(p=>p.id===regionOf(to))
+  if(!r?.changeIn||eta<r.changeIn)return r?.season
+  // Seasonal crossings take less than the 300s between changes.
+  return r.season==='Bloom'?'Dry':'Bloom'
+}
+function counsel(s){
+  const c=activeCharter(s)
+  if(!c)return 'Select a goal below. You can change it while an expedition is on the move.'
+  if(c.earnedAt!=null)return 'Your record at '+esc(c.site)+' survives even if another colony takes it. Choose a different goal to earn another title.'
+  const mine=holdings(s)
+  if(!mine.length)return 'Your nursery is safe. Choose a wild site near a border to reopen distant trade or settle beside a rival to challenge their advance.'
+  if(c.species==='guard'){
+    return threats(s).length?'An attack is coming. Send guards before the expedition reaches you.':'Watch the trails for a raid or claim. Keep your sites staffed. Guard recruits twice as quickly as Harvest.'
+  }
+  const pairs=mine.flatMap(a=>a.links.map(id=>[a,node(s,id)])).filter(([,b])=>b)
+  const allied=([,b])=>ally(s,b.owner)
+  const overseas=([a,b])=>ocean(a,b)
+  const gateway=([a,b])=>a.region!==b.region
+  const yours=([,b])=>b.owner===s.me.id
+  const reinforced=([,b])=>b.guard===12
+  const bloom=([a,b])=>arrivalSeason(s,b,distance(a,b))==='Bloom'
+  let pair,advice
+  if(c.species==='fungus'){
+    pair=pairs.find(p=>allied(p)&&!reinforced(p))
+    advice=pair?'Send five guards. If the nest fills before arrival, you will need to try again.':'Negotiate a pact with a player on an adjacent site. Look for a nest that just sent a party away.'
+  }else if(c.species==='seed'){
+    const options=pairs.filter(p=>overseas(p)&&(allied(p)||yours(p)))
+    pair=options.find(bloom)??options[0]??pairs.find(overseas)
+    advice=!pair?'Gain a foothold on a long crossing, like the one between Folsom Lake and Vancouver Island.':
+      !options.length?'Capture the far port or negotiate with its owner. A voyage needs friendly ports at both ends.':
+      bloom(pair)?'A trade sent now should arrive in Bloom. Protect both ports until then.':'A trade sent now would arrive in Dry. Check the season before committing guards.'
+  }else{
+    pair=pairs.find(p=>gateway(p)&&yours(p))??pairs.find(gateway)
+    advice=!pair?'Take a border site marked with an arrow. You need nests on both ends.':
+      yours(pair)?'Trade between these nests. Keep both ends until arrival.':'Establish your own nest across this border before trading.'
+  }
+  if(!pair)return advice
+  const [a,b]=pair
+  return advice+button('rescue:'+a.id+':'+b.id,'Plan · '+esc(a.name)+' to '+esc(b.name))
+}
+function lineageBook(s,current){
+  const cards=charters(s).map(c=>{
+    const active=c.species===s.me.charter
+    const done=c.earnedAt!=null
+    const progress=done?'Earned at '+esc(c.site):c.count+' / '+c.goal+' completed'
+    return `<section class="${active?'f-selected':''}">
+      ${emblem(c.species)}<h2>${esc(c.title)}</h2>
+      <span>${progress}</span><p>${esc(c.hint)}</p>
+      ${button('charter:'+c.species,active?'Active goal':'Choose goal',active,active)}
+    </section>`
+  }).join('')
+  const honors=(s.honors??[]).map(h=>'<li><strong>'+esc(h.name)+'</strong> · '+esc(h.title)+' at '+esc(h.site)+'</li>').join('')
+  return `<article class="f-book">
+    <div class="f-split"><h2>Lineage charters</h2>${button('book','Return to '+esc(current.name))}</div>
+    <p>Work toward one public title at a time. The active goal counts when a party arrives. Changing goals preserves progress. Titles give no combat bonus.</p>
+    <div class="f-goals">${cards}</div>
+    <div class="f-pages">
+      ${card('YOUR NEXT MOVE',counsel(s))}
+      ${card('HONORS · '+esc(current.name),'<ul>'+(honors||'<li>No titles earned here yet.</li>')+'</ul>')}
+    </div>
+  </article>`
+}
+
 function shared(s,from,to,region,global) {
   const current=regions(s).find(r=>r.id===region)
+  if(global==='book')return lineageBook(s,current)
   if(global)return atlas(s,current)
   const all=regions(s)
   const nearby=[...new Set([current.id,...(current.links??[]),...all.filter(r=>r.incoming||r.owned).map(r=>r.id),...all.map(r=>r.id)])]
@@ -278,7 +366,7 @@ function shared(s,from,to,region,global) {
   const log=reports.map(line=>'<li>'+esc(line)+'</li>').join('')
   return `<nav class="f-regions">${tabs}</nav><div class="f-grid"><div>
     <div class="f-split"><div><h2>${esc(current.name)}</h2><div class="f-brief">${esc(current.climate)}${weather}${bonus}</div></div>
-      <div class="f-meters">${meter('home',own.length,own.length===1?'site':'sites')}${meter('sugar',s.me.stock,'stock')}</div>
+      <div class="f-meters">${charters(s).length?button('book',charterLabel(s)):''}${meter('home',own.length,own.length===1?'site':'sites')}${meter('sugar',s.me.stock,'stock')}</div>
     </div>
     ${board(s,from,to,region)}
     <div class="f-logs">
@@ -420,6 +508,7 @@ export function openFrontier(onClose) {
         if(s.me.qualified && !prior?.me.qualified && !holdings(s).length) notice.textContent='Sanctuary safe. Choose a wild site to settle.'
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
+        else if(request?.type==='charter')notice.textContent='Charter selected · '+activeCharter(s)?.title
         else if(request)notice.textContent='Order received · '+request.type
         else notice.textContent=''
       }else if(holdings(prior).length&&!holdings(s).length){
@@ -428,6 +517,10 @@ export function openFrontier(onClose) {
       if(!request && s.me.qualified && s.me.chronicle?.length &&
           s.me.chronicle[0]!==prior?.me.chronicle?.[0] && holdings(s).length){
         notice.textContent=s.me.chronicle[0]
+      }
+      const earned=activeCharter(s)
+      if(prior && earned?.earnedAt!=null && !charters(prior).some(c=>c.species===earned.species && c.earnedAt!=null)){
+        notice.textContent='Title earned · '+earned.title+' at '+earned.site+' · Recorded in local honors'
       }
       if(s.me.qualified&&(request?.type==='found'||request?.type==='claim'))target=null
       if(request||!prior||s.me.qualified||prior.me.qualified||s.me.home.turn!==prior.me.home.turn)render()
@@ -455,8 +548,8 @@ export function openFrontier(onClose) {
     const [type,arg,extra]=key.replace(/^via:/,'region:').split(':')
     if(type==='leave')return close()
     if(type==='refresh')return update()
-    if(type==='atlas'){
-      global=!global
+    if(type==='atlas'||type==='book'){
+      global=global?false:type
       popup.scrollTop=0
       return render()
     }
@@ -496,6 +589,7 @@ export function openFrontier(onClose) {
     const order={type,key:makeKey()}
     if(type==='yard')order.action=arg
     if(type==='policy')order.policy=arg
+    if(type==='charter')order.species=arg
     if(type==='offer'||type==='accept')order.to=Number(arg)
     if(type==='found')order.to=target
     if(['claim','supply','raid','trade'].includes(type))Object.assign(order,{from:origin,to:target})

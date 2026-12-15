@@ -1,3 +1,4 @@
+import {departureBlock,depart,arriveSpecial} from './budding.js'
 import {recordTrace} from './tracememory.js'
 import {endingStep} from './endings.js'
 import {arriveParty,withdrawParty} from './incursion.js'
@@ -74,15 +75,21 @@ export function launch(w,id,index){
   const a=site(w),s=a.sim,n=site(w,id)
   const reason=blocked(w,n)
   if(reason)return reason
-  const option=founders(s,id)[index]
+  if(index===3){
+    const blocked=departureBlock(s)
+    if(blocked)return blocked
+  }
+  const option=founders(s,id)[index===3?2:index]
   if(!option)return 'Choose a founder'
   const c=cost(n)
   const seed=(Math.imul(w.seed+1,733)+w.tick+79*n.index)>>>0
   const lineage=inherit(s.lineage,id,option.id,seed)
+  const special=index===3?depart(s,a.name):null
+  const seconds=duration(n)+(special?.delay||0)
   s.sugar-=c.sugar;s.protein-=c.protein
   a.ready=w.time+145
-  send(w,a,n,'found',duration(n),{lineage,seed})
-  return log(w,'Queen in flight to '+n.name+' · '+duration(n)+'s',id)
+  send(w,a,n,'found',seconds,{lineage,seed,special})
+  return log(w,(special?.label||'Queen in flight')+' to '+n.name+' · '+seconds+'s',id)
 }
 export function order(w,kind,id){
   const a=site(w),s=a.sim,n=site(w,id)
@@ -147,14 +154,15 @@ function arrive(w,t){
   const n=site(w,t.to),a=site(w,t.from)
   if(t.kind==='move')return log(w,settle(a,n,t),n.id)
   if(t.kind==='found'){
-    if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.',a.id)
+    if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.'+arriveSpecial(a,t,null),a.id)
     const s=createGame(t.seed)
     s.habitat=n.id;s.lineage=t.lineage
     s.sugar=5;s.protein=1;s.ants[0].auto=true
+    const report=arriveSpecial(a,t,s)
     initHistory(s);prepareHabitat(s,n.id)
     Object.assign(n,{sim:s,parent:a.id,owner:'us',born:w.time,ready:w.time+150,defense:0})
-    w.ledger.push({id:n.id,name:n.name,parent:a.name,born:w.time,seed:t.seed,lineage:structuredClone(t.lineage)})
-    return log(w,'First worker at '+n.name+' · visit the daughter nest',n.id)
+    w.ledger.push({special:t.special?.label,id:n.id,name:n.name,parent:a.name,born:w.time,seed:t.seed,lineage:structuredClone(t.lineage)})
+    return log(w,(t.special?.kind==='bud'?'Two sisters at ':'First worker at ')+n.name+' · visit the daughter nest'+report,n.id)
   }
   if(t.kind==='supply'){
     if(!supplyArrived(w,t))return log(w,'Convoy lost its route to '+n.name,t.from)
@@ -287,7 +295,14 @@ export function advance(w,dt){
   if(site(w).sim?.over){
     const start=w.time
     while(site(w).sim?.over&&w.trips.some(t=>t.kind==='found'))advanceTick(w,dt)
-    if(w.time>start&&!site(w).sim?.over)log(w,'After '+Math.ceil(w.time-start)+'s in flight, the last queen landed at '+site(w).name,w.active)
+    if(site(w).sim?.over){
+      const refuge=w.nodes.filter(n=>n.owner==='kin'&&!n.sim.over).sort((a,b)=>workers(b.sim)-workers(a.sim))[0]
+      if(refuge){
+        w.active=refuge.id
+        refuge.owner='us'
+        log(w,'Kin at '+refuge.name+' took in the surviving lineage',refuge.id)
+      }
+    }else if(w.time>start)log(w,'After '+Math.ceil(w.time-start)+'s in flight, the last queen landed at '+site(w).name,w.active)
   }
 }
 function advanceTick(w,dt){
@@ -317,9 +332,14 @@ function advanceTick(w,dt){
   for(const n of w.nodes){
     if(n.sim?.over&&['us','kin'].includes(n.owner)){
       n.owner='wild';n.defense=0
-      const entry=w.ledger.find(l=>l.seed===n.sim.seed)
-      if(entry)entry.ended=w.time
-      log(w,n.name+' fell · the surviving branches carry on',n.id)
+      let entry=w.ledger.find(l=>l.id===n.id&&l.seed===n.sim.seed&&!l.ended)
+      if(!entry){
+        entry={id:n.id,name:n.name,parent:'Founding nest',born:0,seed:n.sim.seed,lineage:structuredClone(n.sim.lineage)}
+        w.ledger.push(entry)
+      }
+      entry.ended=w.time
+      entry.lastLineage=structuredClone(n.sim.lineage)
+      log(w,n.name+' fell',n.id)
     }
   }
   if(!site(w).sim||site(w).sim.over){

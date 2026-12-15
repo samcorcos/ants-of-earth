@@ -21,6 +21,14 @@ Campaign regions use a fictional Fair Oaks yard, geographic outlines and invente
 
 **Next playtest** • Give someone the established colony with no instructions. Watch which site they pick, whether they notice the first raid in time, and what they choose to do after losing a convoy. Record the first pause longer than a minute and the first decision they want to try differently. No human retention claim follows from scripted runs.
 
+## Latest checkpoint
+
+The [three Fair Oaks openings](research/place-selection.md) use public river coordinates with imagined yards. Willow Creek follows the same mapped bend. Route over driftwood during flood to earn a delivery bonus. Monterey’s inlet also changes where cargo is vulnerable. Try [wood ant budding or a starter fungus garden](research/budding.md) on the first expansion. Switch to a daughter nest, grant the parent independence, and inspect both histories. Surviving kin give refuge after losing the last controlled nest.
+
+The shared world now remembers four optional charter honors after losing land. Grouped SQLite commits reduced latency in synchronized tests. The latest 256-session run measured 505 ms at p95. Unattended colonies can still lose valuable sites in minutes. Browser identity recovery, storage growth, moderation, security review and distributed hosting remain production work. Nothing is publicly hosted.
+
+The packaged build passed 176 Node checks and both extracted launch tests. The first used Python and continued a saved worker. The second started Node with no packages installed, qualified two independent players and restored their identities after a restart. See [latest campaign results](PLAYTESTS.md#river-and-lineage-comparison).
+
 ## Earlier milestone
 
 # Opening playtest · 15 December 2026 UTC
