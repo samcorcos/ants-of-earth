@@ -2,6 +2,24 @@
 
 15 December 2026 · **AI source review. No human myrmecologist has signed off.** I reviewed the game at `bad96f5` and work in progress on the four branches, including the nursery close-ups. Findings describe that snapshot. Later fixes need a separate check. I read the code and the materials identified below. I did not replicate the studies or verify local specimens.
 
+## What to try in the current build
+
+These follow-up checks extend the original review below. The person playing should be able to predict an outcome, try it, then ask why. We want the game itself to teach the useful intuition. The notes explain exceptions and assumptions.
+
+| A prediction to try | What to check | Where the analogy ends |
+| --- | --- | --- |
+| A hungry larva can benefit more from another moth than more fruit. | Teach Worker 02 one route. Try the same lesson with a spare moth already in storage. Inspect [brood development](worker-04.jpg). | One click compresses many feedings. The number of seconds comes from playtesting. |
+| A first drop of honeydew can be there before the guards arrive. | Collect early, then protect the colony of aphids and return for a [new drop](biology-rose.md). | A white ring tracks the history of a drop. Protection does not switch on secretion. |
+| A forager meeting well-fed sisters can slow her sugar trips. | Try [Full crops](biology-cargo.md) after a wood ant flight. Check which worker she met and when the larva eats. | The experiment was in carpenter ants. A recent meal stands in for crop fullness here. |
+| Several scouts meeting at a shelter can trigger a move. | Compare [scouting and staying put](relocation.md). Recall a scout before the group returns. | We borrowed [quorum behavior](quorum.md) from another genus. Three inspectors and four seconds are tuned for this game. |
+| A change in inheritance affects future offspring. | Apply a [climate projection](evolution-review.md) in a full nest, then make room for a new worker. | This projects a population over model generations. An individual ant cannot evolve by spending resources. |
+
+## How to review the next change
+
+Start with a save from before the decision. Predict what a child might conclude from the animation, the resource counters and the outcome without reading the field note. Play the opposite choice from that same save. If the game teaches a false cause, correct the behavior or presentation first.
+
+Record the species and life stage actually studied, the source inspected, any inference to a different species, and which values are game rules. Label access to an abstract, dataset or citation accurately. Save a reproducible example and identify what evidence could change the conclusion. A future human reviewer should be able to disagree with an individual claim and reproduce the relevant scene.
+
 ## Highest risks for a young player
 
 1. **Leafcutters could raise brood on prey alone. Fixed during review.** In the initial build, ordinary protein and garden food share a counter. Larvae can mature without a working garden even when the species card says that brood depends on it. This teaches the opposite of the defining dependency. Require cultivated food for developing *Atta* larvae, preserve a living starter independently of servings and show the first shortage at the bed. Describe any additional shared resource as a game cost. A beetle requirement could imply that leafcutters must hunt to feed their young. The founding queen normally brings a piece of the parent garden. A raw fruit should never spontaneously create the crop. Check by leaving abundant prey and zero fungus through a full larval cycle, then restoring garden production. A starter pupa should still emerge. See `sim.js`, `lineage.js`, `culture.js`, `fungus-path.js`. The teaching material below illustrates cultivation. Species-specific nutrition and founding need specialist confirmation.

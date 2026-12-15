@@ -152,7 +152,7 @@ export function queenHTML(w,n){
   const invite=offers.length?'<p>Compare the daughter from '+options[2].title+' with the same daughter mated to a neighboring male. A son carries a single set from his queen, from an unfertilized egg. His nest must feed five more larvae before its next flight. Keep at least 12 sugar and 3 protein here to invite him.</p>':
     options.length&&w.nodes.some(d=>d.owner==='kin')?'<details><summary>Why no males from independent nests?</summary><p>A neighbor needs six adults, five meals since its last flight, 16 sugar, 5 protein and no launch planned. Both nests need overlapping flights and clear weather. Allow gene flow at each nest, or allow neighbor flights after a split.</p></details>':''
   return '<section class="lineage-pane"><h2>Next queen · '+Math.min(cohort,fed(s))+'/'+cohort+' larvae fed</h2>'+
-    '<p>'+text+' A cohort needs ten meals and four adult workers. Current climate cost '+pct(current)+
+    '<p>'+text+' A cohort needs ten meals and four adult workers. Climate cost for new eggs '+pct(current)+
     ' · scent '+l.recognition+'.</p>'+retained+
     (line&&eggWindow(s).full?'<p><b>Full chambers</b> · The new family must wait for a vacancy. Existing brood keep their parents.</p>':'')+
     (line?'<p>Average sugar per new worker includes climate and size. Small sisters carry food more slowly. Large sisters can lift beetles alone. Each birth is a new draw.</p><div class="lineage-policies">'+line+'</div>':'')+invite+control+

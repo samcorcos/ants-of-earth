@@ -52,7 +52,8 @@ export function livingFamilies(w,n){
   const cheapest=list=>list.sort((a,b)=>total(a)-total(b))[0]
   const recent=all.filter(a=>!a.career?.inherited)
   const left=strongest(veterans)
-  const right=size(left)>0?cheapest(recent):strongest(recent)
+  const right=recent.length?(size(left)>0?cheapest(recent):strongest(recent)):
+    veterans.find(a=>a.career.inherited.generation!==left.career.inherited.generation)
   function card(a){
     const gen=a.career?.inherited?.generation??l.generation
     const detail=size(a)>0?'Lifts beetles alone':size(a)<0?'Slower with food':'Ordinary pace'

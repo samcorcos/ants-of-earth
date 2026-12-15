@@ -13,6 +13,7 @@ import {shoreGoal} from './shoreline.js'
 import {openPacific} from './pacific-view.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
+import {searchOrder as resettleOrder,drawShelter,drawEscort} from './resettle.js'
 import {satelliteOrder,drawSatellite} from './satellite.js'
 import {queenOrder} from './queens.js'
 import {huntHTML,huntOrder} from './prey.js'
@@ -33,7 +34,7 @@ import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
 import {drawWeb,webHint,webHTML,webRisk} from './webs.js'
-import {chooseTrip,canTeachTrip} from './first-trip.js'
+import {chooseTrip,canTeachTrip,tripNotice} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName} from './place.js'
@@ -72,7 +73,7 @@ import {planRoute,drawPlan} from './trail.js'
 import {initHistory,recordHistory,journalHTML,lateObjective,returnSummary} from './history.js'
 import {notesHTML,noteCount} from './fieldnotes.js'
 import {drawTactics} from './tactical.js'
-import { createGame, command, canBend, step } from './sim.js'
+import { createGame, command, canBend, step, surface as walkSurface } from './sim.js'
 import { drawYard } from './yard.js'
 import { drawMap } from './map.js'
 import { drawFood, drawAnt, sampleMotion, surfacePose } from './art.js'
@@ -242,6 +243,7 @@ function act(type,opts={}){
   if(type==='move'||type==='drive')htmlToastClear()
   if(type==='switch'||type==='follow'){mark=null;birthUntil=0}
   if(!['help','assign'].includes(type))pendingFood=null
+  if(type==='feed'||type==='dig')opts={...opts,queue:true}
   send(type,opts)
   if(!['help','assign'].includes(type)){
     follow=true;survey=false
@@ -444,7 +446,7 @@ function surface(){
   if(!lens&&mark&&time-mark.t<1)circle(mark,10+(time-mark.t)*22,gold,1.5/zoom)
   for(const ant of s.ants){
     if(ant.inside||(ant.rival&&!ant.visible))continue
-    const spot=atFrame(ant)
+    const spot=ant.inspecting?drawEscort(ctx,s,ant,drawAnt,atFrame(ant)):atFrame(ant)
     if(!lens&&ant===a){
       if(ant.health<1){
         ctx.beginPath();ctx.arc(spot.x,spot.y,32,-Math.PI/2,(ant.health*2-.5)*Math.PI)
@@ -456,7 +458,7 @@ function surface(){
     if(ant.emigrating)drawExodus(ctx,s,ant,drawAnt)
     drawAnt(ctx,ant,time,spot,s.lineage?.species)
   }
-  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
+  if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);if(s.searchNest)drawShelter(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
   if(!lens&&!editing)drawMarkers(ctx,realm,s,zoom)
   if(scents&&!lens&&!editing)drawContact(ctx,s,zoom)
   drawAir(ctx,s,time)
@@ -623,6 +625,12 @@ function objective(a){
   const clash=clashHint(s,a)
   if(clash)return clash
   if(s.hungry>0)return ['The workers are hungry',(inboundSugar(s)||'Find fruit now. ')+'Workers will start dying in '+clock(120-s.hungry)+'.']
+  if(s.searchNest){
+    const h=s.searchNest
+    if(h.step==='escort')return ['Moving to '+h.goal.name,'Queen outside · taking over an escort ends the move. Redraw trails once settled.']
+    if(h.step==='return')return ['Three scouts agreed','They’re coming back for queen and brood. Recall in Orders before they spend 8 sugar.']
+    return [h.goal.name+' · '+h.atSite+'/3 inspectors',h.atSite===3?'Four seconds together triggers the move.':'Three sisters must meet at the shelter. Press O to recall them.']
+  }
   if(s.web)return webHint(s)
   const f=realm.finale
   if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Menu → Missions for the next challenge and your progress.']
@@ -693,7 +701,7 @@ function objective(a){
   if(goal)return goal
   if(s.rooms<4){const room=eggWindow(s);if(room.full)return [room.working?'Making room':'Make room',room.tip]}
   if(s.stats.fed&&canTeachTrip(s))
-    return ['Teach your first sister',s.firstTrip?'Worker 02 will try the '+s.firstTrip.name+' trail first. Change it in Orders.':'Orders · O to choose one trip for Worker 02. She can follow a trail you supplied.']
+    return ['Teach your first sister',tripNotice(s)?'Orders · O · '+tripNotice(s):s.firstTrip?'Worker 02 will try the '+s.firstTrip.name+' trail first. Change it in Orders.':'Orders · O to choose one trip for Worker 02. She can follow a trail you supplied.']
   if(sisters().length<2)return ['The first sister',s.rooms?'You made room for brood. Scout for a second fruit trail while the first pupa develops.':'A pupa is developing. Scout new food or start digging while you wait.']
   if(!s.contact)return ['Beyond the stones','Your sisters can keep a trail working. Explore the eastern slab or call help at a beetle.']
   if(s.rooms<4)return ['A foothold','Expand the nursery and defend access to food. Try a different trail if a rival interferes.']
@@ -724,7 +732,7 @@ function hud(){
   $('goal').hidden=inside&&!realm.unlocked
   $('goal').classList.toggle('underground',inside)
   const crossing=atSunrise(a)
-  $('goal').dataset.act=crossing?'sunrise':inside?'campaign':'journal'
+  $('goal').dataset.act=crossing?'sunrise':s.searchNest?'orders':inside?'campaign':'journal'
   html('scene',icon(inside?'map':'eye')+'<span>'+(inside?'View yard':'View nest')+'</span>')
   $('status').title=a.reason+' · Click to inspect'
   $('mapTools').children[1].classList.toggle('active',follow)
@@ -745,10 +753,13 @@ function hud(){
   const next=firstFlight&&!s.hungry&&!s.incursion?'Choose a daughter nest':title
   if(crossing){
     html('goal','<small>SOUTH BANK · PEACH FOUND '+icon('map')+'</small><b>Return to Sunrise</b><span>Choose a trail home. The ledge protects your load when the river floods.</span><div class="eta">Plan crossing · U</div>')
+  }else if(s.searchNest){
+    html('goal','<small>NEST SEARCH · ORDERS '+icon('order')+'</small><b>'+title+'</b><span>'+hint+'</span>')
   }else html('goal',inside?'<small>ATLAS '+icon('map')+'</small><b>'+next+'</b><span>'+cycle()+'</span>':'<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
-  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
+  const task=a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
+  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   html('dock',actions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
   if(performance.now()>toastEnd)htmlToastClear()
 }
@@ -1123,6 +1134,20 @@ function action(key){
     const top=$('panel').scrollTop
     toast(queenOrder(realm,arg))
     save();openPanel('lineages');$('panel').scrollTop=top
+    return
+  }
+  if(type==='resettle'){
+    const top=$('panel').scrollTop,old=s.searchNest
+    const message=resettleOrder(s,arg,walkSurface)
+    if(!old&&s.searchNest){
+      closePanel()
+      act('follow',{id:s.searchNest.ids[0]})
+    }else{
+      openPanel('orders')
+      $('panel').scrollTop=top
+    }
+    save()
+    toast(message)
     return
   }
   if(type==='satellite'){

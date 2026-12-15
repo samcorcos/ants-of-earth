@@ -20,7 +20,7 @@ The runner starts with a mature colony and uses the older mission sequence to ke
 | 20 | 25 s | Managed, 34 sugar | Open |
 | 21 | 24 s | Managed, 26 sugar | Independent, founded by Rose |
 
-Arrivals resolve before departures on the same tick. A queen already in flight remains independent even if her mother rejoins you. Both of the last two runs ended with 24 sugar in Pantry Lane. Backing a branch instead can still change which nest you control without transferring any stores. This remains available from an uncommitted nest even if the supply network breaks.
+Arrivals resolve before departures on the same tick. A queen already in flight remains independent even if her mother rejoins you. Both of the last two runs ended with 30 sugar in Pantry Lane after the projection update. Backing a branch instead can still change which nest you control without transferring any stores. This remains available from an uncommitted nest even if the supply network breaks.
 
 ## Costs and counterplay
 

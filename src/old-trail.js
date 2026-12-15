@@ -35,6 +35,7 @@ export function retrace(n,r){
   const s=n.sim
   if((r.groundSeed??r.seed)!==(s.groundSeed??s.seed)||r.habitat!==n.id)return
   if(r.fate!=='Delivered'||r.fromCache||!r.path.length)return
+  if((r.home||s.relocated)&&dist(r.home||{x:1150,y:1200},s.home)>1)return {note:'The entrance has moved. Draw a new trail from your current nest.'}
   if(r.shaft&&dist(r.path.at(-1),r.shaft)<70)return {note:'This carrier used a side entrance. The planner starts at the main gate.'}
   const f=s.foods.find(f=>f.seen&&f.amount>0&&f.kind===r.cargo&&dist(f,r.source)<1)
   if(!f)return {note:'Find food at the old source again to compare routes.'}

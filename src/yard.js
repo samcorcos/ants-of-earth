@@ -6,7 +6,7 @@ import { coolY, slabLeft } from './terrain.js'
 const W = 3200, H = 2200, TAU = Math.PI * 2
 let terrain, key
 export function drawYard(ctx, s, clouds=true) {
-  const next = s.mode==='park'?'park:'+s.seed:s.mode==='natoma'?'lake:'+s.seed:(s.groundSeed??s.seed)
+  const next = s.mode==='park'?'park:'+s.seed:s.mode==='natoma'?'lake:'+s.seed:(s.groundSeed??s.seed)+'/'+s.home.x+'/'+s.home.y
   if (!terrain || key !== next) {
     const canvas = document.createElement('canvas')
     canvas.width = W
@@ -52,6 +52,7 @@ function entrance(c, rival) {
 }
 
 function paint(c, s) {
+  const oak=s.relocated?{x:1150,y:1200}:s.home
   let seed = ((s.groundSeed??s.seed) | 0) ^ 0x43c20827
   const rand = () => ((seed = (Math.imul(1664525,seed) + 1013904223) | 0) >>> 0)/4294967296
   const span = n => (rand()-.5)*2*n
@@ -237,7 +238,7 @@ function paint(c, s) {
   }
   for(let i=0;i<108;i++){
     const x=rand()*W,y=rand()*H,len=54+rand()*110
-    if(Math.hypot(x-s.home.x,y-s.home.y)<155)continue
+    if(Math.hypot(x-oak.x,y-oak.y)<155)continue
     shade(x+6,y+10,len*.63,'#331807aa')
     litter(x,y,len)
   }
@@ -318,14 +319,14 @@ function paint(c, s) {
   const thickets=[[810,945],[1460,1490],[1590,885],[749,1325],[1080,1610]]
   for(let i=0;i<115;i++){
     const x=rand()*W,y=rand()*H
-    if(x>edge(y)-80&&x<edge(y)+460||Math.hypot(x-s.home.x,y-s.home.y)<420)continue
+    if(x>edge(y)-80&&x<edge(y)+460||Math.hypot(x-oak.x,y-oak.y)<420)continue
     thickets.push([x,y])
   }
   for(const [x,y] of thickets){
     shade(x,y,220,'#40541cdb')
     for(let j=0;j<10;j++){
       const a=x+span(94),b=y+span(85)
-      if(Math.hypot(a-s.home.x,b-s.home.y)>185)tuft(a,b,.35+rand())
+      if(Math.hypot(a-oak.x,b-oak.y)>185)tuft(a,b,.35+rand())
     }
     for(let j=0;j<6;j++){
       const a=x+span(92),b=y+span(86),r=12+rand()*26
@@ -356,7 +357,7 @@ function paint(c, s) {
   const l=light.getContext('2d'), image=l.createImageData(light.width, light.height)
   let k=0
   for(let y=0;y<H;y+=4)for(let x=0;x<W;x+=4){
-    const distance=Math.hypot(x-s.home.x,y-s.home.y)
+    const distance=Math.hypot(x-oak.x,y-oak.y)
     const opening=Math.max(0,1-distance/380)
     const v=sky(x,y)*.67+twigs(x,y)*.3+fine(x,y)*.1+opening*.6
     const shadow=Math.min(1,Math.max(0,2.25-3.4*v))

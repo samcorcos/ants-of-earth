@@ -50,5 +50,5 @@ export function adaptationAdvice(w){
     const family=b.family?' · '+emergence(b.family):''
     return '<li>'+b.name+' · '+b.side+' · '+label+' family upkeep · '+progress+family+'</li>'
   }).join('')
-  return 'Keep one wet branch (Garden, Creek or Sierra) and one dry branch (Pantry, Mojave or Dunes). Each needs four resident workers, sugar and lower climate upkeep. Independent kin count. At one of these sites, let a worker of the current queen emerge after a projection or succession. Earlier queens’ eggs keep their parents. Open Lineage there. Dig if the nursery is full.'+(rows?'<ul>'+rows+'</ul>':'')
+  return 'Keep one wet branch (Garden, Creek or Sierra) and one dry branch (Pantry, Mojave or Dunes). Each needs four resident workers, sugar and lower climate upkeep. Independent kin count. At one of these sites, open Lineage and apply a projection or choose a new queen. Raise a worker from an egg laid afterward. Earlier brood keep their inherited traits. Dig if the nursery is full.'+(rows?'<ul>'+rows+'</ul>':'')
 }

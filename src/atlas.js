@@ -1,3 +1,4 @@
+import {drawShelter} from './resettle.js'
 import { drawYard } from './yard.js'
 
 const ink='#132119', cream='#fff6d9'
@@ -98,6 +99,7 @@ export function drawAtlas(canvas,s,highlightId){
       disc(a,23,cream,ink,9)
     }
   }
+  if(s.searchNest)drawShelter(c,s,.2)
   for(const p of s.rival.seen?[s.home,s.rival]:[s.home]){
     const tint=p===s.home?cream:'#ff8368'
     disc(p,77,ink,tint,10)

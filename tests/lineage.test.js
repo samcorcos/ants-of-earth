@@ -194,6 +194,7 @@ test('selecting breeding grounds preserves worker orders, needs six workers and 
   assert.deepEqual(s,before)
   s.protein=1
   lineageOrder(s,'era')
+  for(const a of workers)if(!a.rival)a.career.inherited={climate:0,search:'classic',generation:0}
   assert.deepEqual(s.ants,workers)
   assert.equal(s.lineage.generation,250)
   assert.equal(s.lineage.eras,1)

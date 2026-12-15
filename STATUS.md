@@ -74,6 +74,8 @@
 
 - **19:35–19:41 UTC.** Shared harvest watch and kin trade are playable. Arrival order changes who founds Willow Creek, and sharing six guards or seizing them for the center reverses which attack succeeds. 760 Node checks passed with both packages, offline browser, three-profile watch and restored stewardship, including a reunion in transit. Local SQLite only. A sustained test of the prior game showed a forest surplus above 750 protein at 126 model hours. Investigate the source next.
 
+- **19:41–19:45 UTC.** Nest relocation, brood transport, queued nursery jobs, wood ant response to crop fullness and inherited climate projections. [Five predictions](research/biology-review.md) connect play to the source review. 772 Node checks, both packages, offline web, saved relocation, projection and the four-choice crop replay passed. The short commute won in an established nest but failed at first heat in a young colony without scouting, changed reserves or earlier digging. Next, test restrained salvage at Sierra and direct control in the 3D lens.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |
@@ -115,7 +117,7 @@ Campaign regions use a fictional Fair Oaks yard, geographic outlines and invente
 
 The [satellite picker](research/earth.md#a-yard-in-fair-oaks) offers 771 selectable solo starts alongside five named places. Compare 1335 and 1480 in the same weather. Worker models now show [species differences](research/worker-comparison.jpg) in the 3D lens. A daughter colony distinguishes founding brood from eggs laid after landing. Separated populations can invite males from neighbors with overlapping flight seasons. If a site falls after victory, inspect it in the Atlas for [a way back](research/recovery.md).
 
-724 Node checks, both extracted launchers, offline browser, a playable airborne and walking founding comparison, desktop resettlement after a drought, satellite start, trail restoration and WebGL2 passed. The server remains a local prototype. The 256-player admission limit, a single SQLite world, limited recovery and lack of independent security and moderation review are material constraints. Larger stress fixtures use generated profiles. No production service is running. See the [work log](#work-log) and [server measurements](server/README.md).
+772 Node checks, both extracted launchers, offline browser, a playable airborne and walking founding comparison, desktop resettlement after a drought, satellite start, trail restoration and WebGL2 passed. The server remains a local prototype. The 256-player admission limit, a single SQLite world, limited recovery and lack of independent security and moderation review are material constraints. Larger stress fixtures use generated profiles. No production service is running. See the [work log](#work-log) and [server measurements](server/README.md).
 
 ## Earlier milestone
 

@@ -164,6 +164,8 @@ const choice = values.alternate
   : {trail:'relay',guard:'guard',seed:'mill',fungus:'garden'}[species]
 let started
 function finish(){
+  // Wait for ordinary supplies to clear before closing a bank for repairs.
+  if(choice==='relay'&&w.trips.some(t=>t.kind==='supply'))return
   if(choice==='guard'){
     const s=site(w,'desert')?.sim
     if(!s||s.sugar<4)return

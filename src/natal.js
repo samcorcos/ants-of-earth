@@ -1,4 +1,4 @@
-// Only a change of queen needs a snapshot. Preserve the same worker-number
+// At succession or projection, preserve the same worker-number
 // draw at emergence, with the family in place when the egg was laid. A null
 // family keeps pre-flight brood on the unscored founding baseline.
 export function rememberBrood(s){

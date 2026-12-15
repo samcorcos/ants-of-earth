@@ -1,3 +1,4 @@
+import {cropOrder,cropHTML} from './crop.js'
 import {stand,onWatch,watchOrder,watchPanel} from './mesquite.js'
 // Wood ants can retain routes to productive trees. A named guard and the
 // conditions for releasing her are game abstractions. Contact, harvesting,
@@ -21,6 +22,7 @@ function duty(s){
 export function woodOrder(s,action){
   if(!wood(s)||s.over)return 'Choose an active wood ant colony'
   if(action.startsWith('wood-watch-'))return watchOrder(s,action.slice(11))
+  if(action==='wood-crop')return cropOrder(s)
   if(action==='wood-roam'){
     delete s.wood
     return 'Guards follow foragers across the yard'
@@ -126,7 +128,7 @@ export function woodHTML(s){
   const old=s.lastWood
   const history=!p&&old&&s.time-old.at<360?'<p>Last patrol · '+label(s.foods[old.source])+' emptied. '+
     name({number:old.worker})+' returned to roaming.'+(old.calls?' Last call · '+safe(old.last)+'.':'')+'</p>':''
-  return watchPanel(s)+'<h2>Tree patrol</h2><p>Wood ants revisit familiar trees for aphid honeydew. Post one Guard to escort a single fruit trail.</p>'+
+  return cropHTML(s)+watchPanel(s)+'<h2>Tree patrol</h2><p>Wood ants revisit familiar trees for aphid honeydew. Post one Guard to escort a single fruit trail.</p>'+
     (!guard?'<button data-act="workers">'+(s.mesquite?.posts?'Assign another Guard for tree patrol':'Assign a Guard on Auto in Workers')+'</button>':
     '<p>'+name(guard)+' · '+(p?label(s.foods[p.source])+' · '+(p.relief?'Answering calls':'Holding trail')+'<br>'+safe(guard.reason):'Roving patrol')+'</p>')+history+
     (guard?'<div class="choices">'+button('roam','Roam',!p)+sites.map(f=>button(f.id,label(f),p?.source===f.id)).join('')+'</div>':'')+

@@ -77,6 +77,8 @@ function film(ctx,s,a){
 export function handoffMessage(s,a,record){
   if(!a)return 'Your sister died before she could return.'
   const errand=s.firstTrip
+  if(errand?.blocked&&a.career?.fed&&!a.career.delivered)
+    return errand.name+' · '+errand.blocked+'. She fed a larva from the pantry.'
   if(a.career?.firstTrip){
     const r=a.career.firstTrip
     const why=errand?.blocked?'First trail unavailable. ':errand&&errand.source!==r.source?'Changed trails. ':''
@@ -135,7 +137,8 @@ export function drawHandoff(s,hidden=false){
     ui.watch.dataset.act='watch:'+record.id
   }
   const a=s.ants.find(b=>b.id===record.id)
-  const done=!a || !!a.career?.delivered
+  const nursed=s.firstTrip?.blocked&&a?.career?.fed&&!a.career.delivered
+  const done=!a || !!a.career?.delivered || !!nursed
   const watching=a?.id===s.player
   const now=performance.now()
   if(done&&!ui.end)ui.end=now+13000
@@ -159,7 +162,7 @@ export function drawHandoff(s,hidden=false){
   ui.canvas.hidden=done
   ui.watch.hidden=watching||!a
   ui.dig.hidden=done||!player||player.inside||player.task!=='idle'||!!player.load||s.sugar<1||s.rooms>=4
-  write(ui.label,!a?'SISTER 02 · LOST':done?'SISTER 02 · FIRST DELIVERY':'SISTER 02 · LIVE')
+  write(ui.label,!a?'SISTER 02 · LOST':nursed?'SISTER 02 · FIRST MEAL':done?'SISTER 02 · FIRST DELIVERY':'SISTER 02 · LIVE')
   write(ui.message,handoffMessage(s,a,record))
   if(!done && now-ui.last>=40){
     film(ui.ctx,s,a)

@@ -1,3 +1,6 @@
+import {eggWindow} from './brood.js'
+import {retainTraits} from './worker-traits.js'
+import {rememberBrood} from './natal.js'
 import {roadDelivery} from './living-road.js'
 import {trailDelivery} from './trail-path.js'
 import {helping,harvestTips} from './tips.js'
@@ -185,12 +188,14 @@ function advance(s) {
   const l=s.lineage,next=project(s),split=next.speciated&&!l.speciated
   s.sugar-=4
   s.protein--
-  // Project the current family's climate and flight traits into the same
-  // yard. Keep individual bodies, memories, migrants and earlier eggs intact.
+  // Use the projected population for subsequent eggs. Preserve each
+  // resident and every earlier egg, just as at a queen succession.
+  rememberBrood(s)
+  for(const a of s.ants)retainTraits(s,a)
   l.eras=(l.eras??0)+1
   for(const key of ['generation','season','isolation','speciated','divergence','corridor'])l[key]=next[key]
   l.genes={climate:next.climate,marker:next.marker}
-  l.history.push({...next,split})
+  l.history.push({...next,split,futureOnly:true})
   return split?'Model split · mating seasons have separated':'Projection · model generation '+l.generation+' · '+describe(cost(next.climate,next.habitat))
 }
 
@@ -354,6 +359,25 @@ function climateBar(bias) {
   return '<div class="climate-scale"><span>Wet</span><div><i style="left:'+Math.round(50+50*bias)+'%"></i></div><span>Dry</span></div>'
 }
 
+function cohortHTML(s){
+  const l=s.lineage
+  const last=l.history.at(-1)
+  if(!last?.futureOnly||last.generation!==l.generation)return ''
+  const residents=s.ants.filter(a=>!a.rival&&!a.visiting)
+  const young=residents.filter(a=>!a.career?.inherited)
+  const brood=s.brood.filter(b=>!b.natal)
+  const average=Math.round(100*climateLoad(s,residents.length)/Math.max(1,residents.length))
+  const progress=young.length?'Worker '+young[0].number+' emerged under this projection.':
+    brood.length?'New brood · '+brood.length+'. Their climate traits affect upkeep at emergence.':
+    'Allow about five minutes from egg to adult with prompt feeding.'
+  const spaces=eggWindow(s)
+  const full=!young.length&&!brood.length&&spaces.full
+  const plan=full&&s.rooms<4&&!s.buildTo&&!spaces.working
+  return '<p><strong>'+young.length+' of '+residents.length+' workers from new eggs</strong><br>Climate here · '+describe(average)+' for adults · '+describe(cost(l.genes.climate,s.habitat))+' for future workers.<br>'+progress+
+    (full?'<br>'+(s.buildTo?'A new chamber is planned.':spaces.tip):'')+'</p>'+
+    (plan?'<button data-act="planwork:'+s.habitat+'">Plan next chamber · 1 sugar</button>':'')
+}
+
 function eraHTML(s) {
   const l=s.lineage,next=project(s),blocked=barrier(s)
   const offset=h=>(h.isolation??0)+'%'+(h.season>0?' early':h.season<0?' late':'')
@@ -365,10 +389,11 @@ function eraHTML(s) {
       '<div class="lineage-policies">'+option('neighbors','Allow neighbor flights',!!l.neighbors)+'</div>':
       '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. A split closes access to ancestral males. Neighbors may still fly together.</p>'+
       '<div class="lineage-policies">'+option('open','Allow gene flow',next.corridor)+option('close','Isolate',!next.corridor)+'</div>')+
-    '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Projected upkeep here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
+    '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Next projection here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
     '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Apply '+span+'-generation projection · 4 sugar + 1 protein</button>'+
     (blocked?'<p>'+blocked+'.</p>':'')+
-    '<p>Try the projected climate, flight season and neutral marker in today’s yard. No time passes here. The current family uses the new climate cost. Older families and immigrants keep their traits. Every worker keeps her body and memories. Separated flights are a game threshold for speciation. Real species boundaries vary.</p>'
+    cohortHTML(s)+
+    '<p>No time passes here. Apply the model to future eggs and flights. Adults and existing brood keep their inherited traits. Separate flight seasons can restrict mating. This model uses that threshold for a split, but timing alone cannot establish a new species.</p>'
 }
 
 function modelCount(l){
@@ -397,7 +422,7 @@ export function lineageHTML(s) {
     shelfHTML(s)+harvesterHTML(s)+fungusHTML(s)+
     woodHTML(s)+
     '<h2>Inherited climate preference</h2>'+climateBar(l.genes.climate)+
-    '<p>Here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
+    '<p>Next generation here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
     familyHTML(s)+eraHTML({...s,lineage:l})+
     '<details><summary>Ancestry · '+flights+' founding flight'+(flights===1?'':'s')+'</summary>'+
     '<p>Each founding flight or succession adds one generation. Projections add 250 each. Choose a mate’s population before departure. Offspring inherit an average climate preference with some variation. The marker can drift by chance without affecting survival.</p>'+

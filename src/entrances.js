@@ -11,6 +11,7 @@ export function gate(s,a,p=a) {
 }
 
 export function startShaft(s) {
+  if(s.searchNest)return 'Finish the nest search first'
   if(s.shaft)return 'The east entrance is already open'
   if(!s.rooms)return 'Excavate one chamber before opening an east entrance'
   if(s.sugar<shaftCost)return 'The east shaft needs six sugar'

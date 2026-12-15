@@ -1,3 +1,5 @@
+import {cropReceipt,cropPause} from './crop.js'
+import {searchStep,interruptSearch} from './resettle.js'
 import {hidingJam} from './kitchen.js'
 import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
@@ -86,6 +88,7 @@ export function createGame(seed=42,mode='oak',groundSeed=seed){
 }
 
 function reset(a,task='idle',reason='Awaiting orders'){
+  if(a.nextJob&&!(a.task==='tunnel'&&task===a.job))delete a.nextJob
   Object.assign(a,{task,reason,shadowId:null,path:[],target:null,progress:0,wait:0,moving:false,drive:null})
 }
 function walkNest(a,path,job,reason){
@@ -164,6 +167,7 @@ function setRole(s,id,role){
   b.role=role
   b.auto=true
   b.afterDrop=null
+  if(b.nextJob)delete b.nextJob
   // Keep a meal in transit and finish an excavation that's already under way.
   if(!b.load&&!['dig','flee'].includes(b.task)){
     reset(b,'idle','Taking up '+role+' duties')
@@ -234,6 +238,12 @@ export function command(s,c){
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
+  if(s.searchNest){
+    const target=c.type==='switch'?s.ants.find(v=>v.id===c.id):a
+    if(target?.inspecting&&!['assign','trail','nutrition','role','help','follow','releaseHaul'].includes(c.type))
+      interruptSearch(s,notify)
+    if(s.searchNest?.step==='escort'&&['feed','visit'].includes(c.type))return notify(s,'Queen and brood are on the move')
+  }
   if(c.type==='repeat'){
     startRoute(s,a,s.foods[c.id],harvest,notify)
     if(a.haul)releaseShift(s,a,'Assigned a route')
@@ -305,15 +315,17 @@ export function command(s,c){
     case 'switch': {
       const b=s.ants.find(v=>!v.rival&&v.id===c.id)
       if(!b) return
-      if(a!==b){
+      if(a!==b&&!a.inspecting){
         a.auto=true
         a.afterDrop=null
+        if(a.nextJob)delete a.nextJob
       }
       if(c.type==='switch'){releaseRoute(s,b,'Under direct control');b.auto=false}
       s.player=b.id
       return notify(s,'Following worker '+(b.number??b.id+1))
     }
     case 'auto':
+      if(a.nextJob)delete a.nextJob
       a.afterDrop=null
       a.auto=true
       return notify(s,'Worker released to colony duties')
@@ -403,6 +415,13 @@ export function command(s,c){
     case 'visit': case 'home': break
     default:return
   }
+  // Desktop controls offer the other nursery job after this one. Recheck
+  // supplies and occupancy at completion. Nothing is reserved or prepaid.
+  const current=a.task==='tunnel'?a.job:a.task
+  if(c.queue&&a.inside&&!a.auto&&(current==='feed'&&c.type==='dig'||current==='dig'&&c.type==='feed')){
+    a.nextJob=c.type
+    return notify(s,current==='feed'?'Dig after feeding · Z stops both':'Feed after digging · Z stops both')
+  }
   if(!a.haul)a.auto=false
   nest(s,a,['home','drop'].includes(c.type)?'enter':c.type,c.east===false?s.home:c.east&&s.shaft?s.shaft:gate(s,a))
 }
@@ -411,6 +430,7 @@ function work(s,a,c,dt){
   const job=a.task
   a.progress+=dt/({deposit:3,feed:6,dig:30,shaft:36}[job])
   if(a.progress<.999999) return
+  const next=a.nextJob
   reset(a)
   if(job==='deposit'&&a.load){
     const units=a.load==='sugar'?sugarPerLoad:1
@@ -427,6 +447,7 @@ function work(s,a,c,dt){
         if(a.source===3&&s.ecology?.rose)s.ecology.rose.banked=true
         delete a.roseDrop
       }
+      if(s.crop)cropReceipt(s,a)
       if(s.pulse)homecoming(s,a)
       recordSearch(s,a)
       if(a.sharedPick)weighFruit(s,a,units)
@@ -460,7 +481,7 @@ function work(s,a,c,dt){
     if(c.buildTo<=c.rooms)c.buildTo=0
     c.capacity+=3
     if(!a.rival) notify(s,'Chamber opened · room for three more','dig')
-  }else if(job==='feed'&&c.protein&&fungalMeals(c)){
+  }else if(job==='feed'&&(a.rival||s.searchNest?.step!=='escort')&&c.protein&&fungalMeals(c)){
     const larva=c.brood.find(b=>b.stage==='larva')
     if(larva){
       useTip(c)
@@ -470,6 +491,7 @@ function work(s,a,c,dt){
       if(!a.rival) notify(s,note)
     }
   }else if(!a.rival) notify(s,'Supplies ran out')
+  if(next&&a.id===s.player&&!a.auto)command(s,{type:next})
 }
 
 function travelTunnel(s,a,dt){
@@ -508,6 +530,12 @@ function travelTunnel(s,a,dt){
 // can send every worker outward while a hungry larva waits at the entrance.
 function auto(s,a,c){
   if(a.load) return nest(s,a)
+  if(!a.rival&&s.searchNest?.step==='escort'&&a.role==='nurse'){
+    if(a.inside)return surface(s,a,s.searchNest.goal,'move','Accompanying the brood')
+    a.wait=.5
+    a.reason='Waiting for the nursery to settle'
+    return
+  }
   if(a.haul&&haulStep(s,a,harvest,notify))return
   if(s.satellite&&shuttle(s,a,surface))return
   if(a.role==='scout') return scout(s,a)
@@ -527,7 +555,7 @@ function auto(s,a,c){
     }else if(feeding(b)) nurses++
     else if(b.role==='nurse'&&b.auto&&!b.haul) waitingNurses++
   }
-  const meals=Math.min(c.larvae,c.protein,fungalMeals(c))-nurses
+  const meals=!a.rival&&s.searchNest?.step==='escort'?0:Math.min(c.larvae,c.protein,fungalMeals(c))-nurses
   if(a.role==='nurse'){
     if(meals>0) return nest(s,a,'feed')
     if(!a.inside) return nest(s,a,'attend')
@@ -549,6 +577,7 @@ function auto(s,a,c){
     return nest(s,a,'dig')
   }
   const proteinNeed=6-c.protein-carriers.protein
+  const paused=!a.rival&&s.crop&&cropPause(s,a)
   const signals=a.rival?rivalSense(s,a):recruitSense(s,a)
   let best, score=-Infinity
   for(const f of s.foods){
@@ -559,7 +588,7 @@ function auto(s,a,c){
       f.id===3&&f.amount>=4&&!routes.get(f.id)&&!(f.alarm>s.time)
     const collect=!a.rival&&f.perennial&&s.mesquite?.thin&&c.focus<0&&f.amount>=4&&
       !routes.get(f.id)&&c.sugar+2*carriers.sugar<60
-    const focus=c.focus===f.id||thinRose||collect||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
+    const focus=(!paused&&c.focus===f.id)||thinRose||collect||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
     if(!a.rival&&f.alarm>s.time&&!focus)continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1
@@ -587,7 +616,7 @@ function auto(s,a,c){
   if(best) return harvest(s,a,best,c.pledge?.state==='packing'&&c.pledge.source===best.id?'Packing exports from '+best.name:signals?.get(best.id)?.why)
   if(sugarNeed<=0&&(proteinNeed<=0||!a.rival&&scouting(s,team))){
     if(!a.inside) return nest(s,a)
-    a.reason=s.hunt&&proteinNeed>0?'A scout is searching for prey':c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
+    a.reason=paused?'Full crops · met #'+a.tasted.peer+' at the pantry':s.hunt&&proteinNeed>0?'A scout is searching for prey':c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
     a.wait=2+(a.id%7)/3
     return
   }
@@ -746,7 +775,7 @@ function grow(s,c,dt,workers,last,size=0){
     lose(s,last,c,'sugar exhausted')
     c.hungry=60
   }
-  if(rival&&c.exodus)return // The queen and any carried brood are between nests.
+  if(rival?c.exodus:s.searchNest?.step==='escort')return // The queen and any carried brood are between nests.
   c.lay+=dt
   if(c.lay>=100&&c.brood.length+workers+(c.incoming||0)+(c.outgoing||0)+(c.refuge?.places||0)+(c.welcome||c.harvestSeat?1:0)<c.capacity&&c.sugar){
     c.lay=0
@@ -899,6 +928,7 @@ export function step(s,dt=1/30){
   if(s.heat<.4&&temp>=.4) notify(s,'Pavement heating up · the shaded crack stays cool')
   if(s.heat>=.4&&temp<.4) notify(s,'Pavement cooling · direct crossings are quick again')
   s.heat=temp
+  if(s.searchNest)searchStep(s,surface,notify)
   if(s.satellite)advanceSatellite(s,nest,notify)
   prepareTraffic(s,dt)
   // Between traffic and growth no worker is born, lost or transferred.

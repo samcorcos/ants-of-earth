@@ -31,7 +31,14 @@ test('one locally selected generation must emerge before a wet and dry pair can 
   const b=s.brood.find(b=>b.stage==='pupa')
   b.progress=.99999
   step(s)
-  assert.equal(s.lineage.cohort.number,7)
+  assert.equal(s.lineage.cohort,undefined)
+  assert.ok(!adapted(w))
+  assert.equal(s.ants.find(a=>a.number===7).career.inherited.generation,1)
+  // This pupa comes from a newly laid egg.
+  s.brood.push({stage:'pupa',progress:.99999})
+  s.pupae++
+  step(s)
+  assert.equal(s.lineage.cohort.number,8)
   assert.ok(adapted(w))
   assert.equal(mission(w)[6][2],true)
   assert.deepEqual(adaptationProof(w).branches.map(b=>b.side),['dry','wet'])

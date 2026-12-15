@@ -76,6 +76,7 @@ export function recordTrace(w,n){
         worker:a.number??a.id+1,prior:a.career?.delivered??0,
         name:f.name,cargo:a.load,source:{x:f.x,y:f.y},path:[]
       }
+      if(s.relocated){r.home={...s.home};r.relocated=true}
       if(s.mode==='natoma'||s.mode==='park')r.mode=s.mode
       const relay=s.satellite
       if(relay?.source===a.source){

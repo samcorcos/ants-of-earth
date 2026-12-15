@@ -7,6 +7,7 @@ import {harvestLink} from './harvest.js'
 import {pantryTime} from './economy.js'
 import {drawAtlas,atlasHit} from './atlas.js'
 import {planRoute} from './trail.js'
+import {searchHTML} from './resettle.js'
 import {satelliteHTML} from './satellite.js'
 
 export function ordersHTML(s,button){
@@ -50,7 +51,7 @@ export function ordersHTML(s,button){
     (lifting?'<span class="detail">Give a large sister a beetle route with Repeat. Focus the others on a second patch.</span>':
       sites.some(f=>!f.heavy||strong(current))?'<span class="detail"><strong>Repeat</strong> sends '+name+' until the patch empties or danger interrupts. Shift-click known food to start or stop.</span>':'')+
     routeReport(s)+
-    harvestLink(s)+satelliteHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
+    harvestLink(s)+satelliteHTML(s,button)+searchHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
 }
 
 export function bindAtlas(s){

@@ -55,7 +55,18 @@ with sync_playwright() as pw:
     assert button.is_enabled()
     act('lineage:era')
     after=p.evaluate('debugGame()')
-    assert after['brood']==before['brood'] and after['ants']==before['ants']
+    # Snapshot the previous inheritance without changing bodies or brood.
+    for a,old in zip(after['ants'],before['ants'],strict=True):
+        if not a['rival'] and not a.get('visiting') and not old['career'].get('inherited'):
+            frozen=a['career'].pop('inherited')
+            assert frozen['generation']==before['lineage']['generation']
+            assert frozen['climate']==before['lineage']['genes']['climate']
+        assert a==old
+    for egg,old in zip(after['brood'],before['brood'],strict=True):
+        if not old.get('natal'):
+            assert egg.pop('natal')['traits']['generation']==before['lineage']['generation']
+        assert egg==old
+    assert '0 of ' in panel.inner_text()
     assert after['lineage']['generation']==before['lineage']['generation']+250
     assert after['lineage'].get('replacements')==before['lineage'].get('replacements')
     assert not panel.evaluate('s=>s.scrollWidth>s.clientWidth+1')
@@ -66,12 +77,14 @@ with sync_playwright() as pw:
     data=p.evaluate('debugGame()')
     assert data['lineage']['generation']==after['lineage']['generation']
     pair=p.locator('.living-family button')
-    assert pair.count()==2
+    assert pair.count()>=1 if args.checkpoint else pair.count()==2
     def find(element):
         aid=int(element.get_attribute('data-act').split(':')[-1])
         return next(a for a in data['ants'] if a['id']==aid)
-    old,current=find(pair.first),find(pair.last)
-    for name,a,g in [('veteran',old,old['career']['inherited']['generation']),('current',current,after['lineage']['generation'])]:
+    for i in range(pair.count()):
+        a=find(pair.nth(i))
+        name='veteran'+str(i+1)
+        g=a['career']['inherited']['generation']
         act('inspect:'+str(a['id']))
         note=p.locator('#panel .worker-history',has_text='generation '+str(g)).first
         note.wait_for()
@@ -82,5 +95,13 @@ with sync_playwright() as pw:
         p.keyboard.press('Escape')
         p.keyboard.press('b')
         act('lineages')
+    if args.checkpoint and data['habitat']=='house' and data['capacity']==7:
+        plan=p.locator('[data-act="planwork:house"]')
+        if plan.count():
+            plan.scroll_into_view_if_needed()
+            shot('plan')
+            plan.click()
+            assert p.evaluate('debugGame().buildTo')==data['rooms']+1
+            print('PASS room planned from Lineage',flush=True)
     assert not errors,errors
     b.close()

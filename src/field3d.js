@@ -539,15 +539,85 @@ export function fieldSugar(s,a,form=fieldMarks(s,a)){
   return {fruit,clipping}
 }
 
+// Inspectors walk the same route in the simulation. Fan them out in the
+// lens, as with passing workers. Never add the queen to the simulation's
+// worker list or put a brood member in a worker's food inventory.
+export function convoySpot(s,a,spot,angle=a.angle){
+  const h=s.searchNest
+  if(!h||!a.inspecting)return spot
+  const i=h.ids.indexOf(a.id)
+  if(i<=0)return spot
+  const escort=h.step==='escort',across=i===1?-34:34,back=24
+  const dx=Math.cos(angle),dz=Math.sin(angle)
+  return {x:spot.x-dx*back-dz*across,y:spot.y-dz*back+dx*across,time:spot.time,
+    brood:escort&&a.inspecting==='brood'?s.brood[i-1]:null}
+}
+
+function transport(ball,limb,P,h,b){
+  // The jaws cradle the middle of one passenger, crosswise. The pupa
+  // already has eyes, tucked legs and a waist. The larva has no legs.
+  const y=h-2.25
+  if(b.stage==='egg'){
+    ball(21.6,y,0,1.97,1.81,3.45,0xffedc1)
+  }else if(b.stage==='larva'){
+    for(let j=-3;j<=3;j++)ball(21.45+.23*j*j,y+.14*j,1.57*j,2.45-.15*j,2.3-.14*j,1.6,0xfce2b6)
+    ball(24.8,y+.48,5,1.41,1.49,1.19,0xe3a55c)
+  }else{
+    const tint=b.progress>.68?0xebb679:0xffe4ad
+    ball(22,y,-4.5,2.81,2.49,3.79,tint)
+    ball(22,y,.65,1.92,1.99,2.58,tint)
+    ball(22,y,4.53,2.87,2.4,2.7,tint)
+    for(const side of [-1,1]){
+      ball(22+2.42*side,y+.89,5,.5,.62,.72,b.progress>.56?0x652e20:0xe2ae76)
+      for(let j=0;j<3;j++){
+        const knee=P(22+side*(2.1+j*.4),y+1.17,1.14-j)
+        limb(P(22+side,y+.41,1.6-j),knee,.25,0xffefcb)
+        limb(knee,P(22+side*(2.1+j*.23),y+1.34,-1.73-j),.26,0xffefcb)
+      }
+    }
+  }
+}
+
+// This is the surveyed shelter, not an entrance until settlement. Three
+// short marks light as scouts arrive. The ring never obscures their feet.
+function shelter(r,s){
+  const h=s.searchNest,{x,y}=h.goal
+  if(!visible(r,x,0,y,54))return
+  const gold=h.step==='escort'
+  for(let i=0;i<27;i++){
+    const angle=i*turn/27,q=new Quaternion().setFromAxisAngle(up,-angle)
+    const c=Math.cos(angle),z=Math.sin(angle)
+    const mark=i%9===0
+    const color=gold?0xffe694:mark&&i/9>=h.atSite?0x386051:0x74e7ca
+    r.shadow.add(v(x+c*46,.24,y+z*46),mark?6:1.94,1,mark?6:8.6,color,q)
+  }
+  for(let i=-4;i<=4;i++){
+    const X=x+4.3*i,Z=y+Math.sin(i)*3
+    shadowAt(r,X,Z,9,4)
+    shadowAt(r,X,Z,8,3)
+  }
+}
+
+// Turn the formation with the animal instead of snapping a follower to
+// the other side of the path as the inspectors turn back for the queen.
+function poseBearing(old,a,time){
+  const dt=time-(old?.time??0)
+  if(!old||dt<0||dt>=.7)return a.angle
+  const cap=(a.inspecting||a.queen?7:18)*dt
+  const delta=a.angle-old.angle
+  return old.angle+clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-cap,cap)
+}
+
 function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const old=r.poses.get(a)
   const dT=spot.time-(old?.time??0)
   const live=old&&dT>=0&&dT<.7
   const travel=live?Math.hypot(spot.x-old.x,spot.y-old.y):0
-  const angle=live?old.angle+clamp(Math.atan2(Math.sin(a.angle-old.angle),Math.cos(a.angle-old.angle)),-18*dT,18*dT):a.angle
+  const angle=poseBearing(old,a,spot.time)
   const yaw=new Quaternion().setFromAxisAngle(up,-angle)
-  const scale=frameScale(a)
-  const gait=((live?old.gait:0)+travel/(18*scale))%1
+  const queen=!!a.queen
+  const scale=queen?1.23:frameScale(a)
+  const gait=((live?old.gait:a.inspecting ? .29*(a.id%3) : 0)+travel/(18*scale))%1
   const effort=live?old.effort+(Number(!!a.moving)-old.effort)*Math.min(1,dT*17):0
   const feet=[]
   r.poses.set(a,{x:spot.x,y:spot.y,time:spot.time,angle,gait,effort,feet})
@@ -569,10 +639,11 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const ball=(x,y,z,w,l,d,color)=>(distant?r.far:r.shell).add(P(x,y,z),w*scale,l*scale,d*scale,color,yaw)
   shadowAt(r,spot.x+2,spot.y-1,30*scale,12*scale,yaw)
   shadowAt(r,spot.x,spot.y,20*scale,8*scale,yaw)
-  const reach=7.2*form.gaster
-  const rear=(form.single?-4.27:-5.84)-reach,raised=h+(form.single?1.05:.65)
-  if(distant)ball(rear,raised,0,reach,5.6,6,shell)
-  else r.abdomen.add(P(rear,raised,0),reach*scale,5.63*scale,6*scale,shell,yaw)
+  const reach=queen?11.4:7.2*form.gaster
+  const rear=(form.single?-4.27:-5.84)-reach,raised=h+(queen?1.47:form.single?1.05:.65)
+  const depth=queen?7.27:5.63,widthBack=queen?8.24:6
+  if(distant)ball(rear,raised,0,reach,depth,widthBack,shell)
+  else r.abdomen.add(P(rear,raised,0),reach*scale,depth*scale,widthBack*scale,shell,yaw)
   if(form.single){
     // A single upright petiolar scale in Formica.
     ball(-3.5,h+.22,0,1.29,3.15,2.34,thorax)
@@ -582,6 +653,18 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   }
   if(distant)ball(2.94,h+.12,0,5.59,3.23,3.2,thorax)
   else r.middle.add(P(0,h,0),scale,scale,scale,thorax,yaw)
+  if(queen){
+    // A broad, high flight-muscle case on the wingless founding queen.
+    ball(3.7,h+1.77,0,5.28,4.29,4.33,thorax)
+    for(const side of [-1,1])ball(2.76,h+2.64,side*3.85,1.84,.73,.61,0x9c592c)
+  }
+  if(queen||a.inspecting){
+    const color=queen||a.inspecting==='queen'?0xffe694:0x74e7ca
+    for(const side of [-1,1]){
+      const p=P(rear,.22,side*(widthBack+5))
+      r.shadow.add(p,10*scale,1,3.66*scale,color,yaw)
+    }
+  }
   const scan=Math.sin(spot.time*3.3+a.id)
   const headY=h+.23+scan*.27+(large?.65:0)
   ball(12.6,headY,0,5.5,4.58*height,4.94*width,head)
@@ -615,7 +698,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     // Anchor the elbow on a fixed-length scape. The distal segment sweeps
     // wider in front of the animal, dipping toward the soil when unloaded.
     const t=spot.time*(4.6+.6*side)+side*1.86+a.id*3
-    const probe=a.load?0:Math.max(0,Math.cos(t*.68))**2
+    const probe=a.load||spot.brood?0:Math.max(0,Math.cos(t*.68))**2
     const root=P(15.3,headY+1.33,side*2.46*width)
     const ray=(angle,pitch)=>v(Math.cos(angle)*Math.cos(pitch),Math.sin(pitch),
       side*Math.sin(angle)*Math.cos(pitch)).applyQuaternion(yaw)
@@ -655,6 +738,11 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       shadowAt(r,foot.x,foot.z,4*scale,2.28*scale,yaw)
       shadowAt(r,knee.x+1,knee.z-2,6.5*scale,3.65*scale,yaw)
     }
+  }
+  if(spot.brood){
+    transport(ball,limb,P,headY,spot.brood)
+    const p=P(22,0,0)
+    shadowAt(r,p.x,p.z,5,9,yaw)
   }
   if(!a.load)return
   const bite=P(22,h-1.8,0)
@@ -878,7 +966,7 @@ function landscape(r,s,a){
   const house=s.habitat==='house'
   for(const o of s.obstacles){
     if(Math.hypot(x-o.x,z-o.y)>o.r+510||!visible(r,o.x,0,o.y,o.r*1.58))continue
-    const height=o.r*(house ? .23 : .56)*clamp((across(o.x,o.y)+Math.max(0,ahead(o.x,o.y))-o.r*.56)/(o.r*.49),.12,1)
+    const height=o.r*(house ? .23 : .56)*clamp((across(o.x,o.y)+Math.max(0,ahead(o.x,o.y))-o.r*.56-(a.inspecting?22:0))/(o.r*.49),.12,1)
     r.stone.add(v(o.x,-height*.22,o.y),o.r,height,o.r,house?0xab8551:0x887660)
     shadowAt(r,o.x+o.r*.13,o.y-o.r*.14,o.r*1.38,o.r*1.23)
   }
@@ -919,7 +1007,7 @@ function landscape(r,s,a){
       if(house||(X>1820&&X<2280)||gravel<.82||
          (s.habitat==='coast'&&beach({x:X,y:Z}))||
          (s.habitat==='creek'&&riverWet({x:X,y:Z})))continue
-      const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-48)/82,0,1)
+      const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-(a.inspecting?73:48))/82,0,1)
       if(tall<.07||!visible(r,X,34,Z,67)||
         s.obstacles.some(o=>(X-o.x)**2+(Z-o.y)**2<(o.r+3)**2))continue
       const arid=s.habitat==='desert'||s.habitat==='coast'
@@ -987,7 +1075,7 @@ function wetGround(c,seed){
 }
 
 function refreshGround(r,s){
-  const state=[s.seed,s.mode,s.habitat,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,s.mode==='natoma'?0:Math.round(s.heat*5)].join('/')
+  const state=[s.seed,s.mode,s.habitat,s.home.x,s.home.y,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,s.mode==='natoma'?0:Math.round(s.heat*5)].join('/')
   if(state===r.state)return
   // Keep damp banks, water, polished tiles and the stone crossing smooth.
   r.terrain.material=(s.mode==='natoma'||s.sunrise||['house','coast','creek'].includes(s.habitat))?r.smooth:r.earth
@@ -1122,25 +1210,52 @@ function render(r,canvas,s,a,dt,keys,still,trail){
   if(!still)r.track.lerp(aim.clone().add(r.lead),1-Math.exp(-Math.max(0,dt)*(driving?15:10)))
   r.track.sub(aim).clampLength(0,13).add(aim)
   r.time=s.time
-  const distance=clamp(1/aspect,1,1.85)
+  // Make room for the followers when watching the search party.
+  const group=!!s.searchNest&&a.inspecting
+  const escort=group&&s.searchNest.step==='escort'
+  const widen=escort?1.54:group?1.31:1
+  const pace=still||!old?1:1-Math.exp(-dt*7)
+  r.wide=old?r.wide+(widen-r.wide)*pace:widen
+  const distance=r.wide*clamp(1/aspect,1,1.85)
   r.bearing=trail&&!driving?trailBearing(a,still&&old?.time!==s.time?null:r.bearing,dt):null
   // Leave room for the upcoming trail in a narrow portrait frustum.
   const heading=r.bearing==null?0:r.bearing-.57*Math.min(1,aspect)
   r.fx=Math.sin(heading)
   r.fz=-Math.cos(heading)
   const offset=r.bearing==null?100:104
-  r.camera.position.copy(r.track).add(v(-r.fx*offset*distance,(trail?59:48)*distance,-r.fz*offset*distance))
-  r.camera.lookAt(r.track)
+  const focus=group?r.track.clone():r.track
+  const facing=group?poseBearing(old,a,at.time):a.angle
+  if(group)focus.addScaledVector(v(Math.cos(facing),0,Math.sin(facing)),escort?-25:-11)
+  r.camera.position.copy(focus).add(v(-r.fx*offset*distance,(group?78:trail?59:48)*distance,-r.fz*offset*distance))
+  r.camera.lookAt(focus)
   r.camera.updateMatrixWorld()
   r.frustum.setFromProjectionMatrix(r.projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse))
   for(const g of r.groups)g.begin()
   r.contacts.reset()
   landscape(r,s,a)
-  worker(r,s,a,false,at)
+  if(s.searchNest)shelter(r,s)
+  worker(r,s,a,false,convoySpot(s,a,at,facing))
   for(const b of s.ants){
     if(b===a||b.inside||(b.rival&&!b.visible)||Math.hypot(a.x-b.x,a.y-b.y)>460)continue
-    const spot=passingSpot(r.lanes,a,b,s.time)
-    if(visible(r,spot.x,7,spot.y,37))worker(r,s,b,Math.hypot(a.x-b.x,a.y-b.y)>(r.low?106:174),spot)
+    const spot=b.inspecting?convoySpot(s,b,{x:b.x,y:b.y,time:s.time},poseBearing(r.poses.get(b),b,s.time)):passingSpot(r.lanes,a,b,s.time)
+    if(!visible(r,spot.x,7,spot.y,37))continue
+    // At software resolution a flanking scout is ~70 pixels long. Use
+    // the lighter meshes in motion and resolve every joint on pause.
+    const far=(b.inspecting&&r.low&&!still)||Math.hypot(a.x-b.x,a.y-b.y)>(r.low?106:174)
+    worker(r,s,b,far,spot)
+  }
+  if(s.searchNest?.step==='escort'){
+    const guide=s.ants.find(b=>b.id===s.searchNest.ids[0])
+    if(guide&&!guide.inside){
+      const q=r.queen??={id:-78,queen:true}
+      const lead=guide===a?at:guide
+      q.angle=r.poses.get(guide)?.angle??guide.angle
+      q.x=lead.x-47*Math.cos(q.angle)
+      q.y=lead.y-47*Math.sin(q.angle)
+      q.moving=guide.moving
+      const d=Math.hypot(q.x-a.x,q.y-a.y)
+      if(d<460&&visible(r,q.x,9,q.y,49))worker(r,s,q,d>174,{x:q.x,y:q.y,time:lead.time??s.time})
+    }
   }
   for(const f of s.foods){
     if(f.seen&&f.amount&&Math.hypot(f.x-a.x,f.y-a.y)<460&&visible(r,f.x,8,f.y,62))food(r,f,a)

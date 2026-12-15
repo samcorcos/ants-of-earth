@@ -11,6 +11,21 @@ export function canTeachTrip(s){
   return available(s)&&(!!s.firstTrip||s.foods.some(f=>safe(s,f)))
 }
 
+function blocked(s,f){
+  if(!safe(s,f))return !f?.amount?'empty':f.alarm>s.time?'alarmed':'faded'
+  if(!s.sugar&&f.kind!=='sugar')return 'no sugar left'
+}
+
+export function tripNotice(s){
+  const trip=s.firstTrip
+  if(!trip)return ''
+  const reason=blocked(s,s.foods[trip.source])
+  if(!reason)return ''
+  if(reason==='no sugar left')return 'Bring sugar before she emerges to keep her '+trip.name+' trip.'
+  const recovery=s.foods.some(f=>safe(s,f))?'Pick another trail':'Deliver another load to teach a new trail'
+  return trip.name+' #'+(trip.source+1)+' · '+reason+'. '+recovery+' or let her choose.'
+}
+
 export function chooseTrip(s,id){
   if(!available(s))return 'Worker 02 is unavailable'
   if(id===-1){
@@ -20,7 +35,7 @@ export function chooseTrip(s,id){
   const f=s.foods[id]
   if(!safe(s,f))return 'Pick an active trail you have already supplied'
   s.firstTrip={source:id,name:f.name}
-  return 'Worker 02 · '+f.name+' once, then colony duties'
+  return tripNotice(s)||'Worker 02 · '+f.name+' once, then colony duties'
 }
 
 export function firstTripHTML(s){
@@ -35,15 +50,15 @@ export function firstTripHTML(s){
   })
   if(choice!=null)buttons.push('<button data-act="errand:-1">Cancel</button>')
   return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · FIRST TRIP</small>'+
-    '<span class="detail">One run before other duties. With no sugar she skips protein orders.</span>'+
+    '<span class="detail">'+(tripNotice(s)||'One run before other duties. With no sugar she skips protein orders.')+'</span>'+
     '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div></div>'
 }
 
 export function firstDeparture(s,a,harvest){
   if(a.number!==2||a.rival||!s.firstTrip)return
   const r=s.firstTrip,f=s.foods[r.source]
-  if(!safe(s,f))r.blocked=!f?.amount?'empty':f.alarm>s.time?'alarmed':'faded'
-  else if(!s.sugar&&f.kind!=='sugar')r.blocked='no sugar left'
+  const reason=blocked(s,f)
+  if(reason)r.blocked=reason
   else harvest(s,a,f,'First trip · following your '+f.name+' trail')
 }
 

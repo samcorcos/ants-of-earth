@@ -39,6 +39,7 @@ function end(s,text){
 }
 
 export function satelliteOrder(s,key){
+  if(s.searchNest)return 'Finish the nest search first'
   const r=s.satellite
   if(r){
     if(key!=='stop')return 'One relay at a time'

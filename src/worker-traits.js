@@ -1,5 +1,5 @@
 // Most workers share the active family. Freeze that baseline only when a
-// worker moves, or a new breeding queen takes over. Old saves start here.
+// worker moves, the queen changes or the player projects a population. Old saves start here.
 export function retainTraits(s,a){
   if(a.rival||a.visiting||!s.lineage||!a.career)return
   const l=s.lineage
