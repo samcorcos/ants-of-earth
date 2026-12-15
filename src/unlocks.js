@@ -35,7 +35,7 @@ export function initLessons(s,w){
 export const lessons={
   atlas:['ATLAS OPEN','Six workers can support a queen’s flight to a neighboring site.','campaign','Compare sites','map'],
   network:['SUPPLY ROUTES','A daughter dug her first chamber, so you can now move food and workers.','campaign','View routes','map'],
-  orders:['FIRST CHAMBER','Plan a trail in Orders to guide the next foragers.','orders','Plan a trail','order'],
+  orders:['FIRST CHAMBER','The map icon in Orders sets the path for everyone’s future trips.','orders','Open Orders','order'],
   frontier:['SHARED FRONTIER','Try experimental site-level play from the menu.','frontier','Explore','map']
 }
 

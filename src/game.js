@@ -36,7 +36,7 @@ import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distre
 import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
-import {chooseTrip,canTeachTrip,tripNotice,firstTripHTML} from './first-trip.js'
+import {chooseTrip,canTeachTrip,firstTripGoal,firstTripHTML} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName,placeDescription} from './place.js'
@@ -64,7 +64,7 @@ import {strong,frameLabel} from './descent.js'
 import {lineageOrder} from './lineage.js'
 import {openFrontier} from './frontier.js'
 import {mature} from './mature.js'
-import {forecast} from './economy.js'
+import {forecast,pantryTime} from './economy.js'
 import {seasonsHTML} from './seasons.js'
 import {trendsHTML} from './trends.js'
 import {drawMacro} from './macro.js'
@@ -796,6 +796,8 @@ function objective(a){
   if(stock)return stock
   if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
+  // Rebuild the pantry before recommending a new queen.
+  if(s.history.won&&pantryTime(s,sisters().length)<90)return lateObjective(s)
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us')){
     const flight=realm.trips.find(t=>t.kind==='found')
     if(flight)return ['Queen in flight','Keep food coming while she travels to '+site(realm,flight.to).name+'.']
@@ -826,7 +828,9 @@ function objective(a){
   if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
   if(s.larvae&&!fungalMeals(s))return ['Grow the next meal',leafNeeded(s)?'Collect fruit to bring leaves for the fungus.':'Assign a Nurse in Workers, or leave a General on Auto. Open Lineage to see the garden.']
   if(s.history.won&&s.sugar>1)return ['Beyond the oak','Use Atlas to visit a daughter nest, send settlers or guard the gates. Menu → Missions tracks your campaign.']
-  if(s.history.firsts.sister&&unlocks(s,realm).orders&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
+  if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30&&sisters().length===2&&s.habitat==='home'&&s.sugar>1)
+    return ['Two workers',a.auto?'Both workers can forage on Auto. Press T to take over and explore.':
+      'Your sister works on her own. Press T for Auto or scout for another food source.']
   if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
   if(s.mode==='lean'&&s.foods[0].amount===0&&!s.foods.some(f=>f.seen&&f.kind==='sugar'&&f.amount))return ['The peach is gone','Look south under the oak or east by the slab. Your colony needs more fruit.']
   if(s.sugar<=1)return ['Running on empty','Follow a sweet scent. Workers need sugar to stay alive.']
@@ -837,6 +841,8 @@ function objective(a){
   }
   if(!s.stats.fed&&s.protein)return ['Tend the brood','Feed a larva in the nursery. The older pupa needs time alone.']
   if(!s.stats.fed&&s.mode==='oak'&&realm.active==='home'&&s.foods[1]?.amount&&s.foods[1].name==='Moth'){
+    if(inside&&a.task==='idle')return ['A different appetite',
+      (a.inside?'Press E to surface. ':'Press Tab to see the yard. ')+(scents?'Follow the savory scent northwest of home to feed a larva.':'Press Q for scents and find protein northwest of home.')]
     const tip=a.auto&&a.task==='forage'&&s.foods[a.source]?.kind==='sugar'
       ?'Auto is gathering sugar. Steer northwest of the nest to find protein one worker can carry.'
       :'Follow the savory scent northwest of the nest. One worker can carry that meal to the brood.'
@@ -847,7 +853,7 @@ function objective(a){
   if(goal)return goal
   if(s.rooms<4){const room=eggWindow(s);if(room.full)return [room.working?'Making room':'Make room',room.tip]}
   if(s.stats.fed&&canTeachTrip(s))
-    return ['Teach the first trip',tripNotice(s)?'Open Brood. '+tripNotice(s):s.firstTrip?'The next sister will try the '+s.firstTrip.name+' trail. Change it in Brood.':'Open Brood to mark a trail before the first sister emerges. She can start with a route you supplied.']
+    return firstTripGoal(s,a,inside)
   if(sisters().length<2)return ['The first sister',s.rooms?'You made room for brood. Scout for a second fruit trail while the first pupa develops.':'A pupa is developing. Scout new food or start digging while you wait.']
   if(!s.contact)return ['Beyond the stones','Your sisters can keep a trail working. Explore the eastern slab or call help at a beetle.']
   if(s.rooms<4)return ['A foothold','Expand the nursery and defend access to food. Try a different trail if a rival interferes.']
@@ -892,7 +898,7 @@ function hud(){
   ].map(([name,n,color])=>button(name==='workers'&&view.workers?'workers':'stores',`<span style="color:${color}">${icon(name)}</span><span>${n}<small>${name.toUpperCase()}</small></span>`)).join(''))
   $('trip').hidden=!inside||w<=900||performance.now()>tripUntil
   $('birth').hidden=performance.now()>birthUntil
-  let [title,hint]=objective(a)
+  let [title,hint,goalAction]=objective(a)
   if(inside&&title==='Find the first meal'&&a.task==='idle'&&!a.load)
     hint=a.inside?'Press E to surface and search for sugar.':'Press Tab to see the yard again. '+(scents?'Click a gold scent for sugar.':'Press Q to show food scents.')
   const terrain=inside?null:terrainView(s)
@@ -908,7 +914,8 @@ function hud(){
   if(link){
     html('goal',link.card(icon))
   }else{
-    const label=s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
+    if(goalAction)$('goal').dataset.act=goalAction
+    const label=goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
   const task=a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
@@ -1097,7 +1104,7 @@ function openPanel(name,interruption=false){
         studyHTML(btn)+
         '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Bring a detour home to compare it in Orders and teach it both ways. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
-        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Open Brood to teach a route before the first sister emerges.</p>'+
+        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Brood sets one destination for your first sister before she emerges. She’ll choose her own work if you leave it open.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
   }
   if(trial){

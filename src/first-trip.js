@@ -38,6 +38,20 @@ export function chooseTrip(s,id){
   return tripNotice(s)||'Worker 02 · '+f.name+' once, then colony duties'
 }
 
+// Brood sets one destination. Orders can change the path for everyone.
+export function firstTripGoal(s,a,inside){
+  const notice=tripNotice(s)
+  if(notice)return ['Change her first trip',notice,'stores']
+  if(!s.firstTrip)return ['Her first pickup','Pick one destination in Brood, or leave it to her and look for more food.','stores']
+  const title=s.firstTrip.name+' · one trip set'
+  const needProtein=s.larvae&&!s.protein&&s.foods[s.firstTrip.source].kind!=='protein'
+  const next=a.task==='dig'||a.task==='tunnel'&&a.job==='dig'?'After digging, scout for a backup fruit.':
+    !s.rooms&&inside&&a.inside?'Press K to dig space for three more while she develops.':
+    (a.inside?'Press E to surface. ':inside?'Press Tab to see the yard. ':'')+
+      (needProtein?'Look for protein to feed the next larva.':'Scout for a backup before the fruit runs out.')
+  return [title,next,'stores']
+}
+
 export function firstTripHTML(s){
   if(!available(s))return ''
   const options=s.foods.filter(f=>safe(s,f))
@@ -48,9 +62,9 @@ export function firstTripHTML(s){
     return '<button data-act="errand:'+f.id+'" class="'+(choice===f.id?'active':'')+'">'+
       f.name+' #'+(f.id+1)+' · '+reward(f)+' · ~'+time+'s</button>'
   })
-  if(choice!=null)buttons.push('<button data-act="errand:-1">Cancel</button>')
+  if(choice!=null)buttons.push('<button data-act="errand:-1">Let her choose</button>')
   return '<div class="first-trip" style="margin-bottom:14px"><small>FIRST TRIP AFTER EMERGENCE</small>'+
-    '<span class="detail">'+(tripNotice(s)||'Lay a trail for the next hatchling. She’ll make one trip before other duties and skip protein if there’s no sugar.')+'</span>'+
+    '<span class="detail">'+(tripNotice(s)||'Pick one destination for Worker 02 or let her choose. She’ll return to normal duties after one trip and skip protein if there’s no sugar.')+'</span>'+
     '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div></div>'
 }
 

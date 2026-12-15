@@ -141,9 +141,20 @@ export function lateObjective(s) {
     return ['Two sets of jaws','Try calling a helper at a beetle, or keep a carrier on fruit and seek smaller prey.']
   if (n < 4 && !s.contact)
     return ['Beyond the stones','Leave the trail to your sisters. Scout east across the slab or search nearby for protein.']
-  return ['Grow the colony · '+n+'/8',s.larvae && !s.protein
-    ? 'Find a savory scent. Brood needs protein to become the next generation of workers.'
-    : 'Prepare for a hot spell. Expand the nest and build a reserve of fruit before the crossing slows.']
+  const title='Grow the colony · '+n+'/8'
+  const fruit=s.foods.filter(f=>f.seen&&f.kind==='sugar'&&f.amount)
+  if(!fruit.length)return [title,'Scout for a sweet scent. Your workers need another supply of sugar.']
+  if(pantryTime(s,n)<90)return [title,'Bring home fruit. The pantry holds less than 90 seconds of sugar at this size.']
+  if(s.larvae&&!s.protein)return [title,'Find a savory scent. Your larvae need protein to become workers.']
+  if(s.capacity<8){
+    const room=eggWindow(s)
+    if(room.working)return ['Making room','Digging opens three more places for workers and brood.']
+    if(!room.caution)return [title,'Dig another chamber. The nest needs room for eight workers to face the heat.']
+  }
+  if(fruit.length===1)return [title,'Scout for a second fruit trail before your only known source runs out.']
+  if(hot(s))return [title,'Look for a shaded fruit route. Hot pavement slows your carriers until the slab cools.']
+  return [title,s.rooms?'Compare fruit trips in Orders. A short route can build a reserve before the next hot spell.':
+    'Bring fruit home to build a reserve before the next hot spell.']
 }
 
 export function journalHTML(s) {

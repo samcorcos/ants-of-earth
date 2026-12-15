@@ -78,6 +78,20 @@ test('a playable first season earns the heat challenge once with two chambers an
   ])
   let wins = 0
   for(let t=0;t<1650;t++) {
+    if(t===550||t===680){
+      assert.ok(s.capacity>=8&&s.issued<8)
+      const goal=lateObjective(s)[1]
+      assert.ok(goal.length<=140)
+      assert.doesNotMatch(goal,/expand|dig/i)
+      if(t===550){
+        assert.ok(s.heat>=.4)
+        assert.match(goal,/second fruit trail/)
+        assert.doesNotMatch(goal,/before the next hot spell/)
+      }else{
+        assert.ok(s.heat<.4)
+        assert.match(goal,/Compare fruit trips in Orders/)
+      }
+    }
     if(plan.has(t)) command(s,plan.get(t))
     if([1080,1170,1260].includes(t)) {
       const fruit=s.foods.filter(f=>f.seen && f.kind==='sugar' && f.amount>0)
