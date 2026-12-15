@@ -13,6 +13,7 @@ import {redGoal,redReceipt} from './red-reserve.js'
 import {packDeposit} from './pledge.js'
 import {woodEscort} from './wood.js'
 import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
+import {nutrition,meal,rememberMeal} from './brood.js'
 import {hatchFrame,strong,frameCost,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense} from './recruit.js'
@@ -225,6 +226,7 @@ export function command(s,c){
   if(['feed','dig'].includes(c.type)&&(a.task===c.type||(['home','tunnel'].includes(a.task)&&a.job===c.type))) return
   const f=s.foods.find(v=>v.id===c.id)
   switch(c.type){
+    case 'nutrition':return notify(s,nutrition(s,c.plan))
     case 'shadow':return beginShadow(s,a,c.id)
     case 'role':
       return setRole(s,c.id,c.role)
@@ -385,10 +387,8 @@ function work(s,a,c,dt){
     if(larva){
       c.protein--
       credit(a,'fed')
-      c.stats.fed++
-      larva.stage='pupa'
-      larva.progress=0
-      if(!a.rival) notify(s,'Larva fed · pupation begins')
+      const note=meal(c,a,larva)
+      if(!a.rival) notify(s,note)
     }
   }else if(!a.rival) notify(s,'Supplies ran out')
 }
@@ -662,14 +662,18 @@ function grow(s,c,dt){
   }
   for(const b of c.brood){
     if(b.stage==='larva') continue
-    b.progress+=dt/(b.stage==='egg'?55:240)
+    b.progress+=dt/(b.stage==='egg'?55:b.stage==='growing'?45:240)
     if(b.progress<.999999) continue
-    if(b.stage==='egg'){
+    if(b.stage==='growing'){
+      b.stage='pupa'
+      b.progress=0
+    }else if(b.stage==='egg'){
       b.stage='larva'
       b.progress=0
     }else{
       b.stage='born'
       const born=worker(s,rival)
+      if(!rival)rememberMeal(born,b)
       succeedWorker(s,born)
       if(!rival){
         notify(s,'Worker '+born.number+' emerges','birth')

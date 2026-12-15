@@ -342,3 +342,16 @@ Checkpoint 17. [Delegation](research/branch-race.md#keep-control-and-delegate) l
 [Fair Oaks Park](research/fair-oaks-park.md) uses 23 satellite measurements of vegetation. The exact layout, changing shadows and insect physiology are modeled. The sun made the green rim faster in the first trial. With clouds overhead the shorter path won. Verified survey, taught delivery, 3D and restart plus all five starts. [A queen on foot](research/exodus.md) turned a distant scout discovery into a change of territory. On 90477 Red delivered 95 loads if allowed to settle and 78 if intercepted by two workers. On 47392 its move freed fruit at the old entrance. Both screen sizes turned back an escort after reloading.
 
 Using a local Node server and a 390×844 browser, the shared founding screen opened and closed without sending a command, then explicitly connected and used normal server nursery orders. After paying for a live landing, the worker returned the first seed and taught the route. The safe campaign remained unchanged and the shared worker could resume later. A static solo server offered local launcher instructions. This handoff keeps the worlds separate economically. A solo save grants no territory on the server.
+
+### Turning points
+
+Checkpoint 18. Menu → Turning points opens an in-memory campaign and pauses at the decision. Chromium at 390×844 and 1366×768 intercepted a moving queen, inspected the outcome, rewound to identical state, launched a queen at Willow Creek, marked a larva and changed the search at Rose Garden. Each profile then returned to its own unchanged campaign and reopened it after a refresh. The archive was unchanged. These are four saved positions from automatic runs with no personal data.
+
+- [Queen on foot](research/exodus.md) uses the 90477 escort sighting.
+- [Race for the creek](research/branch-race.md) uses the preflight alert on 42.
+- One strong sister or two uses the 42 leafcutter nursery in `node tests/nutrition.js --save`. The desktop test fed twice and followed the marked worker through emergence. The mobile test canceled after the first meal, reloaded the decision point before cancellation and checked the remaining protein. On three runs, two ordinary workers returned two beetles together. A single large worker delivered one earlier. This models nutrition as a developmental influence without changing heritable traits.
+- A nursery goes quiet uses the Rose Garden alarm at 21h 02m 42s. Future behavior can change as the simulation evolves.
+
+[The full opening comparison](research/tournament.md) observed 1,527 heat passes from 2,048 runs on the earlier pinned build. All had five workers and two chambers at nine minutes under the scripted opening. Across 175 matched reversals, adaptive search won 98 and fixed strategies won 77. No opening extinctions. The early predictability is a design risk.
+
+On the [shared server](server/README.md), a stale order now returns without replaying the unrelated players' orders. Mixed traffic CPU fell 73% at 512 synthetic identities and 70% at 1,024. These were stress fixtures beyond the 256 admission limit, using one machine. No higher cap or public deployment.

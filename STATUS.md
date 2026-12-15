@@ -40,6 +40,8 @@
 
 - **17:32–17:36 UTC.** About 157 minutes active. [A delegation decision and a shared landing](PLAYTESTS.md#a-delegation-decision-and-a-shared-landing) covers six paired starts, Red emigration, Fair Oaks Park and a first visit to the shared field. Frozen build 17 passed 537 checks, both launchers, offline mode, the real park controls and both forms of interception. Testing quick-play branches without changing the player's save.
 
+- **17:36–17:41 UTC.** 162 minutes of development. [Turning points](PLAYTESTS.md#turning-points) adds four replayable decisions, nutrition-dependent size in leafcutters and a server replay optimization. Frozen build 18 passed 544 checks, both launchers, offline play, all four story switches on two viewports and both nursery branches. The opening tournament finished 1,024 pairs. Next test the invariant early growth and the loss and recolonization of valuable sites.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

@@ -108,7 +108,7 @@ export function familyHTML(s){
   const paid=l.investment
   if(!f&&!paid&&workers.length<6)return ''
   const list=size=>workers.filter(a=>a.career?.frame?.size===size).map(a=>'#'+a.number).join(', ')||'none'
-  const samples=workers.filter(a=>a.career?.frame).map(a=>'#'+a.number+' · '+a.career.frame.genes.map(code).join(' / ')).join('<br>')
+  const samples=workers.filter(a=>a.career?.frame?.genes).map(a=>'#'+a.number+' · '+a.career.frame.genes.map(code).join(' / ')).join('<br>')
   const buttons=Object.entries(choices).map(([id,[title,detail]])=>
     '<button data-act="lineage:mate-'+id+'" aria-pressed="'+(id===paid)+'" '+(!paid&&(workers.length<6||s.protein<2)?'disabled':'')+'><b>'+title+'</b><span>'+detail+'</span></button>')
   const history=l.history.filter(h=>h.family).map(h=>'<li>Generation '+h.generation+' · '+flightNote(h.family)+
@@ -121,7 +121,7 @@ export function familyHTML(s){
     '<div class="lineage-policies">'+buttons.join('')+'</div>'+
     '<details><summary>Family record · how size passes down</summary>'+
     '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation limits sires to local variants. Once both copies match across the whole family at a locus, only incoming genes can restore variation there.</p>'+
-    '<p>Count the ones in a worker’s two sets. At most two gives a small sister and at least six gives a large one. Mates influence the odds. The four loci, mating options and work rates are game rules. Real size also depends on larval development. Evidence for paternal effects comes from some leafcutters and varies by species.</p>'+
+    '<p>Count the ones in a worker’s two sets. At most two gives a small sister and at least six gives a large one. Mates influence the odds. A leafcutter raised on two meals grows large regardless of the count. The four loci, mating options and work rates are game rules. Real size also depends on larval development. Evidence for paternal effects comes from some leafcutters and varies by species.</p>'+
     (samples?'<p>'+samples+'</p>':'')+
     (history?'<ol>'+history+'</ol>':'')+'</details>'
 }
@@ -137,5 +137,6 @@ export function frameHTML(a){
   const note=f.size===1?'Large · can lift beetles alone. Needs 22% more sugar.':
     f.size===-1?'Small · needs 22% less sugar. Walks 22% slower with a load.':
     'Medium · ordinary sugar use. Needs help with beetles.'
-  return '<div class="worker-history">'+note+'<br>Maternal '+code(f.genes[0])+' · paternal '+code(f.genes[1])+'</div>'
+  const genes=f.genes?'<br>Maternal '+code(f.genes[0])+' · paternal '+code(f.genes[1]):''
+  return '<div class="worker-history">'+note+(f.raised?' Raised on two meals.':'')+genes+'</div>'
 }

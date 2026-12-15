@@ -166,11 +166,18 @@ function crossSection(w,h,s,layout) {
 }
 
 function broodItem(c,x,y,item,time,clean) {
-  const p=item.progress, larva=item.stage==='larva', pupa=item.stage==='pupa'
+  const p=item.progress, larva=item.stage==='larva'||item.stage==='growing', pupa=item.stage==='pupa'
   c.save()
   c.translate(x,y)
   c.rotate(Math.sin(x)*.55)
-  const scale=pupa?1.13:larva?.91+.12*p:.59
+  if(item.extra&&!clean){
+    c.beginPath()
+    c.arc(0,0,15,0,tau)
+    c.strokeStyle='#a2e4a3'
+    c.lineWidth=2
+    c.stroke()
+  }
+  const scale=pupa?(item.major?1.26:1.13):larva?.91+.26*p:.59
   c.scale(scale,scale)
   oval(c,0,2,13,7,'#381409a3')
   if(larva) {
@@ -225,6 +232,7 @@ export function nestTargets(s,w,h) {
   const sitter=workers.find(a=>a.task==='feed')
   const player=workers.find(a=>a.id===s.player)
   const compact=k<.85
+  const growing=s.brood.find(b=>b.stage==='growing')
   const needProtein=s.larvae>0&&!s.protein
   const hint=!s.sugar?'Find a sweet scent':needProtein?'Scout for protein':'Explore the yard'
   add('exit',entrance,396,12,'↑  Surface  ·  E',hint,40)
@@ -232,9 +240,11 @@ export function nestTargets(s,w,h) {
     Math.floor(s.sugar)+' sugar  ·  '+Math.floor(s.protein)+' protein',84)
   add('visit',queen,224,113,'Visit queen',used+' / '+s.capacity+' spaces')
   const count=(n,one,many)=>n+' '+(n===1?one:many)
+  const nurseryDetail=growing?'Large larva · '+Math.ceil((1-growing.progress)*45)+'s to pupate':
+    count(s.brood.filter(b=>b.stage==='egg').length,'egg','eggs')+'  ·  '+
+    count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae')
   add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
-       needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',count(s.brood.filter(b=>b.stage==='egg').length,'egg','eggs')+'  ·  '+
-       count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae'))
+       needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
@@ -407,6 +417,7 @@ function contextTip(c,s,p,w,h) {
       break
     case 'feed':
       tip=!s.larvae?'Pupae develop without eating.':!s.protein?'Larvae need protein. Look for savory scents.':'Feed a larva to start pupation.'
+      if(s.lineage?.species==='fungus'&&s.larvae&&s.protein)tip='Choose one or two meals in Brood.'
       if(earliest>=0) tip+='   ·   Next worker '+Math.floor(earliest*100)+'%'
       break
     case 'lineages': tip='Manage the fungus garden in Lineage.'; break

@@ -33,6 +33,25 @@ At 09:00 each branch takes a copy of the same full campaign. The controller choo
 
 Each paired yard compares Adapt against one fixed policy, rotating Roam, Fan out and Retrace by sample index. Compare each fixed policy only with its own matched Adapt runs. Use `--from N` to resume at index N. `--matrix rest` runs the other two policies. The report accepts both files and checks the starting world hashes. Omit `--matrix` for all four at once. `--plan` requests a second chamber at 09:00 if missing. `--reserve` requests a larger pantry target then. Keep different interventions in separate reports.
 
+## Results from 1,024 paired Oak yards
+
+The primary run used one frozen development build after the chamber queue fix and before the contested plum shortcut. The nearest committed simulation is `4b2cb91`. The later introduction and refuge features in that revision were unused by this protocol. Node 24.22.3 took 1,798 process CPU seconds and 4,975 elapsed seconds on a shared machine, with the job pinned to one core at nice 8. The harness simulated the first nine minutes once per seed and forked 21 minutes twice, or 870.4 total simulated hours.
+
+| Fixed order | Same-yard pairs | Both won | Neither won | Only fixed won | Only Adapt won |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Roam | 342 | 224 | 59 | 30 | 29 |
+| Fan out | 341 | 237 | 58 | 17 | 29 |
+| Retrace | 341 | 215 | 56 | 30 | 40 |
+| Total | 1,024 | 676 | 173 | 77 | 98 |
+
+Adapt won on 774 yards versus 753 for the rotating fixed orders. The modest average difference hides **175 reversals**. In 67 of those, the winner finished with less sugar. In 60 it had delivered fewer loads. Those sets can overlap. The heat watch tests timing. A player looking only at the final totals could reasonably misunderstand why it failed.
+
+* **Predictable start.** All 1,024 first deposits rounded to 00:19 and all first chambers to 01:51. All 1,024 colonies had five workers and two chambers by 09:00. In 242, the worker was still carrying food outdoors when told to dig again. Worker eight emerged at 13:25 or 13:26 in 1,861 of the 2,048 branches. This regularity partly reflects fixed coordinates, identical opening commands and timed brood stages.
+* **Different pressures.** Red appeared before branching on 327 yards. First sightings ranged from 02:19 to 27:45. Red delivered between 42 and 87 loads. Starting fruit ranged from 156 to 180 loads. On the 226 yards at 165 or fewer, 312 of 452 branches passed. On the 235 yards at 171 or more, 395 of 470 passed. Stock and position vary together, so this comparison alone cannot identify the cause.
+* **Risk after victory.** 1,527 branches passed. Of these, 236 ended with zero sugar by minute 30. Forty player workers were lost across the entire sample. No player colony went extinct. A useful next playtest is whether players notice an impending shortage after the celebration and know which trail can prevent it.
+
+Try seed 10925 to see how the same opening can lead to first contact at 10:22 under Retrace versus 26:51 under Adapt. On 90477 both passed, but Retrace lost two workers and spent 127 seconds empty after branching versus no losses and 27 seconds under Adapt. On 47392 neither player colony went hungry. Red delivered 68 loads and lost one worker against Retrace, versus 42 and seven against Adapt. Avoid assuming the same policy is good for the neighbor and for the player's colony.
+
 ## A command lost between the surface and the nest
 
 A first audit of 32 Oak starts showed five failures to dig chamber two. In each, a worker returning above ground with a protein load received Dig, but the return converted that order to Deposit. A sister already carrying the same load through the tunnels queued Dig correctly. After extending the queue to the surface, all 32 built the chamber. The extra three slots matter because seven residents cannot satisfy the heat challenge.

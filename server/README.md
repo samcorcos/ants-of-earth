@@ -418,3 +418,18 @@ After building, run `python tests/frontier-compact.py`. Four profiles use seed 4
 | Stay with Honeydew stand | Sable leaves too few guards to send aid. There is no proof of diversion. | Grove 4 takes the nest |
 | Change to Root bridge | The switch is public. Five guards arrive at second 179. | Grove 2 keeps two guards |
 | Change to Root bridge and the sponsor keeps the fig | The switch and the delivered diversion are public. | Grove 4 takes the nest |
+
+### Contended orders and larger recovery fixtures
+
+An expired order key or a conflicting use of one receipt returns HTTP 409. The server checks each key in request order before applying its command. This lets other players in the same SQLite transaction continue without replaying the world. A batch containing only these refusals cannot advance the saved clock. If a later write fails, every dependent reply fails with it. Ordinary rule errors still trigger rollback and ordered retry of the valid requests.
+
+Run `node --test tests/server-batch.test.js tests/load-replay.test.js` for competing tabs, rejected reconnects, clock correction and failed commits. Run `node tests/load-crowd.js 512 1024` for the loopback stress fixture. The normal admission limit remains **256 human sessions**. The fixture creates a temporary populated database directly, with synthetic sessions and 32 receipts per player. Its colonies qualify, settle, sign pacts, run outpost orders for two of every three players and simulate an hour before HTTP measurement. It then renews pacts, sends 64 requests at a time, checks a backup and compares every part of a two-hour restart against direct simulation.
+
+Four of every five requests observe Fair Oaks. The mixed phase sends a quarter policy changes, one eighth expired orders and the rest ordinary reads. The table shows one before-and-after comparison on a busy Linux machine with Node 24, pinned to one logical CPU. CPU includes the local HTTP driver. Scheduling and warm-up varied, with 512 first before the change and 1,024 first afterward.
+
+| Profiles | Sites | DB MiB | Mixed CPU ms before → after | Mixed p95 ms before → after | Read p95 ms before → after |
+|---|---|---|---|---|---|
+| 512 | 564 | 3.8 | 2,117 → 578 | 3,020 → 886 | 2,314 → 938 |
+| 1,024 | 1,059 | 7.2 | 5,664 → 1,722 | 8,618 → 1,482 | 1,828 → 1,967 |
+
+Both versions produced identical world hashes after recovery at each size. The 1,024-profile restart took 5.8 seconds after the change. Warm reads alone could approach the two-second polling interval. The benchmark models concentrated returns, with capped concurrency and synthetic histories. It does not establish sustained capacity for 1,024 concurrent browsers. Dense settlement also squeezes room for expansion once the last named region opens.

@@ -120,9 +120,9 @@ export function createFrontier({
       const signature=hash(JSON.stringify(cmd,Object.keys(cmd).sort()))
       const prior=previous.get(id,key)
       if(prior) {
-        if(prior.command!==signature) throw new HTTPError(409,'Another order already used this key. Review the refreshed state.','stale_order')
+        if(prior.command!==signature)return {error:new HTTPError(409,'Another order already used this key. Review the refreshed state.','stale_order')}
       } else {
-        if(key!==next) throw new HTTPError(409,'Order expired. Review the refreshed state before ordering again.','stale_order')
+        if(key!==next)return {error:new HTTPError(409,'Order expired. Review the refreshed state before ordering again.','stale_order')}
         apply(world,p,cmd)
         receipt.run(id,key,signature)
         trim.run(id)
@@ -167,7 +167,15 @@ export function createFrontier({
           throw error
         }
       })
-      if(current>stamp || batch.some(r=>r.route!=='/api/state')) write.run(JSON.stringify(world),current)
+      // Stale keys are rejected before any mutation. Keep them in order in
+      // this batch and withhold every reply until its dependencies commit.
+      // A wholly rejected batch may not advance the authoritative clock.
+      if(responses.every(r=>r.error)){
+        db.exec('ROLLBACK')
+        if(current>stamp)cached=null
+        return responses
+      }
+      if(current>stamp || batch.some((r,i)=>!responses[i].error&&r.route!=='/api/state')) write.run(JSON.stringify(world),current)
       db.exec('COMMIT')
       replay=undefined
       cached.stamp=current
@@ -186,7 +194,11 @@ export function createFrontier({
   function processBatch(batch) {
     try {
       const responses=commit(batch)
-      batch.forEach((entry,i)=>entry.resolve(responses[i]))
+      batch.forEach((entry,i)=>{
+        const reply=responses[i]
+        if(reply.error)entry.reject(reply.error)
+        else entry.resolve(reply)
+      })
     } catch(error) {
       // Replay the valid prefix as one group, then recheck the failing order
       // against committed state. A rejection in slot zero has no uncommitted

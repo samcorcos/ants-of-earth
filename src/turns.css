@@ -1,0 +1,7 @@
+.turns{display:grid;gap:10px;margin-top:14px}
+#panel .turns button{align-items:flex-start;display:flex;flex-direction:column;padding:14px 16px;gap:6px;text-align:left;white-space:normal;border:1px solid var(--line);background:linear-gradient(115deg,#283324,#182019)}
+#panel .turns button:hover,#panel .turns button:focus-visible{border-color:var(--gold)}
+.turns b{font:22px Georgia,serif;color:#faf2df}
+.turns span{font-size:14px;line-height:1.42;color:#dfdfce}
+#panel .turnbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+#panel .turnbar button{width:auto;margin:0;font-size:13px;border:1px solid var(--line)}

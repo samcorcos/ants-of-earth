@@ -10,10 +10,10 @@ import { createFrontier } from '../server/index.js'
 
 // Feed complete requests to the same listener in one turn. The loopback tests
 // in server.test.js exercise actual sockets, whose delivery grouping can vary.
-async function group(t) {
+async function group(t,now=()=>100) {
   const dir=mkdtempSync(join(tmpdir(),'ants-batch-'))
   const path=join(dir,'region.db')
-  const app=createFrontier({path,seed:42,now:()=>100})
+  const app=createFrontier({path,seed:42,now})
   app.server.listen(0,'127.0.0.1')
   await once(app.server,'listening')
   const db=new DatabaseSync(path)
@@ -97,4 +97,49 @@ test('storage failure rolls back the whole batch before sending any success',asy
   const retried=await Promise.all([post('defend','a'),post('nurse','b')])
   assert.deepEqual(retried.map(r=>r.data.me.home.turn),[1,1])
   assert.equal(retried.at(-1).data.me.home.sugar,3)
+})
+
+test('competing tabs cannot force a world rewrite for every stale key in one batch',async t=>{
+  const {post,db}=await group(t)
+  const calls=[post('defend','a')]
+  for(let i=0;i<20;i++)calls.push(post('forage','a'),post('defend','b'))
+  calls.push(post('forage','c'))
+  const records=await Promise.all(calls)
+  assert.equal(records.filter(r=>r.data.code==='stale_order').length,20)
+  assert.equal(records.filter(r=>r.status===200).length,22)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM writes').get().n,1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM receipts').get().n,3)
+  assert.deepEqual(JSON.parse(db.prepare('SELECT data FROM region').get().data).players.slice(-3).map(p=>p.home.turn),[1,1,1])
+})
+
+test('a stale-only batch cannot move time, write receipts or leak an advanced world',async t=>{
+  let clock=100
+  const {post,db}=await group(t,()=>clock)
+  await post('defend','a')
+  clock=250
+  const stale=await Promise.all([post('forage','a'),post('nurse','a')])
+  assert.ok(stale.every(r=>r.status===409&&r.data.code==='stale_order'))
+  assert.equal(db.prepare('SELECT stamp FROM region').get().stamp,100)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM writes').get().n,1)
+  clock=120
+  const [first,second]=await Promise.all([post('forage','a'),post(null,'a')])
+  assert.equal(first.status,409)
+  assert.equal(second.data.tick,20)
+  assert.equal(second.data.me.home.guards,1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM receipts').get().n,1)
+})
+
+test('a conflict dependent on an uncommitted order is never returned after a write failure',async t=>{
+  const {post,db,refresh}=await group(t)
+  db.exec(`CREATE TRIGGER veto BEFORE INSERT ON region
+    BEGIN SELECT RAISE(ABORT,'synthetic failure'); END;`)
+  await refresh()
+  const log=t.mock.method(console,'error',()=>{})
+  const results=await Promise.all([post('forage','a'),post('defend','a'),post('nurse','b')])
+  log.mock.restore()
+  assert.deepEqual(results.map(r=>r.status),[500,500,500])
+  assert.equal(db.prepare('SELECT count(*) AS n FROM receipts').get().n,0)
+  db.exec('DROP TRIGGER veto')
+  await refresh()
+  assert.equal((await post('defend','a')).data.me.home.guards,1)
 })

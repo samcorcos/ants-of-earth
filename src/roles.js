@@ -1,3 +1,4 @@
+import {fedBy} from './brood.js'
 import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
 import { explain } from './reasons.js'
@@ -22,7 +23,7 @@ function history(a) {
   const facts = [
     ['finds', 'found', 'patch', 'patches'],
     ['delivered', 'brought home', 'load', 'loads'],
-    ['fed', 'fed', 'larva', 'larvae'],
+    ['fed', 'served', 'meal', 'meals'],
     ['dug', 'dug', 'chamber', 'chambers'],
     ['escapes', 'survived', 'scare', 'scares']
   ].filter(([key])=> c[key]>0)
@@ -103,6 +104,7 @@ export function inspectorHTML(s, a, button, row) {
     ${story ? '<div class="worker-history">'+story+'</div>' : ''}
     ${a.origin&&a.career?.originNumber?'<div class="worker-history">Arrived from '+a.origin+' · originally Worker '+a.career.originNumber+'</div>':''}
     ${frameHTML(a)}${historyNote}
+    ${a.career?.nurses?'<div class="worker-history">'+fedBy(a.career)+' in her birth nest.</div>':''}
     <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
       ${button('take:'+a.id,'Take control','ant','primary')}
