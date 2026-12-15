@@ -13,7 +13,6 @@ import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
 import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
-import {shoreGoal} from './shoreline.js'
 import {openPacific} from './pacific-view.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
@@ -787,8 +786,8 @@ function objective(a){
     const view=ecologyView(s)
     if(view)return [view.title.split(' · ')[0]+' · '+s.ecology.phase,habitatGoal(s)]
   }
-  const shore=shoreGoal(s,a)
-  if(shore)return shore
+  const routeHint=mechanicHint(s,a,'route')
+  if(routeHint)return routeHint
   const movement=moveHint(s)
   if(movement)return movement
   const stock=cacheHint(s)

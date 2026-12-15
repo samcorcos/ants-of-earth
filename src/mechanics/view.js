@@ -4,10 +4,11 @@ import hopper from './hopper.view.js'
 import litter from './litter.view.js'
 import park from './park.view.js'
 import sunrise from './sunrise.view.js'
+import shoreline from './shoreline.view.js'
 
 // Only the browser loads this list. Reuse the simulation's applicability
 // predicate so stale prompts can never activate a different habitat's keys.
-const visuals={hopper,litter,natoma:{arrive:descendNatoma},park,sunrise:{...sunrise,enter:returnSunrise}}
+const visuals={hopper,litter,natoma:{arrive:descendNatoma},park,sunrise:{...sunrise,enter:returnSunrise},shoreline}
 export const terrainView=s=>visuals[terrainRule(s.mode)?.id]
 const views=rules.filter(rule=>visuals[rule.id]).map(rule=>({rule,...visuals[rule.id]}))
 // A ground-to-Atlas action changes camera context. Keep these keys ahead
@@ -24,10 +25,11 @@ export function mechanicKey(s,a,key){
     if(view.key===key&&view.rule.applies(s)&&view.prompt?.(s,a))return view.action
   }
 }
-export function mechanicHint(s,a){
+// A site goal takes precedence over a long-term migration opportunity.
+export function mechanicHint(s,a,phase='field'){
   for(const view of views){
-    if(!view.rule.applies(s))continue
-    const hint=view.hint?.(s,a)
+    if(!view.hint||(view.phase??'field')!==phase||!view.rule.applies(s))continue
+    const hint=view.hint(s,a)
     if(hint)return hint
   }
 }

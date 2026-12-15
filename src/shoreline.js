@@ -41,21 +41,6 @@ export function shoreNote(a,n){
     '. Sisters can follow her trail to Rose Garden in '+r.seconds+'s instead of 40s.'
 }
 
-export function shoreAdvice(w,n){
-  const home=w.nodes[0]
-  if(home.owner!=='us'||home.sim?.mode!=='natoma')return ''
-  const garden=w.nodes.find(a=>a.id==='garden')
-  if(!garden||!['wild','us'].includes(garden.owner))return ''
-  if(n===home&&w.active==='home'&&home.sim.shoreCrossing)
-    return '<p class="detail">'+shoreNote(home,garden)+'</p>'
-  if(n!==garden||!['home','garden'].includes(w.active))return ''
-  const young=n.owner==='us'&&n.parent==='home'&&n.sim.time<105
-  if(!young&&n.owner!=='wild')return ''
-  return '<p class="detail">'+shoreNote(home,garden)+
-    (young?' Dig a chamber, invite a sister and turn on Protect aphids before the ladybird feeds.':
-      ' An early second worker can protect the aphids.')+'</p>'
-}
-
 export function shoreGoal(s,a){
   if(s.mode!=='natoma'||s.habitat!=='home')return
   const r=s.shoreCrossing
@@ -68,3 +53,5 @@ export function shoreGoal(s,a){
     if(!a.load&&!s.foods[10].planned)return ['Mud slows a full load','Atlas → Ground → Mud crossing compares two trails. Try the east tip, then collect the north peach.']
   }else if(!s.stats.delivered&&!a.load)return ['Lake Natoma','Three peach loads to the east. To scout the far bank, open Atlas → Ground → Mud crossing.']
 }
+
+export default {id:'shoreline',applies:s=>s.mode==='natoma'&&s.habitat==='home'}
