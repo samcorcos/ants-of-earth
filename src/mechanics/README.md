@@ -12,3 +12,9 @@ The registry is being adopted one mechanic at a time. The sandhopper and litter 
 A starting terrain sets `mode` and `prepare(s)`. Its `pace(s, worker)` returns a local multiplier or leaves the result undefined to use the normal pavement heat. Pacific ground keeps first priority. The optional client `goal` and `warning` describe surface conditions. A `route` can offer one extra way through the existing planner. Its points are copied before editing.
 
 A ground-to-Atlas shortcut uses `ready`, `key`, `action`, `card` and `enter`. The HUD, click and keyboard check the same availability. These links stay distinct from in-world worker commands. Return-trip hints use the route phase after the habitat objective. Existing drawing sites keep terrain below food, clouds above ground and crossings above the water.
+
+## Worker and trail order
+
+A habitat can also supply worker events without running an ecology clock. Both colonies call `beforePickup` before setting a load, `pickup` after subtracting it from the patch, and `deposit` after crediting storage. Every sixth tick, the habitat's `beforeSample` and `afterSample` bracket trail sampling between migration sensing and encounters. Returning witnesses at home and spider observations in the garden depend on those positions.
+
+The same habitat registration exposes optional site presentation through `habitatView(s)`. A `hit` can supply a worker command after food, workers and entrances have been checked. A field badge can instead supply an `action` for a site order. Its `fieldOrder` result can point the camera, change food focus or open another action.

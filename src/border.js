@@ -1,3 +1,5 @@
+import {inboundSugar} from './cargo.js'
+export {inboundSugar}
 import {dist} from './terrain.js'
 
 // One contested shortcut, with a scent at the food and independent testimony
@@ -72,29 +74,6 @@ export function trailPermit(w){
     !(n.ready>w.time)&&!w.trips.some(t=>(t.kind==='found'||t.kind==='red')&&t.to==='house')&&
     w.nodes.find(m=>m.id==='house').owner==='wild'
 }
-export function markRing(ctx,s,z){
-  const b=s.border
-  if(!b?.view||b.done)return
-  const f=s.foods[b.food]
-  const count=b.view.marks
-  ctx.save()
-  ctx.translate(f.x,f.y)
-  if(s.time-b.view.at>2)ctx.globalAlpha=.6
-  const r=54
-  ctx.lineCap='round'
-  for(let i=0;i<3;i++){
-    const start=(i*2+1)*Math.PI/3+.1
-    ctx.beginPath()
-    ctx.arc(0,0,r,start,start+1.87)
-    ctx.lineWidth=6/z
-    ctx.strokeStyle='#291d13'
-    ctx.stroke()
-    ctx.lineWidth=3.5/z
-    ctx.strokeStyle=i<Math.abs(count)?count>0?'#91efc0':'#ff8166':'#fff8e9aa'
-    ctx.stroke()
-  }
-  ctx.restore()
-}
 
 export function passText(s){
   const b=s.border
@@ -153,13 +132,6 @@ export function borderCard(s){
   return ''
 }
 
-export function inboundSugar(s){
-  const workers=s.ants.filter(a=>!a.rival&&a.load==='sugar'&&a.id!==s.satellite?.outer)
-  if(!workers.length)return ''
-  const more=workers.length-1
-  return 'Worker '+String(workers[0].number).padStart(2,'0')+(more?' and '+more+' more carry':' carries')+' sugar. '
-}
-
 export function borderHTML(w,n){
   if(n.id!=='house')return ''
   const s=w.nodes[0].sim,b=s.border
@@ -193,4 +165,15 @@ export function farSweet(s,f,a){
   if(!s.border||s.border.food!==f.id||f.seen||a.inside||a.load)return false
   return openingFork(s,a)||!s.stats.delivered&&a.number===1&&
     a.task==='move'&&a.target&&dist(a.target,f)<1
+}
+
+export default {
+  id:'border',habitat:'home',applies:s=>!!s.border,
+  beforeSample:witness,
+  beforePickup(s,a,f){
+    if(s.border)stamp(s,a,f)
+  },
+  deposit(s,a){
+    if(s.border&&a.crossed)recount(s,a)
+  }
 }

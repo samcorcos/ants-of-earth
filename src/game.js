@@ -25,7 +25,7 @@ import {addRelief} from './shortage.js'
 import {drawPantry,pantryHTML,pantryOrder} from './pantry.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
-import {markRing,passText,inboundSugar,openingFork,farSweet} from './border.js'
+import {inboundSugar} from './cargo.js'
 import {daughterAction} from './daughter.js'
 import {drawOpening,openingOrder,openingHTML,liftHint} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
@@ -175,7 +175,8 @@ function notifyBirth(e){
 }
 const player=()=>s.ants.find(a=>a.id===s.player)
 const sisters=()=>s.ants.filter(a=>!a.rival)
-const visible=f=>f.seen||(!player()?.inside&&player()&&(dist(f,player())<530||farSweet(s,f,player())))
+const longScent=(s,f,a)=>habitatView(s)?.longScent?.(s,f,a)
+const visible=f=>f.seen||(!player()?.inside&&player()&&(dist(f,player())<530||longScent(s,f,player())))
 function size(){
   nextBackdropPaint=0
   w=innerWidth; h=innerHeight; dpr=Math.min(devicePixelRatio,2)
@@ -484,7 +485,7 @@ function badge(p,offset,text,color,cmd,pull=0){
   ctx.font='bold 13px Arial'
   const width=ctx.measureText(text).width+26
   // Pull a scented clue along its bearing if a panel covers the source.
-  const farther=cmd.type==='food'&&farSweet(s,p,player())
+  const farther=cmd.type==='food'&&longScent(s,p,player())
   if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||pull)){
     const origin=screen(player())
     const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
@@ -530,7 +531,7 @@ function surface(){
     for(const v of views)if((draw=v.food?.(f)))break
     ;(draw||drawFood)(ctx,f,time)
   }
-  if(!lens&&!editing)markRing(ctx,s,zoom)
+  if(!lens&&!editing)habitatView(s)?.underlay?.(ctx,s,zoom)
   if(s.ecology)drawHabitat(ctx,s,p=>p,1)
   for(const v of views)v.draw?.(ctx,s,zoom,!!lens)
   if(a?.target && !a.auto&&!lens&&!editing){
@@ -595,13 +596,12 @@ function surface(){
     if(!f.seen&&!scents)continue
 
     const waiting=a.task==='waiting'&&a.source===f.id
-    const scent=farSweet(s,f,a)?'Far sweet scent':f.id===0&&openingFork(s,a)?'Near sweet scent':sweet?'Sweet scent':'Savory scent'
+    const scent=habitatView(s)?.scent?.(s,f,a)||(sweet?'Sweet scent':'Savory scent')
     const text=f.seen?f.name+' · '+f.amount+(f.heavy?strong(a)?' · Solo':' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):scent
     const below=views.some(v=>v.below?.(s,f))
     badge(f,f.seen?(below?1:-1)*Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
-  const border=passText(s)
-  if(border)badge(s.foods[s.border.food],Math.max(45,74*zoom),border,'#bcf5d6',{type:'pass'})
+  habitatView(s)?.label?.(s,badge,zoom)
   drawMap($('map'),s,view)
 }
 function hit(p,repeat=false){
@@ -623,7 +623,7 @@ function hit(p,repeat=false){
   if(scents&&!a.load&&dist(a,q)>65){
     for(const f of s.foods){
       const d=dist(a,f)
-      if(!f.amount||d>(farSweet(s,f,a)?1100:550)||d<74)continue
+      if(!f.amount||d>(longScent(s,f,a)?1100:550)||d<74)continue
       const ux=(a.x-f.x)/d,uy=(a.y-f.y)/d
       const dx=q.x-f.x,dy=q.y-f.y
       const along=dx*ux+dy*uy-32
@@ -699,7 +699,7 @@ canvas.onpointerdown=e=>{
     if(reminder){toast(reminder);act('home');return}
   }
   if(!e.button&&['orders','stores'].includes(c?.type))return openPanel(c.type)
-  if(c?.type==='pass')return action('pass')
+  if(c?.action)return action(c.action)
   if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
   if(c?.type==='inspect'&&!e.button)return shortcut('inspect',c)
   if(c?.type==='food'&&e.button===0&&e.shiftKey&&s.foods[c.id].seen)return shortcut('repeat',{id:c.id})
@@ -813,10 +813,8 @@ function objective(a){
     return ['Habitat secured','Open Atlas to check supplies, guide selection or plan the next flight.']
   }
   if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
-  if(a.load&&s.border&&!s.stats.delivered){
-    if(a.source===s.border.food)return ['Your first plum','Your sisters learn this trail when you return. Three marks can open an early queen flight.']
-    if(a.source===0)return ['A quick meal','Return to teach this trail. A savory scent northwest of home leads to food for the brood.']
-  }
+  const carried=habitatView(s)?.carried?.(s,a)
+  if(carried)return carried
   if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
     return ['A meal for the larva',a.afterDrop?.type==='feed'?'Feeding after delivery. The older pupa needs no food.':'Press N to feed the larva after delivery. The older pupa needs no food.']
   if(!a.auto&&canBend(s,a))return ['Carry it home','Right-click a detour or press Shift + WASD to skirt Red. H goes straight home.']
@@ -824,8 +822,8 @@ function objective(a){
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
   if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
   if(scents&&!s.stats.delivered&&a.task==='idle'&&dist(a,s.home)<50&&s.foods[a.source]?.heavy)return ['Back at the entrance','Choose another savory scent for protein or a gold one for sugar.']
-  if(scents&&openingFork(s,a))return ['Find the first meal',
-    (matchMedia('(pointer:coarse)').matches?'Tap':'Click')+' gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.']
+  const scentHint=scents&&habitatView(s)?.scentHint?.(s,a)
+  if(scentHint)return scentHint
   if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
   if(s.larvae&&!fungalMeals(s))return ['Grow the next meal',leafNeeded(s)?'Collect fruit to bring leaves for the fungus.':'Assign a Nurse in Workers, or leave a General on Auto. Open Lineage to see the garden.']
   if(s.history.won&&s.sugar>1)return ['Beyond the oak','Use Atlas to visit a daughter nest, send settlers or guard the gates. Menu → Missions tracks your campaign.']
@@ -1222,15 +1220,13 @@ function action(key){
     if(editing)updateRoute()
     return
   }
-  if(s.border&&!s.border.done&&['pass','seePass','hidePass'].includes(type)){
-    const b=s.border
-    if(type==='pass'&&b.ours?.strength===3)return action('site:house')
-    if(type==='hidePass')b.hidden=true
-    else if(type==='seePass'){
-      b.shown=true
+  const field=habitatView(s)?.fieldOrder?.(s,type)
+  if(field){
+    if(field.action)return action(field.action)
+    if(field.look){
       changeScene(false);follow=false;survey=true
-      cam={...s.foods[b.food]};zoom=1
-    }else act('assign',{id:s.focus===b.food?-1:b.food})
+      cam={...field.look};zoom=1
+    }else if(field.focus!=null)act('assign',{id:field.focus})
     save()
     return
   }

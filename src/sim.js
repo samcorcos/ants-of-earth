@@ -15,7 +15,6 @@ import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
-import {stamp,witness,recount} from './border.js'
 import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt,inboundLift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {migrationSense,proposeMove} from './exodus.js'
@@ -438,7 +437,7 @@ function work(s,a,c,dt){
     if(!a.rival&&s.firstClutch)pioneerReceipt(s,a)
     if(s.opening?.lift)pairedReceipt(s,a)
     if(s.hunt)huntReceipt(s,a)
-    if(s.border&&a.crossed)recount(s,a)
+    habitatRule(s)?.deposit?.(s,a)
     if(a.rival){redReceipt(s,a);proposeMove(s,a)}
     if(!a.rival){
       if(a.roseDrop){
@@ -650,11 +649,12 @@ function auto(s,a,c){
 function pick(s,a,f,partner){
   if(partner)a.pairedAt=s.tick
   else delete a.pairedAt
-  if(s.border)stamp(s,a,f)
+  const rule=habitatRule(s)
+  rule?.beforePickup?.(s,a,f)
   a.load=f.kind
   a.source=f.id
   f.amount--
-  habitatRule(s)?.pickup?.(s,a,f)
+  rule?.pickup?.(s,a,f)
   if(!f.amount&&s.focus===f.id) s.focus=-1
   if(!a.rival){
     pickedFruit(s,a,f)
@@ -995,9 +995,10 @@ export function step(s,dt=1/30){
     const anyRival=perceive(s)
     rivalObserve(s)
     migrationSense(s,surface,notify)
-    if(s.border)witness(s)
+    const rule=habitatRule(s)
+    rule?.beforeSample?.(s)
     sampleTrails(s)
-    habitatRule(s)?.afterSample?.(s)
+    rule?.afterSample?.(s)
     if(anyRival)encounters(s)
     advanceContact(s,command)
   }
