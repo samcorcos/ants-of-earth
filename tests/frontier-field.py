@@ -202,13 +202,103 @@ def test_field(browser, tmp, out):
         ctx.close()
 
 
+
+def test_orchard(browser, tmp, out):
+    """Two independent colonies negotiate and exchange food on a live crossing."""
+    a, b = [browser.new_context(viewport={'width':1280,'height':720}) for _ in range(2)]
+    errors=[]
+
+    def tick(t):
+        clock=tmp/'next'
+        clock.write_text(str(1000000+t))
+        clock.replace(tmp/'clock')
+
+    def capture(page,name):
+        if out:
+            page.screenshot(path=out/(name+'.png'))
+
+    tick(0)
+    with server(tmp) as port:
+        mill=frontier(a,port,errors)
+        bluff=frontier(b,port,errors)
+        one=qualify(mill,4)
+        two=qualify(bluff,13,1)
+        for page in (mill,bluff):
+            control(page,'orchardView').click()
+        order(mill,'offer:'+str(two['id']))
+        order(bluff,'accept:'+str(one['id']))
+        order(mill,'orchard:4:tend')
+        order(bluff,'orchard:13:tend')
+        expect(control(bluff,'orchard:4:sprint')).to_be_hidden()
+        tick(60)
+        expect(control(mill,'orchard:4:sprint')).to_be_enabled(timeout=12000)
+        state=order(mill,'orchard:4:sprint')
+        cargo=next(r for r in state['routes'] if r['type']=='orchard')
+        assert cargo['fast'] and cargo['arrival']==80 and cargo['to']==13
+        tick(70)
+        expect(bluff.locator('.o-passage')).to_contain_text('Honeydew · 10s',timeout=12000)
+        if out:
+            bluff.wait_for_timeout(1300)
+            capture(bluff,'sprint')
+        tick(80)
+        expect(bluff.locator('.o-card').last).to_contain_text('1/6 honeydew',timeout=12000)
+        order(mill,'orchard:4:exchange')
+        order(bluff,'orchard:13:exchange')
+        tick(120)
+        expect(mill.locator('.o-passage div')).to_have_count(2,timeout=12000)
+        tick(160)
+        expect(mill.locator('.o-passage')).to_contain_text('Prey · 43s',timeout=12000)
+        if out:
+            mill.wait_for_timeout(1300)
+            capture(mill,'exchange')
+        mill.close()
+        bluff.close()
+    tick(203)
+    with server(tmp,port):
+        mill=frontier(a,port,errors)
+        bluff=frontier(b,port,errors)
+        for page in (mill,bluff):
+            control(page,'orchardView').click()
+            left,right=page.locator('.o-card').first,page.locator('.o-card').last
+            expect(left).to_contain_text('5/6 honeydew')
+            expect(left).to_contain_text('1/6 prey')
+            expect(right).to_contain_text('2/6 honeydew')
+            expect(right).to_contain_text('1/6 prey')
+        capture(mill,'restored')
+        tick(280)
+        expect(control(mill,'orchard:4:sprint')).to_be_disabled(timeout=12000)
+        expect(control(mill,'orchard:4:sprint')).to_have_text('Pact ends too soon')
+        capture(mill,'last-minute')
+        tick(300)
+        expect(mill.locator('.o-caption.left')).to_contain_text('LEAN',timeout=12000)
+        expect(bluff.locator('.o-caption.right')).to_contain_text('RICH',timeout=12000)
+        expect(control(mill,'orchard:4:sprint')).to_be_disabled()
+        expect(control(mill,'orchard:4:sprint')).to_have_text('Pact needed')
+        capture(mill,'expired')
+        order(bluff,'offer:'+str(one['id']))
+        resumed=order(mill,'accept:'+str(two['id']))
+        assert resumed['deals'][0]['expires']==600
+        revived=order(mill,'orchard:4:sprint')
+        assert any(r['type']=='orchard' and r['arrival']==320 for r in revived['routes'])
+        order(mill,'orchard:4:rest')
+        order(bluff,'orchard:13:rest')
+        tick(320)
+        expect(bluff.locator('.o-card').last).to_contain_text('Received honeydew',timeout=12000)
+        capture(bluff,'renewed')
+        assert not errors,errors
+        a.close()
+        b.close()
+    print('Two public orchards, sprint, bilateral exchange, persistence and seasonal reversal passed.')
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--evidence',type=Path)
-    out=parser.parse_args().evidence
+    parser.add_argument('--orchard',action='store_true',help='Exercise the public food crossing instead of the siege')
+    args=parser.parse_args()
+    out=args.evidence
     if out:
         out.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory() as folder, sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=which('chromium'))
-        test_field(browser,Path(folder),out)
+        (test_orchard if args.orchard else test_field)(browser,Path(folder),out)
         browser.close()

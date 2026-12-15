@@ -75,7 +75,7 @@ export function recruitSense(s,a){
     const explore=mode==='discovery'&&!note&&!local
     const score=local?4:mode==='old'?Math.min(14,signal*6):explore?5:Math.min(2,signal)
     const why=local?'Food in reach':explore?'Checking an untested patch':
-      signal>.1?'Following fresh scent':note?'Remembering a harvest':'Checking a fading trail'
+      signal>=.5?'Following fresh scent':signal>0?'Checking a fading trail':note?'Remembering a harvest':'Checking an untested patch'
     clues.set(f.id,{amount,score,why:why+' · '+f.name})
   }
   return clues
@@ -95,8 +95,12 @@ function latest(s){
   const line=source.name+' '+(source.id+1)+' · '+(peak>=2?'strong':peak>=.5?'fresh':'fading')+' scent'
   if(!report)return line+' · awaiting a report.'
   const ago=Math.floor(s.time-report.time)
-  const heard=report.amount+' left '+ago+'s ago'
-  return line+' · '+heard+'. '+(report.amount<3?'Try Discovery before the patch runs dry.':'')
+  // Orders already lists the productive sites. Only the player can compare
+  // this live list with an older report. The worker reads the report alone.
+  const heard='Workers reported '+report.amount+' left '+ago+'s ago.'
+  const caution=!source.amount&&report.amount?' The patch is now empty. Try Discovery.':
+    source.amount&&report.amount<3?' Try Discovery before the patch runs dry.':''
+  return line+'. '+heard+caution
 }
 
 export function recruitHTML(s){

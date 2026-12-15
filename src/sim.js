@@ -1,3 +1,4 @@
+import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense} from './recruit.js'
 import {stepWeb} from './webs.js'
 import {prepareTraffic} from './traffic.js'
@@ -6,7 +7,7 @@ import {shaftPath} from './tunnels.js'
 import {workerSeconds,sugarPerLoad} from './economy.js'
 import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow} from './shadow.js'
-import {windfall} from './windfall.js'
+import {windfall,preyFall} from './windfall.js'
 import {planRoute} from './trail.js'
 import {terrain,route,dist,point,passable,exposed,heat,shadedRoute} from './terrain.js'
 import {entrance,pantryPath,queenPath,nursePath,digPaths} from './tunnels.js'
@@ -603,6 +604,7 @@ function grow(s,c,dt){
     }else{
       b.stage='born'
       const born=worker(s,rival)
+      succeedWorker(s,born)
       if(!rival){
         notify(s,'Worker '+born.number+' emerges','birth')
         Object.assign(s.events.at(-1),{id:born.id,number:born.number})
@@ -663,7 +665,7 @@ function lose(s,a,c,cause){
   }
   if(a.id===s.player){
     s.player=survivor.id
-    survivor.auto=false
+    if(cause!=='old age'||!a.auto)survivor.auto=false
   }
   notify(s,'Worker lost · '+cause,'alarm')
 }
@@ -728,7 +730,9 @@ export function step(s,dt=1/30){
     encounters(s)
   }
   if(s.tick%30===0){
+    ageWorkers(s,lose,notify)
     windfall(s)
+    preyFall(s)
     for(const f of s.foods) if(f.fades<s.time){
       f.taught=false
       f.line=null

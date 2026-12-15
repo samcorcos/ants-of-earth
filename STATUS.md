@@ -8,6 +8,8 @@
 
 - **15:06–15:12 UTC.** Compared real expedition labor, recruitment, garden webs, the first worker handoff and two-client siege intervention. See [cycle evidence](PLAYTESTS.md#the-second-sister-red-and-a-blocked-supply-trail). Clean staged install passed 206 checks and both extracted launchers. Next test worker turnover and protein supply against the stagnant full colonies. Also investigate why a flooded empty pantry can satisfy the creek challenge. Active time so far roughly 13 minutes, no known interruptions.
 
+- **15:12–15:20 UTC.** Invited settlers won a race at a cost to the donor. Worker turnover revived nursing demand in a ten-hour accelerated trial. Fixed the empty-pantry creek victory. Added shared orchard races and exchanges. A clean build passed 235 tests, both extracted launchers and Chromium orchard and campaign sessions. About 21 active minutes so far. Next address a disappearing raid warning, passive alliance income and the lack of decisions after all seven sites settle.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

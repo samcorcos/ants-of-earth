@@ -189,3 +189,13 @@ First cycle after b7e0fa4. All results here are automated observations. A browse
 - **Offline control.** In `node tests/frontier-balance.js` the automatic outpost policy held some territory at 30 minutes in 41 of 70 seeded openings compared with 13 under Guard. Only 19 retained the original site. A second foothold can save the lineage when a home garrison cannot hold.
 
 The next challenge is making the network worth managing after all sites are full. Four hours unattended showed stable stores, near-permanent full employment slots, two brood feedings and no worker deaths despite repeated raids. A full roster hides a great deal of idleness.
+
+## When does the next sister matter?
+
+On the December 15 development build run `node tests/welcome-race.js` and `python3 tests/welcome.py --race`. Inviting zero, one or three settlers made Pantry eligible for its first raid after 503, 249 or 47 game seconds respectively. A fourth settler requested before brood filled the last space let Pantry settle Willow Creek at +191, ahead of Red at +257. In ten minutes the donor made 19 deliveries instead of 24. Earlier staffing also exposes a colony to earlier attack. A later adversarial browser run found a migration notice could erase the defense action during a raid.
+
+Use `node tests/review-creek.js --flood` to compare creek choices. A dam alone had previously won even with no sugar. Now a preemptive convoy won at +100, log cargo at +116, reactive convoy at +127, dam with foraging at +132, and no intervention did not win through +410.
+
+For a settled world run `node tests/campaign-run.js trail --save /tmp/night.json` then `node tests/endurance.js /tmp/night.json --hours 10`. Before turnover the accelerated ten hours saw 11,796 deliveries, two larvae fed and zero losses. With staggered aging and replenishing prey there were 11,475 deliveries, 333 larvae fed and 331 age losses. All seven nests survived with 49 of 52 adult places occupied. Idleness still ranged from 57 to 80 percent. This measures persistence of demand and does not establish human interest.
+
+The two-client orchard test (`python3 tests/frontier-field.py --orchard`) exercised sprints, bilateral exchange, pact expiry and renewal and restart. With renewed pacts and no additional defenses, exchange delayed the first loss from 19m15s to 32m45s on seed 92 and accelerated it from 28m15s to 10m15s on seed 102. Separately, stacking pacts created free stock even without exchange. Remove that incentive and replay the tournament.

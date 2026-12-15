@@ -1,5 +1,6 @@
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
+import {orchardView} from './orchard.js'
 import {fieldKey,fieldView} from './frontier-field.js'
 import { icon } from './icons.js'
 
@@ -131,7 +132,9 @@ function plans(s,from,to){
     ? '<p class="f-caution">Under siege. Guard growth paused for '+(picked.siegeUntil-s.tick)+'s. '+advice+'</p>'
     : ''
   const gates=crossings(s,picked).map(n=>button('cross:'+n.id,arrow+regionName(s,n)+' · '+esc(n.name)+' · '+distance(n,picked)+'s')).join('')
-  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+siege+scoutButton(picked)+gates
+  const orchard=picked.orchard&&node(s,picked.orchard.peer)?.orchard
+    ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
+  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+siege+scoutButton(picked)+orchard+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
@@ -471,6 +474,7 @@ export function openFrontier(onClose) {
       if(origin===target)target=null
       if(region===null)region=s.region??regionOf(node(s,origin))
       if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc)
+      else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
       else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
     }
     const list=content.querySelector('details')
@@ -540,7 +544,7 @@ export function openFrontier(onClose) {
         if(s.me.qualified && !prior?.me.qualified && !holdings(s).length) notice.textContent='Sanctuary safe. Choose a wild site to settle.'
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
-        else if(['scout','teach','recall'].includes(request?.type))notice.textContent=''
+        else if(['scout','teach','recall','orchard'].includes(request?.type))notice.textContent=''
         else if(request?.type==='outpost')notice.textContent=s.me.outpost?'Automatic outpost trips enabled.':'Automatic outpost trips stopped.'
         else if(request?.type==='charter')notice.textContent='Charter selected · '+activeCharter(s)?.title
         else if(request)notice.textContent='Order received · '+request.type
@@ -582,10 +586,10 @@ export function openFrontier(onClose) {
     const [type,arg,extra]=key.replace(/^via:/,'region:').split(':')
     if(type==='leave')return close()
     if(type==='refresh')return update()
-    if(type==='field'||type==='fieldBack'){
+    if(type==='field'||type==='fieldBack'||type==='orchardView'){
       fieldId=type==='field'?Number(arg):null
       field=null
-      global=type==='field'?'field':false
+      global=type==='field'?'field':type==='orchardView'?'orchard':false
       popup.scrollTop=0
       return render()
     }
@@ -635,6 +639,7 @@ export function openFrontier(onClose) {
     if(type==='yard')order.action=arg
     if(type==='policy')order.policy=arg
     if(type==='outpost')order.enabled=arg==='on'
+    if(type==='orchard')Object.assign(order,{to:Number(arg),mode:extra})
     if(type==='charter')order.species=arg
     if(type==='offer'||type==='accept')order.to=Number(arg)
     if(type==='found')order.to=target

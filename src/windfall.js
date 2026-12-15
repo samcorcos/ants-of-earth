@@ -38,3 +38,29 @@ export function windfall(s) {
   s.events.push({ time: s.time, text: s.message, kind: 'info' })
   if (s.events.length > 40) s.events.shift()
 }
+
+// Decaying fruit attracts insects. Some become prey for both colonies.
+// Restore a depleted prey site close to ripe fruit, never credit a pantry
+// remotely. A scraped yard still gets occasional small wind-blown insects.
+// This is a seasonal opportunity model, not a measured insect birth rate.
+export function preyFall(s){
+  const now=Math.round(s.time)
+  if(now<3600||now%600||s.lastPrey===now)return
+  s.lastPrey=now
+  const candidates=s.foods.filter(f=>f.kind==='protein'&&!f.heavy&&!f.amount&&
+    !s.ants.some(a=>a.source===f.id&&(a.load||a.task==='forage'||a.outbound?.job==='forage')))
+  if(!candidates.length)return
+  const ripe=s.foods.filter(f=>f.kind==='sugar'&&f.amount>=4&&f.name!=='Honeydew')
+  const nearest=b=>Math.min(...ripe.map(p=>Math.hypot(b.x-p.x,b.y-p.y)))
+  // Alternate sides to avoid permanently favoring one entrance.
+  const east=now%1200===0
+  const side=candidates.filter(p=>(p.x>=1900)===east)
+  const f=(side.length?side:candidates).sort((a,b)=>nearest(a)-nearest(b)||(a.fell||0)-(b.fell||0))[0]
+  const count=nearest(f)<800?3:1
+  Object.assign(f,{fell:s.time,amount:count,max:count,seen:false,known:false,taught:false,
+    line:null,planned:null,fades:0,alarm:0,redAlarm:0})
+  if(s.focus===f.id)s.focus=-1
+  s.message=(count===3?'Insects gathered around ripe fruit':'An insect fell')+' near '+landmark(f)+' · scout for protein'
+  s.events.push({time:s.time,text:s.message,kind:'info'})
+  if(s.events.length>40)s.events.shift()
+}

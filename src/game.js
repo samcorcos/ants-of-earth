@@ -1,3 +1,5 @@
+import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
+import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
 import {drawWeb,webHint,webHTML,webRisk} from './webs.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
@@ -592,13 +594,18 @@ function openPanel(name){
         '<h2>Nursery</h2>'+s.brood.map(b=>row(cap(b.stage),b.stage==='larva'?'Needs protein':Math.round(b.progress*100)+'%')).join('')+
         '<p>Workers emerge from pupae. A pupa no longer eats. The larva beside her needs protein before she can pupate.</p>'+btn('home','Return to nest','home')
       break
+    case 'welcome':
+      title='Invite sisters'
+      body=welcomeHTML(realm,notice)
+      notice=''
+      break
     case 'workers':
       title='The colony'
-      body=colonyHTML(s,button,row)
+      body=(realm.unlocked?btn('welcome','Invite sisters'):'')+cohortHTML(s)+colonyHTML(s,button,row)
       break
     case 'inspect':
       title=statusName(a)
-      body=inspectorHTML(s,a,button,row)
+      body=inspectorHTML(s,a,button,row)+cohortHTML(s,a)
       break
     case 'end':case 'restart':
       title=name==='end'?'The last worker':'Begin again?'
@@ -665,6 +672,18 @@ function action(key){
     return
   }
   if(type==='ending'){const top=$('panel').scrollTop;toast(endingOrder(realm,arg));save();openPanel('missions');$('panel').scrollTop=top;return}
+  if(type==='invite'){
+    notice=inviteSisters(realm,Number(arg),key.split(':')[2])
+    save()
+    openPanel('welcome')
+    return
+  }
+  if(type==='succession'){
+    toast(cohortOrder(s,arg))
+    save()
+    openPanel('workers')
+    return
+  }
   if(type==='recruit'){
     const top=$('panel').scrollTop
     toast(recruitOrder(s,arg))
@@ -694,7 +713,7 @@ function action(key){
   }
   if(type==='campaign'&& !['lineages','missions','branch'].includes(modal))selected=realm.active
   if(type==='inspect')inspectId=arg==null?s.player:id
-  if(['place','memory','archive','groupPanel','campaign','missions','lineages','notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
+  if(['welcome','place','memory','archive','groupPanel','campaign','missions','lineages','notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
   if(type==='sound'){muted=!muted;sound(muted?'mute':'unmute');openPanel('menu');return}
   closePanel()
   switch(type){
@@ -790,7 +809,9 @@ function frame(now){
     while(acc>=1/30&&!s.over){tick();acc-=1/30}
   }
   if(now-autosave>10000){save();autosave=now}
-  drawHandoff(s,!!(modal||editing||lens||s.over||performance.now()<birthUntil))
+  const hideInset=!!(modal||editing||lens||s.over||performance.now()<birthUntil)
+  drawHandoff(s,hideInset)
+  drawWelcome(realm,hideInset)
   if($('frontier')){requestAnimationFrame(frame);return}
   camera(dt)
   ctx.setTransform(dpr,0,0,dpr,0,0)

@@ -1,0 +1,18 @@
+#welcome{left:22px;bottom:122px;display:flex;padding:3px;max-width:260px}
+#welcome button:first-child{color:var(--gold);font-size:13px}
+#welcome button:last-child svg{width:14px;height:14px}
+#panel .welcome h2{margin:6px 0}
+#panel .welcome [role=status]{color:var(--leaf)}
+.welcome section,.welcome-party{margin:10px 0;line-height:1.45;border-radius:12px;background:#111913;border:1px solid var(--line);padding:12px}
+.welcome section b{display:block;margin-top:4px}
+.welcome-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.welcome-options span,.welcome-dig span{display:block;margin-top:6px;font-size:13px;color:#d9e1d2}
+#panel .welcome-options button{width:100%;color:var(--leaf)}
+#panel .welcome-options button:disabled{color:#b8bcad;cursor:default}
+#panel .welcome-risk{color:#ffaf86}
+.welcome-dig{display:flex;align-items:center;gap:12px;margin:10px auto}
+.welcome-dig button{flex:none}
+.welcome-party progress{display:block;width:100%;height:5px;margin:6px auto;accent-color:var(--leaf)}
+@media(max-width:520px){.welcome-options{grid-template-columns:1fr}.welcome-dig{display:block}}
+#panel .welcome-time{font-size:13px;color:#c6d7b9;border-left:2px solid var(--leaf);padding-left:9px}
+#panel .welcome-gain{color:var(--gold)}

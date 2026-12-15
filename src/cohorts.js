@@ -1,0 +1,121 @@
+// Worker lifespan and job-related exposure run on a compressed game clock.
+// The particular rates are tuning choices. They represent the extra hazards
+// of field work, not a lifespan measured for any of the playable species.
+const warning=720
+const fieldRate=1.6
+const specialists=['carrier','scout','nurse','guard']
+const label=role=>role[0].toUpperCase()+role.slice(1)
+const name=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
+const age=(s,a)=>Math.max(0,s.time-(a.career?.born??s.time))
+const exposed=a=>!a.inside&&a.task!=='idle'&&a.task!=='tunnel'
+
+// Fixed spacing in the draw sequence keeps sisters born together from all
+// dying on the same day. Persist the draw across moves to other nests.
+function lifespan(s,a){
+  const draw=(Math.imul(s.seed,2654435761)+Math.imul(a.id+1,1640531527))>>>0
+  const span=4800+Math.floor(2400*draw/4294967296)
+  // Older saves can already have centuries on the game clock. Give those
+  // workers a staggered transition with enough time to raise replacements.
+  return Math.max(span,age(s,a)+Math.floor(span*.3))
+}
+
+export function ageInfo(s,a){
+  const life=a.career?.life??lifespan(s,a)
+  const field=a.career?.fieldSeconds||0
+  const left=Math.max(0,life-age(s,a)-field*(fieldRate-1))
+  return {age:age(s,a),field,left,early:Math.floor(left/fieldRate),late:Math.ceil(left),elder:left<=warning}
+}
+
+function forecast(info){
+  const lo=Math.floor(info.early/60),hi=Math.ceil(info.late/60)
+  return hi<=1?'under 1 min':lo+'–'+hi+' min'
+}
+
+// One sample per game second. Only actual surface work adds wear. A nurse
+// sent to forage and a carrier resting in a tunnel both age by their actions.
+export function ageWorkers(s,lose,notify){
+  for(const a of [...s.ants]){
+    if(a.visiting)continue
+    const c=a.career??={born:s.time}
+    c.life??=lifespan(s,a)
+    if(exposed(a))c.fieldSeconds=(c.fieldSeconds||0)+1
+    const info=ageInfo(s,a)
+    if(!info.elder)continue
+    if(info.left>0){
+      if(!a.rival&&!c.warned){
+        c.warned=true
+        notify(s,name(a)+' aging · '+forecast(info)+' left · '+advice(s,info),'alarm')
+      }
+      continue
+    }
+    const colony=a.rival?s.rival:s
+    colony.ageLosses=(colony.ageLosses||0)+1
+    if(!a.rival&&a.auto&&specialists.includes(a.role)&&s.succession!=='general'){
+      const waiting=s.vacancies??=[]
+      if(!waiting.includes(a.role))waiting.push(a.role)
+    }
+    lose(s,a,colony,'old age')
+  }
+}
+
+// Fill a missing specialty only if independent feeding and food collection
+// will still be possible. The new recruit has to emerge from real brood.
+export function succeedWorker(s,born){
+  if(born.rival||!s.vacancies?.length||s.succession==='general')return
+  const crew=s.ants.filter(a=>!a.rival&&a.auto&&a!==born)
+  const has=role=>crew.some(a=>a.role===role)
+  s.vacancies=s.vacancies.filter(role=>!has(role))
+  const i=s.vacancies.findIndex(role=>
+    (has('general')||has('carrier')||role==='carrier')&&
+    (has('general')||has('nurse')||role==='nurse'))
+  if(i<0)return
+  born.role=s.vacancies.splice(i,1)[0]
+  born.reason='Filling a vacant '+born.role+' post'
+}
+
+export function cohortOrder(s,mode){
+  if(!['general','replace'].includes(mode))return 'Unknown succession policy'
+  s.succession=mode
+  if(mode==='general')s.vacancies=[]
+  return mode==='general'?'All new workers will start as General':'New workers can replace retiring specialists'
+}
+
+function advice(s,info){
+  // Only pupae have a fixed emergence time. Eggs need an actual meal later.
+  const next=Math.min(...s.brood.filter(b=>b.stage==='pupa').map(b=>Math.ceil((1-b.progress)*240)))
+  if(Number.isFinite(next)){
+    const title='Next worker in '+next+'s'
+    if(next<info.early)return title+' · ahead of turnover'
+    return next>info.late?title+' · expect a gap':title+' · sheltered duty buys time'
+  }
+  if(!s.protein)return 'Bring protein for new brood'
+  if(s.larvae)return 'Feed the next generation'
+  if(s.brood.length)return 'Keep a General on duty while brood develops'
+  if(!s.sugar)return 'Bring sugar so the queen can lay'
+  const used=s.ants.filter(b=>!b.rival).length+(s.incoming||0)+(s.outgoing||0)
+  if(used<s.capacity)return 'Room ready · the queen can lay in '+Math.max(0,Math.ceil(100-s.lay))+'s'
+  if(s.rooms<4)return 'Dig a chamber to raise young workers now'
+  return 'Hold protein for replacement brood'
+}
+
+export function cohortHTML(s,a){
+  if(a){
+    const info=ageInfo(s,a)
+    return '<div class="worker-history"><b>'+Math.floor(info.age/60)+' min old · '+forecast(info)+' of life left</b>'+
+      '<br>'+Math.floor(info.field/60)+' min on field duty. On this game clock, surface work ages her 60% faster. '+
+      'The shorter estimate assumes constant field work, the longer one sheltered nursery duty. Hunger and injuries can cut her life short.</div>'
+  }
+  const crew=s.ants.filter(b=>!b.rival)
+  if(!crew.length)return ''
+  const byAge=crew.map(b=>({b,info:ageInfo(s,b)})).sort((x,y)=>x.info.left-y.info.left)
+  const {b,info}=byAge[0]
+  if(s.time<1800&&!info.elder&&!s.ageLosses)return ''
+  const general=s.succession==='general'
+  const choice=(id,title,on)=>'<button data-act="succession:'+id+'" class="'+(on?'active':'')+'" aria-pressed="'+on+'">'+title+'</button>'
+  return '<div class="'+(info.elder?'labor-tip':'worker-history')+'"><b>'+name(b)+' · '+forecast(info)+' of life left</b>'+
+    '<br>'+advice(s,info)+'. Each replacement needs one protein and about five minutes from egg to worker.'+
+    (s.ageLosses?'<br>Lost to age · '+s.ageLosses:'')+
+    (s.vacancies?.length?'<br>Open posts · '+s.vacancies.map(label).join(', '):'')+'</div>'+
+    '<div class="row">'+choice('replace','Replace specialists',!general)+choice('general','All General',general)+'</div>'+
+    '<div class="detail">'+(general?'Every new worker can forage and nurse.':'New workers cover specialists lost to age if the colony can still forage and nurse.')+'</div>'
+}

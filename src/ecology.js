@@ -273,14 +273,19 @@ function creek(s,e,ants,t){
   }
   if(t===100){
     release(s)
-    if(e.secured)achieve(s,'The pantry stayed dry through a flood')
-    else spill(s,'sugar',Math.ceil(s.sugar/2),'Flood reached the lower pantry')
+    if(!e.secured)spill(s,'sugar',Math.ceil(s.sugar/2),'Flood reached the lower pantry')
+    else if(!s.sugar&&!e.success)report(s,'The high bank is empty · bring sugar or send a convoy before the flood recedes','alarm')
   }
   if(t>=100){
+    // One protected sugar is the smallest useful success. With half of
+    // stores lost, rounded up, that last unit would otherwise be gone.
+    if(e.secured&&s.sugar>0)achieve(s,t===100?'The pantry stayed dry through a flood':'The high bank sheltered fresh supplies')
     for(const f of s.foods)if(f.seen&&f.amount&&crossesWater(s,f))warn(s,f)
     for(const a of ants){
-      if(a.load&&onBridge(a)&&a.y>1410)a.onLog=true
-      if(a.onLog&&onBridge(a)&&a.y<=1410)a.bridgeLoad=true
+      // Sample both sides of the log. Turning round at the midpoint
+      // never counts as a safe crossing.
+      if(a.load&&onBridge(a)&&a.y>=1500)a.onLog=true
+      if(a.onLog&&onBridge(a)&&a.y<=1320)a.bridgeLoad=true
       if(!a.load||!onBridge(a))delete a.onLog
     }
   }
@@ -298,14 +303,15 @@ function desert(s,e,ants,t){
   if(t===115&&s.sugar>=5&&ants.length>=3)achieve(s,'The colony made it to dusk with five sugar in reserve')
 }
 
+const ventTime=10
 function forest(s,e,ants,t){
-  if(t===0){ e.secured=false; e.fed=s.stats.fed }
-  if(t>=50&&t<105&&e.policy){
-    e.secured=staff(s,ants,bank,'Clearing damp leaf litter')
+  if(t===0){ e.secured=false; e.fed=s.stats.fed; e.vented=0 }
+  if(t>=50&&t<105&&e.policy&&!(e.vented>=ventTime)){
+    staff(s,ants,bank,'Clearing damp leaf litter')
   }
   if(t===105){
     release(s)
-    if(e.secured&&e.policy){
+    if(e.vented>=ventTime&&e.policy){
       s.protein+=s.lineage?.species==='fungus'?2:1
       achieve(s,'Clean litter sheltered prey · protein secured')
     }else if(s.protein) spill(s,'protein',Math.ceil(s.protein/2),'Mold spoiled the stores')
@@ -346,6 +352,7 @@ function advance(s){
       s.sugar++
       e.harvest++
       report(s,'Dry crossing · a load over the log earned one extra sugar')
+      if(t>=100)achieve(s,'A load crossed the log and reached the pantry during the flood')
     }
     if(!a.load)delete a.bridgeLoad
     if(t<100||!a.load)delete a.onLog
@@ -373,7 +380,20 @@ export function tickHabitat(s,dt=1/30){
     if(a?.errand&&a.reason===a.errand&&a.task==='move'&&a.target&&dist(a,a.target)<18){
       Object.assign(a,{task:'guard',wait:3,path:[],target:null,moving:false})
     }
-    if(a?.errand&&a.reason===a.errand&&a.task==='guard'&&a.auto) a.wait=3
+    if(a?.errand&&a.reason===a.errand&&a.task==='guard'&&a.auto){
+      a.wait=3
+      // Give credit only for time physically at the vent. Interrupted shifts
+      // can resume in this bloom. Once cleared, free the worker for other jobs.
+      if(s.habitat==='forest'&&e.policy&&e.phase==='Spore bloom'&&dist(a,bank)<18){
+        e.vented=(e.vented||0)+dt
+        if(e.vented>=ventTime-1e-8){
+          e.vented=ventTime
+          e.secured=true
+          release(s)
+          report(s,'Vent cleared · keep it open until the bloom ends')
+        }
+      }
+    }
   }
   s.ecology.fraction+=dt
   while(s.ecology.fraction>=1-1e-8){
@@ -396,14 +416,19 @@ export function ecologyView(s){
       actions.push({id:'hide',label:'Mask scent · 2 sugar',disabled:s.sugar<2||!e.exposure})
       break
     case 'creek':
-      detail=(e.secured?'High bank ready. ':'Half the sugar is at risk. ')+'Use a porter or dam before 100s. In flood, crews avoid wet trails. Mark both ends of the log west of home. Bring loads north over it for +1 sugar each.'
+      detail=t<100?(e.secured?'High bank ready. ':'Use a porter or dam to save half your sugar. ')+
+        'Protect at least 1 sugar at 100s. ':
+        e.success?'Flooded trails slow recruitment. ':
+        e.secured?'Empty high bank. Bring fruit or send sugar before 150s. ':
+        'No dam or porter. Deliver across the log before 150s or prepare for the next flood. '
+      detail+='Mark both ends of the log west of home. Deliver northbound loads during the flood for +1 sugar each.'
       actions.push({id:'levee',label:'Build dam · 2 sugar',disabled:s.sugar<2||e.secured||t>=100})
       break
     case 'desert':
       detail='Open sand east costs extra energy at noon (45–115s). Rest shifts free workers west. Reach dusk at 115s with 3 workers and 5 sugar.'
       break
     case 'forest':
-      detail='Mold spoils half the protein at 105s. Venting ties up one worker during bloom and earns fresh prey. Or feed 2 larvae and empty the protein store before spoilage.'
+      detail='Vent work '+Math.floor(e.vented||0)+'/'+ventTime+'s. Send a spare worker during bloom (50–105s). Keep vents open through 105s to save protein and earn prey. Or feed 2 larvae and empty the protein store before mold strikes.'
       break
     case 'coast':
       detail=(e.secured?'Shells protect this tide. ':'Carry loads above the seaweed before high tide at 90s. ')+'Bank 2 beach loads ('+e.harvest+'/2) for 1 extra sugar each.'+(e.secured?'':' Recall diverts new trips inland at 60s.')

@@ -1,3 +1,5 @@
+import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
+
 // The shared clock is measured in whole server seconds, independent of either
 // player's solo world. All AI decisions use the same commands as human players.
 export class RuleError extends Error {}
@@ -215,6 +217,7 @@ function nursery(w) {
     const crowded=[...count].sort((a,b)=>b[1]-a[1])[0][0]
     const spare=w.nodes.filter(n=>n.owner===crowded).sort((a,b)=>a.yield-b.yield || a.guard-b.guard)[0]
     log(w,w.players[crowded-1].name+' withdrew from '+spare.name+' as a new colony settled.',[crowded],spare.region)
+    loseOrchard(w,spare)
     delete spare.detour
     spare.owner=0
     spare.guard=0
@@ -365,6 +368,10 @@ export function apply(w,p,c) {
 
   const target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
+  if(c.type==='orchard') {
+    requireRule(target.owner===p.id,'Choose an orchard you own.')
+    return orchardOrder(w,target,c.mode,requireRule)
+  }
   if (['scout','teach','recall'].includes(c.type)) return scout(w,p,target,c)
   if (c.type==='found') {
     requireRule(!w.nodes.some(n=>n.owner===p.id),'Expand from your existing nest.')
@@ -421,6 +428,7 @@ function besiege(w,n) {
 }
 
 function arrive(w,r) {
+  if(r.type==='orchard') return deliverCrop(w,r,log)
   const p=w.players[r.owner-1], n=w.nodes[r.to-1]
   const friendly=n.owner===p.id||allied(w,p.id,n.owner)
   const dispatch=text=>log(w,p.name+' at '+n.name+' · '+text,[r.owner,n.owner],n.region)
@@ -474,6 +482,7 @@ function arrive(w,r) {
     return dispatch('The defenders held. '+n.guard+(n.guard===1?' guard remains.':' guards remain.'))
   }
   if(n.detour?.taught) dispatch('The defenders lost their detour.')
+  loseOrchard(w,n)
   delete n.detour
   dispatch(n.owner ? 'Captured from '+w.players[n.owner-1].name+'.' : 'A new outpost took root.')
   n.owner=p.id
@@ -499,6 +508,7 @@ function income(w) {
   }
   // Retry only after the entire shared harvest, including treaty income.
   for(const n of w.nodes) if(n.detour?.taught) deliverRelief(w,n)
+  orchardCycle(w,log)
 }
 
 // Optional defensive standing order. Never directs a claim at a rival.
@@ -568,7 +578,7 @@ function ai(w,p,owned) {
     const to=w.nodes[id-1]
     if (to.owner===p.id || (!to.owner && !open)) continue
     if (incoming.has(id)) continue
-    const score=to.yield*3-to.guard+(to.owner?2:0)
+    const score=to.yield*3-to.guard+(to.owner?2:0)+orchardInterest(p,to)
     candidates.push({from,to,score})
   }
   // Prefer a vulnerable flank over a repeated, ineffective raid.
@@ -671,8 +681,10 @@ export function snapshot(w,p,scope) {
     return false
   })
   const nodes=(scoped?w.nodes.filter(n=>visible.has(n.id)):w.nodes).map(n=>{
-    if(n.owner!==p.id && !n.detour) return n
+    const orchard=isOrchard(w,n)
+    if(n.owner!==p.id && !n.detour && !orchard) return n
     const {detour=newTrail(),...site}=n
+    if(orchard) site.orchard=orchardView(w,n)
     if(n.owner===p.id) site.detour={...detour,...terms(detour),points:checkpoints}
     return site
   })

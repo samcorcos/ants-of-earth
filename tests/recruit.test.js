@@ -134,3 +134,10 @@ test('focus, sibling roles and manual commands take priority over a scent prefer
   assert.equal(b.task,'move')
   assert.equal(b.auto,false)
 })
+
+test('the player can compare a stale report with the live patch list before the hatch',()=>{
+  const s=checkpoint(true)
+  assert.match(recruitHTML(s),/Workers reported 10 left .* The patch is now empty. Try Discovery/)
+  const sister=worker(s)
+  assert.equal(recruitSense(s,sister).get(0).amount,10)
+})

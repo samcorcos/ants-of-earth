@@ -1,4 +1,4 @@
-// node tests/review-creek.js [--save /tmp/creek.json]
+// node tests/review-creek.js [--save /tmp/creek.json] [--flood]
 // Compare how many workers to move after Willow Creek is settled. Every
 // variant starts at the same moment from earned seed 42 and uses orders.
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ import {recordHistory} from '../src/history.js'
 import {ecologyOrder} from '../src/ecology.js'
 import {readiness} from '../src/migration.js'
 
-const {values} = parseArgs({options:{save:{type:'string'}}})
+const {values} = parseArgs({options:{save:{type:'string'},flood:{type:'boolean'}}})
 
 function run(w,seconds){
   for(let i=0;i<seconds*30;i++){
@@ -123,8 +123,69 @@ function compare(digging,count,split=false){
   }
   throw Error('No departure for '+count+' migrants')
 }
-console.table([
-  compare('auto',0),
-  ...[0,1,2,3,4].map(count=>compare('manual',count)),
-  compare('manual',4,true)
-])
+// In the flood comparison, send four workers from one nest and change
+// only the relief decision. The colony must still discover the cricket.
+// The flood counter measures lost stores, distinct from hunger time.
+function fourMigrants(){
+  const w = structuredClone(start)
+  const creek = enter(w,'creek')
+  command(creek,{type:'home'})
+  until(w,()=>creek.ants.find(a=>a.id===creek.player).inside,30)
+  dig(w,'creek')
+  enter(w,'house')
+  for(const size of [3,1]){
+    until(w,()=>!readiness(site(w),site(w,'creek'),size),40)
+    order(w,'move'+size,'creek')
+  }
+  assert.equal(creek.incoming,4)
+  return w
+}
+
+function cross(base,plan){
+  const w=structuredClone(base)
+  const donor=site(w,'house').sim
+  if(plan==='early convoy')order(w,'supply','creek')
+  const creek=enter(w,'creek')
+  order(w,'reserve','creek')
+  if(plan!=='porter')assert.ok(ecologyOrder(creek,'levee'))
+  let hunger=0,protectedAt,firstFlood,donorMin=donor.sugar,launchAt
+  const cricket=creek.foods[11]
+  while(creek.ecology.age<360){
+    const t=creek.ecology.age
+    if(t===100){
+      firstFlood=creek.sugar
+      if(plan==='late convoy' && !creek.sugar){
+        enter(w,'house')
+        order(w,'supply','creek')
+        enter(w,'creek')
+      }
+    }
+    if(plan==='log route' && cricket.seen && cricket.amount && !cricket.planned){
+      command(creek,{type:'trail',id:cricket.id,points:[{x:910,y:1230},{x:910,y:1590}]})
+      command(creek,{type:'assign',id:cricket.id})
+    }
+    if(t>=135 && creek.focus!==-1)command(creek,{type:'assign',id:-1})
+    if(!creek.sugar)hunger++
+    if(creek.ecology.success)protectedAt??=t
+    donorMin=Math.min(donorMin,donor.sugar)
+    if(!blocked(w,site(w,'desert'))){
+      launchAt=t
+      settle(w,'creek','desert',0)
+      break
+    }
+    run(w,1)
+  }
+  return {plan,firstFlood,donorMin,protectedAt,hunger,launchAt,logLoads:creek.ecology.harvest}
+}
+
+if(values.flood){
+  const base=fourMigrants()
+  console.log('First flood and minimum donor sugar, seconds, bonus deliveries')
+  console.table(['levee','early convoy','late convoy','porter','log route'].map(plan=>cross(base,plan)))
+}else{
+  console.table([
+    compare('auto',0),
+    ...[0,1,2,3,4].map(count=>compare('manual',count)),
+    compare('manual',4,true)
+  ])
+}

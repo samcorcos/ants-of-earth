@@ -117,3 +117,15 @@ A contest sends named workers away for a 22-second trip in each direction.
 They cannot defend or start a new colony while away. On the shared frontier,
 lead a worker to teach a relief route. The expensive route can hold a site
 where a cheaper one fails. Try automatic outposts if you expect to be away.
+
+INVITE SISTERS AND KEEP THE NEST GOING
+
+Open Workers → Invite sisters at the new nest. Dig to make space.
+Look at the number of workers left at the donor before accepting.
+The world pauses while a panel is open. Close it to resume travel.
+Workers age faster in the field. Check Inspect for an estimate. Choose
+how the next generation should fill vacant jobs in Workers.
+
+At Mill pond and Bluff in the shared frontier, agree on a pact and try
+sharing prey and honeydew. A sprint can save your neighbor but expose
+your home. Check how much time remains on your pact before launching.

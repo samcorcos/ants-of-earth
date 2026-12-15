@@ -15,6 +15,23 @@ This is a local multiplayer experiment. Keep it on loopback. It trusts the opera
 5. At an international port, try a long-distance exchange. Travel adds 180 seconds. Each end gains eight stock plus 90 seconds of faster local recruitment. Send the trade early in a pact so it arrives while the agreement is active. Outside California, the north and south have opposite five-minute blooming seasons. Bloom adds one stock per harvest for each site in the region.
 6. Leave Guard active while away for faster reinforcement, or harvest for extra stock. Your last stronghold can call two emergency teams per founding. The site must be at least two minutes old and have reached 12 guards. If an attack is repelled with fewer than five guards left, Guard spends 12 stock to restore 12 guards and lift the siege. A successful capture cannot be reversed this way. Teams also serve AI defenders. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
 
+## The orchard crossing
+
+At Mill pond in Fair Oaks and Bluff in Folsom Lake, you can opt into a food exchange. These two public sites have separate bins for honeydew and prey. Each bin holds six. The ordinary eighty-stock limit does not apply to these local stores. Control both ends or play with a treaty partner.
+
+* **Tend.** Every minute Mill pond gathers honeydew and Bluff gathers prey. Gathering costs one guard unless the local bin is full or only one guard remains. Mill pond starts rich, yielding three, while Bluff yields one. Every five minutes they swap. The new yield applies on the boundary.
+* **Exchange.** Both sites tend. When both choose Exchange they also send one local food each way after the harvest, spending another guard per end. Both need room, food, a guard to spare and permission for the entire 83-second crossing. Renew your five-minute pact to resume after it expires.
+* **Sprint.** While both sites are working, spend three guards at one end to send one local food in 20 seconds. A sprint can leave the donor exposed just as another colony attacks. You can have one sprint underway per direction.
+* **Rest.** Stop tending and sending. Existing shipments continue. Losing either end breaks shipments in flight. The new owner inherits the bins and starts on Rest.
+
+Every 15 seconds during a siege, a nest with seven or fewer guards consumes one honeydew and one prey to bring in three guards, even on Rest. A meal cannot undo a capture. Some AI colonies favor working orchards with abundant local food, others wait for low guard counts. Check the surrounding forces before sending a sprint.
+
+Try two players on these sites. Both sign a pact, tend for the first minute and inspect the bins. Send a sprint from Mill pond to Bluff. Switch both to Exchange, let a shipment arrive and check the difference between food in transit and food at home. If both sites fill up, resting can keep rivals from prioritizing the harvest.
+
+These are game abstractions. Aphid honeydew provides carbohydrates and prey can supply protein. The crossing, alternating food peaks, barter between lineages and immediate reinforcement are fictional.
+
+Run `node --test tests/orchard.test.js` to replay two opposite outcomes from the same sprint and a comparison across seven seeds. Two colonies on Guard renewed their pact every five minutes without using detours or automatic outposts. We checked the original sites every 15 seconds. On seed 92 the first loss moved from 19m 15s on Rest to 32m 45s with Exchange. On seed 102 it moved from 28m 15s to 10m 15s. These are scripted openings under AI pressure.
+
 ## Set a standing order before leaving
 
 Choose **Allow automatic trips** to maintain a second nest. At each harvest a lone nest looks for a vacant neighbor, favoring rich patches with fewer rival neighbors and shorter crossings. With multiple nests, the colony can send supplies to a neighboring nest with seven or fewer guards facing a siege or incoming attack. A besieged or threatened nest never sends workers. Your other expeditions must finish first.
