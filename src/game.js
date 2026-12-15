@@ -1,5 +1,6 @@
+import {drawMacro} from './macro.js'
 import {ordersHTML,bindAtlas} from './orders.js'
-import { explain } from './reasons.js'
+import {inspectorHTML,colonyHTML} from './roles.js'
 import {planRoute,drawPlan} from './trail.js'
 import {initHistory,recordHistory,journalHTML,lateObjective,returnSummary} from './history.js'
 import {notesHTML,noteCount} from './fieldnotes.js'
@@ -24,18 +25,34 @@ const storeKey='ants-of-earth.1'
 let s, paused=false, speed=1, modal='', follow=true, survey=false, scents=true, muted=false
 let w,h,dpr,zoom,cam,view,hover={x:-1,y:-1},toastEnd=0,lastEvent,inside,mark,labels=[],pendingFood=null
 const keys=new Set()
+let lens=null, previousFocus=null
+function toggleLens(){
+  if(lens){
+    zoom=lens.zoom; lens=null
+    document.body.classList.remove('lens')
+    htmlToastClear()
+  }else{
+    lens={zoom}
+    follow=true;survey=false
+    changeScene(!!player()?.inside)
+    zoom=clamp(Math.min(w/320,h/190),2,5)
+    document.body.classList.add('lens')
+    toast('Macro view · Move with WASD · Click or press M to return')
+  }
+  keys.clear()
+}
+function trapKeys(e){
+  const stops=Array.from($('panel').querySelectorAll('button,summary,[tabindex="0"]'))
+  if(!stops.length)return
+  const i=stops.indexOf(document.activeElement)
+  stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
+  e.preventDefault()
+}
 let tripUntil=0,birthUntil=0
 function cycle(){
   const t=s.time%960, hot=s.heat>=.4
   const left=(hot?657.13:t<303?302.87:1262.87)-t
   return (hot?'Slab cools in ':'Heat arrives in ')+clock(Math.max(0,left))
-}
-const duties={
-  general:'Balance supplies and tend hungry brood.',
-  nurse:'Stay near the nursery and feed larvae when protein arrives.',
-  carrier:'Bring food home and leave nursing to others.',
-  scout:'Explore new ground and locate supplies for carriers.',
-  guard:'Escort a forager to help her hold contested ground.'
 }
 function notifyBirth(e){
   birthUntil=performance.now()+16000
@@ -53,6 +70,7 @@ function save(){
   try{localStorage.setItem(storeKey,JSON.stringify({s,muted,scents}));return true}catch{return false}
 }
 function start(seed=42,restore=false){
+  if(lens)toggleLens()
   let loaded
   if(restore)try{
     const data=JSON.parse(localStorage.getItem(storeKey))
@@ -69,8 +87,8 @@ function start(seed=42,restore=false){
   zoom=clamp(Math.min(w/940,h/570),.65,2)
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
   if(s.over){openPanel('end');return}
-  if(loaded) {paused=true;toast('Colony restored · Space to continue')}
-  else {toast('');save()}
+  if(loaded) {paused=true;sound('pause');toast('Colony restored · Space to continue')}
+  else {sound('resume');toast('');save()}
 }
 function toast(t){$('toast').textContent=t; toastEnd=performance.now()+3400}
 function send(type,opts={}){
@@ -109,7 +127,10 @@ function tick(){
   const axis=(x,y)=>Number(keys.has(x))-Number(keys.has(y))
   const dx=axis('d','a'),dy=axis('s','w')
   if(!inside&&!survey&&(dx||dy))act('drive',{dx,dy})
-  if(pendingFood!=null&&s.foods.find(f=>f.id===pendingFood)?.seen)act('food',{id:pendingFood})
+  if(pendingFood!=null&&s.foods.find(f=>f.id===pendingFood)?.seen){
+    send('food',{id:pendingFood})
+    pendingFood=null
+  }
   step(s,1/30)
   sampleMotion(s)
   const won=recordHistory(s)
@@ -185,7 +206,7 @@ function surface(){
   ctx.save()
   ctx.scale(zoom,zoom);ctx.translate(-view.x,-view.y)
   drawYard(ctx,s)
-  if(scents){
+  if(scents&&!lens&&!editing){
     for(const t of s.trails){
       ctx.globalAlpha=clamp(t.strength,0,1)*.75
       circle(t,3,'#afffce',1,true)
@@ -194,7 +215,7 @@ function surface(){
     drawScents(ctx,s,time)
   }
   for(const f of s.foods)if(f.seen)drawFood(ctx,f,time)
-  if(a?.target && !a.auto){
+  if(a?.target && !a.auto&&!lens&&!editing){
     ctx.beginPath();ctx.moveTo(a.x,a.y)
     for(const p of a.path||[])ctx.lineTo(p.x,p.y)
     ctx.lineTo(a.target.x,a.target.y)
@@ -202,17 +223,17 @@ function surface(){
     ctx.strokeStyle='#fff1b2cd';ctx.lineWidth=2/zoom;ctx.stroke();ctx.setLineDash([])
     circle(a.target,9,gold,2/zoom)
   }
-  if(mark&&time-mark.t<1)circle(mark,10+(time-mark.t)*22,gold,1.5/zoom)
+  if(!lens&&mark&&time-mark.t<1)circle(mark,10+(time-mark.t)*22,gold,1.5/zoom)
   for(const ant of s.ants){
     if(ant.inside||(ant.rival&&!ant.visible))continue
-    if(ant===a){
+    if(!lens&&ant===a){
       if(ant.health<1){
         ctx.beginPath();ctx.arc(ant.x,ant.y,32,-Math.PI/2,(ant.health*2-.5)*Math.PI)
         ctx.strokeStyle='#ff8264';ctx.lineWidth=3/zoom;ctx.stroke()
       }
       circle(ant,28,'#29190dab',3/zoom)
       circle(ant,28,gold,1.6/zoom)
-    }else circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
+    }else if(!lens)circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     drawAnt(ctx,ant,time)
   }
   drawAir(ctx,s,time)
@@ -222,6 +243,10 @@ function surface(){
   const grad=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.26,w*.5,h*.5,Math.hypot(w,h)*.55)
   grad.addColorStop(0,'#13150c00');grad.addColorStop(1,'#12190ed0')
   ctx.fillStyle=grad;ctx.fillRect(0,0,w,h)
+  if(lens){
+    drawMacro(ctx,s,w,h,screen(a))
+    return
+  }
   if(editing){
     badge(s.home,40,'Nest',cream,{})
     badge(editing.food,-46,editing.food.name,gold,{})
@@ -277,6 +302,7 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(modal)return
   hover={x:e.clientX,y:e.clientY}
+  if(lens){toggleLens();return}
   if(editing){
     if(e.button===2)editing.points.pop()
     else if(editing.points.length<8)editing.points.push(world(hover))
@@ -292,7 +318,7 @@ canvas.onpointerdown=e=>{
     act('move',q);mark={...q,t:s.time}
   }
 }
-function magnify(factor){zoom=clamp(zoom*factor,Math.max(w/3200,h/2200),3.5)}
+function magnify(factor){zoom=clamp(zoom*factor,Math.max(w/3200,h/2200),lens?6:3.5)}
 canvas.onwheel=e=>{if(!inside||editing)magnify(Math.exp(-e.deltaY*.0012))}
 $('map').onpointerdown=e=>{
   const box=$('map').getBoundingClientRect()
@@ -344,6 +370,7 @@ function hud(){
   }
   $('goal').hidden=$('radar').hidden=inside
   html('scene',icon(inside?'map':'eye')+'<span>'+(inside?'View yard':'View nest')+'</span>')
+  $('status').title=a.reason+' · Click to inspect'
   $('mapTools').children[1].classList.toggle('active',follow)
   html('stores',[
     ['sugar',s.sugar,gold],['protein',s.protein,coral],['brood',s.brood.length,cream],['workers',sisters().length,'#b8df99']
@@ -355,7 +382,7 @@ function hud(){
   const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
   const danger=exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
   html('goal','<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
-  html('status',icon('ant')+'<div><small>'+(a.auto?'AUTONOMOUS':survey?'SURVEY MODE':'IN CONTROL')+'</small><b>'+statusName(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
+  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
   const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   html('dock',actions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
@@ -390,6 +417,9 @@ function finishRoute(type){
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
 function openPanel(name){
   if(s.over&&name!=='end')return
+  if(lens)toggleLens()
+  if(name==='end')sound('pause')
+  if(!modal)previousFocus=document.activeElement
   keys.clear()
   modal=name
   const a=s.ants.find(a=>a.id===inspectId)||player()
@@ -416,15 +446,11 @@ function openPanel(name){
       break
     case 'workers':
       title='The colony'
-      body='<p>Give each worker a job or follow her trail. A direct order takes priority.</p>'+sisters().map(b=>row('<b>'+statusName(b)+'</b> · '+cap(b.role||'general')+'<span class="detail">'+cap(b.task)+(b.load?' · '+b.load:'')+'</span>',btn('watch:'+b.id,'Follow')+btn('inspect:'+b.id,'Inspect','inspect'))).join('')
+      body=colonyHTML(s,button,row)
       break
     case 'inspect':
       title=statusName(a)
-      body='<p><strong>'+a.reason+'</strong></p><p>'+explain(s,a)+'</p>'+row('Strength',Math.round(a.health*100)+'%')+row('Current job',cap(a.task))+row('Location',a.inside?'Underground':'Surface')+row('Carrying',a.load||'Nothing')+
-        '<p>'+(a.auto?'She chooses work as stores and trails change. A direct order takes priority.':'She waits for your next order when this job ends. Release her to choose colony work.')+'</p>'+
-        '<div class="row">'+btn('take:'+a.id,'Take control','ant','primary')+btn('watch:'+a.id,'Follow','eye')+btn('workers','All workers','workers')+'</div>'+
-        '<h2>Assign a job</h2><p>Assigning a job releases this worker to act on her own.</p>'+
-        Object.entries(duties).map(([role,desc])=>row(desc,btn('role:'+a.id+':'+role,cap(role),null,a.auto&&a.role===role?'active':''))).join('')
+      body=inspectorHTML(s,a,button,row)
       break
     case 'end':case 'restart':
       title=name==='end'?'The last worker':'Begin again?'
@@ -432,7 +458,7 @@ function openPanel(name){
       break
     default:
       title='Ants of Earth'
-      body='<p>Fair Oaks, California · Beneath the oak</p><div class="row">'+btn('close','Resume','play','primary')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
+      body='<p>Fair Oaks, California · Beneath the oak</p><div class="row">'+btn('close','Resume','play','primary')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<h2>Walk the trail</h2><p>Click to move. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
@@ -443,10 +469,14 @@ function openPanel(name){
   $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>FAIR OAKS · '+clock(s.time)+'</small><h1>'+title+'</h1>'+body
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='orders')bindAtlas(s)
+  $('panel').querySelector('button')?.focus({preventScroll:true})
 }
 function closePanel(){
   if(s.over)return
-  modal='';$('shade').hidden=true
+  if(modal){
+    modal='';$('shade').hidden=true
+    previousFocus?.focus({preventScroll:true})
+  }
 }
 function action(key){
   if(s.over&&!['retry','new'].includes(key))return
@@ -463,6 +493,7 @@ function action(key){
   if(type==='sound'){muted=!muted;sound(muted?'mute':'unmute');openPanel('menu');return}
   closePanel()
   switch(type){
+    case 'lens':return toggleLens()
     case 'close':return
     case 'retry':return start(s.seed)
     case 'new':return start(Math.floor(Math.random()*100000))
@@ -482,7 +513,7 @@ function action(key){
       if(follow)changeScene(!!player()?.inside)
       return
     case 'follow':follow=true;survey=false;changeScene(!!player()?.inside);return
-    case 'pause':paused=!paused;keys.clear();return
+    case 'pause':paused=!paused;sound(paused?'pause':'resume');keys.clear();return
     case 'speed':speed=speed===1?2:speed===2?4:1;return
     case 'plan':return openRoute(id)
     case 'go':return selectFood(id)
@@ -514,10 +545,13 @@ document.addEventListener('keydown',e=>{
     else keys.add(k)
     return
   }
+  if(lens&&(k==='escape'||k==='m')){toggleLens();return}
+  if(modal&&k==='tab'){trapKeys(e);return}
   if(k==='escape'){modal?closePanel():openPanel('menu');return}
   if(modal)return
   if(k===' '||k==='tab')e.preventDefault()
-  if(k==='tab'){action('scene');return}
+  if(k==='tab'){if(lens)toggleLens();action('scene');return}
+  if(lens&&!['w','a','s','d','x',' ','z','t'].includes(k))toggleLens()
   keys.add(k)
   if(k==='e'&&!inside){
     const f=s.foods.find(f=>f.amount&&f.seen&&dist(f,player())<80)
@@ -526,7 +560,7 @@ document.addEventListener('keydown',e=>{
     else toast('Get closer to food or the nest')
     return
   }
-  const key={' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
+  const key={m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)action(key)
   if(!inside&&k==='d'&&survey)follow=false
   if(inside&&k==='d')action('dig')
@@ -535,7 +569,7 @@ window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>keys.clear())
 window.addEventListener('resize',size)
 window.addEventListener('pagehide',save)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();paused=true;keys.clear()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();paused=true;sound('pause');keys.clear()}})
 let prev,acc=0,autosave=0
 function frame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
@@ -547,9 +581,9 @@ function frame(now){
   camera(dt)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   if(s.over){requestAnimationFrame(frame);return}
-  if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover)
+  if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover,!!lens)
   else surface()
-  canvas.style.cursor=!editing&&hit(hover)?'pointer':'crosshair'
+  canvas.style.cursor=lens?'zoom-out':!editing&&hit(hover)?'pointer':'crosshair'
   hud()
   requestAnimationFrame(frame)
 }

@@ -1,13 +1,21 @@
 // Original Web Audio synthesis. Audio timing and noise stay independent of the simulation.
-let ctx, master, air, soil, noise, depth
-let muted = false, underground = false
+let ctx, master, air, leaves, soil, noise, canopy, birds
+let muted = false, underground = false, paused = false, unavailable = false
 const last = new Map()
+const audible = () => !muted && !paused && !document.hidden
+const random = (lo, hi) => lo + Math.random() * (hi - lo)
 
 function fade(param, value, seconds) {
-  param.setTargetAtTime(value, ctx.currentTime, seconds)
+  const now = ctx.currentTime
+  const start = param.value
+  param.cancelScheduledValues(now)
+  param.setValueAtTime(start, now)
+  if (seconds) param.linearRampToValueAtTime(value, now + seconds)
+  else param.setValueAtTime(value, now)
 }
 
-function ambience(frequency, rate) {
+// Interleaved bands of windy grass, higher rustling leaves, and muffled ground.
+function ambience(frequency, rate, sway, depth) {
   const source = ctx.createBufferSource()
   source.buffer = noise
   source.loop = true
@@ -16,17 +24,25 @@ function ambience(frequency, rate) {
   filter.type = 'bandpass'
   filter.frequency.value = frequency
   filter.Q.value = 0.7
+  const gust = ctx.createOscillator()
+  const pulse = ctx.createGain()
+  const wind = ctx.createGain()
+  gust.frequency.value = sway
+  pulse.gain.value = depth
+  gust.connect(pulse).connect(wind.gain)
+  gust.start()
   const level = ctx.createGain()
   level.gain.value = 0
-  source.connect(filter).connect(level).connect(master)
+  source.connect(filter).connect(wind).connect(level).connect(master)
   source.start()
   return level.gain
 }
 
 function scene() {
-  fade(depth.gain, underground ? 0 : 0.028, 0.3)
-  fade(air, underground ? 0.003 : 0.061, 0.3)
-  fade(soil, underground ? 0.19 : 0.08, 0.3)
+  fade(air, underground ? 0.003 : 0.042, 0.75)
+  fade(leaves, underground ? 0 : 0.008, 0.55)
+  fade(soil, underground ? 0.14 : 0.057, 0.8)
+  fade(canopy.gain, underground ? 0 : 1, 0.3)
 }
 
 function init() {
@@ -34,25 +50,21 @@ function init() {
   if (!Audio) return
   ctx = new Audio()
   master = ctx.createGain()
-  master.gain.value = muted ? 0 : 0.45
+  master.gain.value = 0
   master.connect(ctx.destination)
-
-  noise = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate)
+  canopy = ctx.createGain()
+  canopy.connect(master)
+  noise = ctx.createBuffer(1, ctx.sampleRate * 7, ctx.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  air = ambience(1450, 1)
-  soil = ambience(125, 0.81)
-  // Slow, overlapping gusts through grass.
-  const sway = ctx.createOscillator()
-  depth = ctx.createGain()
-  sway.frequency.value = 0.11
-  depth.gain.value = 0
-  sway.connect(depth).connect(air)
-  sway.start()
+  air = ambience(920, 1, 0.11, 0.44)
+  leaves = ambience(3250, 0.93, 0.063, 0.71)
+  soil = ambience(125, 0.81, 0.041, 0.19)
   scene()
+  sync()
 }
 
-function note(from, to, length, volume, delay = 0, grit = false) {
+function note(from, to, length, volume, delay = 0, grit = false, output = master) {
   const start = ctx.currentTime + delay
   const source = grit ? ctx.createBufferSource() : ctx.createOscillator()
   const gain = ctx.createGain()
@@ -69,24 +81,48 @@ function note(from, to, length, volume, delay = 0, grit = false) {
     source.connect(gain)
   }
   gain.gain.setValueAtTime(0, start)
-  gain.gain.linearRampToValueAtTime(volume, start + 0.005)
+  gain.gain.linearRampToValueAtTime(volume, start + 0.008)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + length)
-  gain.connect(master)
+  gain.connect(output)
   source.start(start)
   source.stop(start + length)
 }
 
+// A little distant call in the oak. Don't let pausing queue up a chorus.
+function scheduleBirds() {
+  clearTimeout(birds)
+  if (!audible() || underground) return
+  birds = setTimeout(() => {
+    if (!audible() || underground || ctx.state === 'closed') return
+    if (ctx.state === 'running') {
+      const f = random(1520, 2160)
+      note(f, f*1.31, 0.18, 0.011, 0, false, canopy)
+      note(f*1.42, f*1.06, 0.26, 0.008, 0.12, false, canopy)
+      if (Math.random() > 0.5) note(f, f*1.32, 0.16, 0.006, 0.39, false, canopy)
+    }
+    scheduleBirds()
+  }, random(13000, 36000))
+}
+
+function sync() {
+  if (!ctx || ctx.state === 'closed') return
+  fade(master.gain, audible() ? 0.42 : 0, muted || document.hidden ? 0 : 0.12)
+  scheduleBirds()
+}
+
+function chime(frequencies, delay, length, level) {
+  frequencies.forEach((hz, i) => {
+    note(hz, hz, length, level, delay*i)
+    note(hz*2, hz*2, length*0.56, level*0.12, delay*i)
+  })
+}
+
 const cues = {
-  click() { note(1180, 680, 0.05, 0.07) },
-  order() { note(415, 575, 0.09, 0.09) },
-  pickup() { note(610, 925, 0.17, 0.1) },
-  delivery() {
-    note(440, 440, 0.27, 0.11)
-    note(660, 660, 0.33, 0.095, 0.09)
-  },
-  birth() {
-    [440, 554, 660, 880].forEach((hz, i) => note(hz, hz, 0.65, 0.12, i * 0.14))
-  },
+  click() { note(1180, 680, 0.05, 0.045) },
+  order() { note(415, 554, 0.1, 0.063) },
+  pickup() { chime([660, 880], 0.057, 0.14, 0.034) },
+  delivery() { chime([440, 660], 0.092, 0.3, 0.046) },
+  birth() { chime([440, 554, 660, 880], 0.14, 0.65, 0.12) },
   alarm() {
     note(390, 173, 0.28, 0.17)
     note(390, 173, 0.28, 0.15, 0.18)
@@ -97,25 +133,42 @@ const cues = {
   },
 }
 
+const gaps = {alarm: 1.2, birth: 1.2, pickup: 2, delivery: 2.5}
+
 export function sound(event) {
+  if (unavailable) return
   if (event === 'mute' || event === 'unmute') {
     muted = event === 'mute'
-    if (ctx) fade(master.gain, muted ? 0 : 0.45, 0.015)
+    sync()
   }
-  if (event === 'unlock' || event === 'unmute') {
-    if (!ctx && !muted) init()
-    if (ctx?.state === 'suspended' && !muted) ctx.resume().catch(() => {})
+  if (event === 'pause' || event === 'resume') {
+    paused = event === 'pause'
+    sync()
+  }
+  if (event === 'unlock' || event === 'unmute' || event === 'resume') {
+    if (muted || document.hidden) return
+    try {
+      if (!ctx && event !== 'resume') init()
+      if (ctx?.state === 'suspended') ctx.resume().catch(() => {})
+    } catch {
+      // Some embedded browsers disallow even constructing a context.
+      unavailable = true
+      if (ctx) ctx.close().catch(() => {})
+    }
     return
   }
   if (event === 'nest' || event === 'surface') {
     underground = event === 'nest'
-    if (ctx) scene()
+    if (ctx) {
+      scene()
+      scheduleBirds()
+    }
     return
   }
-  if (!ctx || muted || !Object.hasOwn(cues, event)) return
-  // A burst of simultaneous arrivals should sound like one delivery.
-  const gap = event === 'alarm' || event === 'birth' ? 1.2 : 0.095
-  if (ctx.currentTime - (last.get(event) ?? -Infinity) < gap) return
+  if (!ctx || !audible() || ctx.state !== 'running' || !Object.hasOwn(cues, event)) return
+  if (ctx.currentTime - (last.get(event) ?? -Infinity) < (gaps[event] ?? 0.095)) return
   last.set(event, ctx.currentTime)
   cues[event]()
 }
+
+globalThis.document?.addEventListener('visibilitychange', sync)

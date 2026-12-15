@@ -1,0 +1,37 @@
+.worker-log {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px 10px;
+  border-bottom:1px solid var(--line);
+  padding-bottom:10px;
+  font-size:13px;
+}
+.worker-log b { color:var(--leaf) }
+#panel .labor h2 { margin:15px 0 3px }
+#panel .labor p { margin:10px 0; font-size:14px; line-height:1.4 }
+#panel .labor .row button { padding:8px 10px }
+.labor-tip {
+  background:#ffcc6610;
+  border-left:2px solid var(--gold);
+  font-size:13px;
+  padding:6px 10px;
+  margin:8px 0;
+  color:#ffe1a8;
+}
+.job-options { display:grid; gap:4px; margin-top:10px }
+#panel .job-options button {
+  display:grid;
+  grid-template-columns:21px 65px 1fr;
+  text-align:left;
+  padding:8px 11px;
+}
+.job-options svg { color:var(--gold); width:18px; height:18px }
+.job-options span { font-size:13px; color:#dedfd0 }
+#panel .job-options .active { background:#ffc66318 }
+@media(max-width:470px){
+  #panel .labor .list { flex-wrap:wrap }
+  #panel .labor .list>span { flex-basis:100% }
+  #panel .job-options button { grid-template-columns:20px 50px 1fr; font-size:13px }
+}

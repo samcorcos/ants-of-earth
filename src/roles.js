@@ -1,0 +1,98 @@
+import { explain } from './reasons.js'
+
+const duties = [
+  ['general', 'auto', 'Forage and feed hungry larvae'],
+  ['carrier', 'food', 'Gather food and leave nursing to others'],
+  ['nurse', 'brood', 'Wait for protein and feed larvae'],
+  ['scout', 'inspect', 'Find new food for carriers to collect'],
+  ['guard', 'workers', 'Escort a forager into contested ground']
+]
+
+const cap = word => word[0].toUpperCase() + word.slice(1)
+const canGather = a => a.auto && ['carrier','general'].includes(a.role || 'general')
+const canFeed = a => a.auto && ['nurse','general'].includes(a.role || 'general')
+const team = s => s.ants.filter(a => !a.rival)
+const duty = a => cap(a.role || 'general')
+function activity(a) {
+  if (a.auto && a.task === 'idle') {
+    if (a.role === 'guard') return 'Awaiting a forager'
+    if (a.role === 'nurse') return 'On nursery duty'
+  }
+  return ({
+    tunnel: 'In transit', scout: 'Scouting', feed: 'Feeding brood',
+    guard: 'On standby', forage: 'Foraging', visit: 'Visiting queen',
+    home: 'Returning', assist: 'Helping', escort: 'Escorting', dig: 'Digging',
+    move: 'Walking', shadow: 'Tracking', drive: 'Walking', deposit: 'Unloading',
+    flee: 'Retreating'
+  })[a.task] || cap(a.task)
+}
+
+function advice(s, worker) {
+  const colony = team(s)
+  const othersGather = colony.some(a => a !== worker && canGather(a))
+  if (!othersGather && (!worker || !canGather(worker))) {
+    if (!worker && colony.every(a => !a.auto)) {
+      return 'Inspect a worker to assign a job. Follow her to watch without interrupting.'
+    }
+    return 'Choose General or Carrier to keep food coming in automatically.'
+  }
+  if (worker && !othersGather) {
+    return 'Your only automatic forager. Switching to Nurse, Scout or Guard stops automatic food trips.'
+  }
+  if (s.larvae && !colony.some(canFeed)) {
+    return 'No one is feeding larvae automatically. Assign a Nurse or General.'
+  }
+  return ''
+}
+
+function tip(s, worker) {
+  const text = advice(s, worker)
+  return text ? '<div class="labor-tip">'+text+'</div>' : ''
+}
+
+export function inspectorHTML(s, a, button, row) {
+  const buttons = duties.map(([role, icon, desc]) => {
+    const chosen = a.auto && (a.role || 'general') === role
+    return button('role:'+a.id+':'+role,
+      '<b>'+cap(role)+'</b><span>'+desc+'</span>', icon, chosen ? 'active' : '')
+  }).join('')
+  const strength = Math.round(a.health*100)
+  return `<section class="labor">
+    <div class="worker-log">
+      <b>${a.auto ? duty(a) : 'Manual'} · ${activity(a)}</b>
+      <span>${a.inside ? 'Nest' : 'Surface'} · ${a.load || 'unloaded'}</span>
+      <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
+    </div>
+    <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
+    <div class="row">
+      ${button('take:'+a.id,'Take control','ant','primary')}
+      ${button('watch:'+a.id,'Follow','eye')}
+      ${button('workers','All workers','workers')}
+    </div>
+    <h2>Assign a job</h2>
+    <div class="detail">Choose a job to let her work independently.</div>
+    ${tip(s,a)}
+    <div class="job-options">${buttons}</div>
+  </section>`
+}
+
+export function colonyHTML(s, button, row) {
+  const colony = team(s)
+  const n = colony.filter(a=>a.auto).length
+  const list = colony.map(a=>{
+    const name = 'Worker '+String(a.number ?? a.id+1).padStart(2,'0')
+    const role = a.auto ? duty(a) : 'Manual'
+    const label = '<b>'+name+'</b> · '+role+
+      '<span class="detail">'+activity(a)+(a.load?' · '+a.load:'')+'</span>'
+    return row(label, button('watch:'+a.id,'Follow')+button('inspect:'+a.id,'Inspect','inspect'))
+  }).join('')
+  return `<section class="labor">
+    <div class="worker-log">
+      <b>${n} of ${colony.length} on auto</b>
+      <span>${colony.filter(canGather).length} can forage</span>
+      <span>${colony.filter(canFeed).length} can nurse</span>
+    </div>
+    ${tip(s)}
+    ${list}
+  </section>`
+}

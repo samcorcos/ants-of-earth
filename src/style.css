@@ -93,3 +93,5 @@ progress::-webkit-progress-value{background:var(--gold)}
 .site>b.protein{background:#ff9984}
 #sites button{padding:8px 9px}
 @media(max-width:820px){.ordersGrid{display:block}#panel.wide{width:min(480px,96vw)}}
+.lens header,.lens #goal,.lens #status,.lens #radar,.lens #dock,.lens #birth,.lens #trip{display:none}
+button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}

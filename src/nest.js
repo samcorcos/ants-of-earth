@@ -154,7 +154,7 @@ function crossSection(w,h,s,layout) {
   return image
 }
 
-function broodItem(c,x,y,item,time) {
+function broodItem(c,x,y,item,time,clean) {
   const p=item.progress, larva=item.stage==='larva', pupa=item.stage==='pupa'
   c.save()
   c.translate(x,y)
@@ -177,7 +177,7 @@ function broodItem(c,x,y,item,time) {
     }
   }
   c.restore()
-  if(larva)return
+  if(clean||larva)return
   c.beginPath()
   c.arc(x,y,16,0,tau)
   c.strokeStyle='#46241080'
@@ -226,7 +226,8 @@ export function nestTargets(s,w,h) {
        count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae'))
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
-    add('dig',pos,pos.x,pos.y+(digger?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
+    const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
+    add('dig',pos,pos.x,pos.y+(occupied?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
         compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar','+3 spaces  ·  30 sec',70)
   }
   const pupa=workers.length===1 && s.brood.find(b=>b.stage==='pupa')
@@ -301,7 +302,7 @@ function label(c,p,hover,k) {
   c.fillText(p.title,0,p.detail?-8:0)
   c.restore()
 }
-function construction(c,s,time) {
+function construction(c,s,time,clean) {
   const path=digPaths[s.rooms]
   if(!path)return
   const pos=last(path)
@@ -323,7 +324,7 @@ function construction(c,s,time) {
       const f=(time*1.6+i*.16)%1
       oval(c,pos.x+f*31*Math.sin(i),pos.y-15*Math.sin(f*PI)+f*9,3,2,'#d0924b')
     }
-  } else {
+  } else if(!clean) {
     c.setLineDash([6,7])
     stroke(c,pathFrom(path.slice(-5)),'#ffe4ad91',2)
     stroke(c,chamber(pos,89,47),'#ffe4ad91',2)
@@ -381,7 +382,7 @@ function contextTip(c,s,p,w,h) {
   c.fillText(tip,x,y)
   c.restore()
 }
-export function drawNest(c,s,w,h,time,hover) {
+export function drawNest(c,s,w,h,time,hover,clean=false) {
   const layout=view(w,h)
   c.save()
   c.drawImage(crossSection(w,h,s,layout),0,0,w,h)
@@ -390,16 +391,16 @@ export function drawNest(c,s,w,h,time,hover) {
   c.scale(layout.k,layout.k)
   c.lineJoin=c.lineCap='round'
   motes(c,time)
-  construction(c,s,time)
+  construction(c,s,time,clean)
   granary(c,s)
   drawAnt(c,{id:-1,x:queen.x-43,y:queen.y-4,angle:.09*Math.sin(.8*time),queen:true},time)
   const wing=s.brood.slice(0,4)
-  wing.forEach((b,i)=>broodItem(c,nursery.x+31+35*(i%2),nursery.y-19+36*Math.floor(i/2),b,time))
+  wing.forEach((b,i)=>broodItem(c,nursery.x+31+35*(i%2),nursery.y-19+36*Math.floor(i/2),b,time,clean))
   for(let i=0;i<s.rooms;i++) {
     const {x,y}=last(digPaths[i])
     const residents=s.brood.slice(4+i*3,7+i*3)
-    residents.forEach((b,j)=>broodItem(c,x+32*(j-1),y,b,time))
-    if(!residents.length){
+    residents.forEach((b,j)=>broodItem(c,x+32*(j-1),y,b,time,clean))
+    if(!clean&&!residents.length&&!s.ants.some(a=>a.inside&&!a.rival&&Math.hypot(a.ux-x,a.uy-y)<65)){
       c.fillStyle='#ffe1a7'
       c.textAlign='center'
       c.font='bold 14px system-ui'
@@ -409,7 +410,7 @@ export function drawNest(c,s,w,h,time,hover) {
   for(const a of s.ants){
     if(!a.inside||a.rival)continue
     const x=a.ux,y=a.uy
-    if (a.id===s.player) {
+    if (!clean&&a.id===s.player) {
       c.beginPath()
       c.ellipse(x,y,28,23,0,0,tau)
       c.lineWidth=1.7
@@ -417,7 +418,7 @@ export function drawNest(c,s,w,h,time,hover) {
       c.stroke()
     }
     drawAnt(c,{...a,x,y,angle:a.task==='feed'?0:a.angle,moving:a.moving||a.task==='dig'},time)
-    if (a.progress>0) {
+    if (!clean&&a.progress>0) {
       c.beginPath()
       c.arc(x,y,29,-PI/2,-PI/2+tau*a.progress)
       c.lineWidth=3
@@ -426,6 +427,7 @@ export function drawNest(c,s,w,h,time,hover) {
     }
   }
   c.restore()
+  if(clean){c.restore();return}
   const scale=labelScale(w,h)
   for(const target of nestTargets(s,w,h))label(c,target,hover,scale)
   contextTip(c,s,hover,w,h)
