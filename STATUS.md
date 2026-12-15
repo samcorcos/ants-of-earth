@@ -60,6 +60,8 @@
 
 - **18:59–19:06 UTC.** Added a georeferenced Landsat backdrop, worker footing on gravel and a Living Road finale that counts another worker following a delivered route at two nests. Removed camera dependence from standing care. Replayed earned late saves, documented founding biology and observed the actual difference between delegation and bare Auto. 704 tests, both desktop campaign plans in headless simulation, browser finale, atlas, 3D and packages passed. Unresolved geographic choice, frontier depth and post-victory resilience remain active.
 
+- **19:06–19:08 UTC.** Added a remote supply watch and direct relief controls in the desktop game. Verified urgent aid from five player saves, including standing orders, carriers en route and depleted stores. 708 tests and packaged desktop and web checks passed. A forecast is conditional on current staffing. Post-win recovery and AI competition in previously vacant sites are in progress.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

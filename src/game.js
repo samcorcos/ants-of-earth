@@ -17,6 +17,7 @@ import {queenOrder} from './queens.js'
 import {huntHTML,huntOrder} from './prey.js'
 import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
+import {drawPantry,pantryHTML,pantryOrder} from './pantry.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
 import {markRing,passText,inboundSugar,openingFork,farSweet} from './border.js'
@@ -26,7 +27,7 @@ import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
 import {pledgeOrder} from './pledge.js'
 import {seasonOrder} from './seasons-long.js'
-import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distressHTML,respond} from './distress.js'
+import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distressQueue,distressHTML,respond} from './distress.js'
 import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
@@ -691,6 +692,7 @@ function atSunrise(a){
 function hud(){
   const a=player()
   if(!a)return
+  drawPantry(realm,modal)
   html('territory',icon('map')+'Atlas')
   $('territory').classList.toggle('alert',realm.log.at(-1)!==atlasRead)
   html('time',clock(s.time))
@@ -850,7 +852,8 @@ function openPanel(name,interruption=false){
       break
     case 'distress':
       title='Colony alerts'
-      body=distressHTML(realm,notice,!!trial)
+      body=interruption?.pantries?pantryHTML(realm,notice,interruption.target)+
+        (distressQueue(realm,true).length?distressHTML(realm,'',true):''):distressHTML(realm,notice,!!trial)
       notice=''
       break
     case 'welcome':
@@ -1032,6 +1035,12 @@ function action(key){
   if(type==='relief'){
     notice=addRelief(realm,arg,key.split(':')[2])
     save();openPanel('distress')
+    return
+  }
+  if(type==='pantries'){
+    notice=arg?pantryOrder(realm,key):''
+    if(arg)save()
+    openPanel('distress',{pantries:true,target:key.split(':')[2]})
     return
   }
   if(type==='distress'){notice='';openPanel('distress');return}

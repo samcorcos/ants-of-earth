@@ -5,20 +5,24 @@ import {supplyRoute,supplyTime} from './supply.js'
 import {scentBarrier} from './scent.js'
 
 const live=n=>n.owner==='us'&&n.sim&&!n.sim.over
-const runway=n=>pantryTime(n.sim,n.sim.ants.filter(a=>!a.rival&&!a.visiting).length)
+export const shareMin=16,aidBelow=7,buffer=35,lookAhead=110
+export const trigger=eta=>Math.min(lookAhead,eta+buffer)
+export const dedicatedReady=(w,a,n)=>a.sim.sugar>=shareMin&&n?.owner==='us'&&
+  n.sim.sugar<aidBelow&&!w.trips.some(t=>t.kind==='supply'&&t.to===n.id)
+export const runway=n=>pantryTime(n.sim,n.sim.ants.filter(a=>!a.rival&&!a.visiting).length)
 
 export function reliefChoice(w,a){
-  if(!live(a)||a.sim.sugar<16||a.sim.climate?.closed)return
+  if(!live(a)||a.sim.sugar<shareMin||a.sim.climate?.closed)return
   const options=[]
   for(const n of w.nodes){
-    if(a===n||!live(n)||n.sim.sugar>=16)continue
+    if(a===n||!live(n)||n.sim.sugar>=shareMin)continue
     if(w.trips.some(t=>t.kind==='supply'&&t.to===n.id&&!t.interrupted&&t.cargo!=='protein'))continue
     const left=runway(n)
-    if(left>110)continue
+    if(left>lookAhead)continue
     const route=supplyRoute(w,a.id,n.id)
     if(!route)continue
     const eta=supplyTime(route)
-    if(left>eta+35)continue
+    if(left>trigger(eta))continue
     const cargo=scentBarrier(w,route)?4:6
     options.push({n,route,eta,left,cargo})
   }

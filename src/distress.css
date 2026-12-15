@@ -21,3 +21,20 @@ body:has(#distress:not([hidden])) #trip{display:none}
   #distress{top:76px;width:192px;max-height:166px;padding:2px 6px}
   #distress button{padding:5px}
 }
+#stockWatch:not([hidden]){display:block;width:172px;text-align:left;padding:5px 8px;background:#cfe8cb0d;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#stockWatch span,.sugar-view summary span{display:block;font-size:12px;color:#dddaca}
+#stockWatch.empty,.sugar-view [role=status]{color:#ffb492}
+#stockWatch.low,.sugar-view summary{color:var(--gold)}
+#stockWatch:hover{background:#ffd58121}
+.sugar-view details{margin:8px 0;padding:8px 12px;background:#eaf9d207;border-radius:8px}
+.sugar-view summary{cursor:pointer}
+.sugar-view .row{flex-wrap:wrap}
+.sugar-view .row>span{font-size:13px}
+@media(max-width:1340px){header:has(#stockWatch:not([hidden])) #stores button{padding-inline:6px}header:has(#stockWatch:not([hidden])) #brand{font-size:19px}}
+@media(max-width:1220px){
+  header:has(#stockWatch:not([hidden])){padding-inline:6px;gap:4px}
+  header:has(#stockWatch:not([hidden])) #brand{font-size:16px;gap:4px;padding-inline:4px}
+  header:has(#stockWatch:not([hidden])) #brand small{letter-spacing:.6px}
+  header:has(#stockWatch:not([hidden])) #stores button{gap:4px;padding-inline:4px}
+  header:has(#stockWatch:not([hidden])) #clock button{padding-inline:6px}
+}

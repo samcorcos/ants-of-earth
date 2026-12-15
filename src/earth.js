@@ -1,5 +1,5 @@
 import {localRelief} from './landsat.js'
-import {pantryTime} from './economy.js'
+import {pantryTime,lowSugarTime,starvationTime} from './economy.js'
 import {view as sunPose,spanPoint,park as parkNorth} from './sunrise-map.js'
 import {sunriseOptions,sunriseBerry} from './sunrise.js'
 import {replayList,snapshot} from './tracememory.js'
@@ -202,11 +202,11 @@ function report(n,w){
   if(!owned(n))return reason(({red:'Red · '+n.defense+' defense',kin:'Independent kin',wild:'Open ground'})[n.owner]||'Abandoned',
     n.owner==='red'?'Raid from a neighboring nest to reopen this ground.':n.detail)
   const s=n.sim, p=s.pledge, e=s.ecology
-  if(!s.sugar)return reason('Out of sugar','Find fruit or send sugar. Worker losses begin in '+Math.max(0,Math.ceil(120-(s.hungry||0)))+'s without food.',9)
+  if(!s.sugar&&!s.lineage?.economy?.tray?.ripe)return reason('Out of sugar','Find fruit or send sugar. Worker losses begin in '+Math.max(0,Math.ceil(starvationTime-(s.hungry||0)))+'s without food.',9)
   if(p?.state==='dry')return reason('Source empty','Choose another food source for the promised convoy.',6)
   if(p?.state==='blocked')return reason('Route cut','Restore control of a relay or choose another recipient.',6)
   const seconds=pantryTime(s,s.ants.filter(a=>!a.rival&&!a.visiting).length)
-  if(seconds<60&&!t.some(x=>x.kind==='supply'&&x.cargo!=='protein'&&arrival(x)<seconds))
+  if(seconds<lowSugarTime&&!t.some(x=>x.kind==='supply'&&!x.interrupted&&x.cargo!=='protein'&&arrival(x)<seconds))
     return reason('Sugar · '+Math.ceil(seconds)+'s',s.sugar+' sugar in store. Check returning workers before sending help.',5)
   if(s.sugar<=2)return reason('Low sugar · '+s.sugar,'Top up reserves or check the foraging route.',5)
   if(s.larvae&&!s.protein)return reason('Needs protein','Larvae are waiting. Gather prey or send protein.',5)

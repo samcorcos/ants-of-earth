@@ -2,6 +2,7 @@ import {woodDues} from './wood-path.js'
 import {frameCost} from './descent.js'
 import {climateLoad} from './lineage.js'
 const effectiveWorkers=(s,n)=>n*(s.climate?.extra||0)/100+frameCost(s.ants)+n+climateLoad(s,n)+woodDues(s)
+export const starvationTime=120,lowSugarTime=60
 // One unit feeds one worker for this many game seconds.
 export const workerSeconds = 75
 export const sugarPerLoad = 2

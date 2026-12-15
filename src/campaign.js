@@ -15,7 +15,7 @@ import {advancePacific} from './pacific.js'
 import {initBorder,challenge,trailPermit} from './border.js'
 import {turnedAway,introductions} from './estrangement.js'
 import {closeRefuge,refugeStep,refugeOrder} from './refuge.js'
-import {reliefStep} from './relief.js'
+import {reliefStep,dedicatedReady} from './relief.js'
 import {caretakerStep,endCaretaking} from './caretaker.js'
 import {scentBarrier} from './scent.js'
 import {successionStep} from './queens.js'
@@ -156,6 +156,11 @@ function independent(w,n){
   // independent nest. Her existing path and any cargo remain intact.
   for(const a of n.sim.ants)if(!a.rival)a.auto=true
 }
+export const convoyMin=7
+export function packing(s,route){
+  const rush=rushAvailable(s)
+  return {cost:rush?7:6,time:supplyTime(route)-(rush?8:0),rush}
+}
 export function order(w,kind,id,pick){
   const a=site(w),s=a.sim,n=site(w,id)
   if(!n)return 'Choose a site'
@@ -213,12 +218,12 @@ export function order(w,kind,id,pick){
     return a.aid?'Sending surplus to '+n.name:'Surplus stays here'
   }
   if(kind==='supply'&&a!==n&&n.owner==='us'){
-    if(s.sugar<7)return 'Need seven sugar to pack a convoy'
+    if(s.sugar<convoyMin)return 'Need seven sugar to pack a convoy'
     const route=supplyRoute(w,a.id,id)
     if(!route)return 'No open route · wait for a convoy or secure the intermediate nests'
-    const rush=rushAvailable(s)
-    s.sugar-=rush?7:6
-    send(w,a,n,'supply',supplyTime(route)-(rush?8:0),{route})
+    const {rush,cost,time}=packing(s,route)
+    s.sugar-=cost
+    send(w,a,n,'supply',time,{route})
     return log(w,'Six sugar traveling to '+n.name+(rush?' · express packing cost one sugar':''),id)
   }
   if(kind==='raid'&&n.owner==='red'&&adjacent(a.id,id)){
@@ -405,7 +410,7 @@ function second(w){
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
     if(s.pledge)pledgeStep(w,n,send,log)
-    if(n.aid&&s.sugar>=16&&target?.owner==='us'&&target.sim.sugar<7&&!w.trips.some(t=>t.kind==='supply'&&t.to===n.aid)){
+    if(n.aid&&dedicatedReady(w,n,target)){
       const route=supplyRoute(w,n.id,n.aid)
       if(route){
         s.sugar-=6

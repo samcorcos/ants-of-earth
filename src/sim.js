@@ -31,7 +31,7 @@ import {stepWeb} from './webs.js'
 import {prepareTraffic} from './traffic.js'
 import {gate,startShaft,finishShaft} from './entrances.js'
 import {shaftPath} from './tunnels.js'
-import {workerSeconds,sugarPerLoad} from './economy.js'
+import {workerSeconds,sugarPerLoad,starvationTime} from './economy.js'
 import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow} from './shadow.js'
 import {windfall,preyFall} from './windfall.js'
@@ -720,7 +720,7 @@ function grow(s,c,dt,workers,last,size=0){
   c.energy=Math.min(workerSeconds,c.energy)
   c.hungry=sprouts||c.sugar?0:c.hungry+dt
   if(c.hungry===dt&&!rival) notify(s,'Out of sugar · workers weaken after two minutes','alarm')
-  if(c.hungry>=120&&workers){
+  if(c.hungry>=starvationTime&&workers){
     lose(s,last,c,'sugar exhausted')
     c.hungry=60
   }
