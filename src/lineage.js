@@ -1,6 +1,7 @@
+import {growers} from './culture.js'
 import {harvesterOrder,harvesterHTML} from './harvester.js'
 import {muddy} from './natoma.js'
-import {cropSeconds,deepBed,fungusHTML,fungusOrder} from './fungus.js'
+import {period,deepBed,fungusHTML,fungusOrder} from './fungus.js'
 import {foundFamily,matingOrder,familyHTML} from './descent.js'
 import {woodHTML,woodOrder} from './wood.js'
 // Ecological play models. Costs and gains are tuned game abstractions.
@@ -109,6 +110,7 @@ export function inherit(parentLineage,habitat,choice,seed=42) {
   const destination=place(habitat)
   const mate=mates.find(m=>m.id===(choice?.id??choice))??mates[2]
   const child=createLineage(parent.species,seed)
+  if(parent.species==='fungus'&&parent.economy?.culture)child.economy.culture=parent.economy.culture
   child.generation=parent.generation+1
   if(parent.search)child.search=parent.search
   for(const key of ['eras','season','isolation','speciated','corridor'])child[key]=parent[key]??child[key]
@@ -276,10 +278,11 @@ export function traits(s,dt) {
   }
   if(l.species==='fungus'){
     e.beds=1+Math.floor(s.rooms/2)
+    nurses=growers(s,nurses)
     if(deepBed(s,dt,nurses))return
     const labor=Math.min(nurses,e.beds)
     if(e.garden&&labor){
-      e.progress+=dt*labor/cropSeconds(s.mode==='natoma'?'forest':s.habitat)
+      e.progress+=dt*labor/period(s)
       if(e.progress>=1-1e-9){
         e.progress=Math.max(0,e.progress-1)
         e.garden--
@@ -312,7 +315,7 @@ function harvestReport(s,l) {
       if(e.deep)return e.harvest+' crops · '+e.garden+' spare leaves. Ordinary crop paused at '+Math.floor(e.progress*100)+'%.'
       const tending=s.ants.filter(a=>!a.rival&&a.auto&&a.inside&&a.role==='nurse').length
       return e.harvest+' crops · '+e.garden+' leaves · '+Math.floor(e.progress*100)+'% grown. '+
-        Math.min(tending,e.beds)+'/'+e.beds+' beds staffed. A crop takes '+cropSeconds(s.mode==='natoma'?'forest':s.habitat)+' nurse-seconds. Every two chambers open another bed.'
+        Math.min(growers(s,tending),e.beds)+'/'+e.beds+' beds staffed. A crop takes '+period(s)+' nurse-seconds. Every two chambers open another bed.'
     }
   }
 }

@@ -55,7 +55,9 @@ export function depart(s,name){
   s.ants=s.ants.filter(a=>!party.includes(a))
   // Reserve the spaces for the return trip until the destination is secure.
   s.outgoing=(s.outgoing||0)+party.length
-  return {kind:'bud',label:'Colony bud',delay:15,party,origin:name,sourceSeed:s.seed,left:s.time}
+  const l=s.lineage
+  const family={generation:l.generation,climate:l.genes.climate,search:l.search||'classic'}
+  return {family,kind:'bud',label:'Colony bud',delay:15,party,origin:name,sourceSeed:s.seed,left:s.time}
 }
 
 export function arriveSpecial(a,t,s){
@@ -82,7 +84,10 @@ export function arriveSpecial(a,t,s){
     Object.assign(slots[i],{
       auto:true,role:migrant.role,health:migrant.health,
       origin:migrant.origin||b.origin,originNumber:migrant.originNumber??migrant.number,
-      career:{...slots[i].career,...migrant.career,born:s.time-age,frame:migrant.career?.frame},reason:'Budded from '+b.origin
+      career:{...slots[i].career,...migrant.career,born:s.time-age,frame:migrant.career?.frame,
+        inherited:migrant.career?.inherited??b.family,
+        originNumber:migrant.career?.originNumber??migrant.originNumber??migrant.number,
+        originKey:migrant.career?.originKey??b.sourceSeed+'/'+migrant.id},reason:'Budded from '+b.origin
     })
   })
   return '. Dig a chamber to make room for more brood.'

@@ -1,3 +1,4 @@
+import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
 import {marshPace} from './natoma.js'
 import {advanceContact} from './contact.js'
@@ -606,7 +607,7 @@ function travel(s,a,dt){
   if(!p) return arrive(s,a)
   const speed=(driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const d=dist(a,p)
-  const surfaceSpeed=s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
+  const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
     exposed(a.x,a.y)?1-.65*s.heat:1
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
   a.angle=Math.atan2(p.y-a.y,p.x-a.x)

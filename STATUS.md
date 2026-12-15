@@ -28,6 +28,8 @@
 
 - **16:43–16:48 UTC.** About 109 active minutes. [A fast queen, a lasting supply link, mixed generations and hostile scouting](PLAYTESTS.md#decisions-that-outlive-the-flight). The isolated build passed 465 checks, both packaged launchers, offline reopening, desktop and touch missions, the plum flight, queen replacement and both responses to Rain. Late arrivals to full shared regions still face severe crowding. Measuring options for players 129–256, the cost of passive succession, and whether Pantry Lane can repay Oak Hollow before human discovery.
 
+- **16:48–17:01 UTC.** Two active hours passed at 16:59 UTC. No interruptions observed. [From a daughter nest to the Pacific](PLAYTESTS.md#from-a-daughter-nest-to-the-pacific) covers the kitchen rescue, mixed worker families, Leafcutter garden staffing, island watch and late multiplayer arrivals. Clean build 12 passed 481 checks and build 12b passed 487 after the island phone layout and garden changes. Both passed both extracted launchers and offline Chromium. The four-season normal-speed run is still underway. A 50h accelerated world held all seven colonies, but another lost Rose Garden after roughly 21h with sugar left and hungry larvae. Next reproduce that failure, compare individual guides after independence, run the new endings and check returning frontier players. Human enjoyment and public capacity remain open.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

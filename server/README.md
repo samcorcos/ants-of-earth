@@ -159,9 +159,15 @@ Each honor records its site and world time once. Other players can see your earn
 
 ## World and persistence
 
-Sixteen public regions span California and twelve other locations around Earth. Their approximate coordinates are hand-entered. Each contains twelve initial sites. Long-distance links stand in for transport via ports and shipping. Site positions are schematic and do not represent observed colonies or precise habitat boundaries. The synchronized blooming seasons are a game simplification. The terrain, species behavior, trails, production and sites are fictional game abstractions. Both AI and players use the same claim, raid and income rules. Each region starts with two AI founders. Sixteen interconnected trail maps share one world clock.
+A fresh world has sixteen public regions spanning California and twelve other locations around Earth. Their approximate coordinates are hand-entered. Each contains twelve initial sites. Long-distance links stand in for transport via ports and shipping. Site positions are schematic and do not represent observed colonies or precise habitat boundaries. The synchronized blooming seasons are a game simplification. The terrain, species behavior, trails, production and sites are fictional game abstractions. Both AI and players use the same claim, raid and income rules. Two AI founders start in each of the original sixteen regions. New territory shares their world clock.
 
-The last wild landing is reserved for founders. As more lineages join, settlement can reveal an extra seed bank linked to two nearby sites. Land creation stops at a population-dependent cap. At capacity, the largest holder gives up a low-yield outpost to keep a landing open. Site ownership, yields, named colonies and recent changes of territory are public. Scouting and treaties determine what else you can see. The browser sends X-Ants-Region with a numeric region ID or the word home. Regional snapshots include the selected province, personal sites, neighboring gateways, relevant parties and partners, plus summary counts for the other regions. An unscoped request retains the complete public snapshot for compatibility. Scope is a bandwidth optimization. The server computes the same outcomes regardless of which region a client observes. Private yard state, credentials and solo locations are excluded from other players' snapshots.
+The last wild landing is reserved for founders. When fewer than 16 wild sites remain, a human qualification or settlement can open another 12-site region if the population supports it. Each has two bidirectional shipping trails to nearby regions. New sites retain ordinary seeded yields, seasons, costs and defenses. No extra AI accounts spawn. The map can grow to 48 regions. The total land budget is the larger of 192 sites and twice the qualified colony count plus six, including AI. Earlier seed banks keep their IDs and connections.
+
+Once the population supports another region, the server saves spare capacity toward whole groups of 12. If there is no vacancy left, the largest holder may surrender its lowest-yield outpost to open a landing. Single seed banks can still appear outside that growth phase. Recovery suggestions use only public ownership, links and yield. An adjoining wild site has first priority, followed by a possible player partner and yield. There is no reservation. Someone else may settle first.
+
+In an expanded world, 22 of the 32 AI founders switch to raiding isolated occupied nests once they hold at least four sites. The site panel identifies these rivals. They still try to take connected holdings. The other ten stay expansionist. A second nest brings help within reach and can provoke an invasion. Ordinary colony costs apply to both behaviors.
+
+Site ownership, yields, named colonies and recent changes of territory are public. Scouting and treaties determine what else you can see. The browser sends X-Ants-Region with a numeric region ID or the word home. Regional snapshots include the selected province, personal sites, neighboring gateways, relevant parties and partners, plus summary counts for the other regions. An unscoped request retains the complete public snapshot for compatibility. Scope is a bandwidth optimization. The server computes the same outcomes regardless of which region a client observes. Private yard state, credentials and solo locations are excluded from other players' snapshots.
 
 Environment variables are optional.
 
@@ -342,3 +348,26 @@ Run `node tests/load-frontier.js 256 --hours=2 --live=30` to measure disk use th
 | Peak server RSS MiB | 218 | 222 |
 
 These two runs overlapped on a busy machine. Storage fell by about 70% after the same number of policy orders. Timing is noisier. The new path reads the last receipt and computes an HMAC per snapshot. Each successful order also checks for an eviction. The tail of a synchronized burst still exceeds a worker view's 750 ms poll delay. Both runs resumed the same 256 identities after two simulated hours offline. This checks one local database, with no public hosting or cross-server guarantees.
+
+
+## Later arrivals in a crowded world
+
+Run `node tests/load-landings.js`. An optional argument points at another checkout's server/region.js for comparison. Each world first settles 128 scripted human colonies with automatic outposts and runs for one hour. A JSON reload precedes the next 128 arrivals in waves of eight. The interval between waves is zero, 60 or 300 seconds. The simulation continues for an hour after the last arrival. Colonies check for total loss once a minute and try to resettle while they can afford it. Both versions rank public sites the same way. The new server's actual suggestions are checked for agreement.
+
+The following counts cover the 1,152 later entrants across nine worlds on seeds 42, 1 and 2. The comparison used the preceding scouting build.
+
+| Outcome | Previous | Connected growth |
+| --- | ---: | ---: |
+| Wild neighbor available at founding | 0 | 1,035 |
+| Adjacent player available to approach | 443 | 1,119 |
+| Chose a site yielding just one stock | 1,152 | 137 |
+| Never lost all holdings at a check | 858 | 1,046 |
+| Lost all holdings more than once | 51 | 16 |
+| Ended with at least two sites | 0 | 533 |
+| Ended without a site | 0 | 0 |
+
+Simultaneous arrivals still compete for the same second nests. On seed 1 with no interval, 114 entrants began beside a vacant site but only 21 ended with two sites. The stress test uses cooperative expansion orders and AI opposition. It cannot predict hostile human behavior.
+
+After building, `python tests/server-landings-browser.py` fills 254 profiles via the local HTTP API. Profiles 255 and 256 use separate Chromium contexts to inspect the recommendation, navigate the atlas, settle neighboring Kerala sites, sign a pact and deliver reinforcements.
+
+A separate Node 24 Linux loopback run of `node tests/load-frontier.js 256 --live=4` measured p95 latencies of 495 ms for synchronized scoped polls, 306 ms for policy orders and 24 ms across 517 staggered requests over four seconds. The server peaked at 157 MiB. The first eight stale returns after two hours offline had a 430 ms p95. The following 256 valid reentries had a 375 ms p95. This is a short local load check on a shared host.

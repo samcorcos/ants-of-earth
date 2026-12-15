@@ -1,3 +1,4 @@
+import {pacificWatch} from './pacific-pace.js'
 import {biasOf} from './worker-traits.js'
 import {kitchenStep,kitchenExposure,kitchenOrders,kitchenOrder,drawKitchen} from './kitchen.js'
 import {roseStatus,roseStep,roseCommunity,tendRose,drawRose} from './rose.js'
@@ -336,6 +337,7 @@ function coast(s,e,ants,delivered,t){
     replenish(s.foods[2],8)
     e.secured=false
   }
+  pacificWatch(s,e,t)
   if(t>=60&&e.policy&&!e.secured)for(const f of s.foods)if(beach(f))warn(s,f)
   if(t>=90&&!e.secured){
     for(const a of ants)if(!a.inside&&a.load&&beach(a)){

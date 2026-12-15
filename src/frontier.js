@@ -168,11 +168,20 @@ function workerStatus(s,n){
   return fruit+'<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
 }
 
+function landingAdvice(s,selected) {
+  const n=s.me.landing
+  if(!n) return ''
+  const options=[n.expand?'wild neighbor for expansion':'expect contested expansion',
+    n.partner?'player next door for a pact':''].filter(Boolean).join(' · ')
+  return '<p><b>'+regionName(s,n)+'</b> · '+options+'</p>'+
+    (selected===n.id?'':button('landing:'+n.id+':'+n.region,'Inspect '+esc(n.name),true))
+}
+
 function plans(s,from,to){
   const own=holdings(s)
   const picked=to||from
   const labor = s.me.stock
-  if(!picked)return card('FOUND A COLONY','<h2>Choose a wild site</h2><p>High yield supports growth. Look for a second source along a connected trail before settling.</p>')
+  if(!picked)return card('FOUND A COLONY','<h2>Choose a wild site</h2><p>High yield supports growth. Look for a second source along a connected trail before settling.</p>'+landingAdvice(s))
   let advice='Send another wave before recovery.'
   if(picked.owner===s.me.id||ally(s,picked.owner))advice='Send supply to defend.'
   if(picked.detour)advice=picked.detour.taught?'A relief trail is marked.':'Lead a worker to open a relief trail.'
@@ -186,12 +195,14 @@ function plans(s,from,to){
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
     (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
     (picked.owner&&picked.owner!==s.me.id?record(s,picked.owner):'')+
+    (s.players.find(p=>p.id===picked.owner)?.raider?
+      '<p class="f-brief">This rival raids isolated nests. Linking a second nest can draw a takeover attempt.</p>':'')+
     siege+(picked.owner===s.me.id && workerField(s,picked.id)?
       button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+scoutButton(picked)+orchard+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
-    return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound))
+    return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+landingAdvice(s,picked.id))
   }
   if(!from||!to)return card('DEPARTURE',heading+'<p>Choose a linked destination to expand, raid or send help. Leave at least one guard behind.</p>')
   const adjacent=from.links.includes(to.id)
@@ -287,19 +298,34 @@ function regionButton(s,r,active){
 function atlas(s,current){
   const all=regions(s)
   let paths='',pins='',cards=''
+  const labels=[]
+  // Keep the geographic endpoints fixed. Offset overlapping buttons using
+  // the closest available label position on a compact world map.
+  function label(x,y){
+    for(let radius=0;radius<=400;radius+=12) {
+      for(let i=0;i<24;i++){
+        const angle=i*Math.PI/12
+        const a=x+Math.cos(angle)*radius, b=y+Math.sin(angle)*radius
+        if(a<22 || a>878 || b<22 || b>428 || labels.some(([u,v])=>Math.hypot(u-a,v-b)<50))continue
+        return [a,b]
+      }
+    }
+    return [x,y]
+  }
   for(const r of all){
     const [x,y]=point(r)
     const own=territory(s,r)
     const focus=r===current
     // Separate the four Sacramento area labels, retaining geographic anchors.
-    const [px,py]=[[93,141],[186,114],[181,157],[116,182]][r.id]||[x,y]
+    const [px,py]=[[93,141],[186,114],[181,157],[116,182]][r.id]||(all.length>16?label(x,y):[x,y])
+    labels.push([px,py])
     const table=r.incoming?'f-alert':own?'f-owned':''
     const tag='data-front="region:'+r.id+'" class="'+table+(focus?' f-current':'')+'"'
     pins+='<button '+tag+' aria-label="'+esc(r.name)+'" title="'+esc(r.name)+'" style="left:'+px/9+'%;top:'+py/4.5+'%">'+(r.id+1)+'</button>'
-    if(r.id<4)paths+='<path stroke="#ecdb9b" d="M'+x+' '+y+'L'+px+' '+py+'"/>'
+    if(x!==px||y!==py)paths+='<path stroke="#ecdb9b" d="M'+x+' '+y+'L'+px+' '+py+'"/>'
     for(const id of r.links??[]){
       const to=all.find(item=>item.id===id)
-      if(!to||id<r.id)continue
+      if(!to||id<r.id||(all.length>16&&!focus&&id!==current.id))continue
       const [ex,ey]=point(to)
       const stroke=focus||id===current.id?'#ffe080':'#d8ecde90'
       const dx=ex-x>450?-900:ex-x< -450?900:0
@@ -310,11 +336,11 @@ function atlas(s,current){
     cards+='<button '+tag+'><strong>'+(r.id+1)+'. '+esc(r.name)+'</strong><span>'+season(r)+' · '+(r.wild??0)+' wild</span><span>'+
       (r.incoming?'Under attack · '+r.incoming:own+' yours · '+(r.hostiles??0)+' hostile')+'</span></button>'
   }
-  return `<div class="f-atlas"><div>
+  return `<div class="f-atlas${all.length>16?' f-crowded':''}"><div>
     <div class="f-split"><h2>Crossing oceans</h2>${button('atlas','Return to '+esc(current.name))}</div>
     <div class="f-world"><svg aria-hidden="true" viewBox="0 0 900 450">
       <path fill="#47694a" stroke="#93b87f" d="${land}"/>${paths}</svg>${pins}</div>
-    <p>Lead a worker in Fair Oaks (1) or on Vancouver Island (5). Follow dashed routes to other ports. Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
+    <p>Lead a worker in Fair Oaks (1) or on Vancouver Island (5). ${all.length>16?'Dashed routes connect your selected region.':'Follow dashed routes to other ports.'} Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
     <div class="f-brief">Gold marks your view, green your holdings and red an attack. Bloom gives +1 stock per site each harvest. Public region anchors on Natural Earth. Sites and voyages are fictional.</div>
   </div><div class="f-index">${cards}</div></div>`
 }
@@ -611,7 +637,7 @@ export function openFrontier(onClose,mentor=null) {
   function render(){
     popup.querySelector('#f-who').textContent=s?.me?.name || 'Private yard'
     const focus=document.activeElement?.dataset.front
-    const scroll=[...content.querySelectorAll('ul,.f-list div')].map(el=>el.scrollTop)
+    const scroll=[...content.querySelectorAll('ul,.f-list div,.f-index')].map(el=>el.scrollTop)
     const expanded=content.querySelector('details')?.open
     if(!s)content.innerHTML=welcome()
     else if(!s.me.qualified)content.innerHTML=sanctuary(s,mentor,lesson!==null)
@@ -627,7 +653,7 @@ export function openFrontier(onClose,mentor=null) {
     }
     const list=content.querySelector('details')
     if(list && expanded)list.open=true
-    content.querySelectorAll('ul,.f-list div').forEach((el,i)=>{el.scrollTop=scroll[i]??0})
+    content.querySelectorAll('ul,.f-list div,.f-index').forEach((el,i)=>{el.scrollTop=scroll[i]??0})
     if(focus)Array.from(content.querySelectorAll('button')).find(b=>b.dataset.front===focus)?.focus({preventScroll:true})
     if(!popup.contains(document.activeElement))popup.focus({preventScroll:true})
   }
@@ -774,6 +800,16 @@ export function openFrontier(onClose,mentor=null) {
       global=global?false:type
       popup.scrollTop=0
       return render()
+    }
+    if(type==='landing'){
+      if(holdings(s).length)return
+      target=Number(arg)
+      region=Number(extra)
+      popup.scrollTop=0
+      if(s.region===region)return render()
+      switching=true
+      if(!busy)update(pending)
+      return
     }
     if(type==='region'||type==='cross'||type==='return'||type==='alert'||type==='rescue'||type==='reset'){
       const gate=node(s,target??origin)

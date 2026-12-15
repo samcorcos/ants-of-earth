@@ -83,10 +83,14 @@ export function inspectorHTML(s, a, button, row) {
     return button('role:'+a.id+':'+role,
       '<b>'+cap(role)+'</b><span>'+desc+'</span>', icon, chosen ? 'active' : '')
   }).join('')
-  const inherited=a.career?.inherited
+  const l=s.lineage
+  const inherited=a.career?.inherited??(l?.generation?{generation:l.generation,climate:l.genes.climate,search:l.search}:null)
+  const climate=inherited?cost(inherited.climate,s.habitat):0
+  const total=climate+22*(a.career?.frame?.size||0)
+  const signed=x=>(x>0?'+':'')+x+'%'
   const historyNote=inherited?'<div class="worker-history">Raised in generation '+inherited.generation+
     ' · '+({fan:'Fan out',return:'Retrace',classic:'Roam'}[inherited.search]||'Roam')+
-    ' · local climate '+cost(inherited.climate,s.habitat)+'% sugar use'+
+    '<br>Local climate '+signed(climate)+' · sugar use with body size '+signed(total)+
     (s.searchPolicy?' · scouting order overrides her preference':'')+'</div>':''
   const strength = Math.round(a.health*100)
   const {story} = history(a)
@@ -97,6 +101,7 @@ export function inspectorHTML(s, a, button, row) {
       <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
     </div>
     ${story ? '<div class="worker-history">'+story+'</div>' : ''}
+    ${a.origin&&a.career?.originNumber?'<div class="worker-history">Arrived from '+a.origin+' · originally Worker '+a.career.originNumber+'</div>':''}
     ${frameHTML(a)}${historyNote}
     <p><strong>${a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">

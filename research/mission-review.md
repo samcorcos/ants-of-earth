@@ -56,6 +56,45 @@ node tests/mission-review.js /tmp/mission-qual-73.json split grove --save /tmp/r
 
 To test passive endings, create a qualified save for another species and pass it to `tests/mission-review.js` without a policy. The script starts each chapter from the same untouched save and leaves the established workforce to act. Recheck after changing ecology or staffing. A newer run can reach the same decision with different reserves.
 
-## What still needs to earn a replay
+## Does the same garden work in two climates?
 
-The new trail provides a reason to revisit a daughter nest after victory. It does not expand solo territory beyond seven sites. The optional frontier serves a different goal. The other paths still pay mostly interchangeable stores, sometimes capped or immediately spent. The next test should change what is viable for an existing descendant. For leafcutters, compare a resident garden with a cutting from a distant nest, counting the nurse time lost during establishment, the brood missed while waiting and the crop that survives a later weather change. Keep the biology and the simulated assumptions explicit. If the richest garden always wins, discard the rule.
+Leafcutter queens carry some fungus from their natal nest to start a new garden. In this game a daughter inherits the variety separately from her own genes. Dry, Wet and Mixed are invented varieties. Their growth rates, moisture costs and sensitivity to weather are game rules. A garden starts Mixed. The optional variety controls appear after the first harvest, inside Lineage. No early order is required.
+
+In the revised White Bloom, grow a crop of the same variety in a dry nest and a wet nest within two minutes. Each replacement costs two leaves and the unfinished ordinary crop. A matching variety grows twice as fast. In the opposite climate one Nurse spends all her time tending moisture. Both changes persist after the challenge ends. The original trial continues in old saves that were already playing it.
+
+I replayed earned seed 42 and 73 saves. For each variety I assigned one Nurse to each site, then compared an extra Nurse at Mojave, an extra Nurse at Sierra and none. All runs grew sugar for adults. The clock stopped for victory when both gardens had yielded food, then I let the colonies continue to second 120 for a common comparison.
+
+| Variety | Extra Nurse | First joint success on seed 42 | First joint success on seed 73 | Seed 42 crops at Mojave / Sierra by 120s |
+| --- | --- | --- | --- | --- |
+| Dry | Sierra | 55s | 45s | 2 / 2 |
+| Dry | Mojave or neither | Failed | Failed | 2 / 0 |
+| Wet | Mojave | 102s | 90s | 1 / 5 |
+| Wet | Sierra or neither | Failed | Failed | 0 / 4 or 0 / 5 |
+
+On seed 42 the extra grower at the right site cost three deliveries in each winning run compared with a single Nurse there. Dry finished sooner. Wet gave the forest more food and left Mojave with just 18 seconds of slack.
+
+On seed 73, before moving the second worker, Missions showed Mojave with ten leaves and “Needs 2 Nurses · 1 inside · 0% grown”. Sierra had one Nurse and was ready. The Lineage panel warned that growth had stopped and explained why. In Chromium I used Workers, reassigned one generalist, checked both gardens, saved, reloaded and won at 90s. I then changed the variety after victory. The same controls worked at 1366 by 768 and on an emulated 390 by 844 phone.
+
+### Another three minutes after the common checkpoint
+
+I replayed the successful Wet choice on seed 73 from second 120. These are new Mojave harvests, deliveries and ending stores over the next 180 seconds.
+
+| Choice in Mojave | Crops | Deliveries | Sugar left | Leaves left |
+| --- | --- | --- | --- | --- |
+| Keep two Nurses | 2 | 10 | 32 | 12 |
+| Return one to general work | 0 | 12 | 29 | 12 |
+| Replant Dry and return one | 4 | 8 | 35 | 10 |
+
+Replanting did not always pay off within three minutes. On seed 42 after a Dry win, Sierra grew five more crops either way. Keeping two nurses left two leaves, while replanting and releasing one worker emptied the garden. Releasing one without replanting brought three extra deliveries and zero new crops. The separate weather test changes a creek chamber during drought and checks the effect on growth and deep-bed labor. These short branches do not establish a best ten-hour strategy.
+
+```sh
+npm run build
+node tests/campaign-run.js fungus --seed 42 --qualified --save /tmp/bed-42.json
+node tests/campaign-run.js fungus --seed 73 --qualified --save /tmp/bed-73.json
+node tests/culture.js /tmp/bed-42.json
+node tests/culture.js /tmp/bed-73.json
+python tests/culture.py /tmp/bed-73.json --screenshots /tmp/bloom
+node --test tests/culture.test.js
+```
+
+The new route and the garden give players reasons to revisit daughters after victory. Solo territory still stops at seven sites. The next human test is whether a player can predict the cost of a second Nurse before opening the Workers panel and whether they reconsider that assignment after the first harvest.

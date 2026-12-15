@@ -1,3 +1,4 @@
+import {advancePacific} from './pacific.js'
 import {initBorder,challenge,trailPermit} from './border.js'
 import {turnedAway,introductions} from './estrangement.js'
 import {closeRefuge,refugeStep,refugeOrder} from './refuge.js'
@@ -131,13 +132,19 @@ function independent(w,n){
   // independent nest. Her existing path and any cargo remain intact.
   for(const a of n.sim.ants)if(!a.rival)a.auto=true
 }
-export function order(w,kind,id){
+export function order(w,kind,id,pick){
   const a=site(w),s=a.sim,n=site(w,id)
   if(!n)return 'Choose a site'
-  if((kind==='move1'||kind==='move3')&&n.owner==='us'&&adjacent(a.id,n.id)){
-    const count=Number(kind.at(-1)),reason=readiness(a,n,count)
+  if((kind==='move1'||kind==='move3'||kind==='chooseMigrant')&&n.owner==='us'&&adjacent(a.id,n.id)){
+    const named=kind==='chooseMigrant'
+    const count=named?1:Number(kind.at(-1)),reason=readiness(a,n,count)
     if(reason)return reason
-    send(w,a,n,'move',40,relocate(a,n,count))
+    if(named&&!Number.isInteger(pick))return 'Choose a free sister'
+    const party=relocate(a,n,count,named?pick:null)
+    if(!party)return 'That worker is no longer free'
+    if(named)party.named=true
+    send(w,a,n,'move',40,party)
+    if(named)return log(w,'Worker '+party.party[0].number+' leaves '+a.name+' for '+n.name+' · 40s',n.id)
     return log(w,'Migration to '+n.name+' · '+count+' on the way',n.id)
   }
   if(kind==='reserve'){
@@ -367,7 +374,11 @@ function second(w){
   localRaidStep(w,send,log)
   if(!w.unlocked&&ours(w).some(n=>workers(n.sim)>=6)){
     w.unlocked=true
-    log(w,'A queen can fly · choose a site in Atlas (B)','garden')
+    if(!w.trips.some(t=>t.kind==='found')&&!w.achieved.flight){
+      const target=w.nodes.find(n=>!blocked(w,n))
+      if(target)log(w,'A queen can fly · choose a site in Atlas',target.id)
+      else log(w,'Six workers · check flight requirements in Atlas',w.active)
+    }
   }
   const goals=mission(w)
   for(const [id,,met] of goals)if(met)w.achieved[id]=true
@@ -409,6 +420,7 @@ function advanceTick(w,dt){
     if(n.id!=='home')tickHabitat(s,dt)
     if(n.id!==w.active)recordHistory(s)
   }
+  advancePacific(w,dt,log)
   for(const t of w.trips){
     t.progress=Math.min(1,(w.time-t.start)/t.duration)
     if(t.field&&!t.raiders&&t.progress>=1-20/t.duration&&t.progress<1){

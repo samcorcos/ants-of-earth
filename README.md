@@ -24,6 +24,10 @@ Try **World → Vancouver Island**. Settle at Ridge or Verge and forage as a wor
 
 Select a site and choose **Trail memories** to follow a saved journey, including losses. You can see a trip made before the latest generation inherited the nest. Open **Missions** after nine objectives to choose between two endings for your species. You can try again after failure and keep playing after victory.
 
+**Watch a family change.** Compare new queens in Esc → Lineage. A queen who suits the local climate may also raise large daughters that eat more but haul beetles alone. Inspect older workers after succession. If a neighboring nest has space, select it in Atlas and open **Choose which sister to send**. A migrant keeps her history under a new local number.
+
+**After victory**, master the beach at Monterey Dunes, then open Missions → Two Shores. Follow a fictional accidental introduction across the Pacific. In Hilo, compare an inland detour with a rain-soaked shoreline. In Honolulu the same forecast can favor a different trip. The mainland keeps running. [Map, rainfall and ecological assumptions](research/globe.md)
+
 ![Shared frontier with regions and trading routes](play/world.jpg)
 
 You start as the colony's only worker. Follow a scent. When a sister emerges, try leaving the next trip to her. Can you trust the nest to feed itself while you follow a rival home?

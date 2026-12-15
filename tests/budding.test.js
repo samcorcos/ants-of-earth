@@ -135,6 +135,8 @@ test('an atlas bud survives saving during travel and settles with two workers in
   for(const a of child.ants.filter(a=>!a.rival)){
     assert.equal(a.origin,'Oak Hollow')
     assert.equal(a.career.born,-50)
+    assert.equal(a.career.inherited.generation,0)
+    assert.equal(a.career.inherited.climate,0)
   }
   assert.ok(visit(w,'garden'))
   play(w,35)

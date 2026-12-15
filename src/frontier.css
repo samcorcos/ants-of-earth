@@ -158,3 +158,6 @@
 .f-relay button{margin-top:6px}
 #frontier [data-front^="corridor:decline:"]{margin-left:4px}
 #frontier [data-front^="corridor:divert:"]{background:#ffae82}
+
+.f-crowded .f-index{max-height:60vh;overflow-y:auto;align-content:start}
+.f-crowded .f-world button{width:18px;height:18px;font-size:10px}

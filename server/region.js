@@ -72,7 +72,7 @@ function patch(w,region) {
     ['Alder','Moss','Laurel','Ford','Buckeye','Cottonwood','Brook','Heron','Vine','Sycamore','Gravel','Pool'],
     ['Reeds','Tule','Channel','Meadow','Sedge','Levee','Rushes','Island','Slough','Sandbar','Thicket','Dike']
   ][region-1] || ['Grove','Ridge','Pool','Jetty','Verge','Trail','Clearing','Harbor','Landing','Gully','Bank','Bluff']
-    .map(word=>locations[region][0].split(' ')[0]+' '+word)
+    .map(word=>w.regions[region].name.split(' ')[0]+' '+word)
   for (let i=0;i<12;i++) {
     const n={id:start+i+1,region,name:habitat[i],x:12+25*(i%4),y:18+32*Math.floor(i/4),
       owner:0,guard:0,yield:1+Math.floor(rng()*4),links:[]}
@@ -82,6 +82,59 @@ function patch(w,region) {
     w.nodes.push(n)
   }
   return w.nodes.slice(start)
+}
+
+// Coarse real landmarks. Each new region opens two bidirectional routes
+// to its nearest existing regions, preserving every established trail.
+const frontiers=[
+  ['Oaxaca',17.07,-96.72,'Dry valleys'],
+  ['Borneo',1.1,114.1,'Dipterocarp forest'],
+  ['Sicily',37.6,14.02,'Mediterranean scrub'],
+  ['Pantanal',-17.3,-57.1,'Seasonal wetlands'],
+  ['Madagascar',-19,47,'Highlands'],
+  ['Taiwan',23.7,120.96,'Montane forests'],
+  ['Hokkaido',43.22,142.86,'Cool forest'],
+  ['Darwin',-12.46,130.84,'Monsoon woodland'],
+  ['Kerala',10.85,76.27,'Western Ghats'],
+  ['Galápagos',-0.75,-90.31,'Volcanic scrub'],
+  ['Gabon',-0.8,11.6,'Equatorial forest'],
+  ['Tasmania',-42,146.6,'Temperate woodland'],
+  ['Oregon Coast',44.6,-124.05,'Spruce forest'],
+  ['Havana',23.1,-82.37,'Limestone coast'],
+  ['Luzon',16,121,'Tropical mountains'],
+  ['Fiji',-17.8,178.1,'Island forest'],
+  ['Morocco',31.8,-7.1,'Atlas foothills'],
+  ['Sundarbans',21.95,89.18,'Mangrove delta'],
+  ['Guyana',4.86,-58.93,'Tropical savanna'],
+  ['Kyushu',32.5,130.8,'Volcanic hills'],
+  ['Okavango',-19.38,22.67,'Inland delta'],
+  ['Baja California',27.75,-113.6,'Coastal desert'],
+  ['Corsica',42.15,9.1,'Maquis scrub'],
+  ['Sumatra',-0.59,101.34,'Rainforest'],
+  ['Thames Valley',51.53,-0.9,'Floodplain meadow'],
+  ['Gulf Coast',29.6,-90.8,'Salt marsh'],
+  ['Hawaii',19.6,-155.5,'Lava fields'],
+  ['Himalayan foothills',27.4,85.3,'Sal forest'],
+  ['Kakadu',-13.1,132.5,'Seasonal floodplain'],
+  ['Benguela',-12.57,13.41,'Dry coast'],
+  ['Cerrado',-15.8,-47.9,'Tropical savanna'],
+  ['Andes',-13.5,-71.97,'Mountain valleys']
+]
+function openRoom(w) {
+  const id=w.regions.length
+  const place=frontiers[id-locations.length]
+  if(!place || w.nodes.length+12>2*w.players.filter(p=>p.qualified).length+6) return
+  if(w.nodes.filter(n=>!n.owner).length>=16) return
+  const [name,lat,lon,climate]=place
+  const portDistance=r=>Math.hypot(lat-r.lat,Math.min(Math.abs(lon-r.lon),360-Math.abs(lon-r.lon))*Math.cos(lat*Math.PI/180))
+  const links=w.regions.slice().sort((a,b)=>portDistance(a)-portDistance(b)).slice(0,2).map(r=>r.id)
+  w.regions.push({id,name,lat,lon,climate,links,log:[]})
+  const local=patch(w,id)
+  for(const [i,other] of links.entries()) {
+    const neighbors=w.nodes.filter(n=>n.region===other)
+    connect(local[i?11:0],neighbors[i?2:9])
+    w.regions[other].links.push(id)
+  }
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
@@ -212,8 +265,11 @@ function nursery(w) {
   // Avoid minting land forever when the same colony keeps recovering.
   // If expansion already gave each active lineage room for two sites, a
   // founding flight displaces a distant outpost of the largest landholder.
-  const active=w.players.filter(p=>p.qualified)
-  if(w.nodes.length>=Math.max(w.regions.length*12,2*active.length+6)) {
+  const cap=2*w.players.filter(p=>p.qualified).length+6
+  // Save the next twelve places for a connected region. Spending every
+  // spare place on a lone bank can permanently strand a slow arrival stream.
+  const saveRoom=cap>=12*(locations.length+1) && w.regions.length<locations.length+frontiers.length
+  if(w.nodes.length+(saveRoom?11:0)>=Math.max(w.regions.length*12,cap)) {
     const count=new Map()
     for(const n of w.nodes) count.set(n.owner,(count.get(n.owner)||0)+1)
     const crowded=[...count].sort((a,b)=>b[1]-a[1])[0][0]
@@ -373,7 +429,11 @@ function sweep(w,p,n) {
 }
 
 export function apply(w,p,c) {
-  if (c.type==='yard') return train(p,c.action)
+  if (c.type==='yard') {
+    train(p,c.action)
+    if(p.qualified) openRoom(w)
+    return
+  }
   requireRule(p.qualified,'Secure the sanctuary first.')
   if(c.type==='corridor') return corridorOrder(w,p,c,requireRule,log)
   if (c.type==='outpost') {
@@ -437,6 +497,7 @@ export function apply(w,p,c) {
     target.readyAt=w.tick+120
     target.guard=5
     target.siegeUntil=0
+    if(!p.ai) openRoom(w)
     if (!lastLanding(w)) nursery(w)
     log(w,p.name+' founded at '+target.name+'.',[p.id],target.region)
     return
@@ -706,6 +767,13 @@ function needsScout(w,p,to) {
     e.region===to.region && e.other===w.players[to.owner-1].name)
 }
 
+// On crowded maps some established rivals prefer plunder on isolated
+// trails. An adjoining pair of nests still draws a territorial challenge.
+// Others keep competing for every foothold even when they already own four.
+function prefersRaids(w,p,count) {
+  return p.ai && w.regions.length>locations.length && p.id%3!==0 && count>=4
+}
+
 function ai(w,p,owned,incoming) {
   if(p.recon?.phase==='watch') readWatch(w,p)
   if (!owned.length) {
@@ -753,6 +821,10 @@ function ai(w,p,owned,incoming) {
   // A single wave cannot dislodge a full garrison. Concentrate several
   // nearby colonies when there is enough labor to break through. The march
   // leaves the origin exposed, giving the other side a chance to respond.
+  if(prefersRaids(w,p,owned.length) && to.owner && !to.links.some(id=>w.nodes[id-1].owner===to.owner)) {
+    apply(w,p,{type:'raid',from,to:to.id})
+    return
+  }
   const needed = Math.floor(to.guard/5)+1
   if (needed<=waves.length && p.stock>=needed*5) {
     for(let i=0;i<needed;i++) apply(w,p,{type:'claim',from:waves[i].id,to:to.id})
@@ -807,6 +879,24 @@ export function advance(w,seconds,aiCount) {
   }
 }
 
+// Recommendations use public terrain and ownership only. Spread simultaneous
+// arrivals across equally good sites without reserving any of them.
+function landing(w,p,wild) {
+  let best,high=-1
+  for(const n of w.nodes) if(!n.owner) {
+    const adjacent=n.links.map(id=>w.nodes[id-1])
+    const expand=wild>1 && adjacent.some(a=>!a.owner)
+    const partner=adjacent.some(a=>a.owner && !w.players[a.owner-1].ai)
+    const tie=(Math.imul(n.id+p.id*421,2654435761)>>>0)/2**32
+    const score=10*Number(expand)+5*Number(partner)+n.yield+tie
+    if(score>high) {
+      high=score
+      best={id:n.id,region:n.region,name:n.name,expand,partner}
+    }
+  }
+  return best
+}
+
 export function snapshot(w,p,scope) {
   const {tick}=w
   const deals=w.deals.filter(d=>d.from===p.id||d.to===p.id)
@@ -826,6 +916,7 @@ export function snapshot(w,p,scope) {
   if(corridor) for(const id of [corridor.from,corridor.via,corridor.to]) visible.add(id)
   let wild=0
   const residents=w.regions.map(()=>new Set())
+  const holdings=new Map()
   const regions=w.regions.map(({log,honors,...r})=>({...r,season:season(r,tick),
     changeIn:r.id<4?0:300-tick%300,bonusUntil:p.bonus[r.id]||0,
     wild:0,count:0,owned:0,players:0,incoming:0,departures:0,hostiles:0}))
@@ -834,6 +925,7 @@ export function snapshot(w,p,scope) {
     r.count++
     if (!n.owner) { wild++; r.wild++ }
     else {
+      if(w.players[n.owner-1].ai) holdings.set(n.owner,(holdings.get(n.owner)||0)+1)
       residents[n.region].add(n.owner)
       if(n.owner===p.id) r.owned++
       else if(!allies.has(n.owner)) r.hostiles++
@@ -897,7 +989,7 @@ export function snapshot(w,p,scope) {
   for(const n of nodes) people.add(n.owner)
   const players=w.players.filter(v=>v.qualified&&(!scoped||people.has(v.id)))
     .map(({id,name,ai,records})=>{
-      if(ai) return {id,name,ai}
+      if(ai) return prefersRaids(w,w.players[id-1],holdings.get(id))?{id,name,ai,raider:true}:{id,name,ai}
       const earned=records && Object.keys(records).filter(k=>records[k].earnedAt!=null)
       return earned?.length?{id,name,earned}:{id,name}
     })
@@ -908,6 +1000,7 @@ export function snapshot(w,p,scope) {
   const log=[...new Set([...p.chronicle,...news])].slice(0,24)
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
   const {records,former,evidence:history,...me}=p
+  if(p.qualified && !firstHome && (regions.length>locations.length || wild<16 || regions[region]?.wild===0)) me.landing=landing(w,p,wild)
   if(watch) me.watch=watch
   if(corridor) me.corridor=corridor
   me.food=settlement(p,gross,demand)

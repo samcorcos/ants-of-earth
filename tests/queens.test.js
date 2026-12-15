@@ -134,3 +134,19 @@ test('a migrant retains her own climate costs and scouting in the receiving habi
   assert.equal(newcomer.career.inherited.search,'fan')
   assert.equal(climateLoad(n.sim,2),cost(1,'forest')/100)
 })
+
+import {broodOdds} from '../src/descent.js'
+test('maternal assortment and sire mix determine the new family odds',()=>{
+  assert.deepEqual(broodOdds({queen:[0,0],sires:[0]}),{small:1,large:0,adjustment:-22})
+  assert.deepEqual(broodOdds({queen:[15,15],sires:[15]}),{small:0,large:1,adjustment:22})
+  assert.deepEqual(broodOdds({queen:[0,15],sires:[0,15]}),{small:11/32,large:11/32,adjustment:0})
+})
+test('the sugar order includes body size when picking a successor',()=>{
+  const w=world(73),s=site(w).sim
+  const options=successors(s)
+  const least=options.sort((a,b)=>a.expected-b.expected||a.gap-b.gap)[0]
+  queenOrder(w,'frugal')
+  successionStep(w,site(w),()=>{})
+  assert.deepEqual(s.lineage.family,least.candidate.family)
+  assert.equal(s.queenPlan,'frugal')
+})

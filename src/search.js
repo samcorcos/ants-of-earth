@@ -125,7 +125,8 @@ function reportText(s,kind){
 export function searchHTML(s){
   const inherited=s.lineage?.search??'classic'
   if(s.ants.filter(a=>!a.rival).length<4&&!s.searchPolicy&&inherited==='classic')return ''
-  const choices={inherit:'Follow queen',...names}
+  const choices={inherit:'Inherited scouting',...names}
+  const mixed=!s.searchPolicy&&s.ants.some(a=>!a.rival&&policy(s,a)!==inherited)
   const searching=s.ants.filter(a=>!a.rival&&a.task==='scout').length
   const menu=Object.entries(choices).map(([id,label])=>{
     const active=(s.searchPolicy??'inherit')===id
@@ -138,8 +139,8 @@ export function searchHTML(s){
   const description=policy(s)==='adapt'?
     '<p>'+(guidance||'No recent reports. Scouts will try fresh ground.')+'</p><p>Scouts learn from deliveries at the gate. Reports fade in three minutes. New fruit near an empty patch can be missed. Recruitment still chooses known food.</p>':
     '<p>Roam uses local loops. Fan out spreads scouts. Retrace favors past deliveries. Adapt changes direction when carriers report empty patches.</p><p>'+hint+' Memories halve in three minutes.</p>'
-  return '<details'+(policy(s)==='classic'&&!dry?'':' open')+'><summary>Search · '+names[policy(s)]+'</summary>'+
+  return '<details'+(policy(s)==='classic'&&!dry?'':' open')+'><summary>Search · '+(mixed?'Mixed families':names[policy(s)])+'</summary>'+
     (dry?'<p>Export trail empty. Fan out to find fresh ground or try a successful bearing.</p>':'')+
-    '<div class="row">'+menu+'</div><p>'+searching+' searching now. Changes apply to the next search. This queen favors '+names[inherited]+'.</p>'+
+    '<div class="row">'+menu+'</div><p>'+searching+' searching now. Changes apply to the next search. New sisters favor '+names[inherited]+'.'+(mixed?' Older sisters still follow their family’s pattern.':'')+'</p>'+
     description+'</details>'
 }

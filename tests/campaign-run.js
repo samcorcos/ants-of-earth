@@ -11,6 +11,7 @@ import {mature} from './mature.js'
 import {advance, blocked, campaign, launch, mission, order, ours, site, visit, workers} from '../src/campaign.js'
 import {command, step} from '../src/sim.js'
 import {ecologyOrder} from '../src/ecology.js'
+import {bloomPair,mismatch} from '../src/culture.js'
 import {endingOrder} from '../src/endings.js'
 import {recordHistory} from '../src/history.js'
 import {cost, lineageOrder} from '../src/lineage.js'
@@ -164,6 +165,22 @@ function finish(){
       if(s.heat>=.4 || s.buildTo || s.rooms>=4 || workers(s)<s.capacity-1)continue
       visit(w,n.id)
       order(w,'plan',n.id)
+    }
+  }
+  if(choice==='garden'){
+    const pair=bloomPair(w)
+    if(pair.length!==2||pair.some(n=>n.sim.lineage.economy.garden<3))return
+    for(const n of pair){
+      visit(w,n.id)
+      const s=n.sim, team=s.ants.filter(a=>!a.rival)
+      let needed=(mismatch(s,'dry')?2:1)-team.filter(a=>a.auto&&a.role==='nurse').length
+      for(const a of team){
+        if(needed<=0)break
+        if(a.role==='nurse'&&a.auto)continue
+        command(s,{type:'role',role:'nurse',id:a.id})
+        if(a.auto&&a.role==='nurse')needed--
+      }
+      if(needed)return
     }
   }
   const result = endingOrder(w,choice)

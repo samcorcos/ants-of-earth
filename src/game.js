@@ -1,3 +1,4 @@
+import {openPacific} from './pacific-view.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
 import {satelliteOrder,drawSatellite} from './satellite.js'
@@ -6,7 +7,8 @@ import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
-import {markRing,passText} from './border.js'
+import {markRing,passText,inboundSugar} from './border.js'
+import {daughterAction} from './daughter.js'
 import {drawOpening,openingOrder,openingHTML} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
@@ -471,7 +473,7 @@ function objective(a){
     const left=raid?(1-raid.progress)*raid.duration:s.incursion.ends-s.time
     return ['Raid · '+clock(Math.max(0,Math.ceil(left-1e-6))),'Hold the glowing entrance with a field party (P) or post guards from the Atlas.']
   }
-  if(s.hungry>0)return ['The workers are hungry','Find fruit now. Workers will start dying in '+clock(120-s.hungry)+'.']
+  if(s.hungry>0)return ['The workers are hungry',(inboundSugar(s)||'Find fruit now. ')+'Workers will start dying in '+clock(120-s.hungry)+'.']
   if(s.web)return webHint(s)
   const f=realm.finale
   if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Menu → Missions for the next challenge and your progress.']
@@ -737,6 +739,7 @@ function followAt(place,id,draft){
 function action(key){
   if(s.over&&!['place','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
   const [type,arg]=key.split(':'),id=Number(arg)
+  if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over})}
   if(editing){
     if(type==='undo')editing.points.pop()
     if(type==='resetpath')editing.points=[]
@@ -760,6 +763,12 @@ function action(key){
     notice=launch(realm,selected,2,true)
     save()
     openPanel('campaign')
+    return
+  }
+  if(type==='jam'){
+    const message=daughterAction(realm,s,arg,selectFood,act,order)
+    if(message)toast(message)
+    save()
     return
   }
   if(type==='opening'){
@@ -889,11 +898,11 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
-  if(['site','found','habitat','planwork','refuge','freeRefuge','respond','reserve','move1','move3','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
+  if(['site','found','habitat','planwork','refuge','freeRefuge','respond','reserve','move1','move3','chooseMigrant','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg
     else if(type==='found')notice=launch(realm,selected,id)
     else if(type==='habitat')notice=ecologyOrder(s,arg)?'Orders updated':'Order unavailable'
-    else notice=order(realm,type==='planwork'?'plan':type,arg)
+    else notice=order(realm,type==='planwork'?'plan':type,arg,type==='chooseMigrant'?Number(key.split(':')[2]):undefined)
     save()
     openPanel('campaign');return
   }
@@ -996,11 +1005,12 @@ function frame(now){
     while(acc>=1/30&&!s.over){tick();acc-=1/30}
   }
   if(now-autosave>10000){save();autosave=now}
+  if($('pacific')){requestAnimationFrame(frame);return}
   const hideInset=!!(modal||editing||lens||s.over||performance.now()<birthUntil)
   drawDistress(realm,modal,!!(editing||s.over))
   drawHandoff(s,hideInset)
-  drawOpening(s,!!(modal||editing||lens||s.over||hideInset&&!(s.track?.offer||s.track?.mission||s.track?.report)))
-  drawWelcome(realm,hideInset)
+  drawOpening(s,realm,!!(modal||editing||lens||s.over||hideInset&&!(s.track?.offer||s.track?.mission||s.track?.report)))
+  drawWelcome(realm,hideInset||!$('opening').hidden&&s.habitat==='house')
   camera(dt)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   const macro=$('field3d')

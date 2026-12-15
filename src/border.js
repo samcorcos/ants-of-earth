@@ -122,6 +122,13 @@ export function borderCard(s){
   return ''
 }
 
+export function inboundSugar(s){
+  const workers=s.ants.filter(a=>!a.rival&&a.load==='sugar'&&a.id!==s.satellite?.outer)
+  if(!workers.length)return ''
+  const more=workers.length-1
+  return 'Worker '+String(workers[0].number).padStart(2,'0')+(more?' and '+more+' more carry':' carries')+' sugar. '
+}
+
 export function borderHTML(w,n){
   if(n.id!=='house')return ''
   const s=w.nodes[0].sim,b=s.border
@@ -133,7 +140,7 @@ export function borderHTML(w,n){
   const ready=trailPermit(w)
   return '<section class="habitat"><small>Border plum · 3/3 · 26 seconds</small>'+
     '<p>The last load carried three marks. A newer delivery can close the shortcut. At least four workers must stay home. Valley foragers soften strong specializations.</p>'+
-    (ready?'<p'+(s.sugar<16?' class="alarm"':'')+'>'+(s.sugar<16?'Low reserve · ':'')+'After flight · '+(s.sugar-10)+' sugar and '+(s.protein-2)+' protein.</p>'+
+    (ready?'<p'+(s.sugar<16?' class="alarm"':'')+'>'+(s.sugar<16?'Low reserve · '+inboundSugar(s):'')+'After flight · '+(s.sugar-10)+' sugar and '+(s.protein-2)+' protein.</p>'+
       '<button class="primary" data-act="flyPass">Send queen · 10 sugar + 2 protein</button>':
       '<p>'+(w.nodes[0].ready>w.time?'Next queen in '+Math.ceil(w.nodes[0].ready-w.time)+'s.':'Needs 4 workers, 10 sugar and 2 protein.')+'</p>')+
     '</section><small>Regular flights</small>'

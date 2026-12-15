@@ -53,12 +53,29 @@ export function foundFamily(parent,child,seed){
   if(record)record.family=child.family
 }
 
+function frameSize(maternal,paternal){
+  const dose=copyCount[maternal]+copyCount[paternal]
+  return dose>=6?1:dose<=2?-1:0
+}
+
+// Enumerate independent maternal assortment, weighting sires equally as
+// daughter() does. Never draw from the simulation or reveal a future worker.
+export function broodOdds({queen,sires}){
+  let small=0,large=0
+  for(const sire of sires)for(let mask=0;mask<16;mask++){
+    const size=frameSize(segregate(queen,()=>mask),sire)
+    if(size<0)small++
+    if(size>0)large++
+  }
+  const total=16*sires.length
+  return {small:small/total,large:large/total,adjustment:22*(large-small)/total}
+}
+
 export function hatchFrame(s,a){
   const family=s.lineage?.family
   if(!family||a.rival||a.career.frame)return
   const genes=daughter(family,draw(s.seed^Math.imul(a.number,0x495f7a3)))
-  const dose=copyCount[genes[0]]+copyCount[genes[1]]
-  a.career.frame={genes,size:dose>=6?1:dose<=2?-1:0}
+  a.career.frame={genes,size:frameSize(...genes)}
 }
 export function strong(a){return a.career?.frame?.size===1}
 export function carryPace(a){return a.career?.frame?.size===-1 ? .78 : 1}

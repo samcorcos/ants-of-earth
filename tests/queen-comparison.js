@@ -8,15 +8,16 @@ import {recordHistory} from '../src/history.js'
 import {successors,queenOrder} from '../src/queens.js'
 import {cost} from '../src/lineage.js'
 
-const [path,limit='2',save]=process.argv.slice(2)
+const [path,limit='2',save,policies='unchanged,local,mismatch']=process.argv.slice(2)
 const input=readFileSync(path)
-for(const policy of ['unchanged','local','mismatch']){
+for(const policy of policies.split(',')){
+  if(!['local','frugal','unchanged','mismatch'].includes(policy))throw new Error('Unknown queen policy')
   const {s,realm:w}=JSON.parse(input)
   site(w).sim=s
   const start=w.tick
   const scores=new Map(w.nodes.map(n=>[n.id,{hungry:0,min:workers(n.sim),old:n.sim.stats.lost}]))
   const quarter=900*30
-  if(policy==='local')for(const n of w.nodes)queenOrder({...w,active:n.id},'local')
+  if(['local','frugal'].includes(policy))for(const n of w.nodes)queenOrder({...w,active:n.id},policy)
   for(let i=1;i<=Number(limit)*3600*30;i++){
     const active=site(w).sim
     step(active,1/30)
@@ -40,7 +41,7 @@ for(const policy of ['unchanged','local','mismatch']){
         const b=scores.get(n.id),s=n.sim,l=s.lineage
         return {name:n.id,live:n.owner==='us',min:b.min,empty:b.hungry,lost:s.stats.lost-b.old,
           fed:s.stats.fed,queens:l.replacements||0,upkeep:cost(l.genes.climate,n.id),recognition:l.recognition,
-          sugar:s.sugar,search:l.search||'classic'}
+          sugar:s.sugar,loads:s.stats.delivered,sires:l.family?.sires,search:l.search||'classic'}
       })
       console.log(JSON.stringify({policy,seed:w.seed,elapsed:(w.tick-start)/30,summary}))
       if(save&&i===quarter){

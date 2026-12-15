@@ -1,15 +1,20 @@
+import {growers,cultivate,bedClimate,nurses,mismatch,cultureHTML} from './culture.js'
 // A deep bed is a single cut of three leaves. Existing slow crops keep
 // their progress. Only fresh, committed leaves are exposed to contamination.
-const nurses=s=>s.ants.filter(a=>!a.rival&&a.auto&&a.inside&&a.role==='nurse').length
 const capacity=s=>1+Math.floor(s.rooms/2)
 const label=policy=>policy==='brood'?'brood':'adult'
 const fresh=e=>({remaining:3,crops:0,progress:0,mold:0,policy:e.policy,trimmed:false})
 export const cropSeconds=habitat=>habitat==='forest'?40:habitat==='desert'?90:60
+export function period(s){
+  const baseline=cropSeconds(s.mode==='natoma'?'forest':s.habitat)
+  const e=s.lineage.economy
+  return e.culture&&e.culture===bedClimate(s)?baseline*.5:baseline
+}
 const strain=habitat=>habitat==='forest'?1.56:habitat==='desert'? .32 : .75
 
 // Resolve the next harvest or outbreak exactly. Forecasts and live play
 // use this same routine, including when a worker leaves during a batch.
-const speedFor=(s,staff)=>2.5*Math.min(capacity(s),staff>=2?staff-1:staff)/cropSeconds(s.mode==='natoma'?'forest':s.habitat)
+const speedFor=(s,staff)=>2.5*Math.min(capacity(s),staff>=2?staff-1:staff)/period(s)
 function grow(s,b,time,staff){
   const speed=speedFor(s,staff)
   const rate=strain(s.mode==='natoma'?'forest':s.habitat)*(staff>=2? .22 : 1)
@@ -80,10 +85,12 @@ function trim(b){
 export function fungusOrder(s,action){
   if(s.lineage?.species!=='fungus'||s.over)return 'No living garden'
   const e=s.lineage.economy,b=e.deep
+  if(action.startsWith('bed-line-'))return cultivate(s,action.slice(9))
   if(action==='bed-start'){
     if(b)return 'Finish the current bed first'
     if(e.garden<3)return 'Collect three leaves from fruit'
     if(!nurses(s))return 'Assign a Nurse and wait for her to go underground'
+    if(!growers(s,nurses(s)))return 'Assign a second Nurse to grow food'
     e.deep=fresh(e)
     e.garden-=3
     return 'Deep bed planted for the '+label(e.deep.policy)+' crop'
@@ -100,13 +107,13 @@ const result=({crops,loss,time})=>count(crops,'crop')+(loss?', then mold':'')+' 
 export function fungusHTML(s){
   if(s.lineage?.species!=='fungus')return ''
   const e=s.lineage.economy,active=e.deep,b=active||fresh(e)
-  const staff=nurses(s),pred=forecast(s,b,staff)
+  const staff=growers(s,nurses(s)),pred=forecast(s,b,staff)
   const ready=staff&&e.garden>=3
   const color=pred.loss?'#ffb588':'#bbe58d'
-  const nurse=staff===1?'One Nurse grows the crop.':staff>1?'One Nurse weeds. The rest grow crops.':'No Nurse underground.'
+  const nurse=staff===1?'One Nurse grows the crop.':staff>1?'One Nurse weeds. The rest grow crops.':mismatch(s)&&nurses(s)?'One Nurse tends moisture.':'No Nurse underground.'
   const goal=b.policy==='brood'?'2 protein':'3 sugar'
   const first=staff?Math.ceil((1-b.progress)/speedFor(s,staff)-1e-8):0
-  const slow=staff?Math.ceil((1-e.progress)*cropSeconds(s.mode==='natoma'?'forest':s.habitat)/Math.min(staff,capacity(s))-1e-8):0
+  const slow=staff?Math.ceil((1-e.progress)*period(s)/Math.min(staff,capacity(s))-1e-8):0
   const timing=active||!ready?'':'<p>First '+goal+' in <b>'+first+'s</b> with a deep bed or <b>'+slow+'s</b> if you stay with ordinary growth.</p>'
   const bars=active?'<div role="img" aria-label="Growth '+Math.floor(b.progress*100)+' percent. Mold '+Math.floor(b.mold)+' percent.">'+
     [['Next crop',b.progress*100,'#b7df9f'],['Mold',b.mold,'#f69873']].map(([name,amt,c])=>
@@ -123,13 +130,13 @@ export function fungusHTML(s){
       '<p>'+(b.trimmed?'Already trimmed. ':'One leaf left. ')+(pred.loss?'Another Nurse can help.':'Let the remaining crop grow.')+'</p>'
   }else{
     action='<button data-act="lineage:bed-start" class="primary" '+(ready?'':'disabled')+'>Start deep bed · 3 leaves</button>'+
-      (!ready?'<p>'+(e.garden<3?'Bring back fruit for three leaves. ':'')+(!staff?'In Workers, assign a Nurse. Wait until she reaches the nest.':'')+'</p>':'')
+      (!ready?'<p>'+(e.garden<3?'Bring back fruit for three leaves. ':'')+(!staff&&!mismatch(s)?'In Workers, assign a Nurse. Wait until she reaches the nest.':'')+'</p>':'')
   }
-  return (s.mode==='natoma'?'<p>Damp lakeshore · both fungus and mold grow faster here.</p>':'')+'<h2>Deep bed · '+(active?count(b.crops,'crop')+' gathered':'optional')+'</h2>'+
+  return cultureHTML(s)+(s.mode==='natoma'?'<p>Damp lakeshore · both fungus and mold grow faster here.</p>':'')+'<h2>Deep bed · '+(active?count(b.crops,'crop')+' gathered':'optional')+'</h2>'+
     (active?'<p>'+count(b.remaining,'crop')+' left · '+goal+' each. Policy changes apply to the next batch.</p>':
-      '<p>Stack three leaves to grow food 2½ times faster per grower. A second Nurse slows mold. At 100% mold, unfinished crops spoil. Ordinary growth pauses safely.</p>')+
+      '<p>Stack three leaves to grow food 2½ times faster per grower. An extra Nurse slows mold. At 100% mold, unfinished crops spoil. Ordinary growth pauses safely.</p>')+
     timing+bars+'<p style="color:'+color+'"><b>'+nurse+'</b> '+(staff||active?'Expect '+result(pred)+' at this staffing. ':'')+
-      (staff===1&&pred.loss?'With two Nurses, expect '+result(forecast(s,b,2))+'. ':'')+'</p>'+
+      (staff===1&&pred.loss?(mismatch(s)?'With three Nurses, expect ':'With two Nurses, expect ')+result(forecast(s,b,2))+'. ':'')+'</p>'+
     action+(e.lastBed?'<p>Last batch · '+e.lastBed+'.</p>':'')
 }
 
@@ -139,7 +146,7 @@ export const fungusPocket={x:687,y:235}
 export function bedLabel(s){
   const e=s.lineage.economy,b=e.deep
   return b?['Deep bed · '+b.crops+'/'+(b.trimmed?2:3),Math.floor(b.mold)+'% mold · '+Math.floor(b.progress*100)+'% grown']:
-    ['Fungus garden',e.garden+(e.garden===1?' leaf':' leaves')+' · '+(nurses(s)?Math.floor(e.progress*100)+'% grown':'Needs a Nurse')]
+    ['Fungus garden',e.garden+(e.garden===1?' leaf':' leaves')+' · '+(mismatch(s)&&nurses(s)<2?'Needs 2 Nurses':nurses(s)?Math.floor(e.progress*100)+'% grown':'Needs a Nurse')]
 }
 
 export function drawFungus(c,s,time){

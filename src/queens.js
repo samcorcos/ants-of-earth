@@ -1,3 +1,4 @@
+import {broodOdds} from './descent.js'
 import {retainTraits} from './worker-traits.js'
 // Managed replacement stands in for succession in one local population.
 // Workers never turn into queens. A cohort unlocks choices among related
@@ -36,7 +37,9 @@ export function successors(s){
     // A simplified inherited tendency, never a memory of a particular path.
     const paternal=isolated?l.search||'classic':search[(seed>>>8)%3]
     candidate.search=(seed>>>12)%2?paternal:l.search||'classic'
-    return {i,candidate,upkeep:cost(candidate.genes.climate,s.habitat),
+    const odds=broodOdds(candidate.family)
+    const upkeep=cost(candidate.genes.climate,s.habitat)
+    return {i,candidate,upkeep,odds,expected:upkeep+odds.adjustment,
       gap:Math.abs(candidate.recognition-l.recognition),
       title:isolated?'Local daughter '+(i+1):names[i]}
   })
@@ -67,9 +70,9 @@ export function queenOrder(w,action){
   const n=w.nodes.find(n=>n.id===w.active)
   if(!n||n.owner!=='us'||!active(n))return 'Visit a living nest'
   const s=n.sim
-  if(action==='local'||action==='choose'){
+  if(['local','frugal','choose'].includes(action)){
     s.queenPlan=action
-    return action==='local'?'Favor locally efficient daughters':'You will choose the next queen'
+    return action==='frugal'?'Favor low sugar needs, including size':action==='local'?'Favor local climate fit':'You will choose the next queen'
   }
   if(!['0','1','2'].includes(action))return 'Choose a daughter'
   return install(w,n,successors(s)[Number(action)])
@@ -81,37 +84,40 @@ export function successionStep(w,n,log){
   if(!s.lineage||!ready(s))return
   if(s.announcedCohort!==(s.replacedAt??0)){
     s.announcedCohort=s.replacedAt??0
-    if(n.owner==='us'&&s.queenPlan!=='local')log(w,n.name+' raised a cohort · compare daughter queens in Lineage',n.id)
+    if(n.owner==='us'&&!['local','frugal'].includes(s.queenPlan))log(w,n.name+' raised a cohort · compare daughter queens in Lineage',n.id)
   }
-  if(n.owner!=='kin'&&s.queenPlan!=='local')return
+  if(n.owner!=='kin'&&!['local','frugal'].includes(s.queenPlan))return
   if(!budget(s)||s.sugar<16||s.protein<4||s.climate?.closed)return
   const options=successors(s)
-  options.sort((a,b)=>a.upkeep-b.upkeep||a.gap-b.gap)
+  const metric=n.owner!=='kin'&&s.queenPlan==='frugal'?'expected':'upkeep'
+  options.sort((a,b)=>a[metric]-b[metric]||a.gap-b.gap)
   log(w,install(w,n,options[0]),n.id)
 }
 export function queenHTML(w,n){
   const s=n.sim,l=s.lineage
   if(!l||s.stats.fed<4&&!l.replacements)return ''
-  const automatic=s.queenPlan==='local'||n.owner==='kin'
-  const control=n.owner==='kin'?'':automatic?
-    '<button data-act="queen:choose">Choose future queens myself</button>':
-    '<button data-act="queen:local">Delegate to the colony</button>'
+  const frugal=n.owner==='us'&&s.queenPlan==='frugal'
+  const automatic=frugal||s.queenPlan==='local'||n.owner==='kin'
+  const control=n.owner==='kin'?'':'<div class="lineage-policies">'+
+    (automatic?'<button data-act="queen:choose">Choose future queens myself</button>':'')+
+    (s.queenPlan==='local'?'':'<button data-act="queen:local">Delegate · best climate fit</button>')+
+    (frugal?'':'<button data-act="queen:frugal">Delegate · least sugar per worker</button>')+'</div>'
   const current=cost(l.genes.climate,n.id)
   const veterans=s.ants.filter(a=>!a.rival&&!a.visiting&&a.career?.inherited)
   const retained=veterans.length?'<p>'+veterans.length+' of '+adults(s)+' workers still follow an earlier family. Inspect one to see her inherited scouting and climate costs. Orders can change how she scouts.</p>':''
-  const text=automatic?'At 16 sugar and 4 protein, sisters back the lowest local upkeep. Ties favor familiar scent. They wait out closures.':
+  const text=automatic?'At 16 sugar and 4 protein, sisters choose '+(frugal?'the lowest average sugar demand, including body size':'the best climate fit, ignoring size')+'. Ties favor familiar scent. They wait out closures.':
     'Keep the current queen as long as you like. Replacing her costs 4 sugar and 2 protein and keeps at least 6 sugar and 1 protein here.'
-  const line=ready(s)&&n.owner==='us'?successors(s).map(({title,i,candidate:c,upkeep})=>
-    '<button data-act="queen:'+i+'" '+(budget(s)?'':'disabled')+'><b>'+title+' · '+pct(upkeep)+' here</b>'+
-      '<span>Dry desert '+pct(cost(c.genes.climate,'desert'))+' · Wet grove '+pct(cost(c.genes.climate,'forest'))+
-      '<br>'+labels[c.search]+' · scent '+c.recognition+' · sire '+c.family.sires[0].toString(2).padStart(4,'0')+'</span></button>').join('')+
+  const line=ready(s)&&n.owner==='us'?successors(s).map(({title,i,candidate:c,upkeep,expected,odds})=>
+    '<button data-act="queen:'+i+'" '+(budget(s)?'':'disabled')+'><b>'+title+' · '+pct(Math.round(expected))+' sugar</b>'+
+      '<span>Climate here '+pct(upkeep)+' · '+Math.round(odds.small*100)+'% small · '+Math.round(odds.large*100)+'% large'+
+      '<br>'+labels[c.search]+' · scent '+c.recognition +'</span></button>').join('')+
     (budget(s)?'':'<p>Need 10 sugar and 3 protein before replacement.</p>'):''
   const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Gen '+r.generation+' · '+r.queen+
     '<span>'+pct(r.from)+' → '+pct(r.upkeep)+' here · '+labels[r.search]+' · scent '+r.previousRecognition+' → '+r.recognition+'</span></li>').join('')
   return '<section class="lineage-pane"><h2>Next queen · '+Math.min(cohort,fed(s))+'/'+cohort+' larvae fed</h2>'+
-    '<p>'+text+' A cohort needs ten meals and four adult workers. New daughters now '+pct(current)+
+    '<p>'+text+' A cohort needs ten meals and four adult workers. Current climate cost '+pct(current)+
     ' · scent '+l.recognition+'. A scent gap above 18 slows group adoption. It does not establish a new species.</p>'+retained+
-    '<div class="lineage-policies">'+line+'</div>'+control+
+    (line?'<p>Average sugar per new worker includes climate and size. Small sisters carry food more slowly. Large sisters can lift beetles alone. Each birth is a new draw.</p><div class="lineage-policies">'+line+'</div>':'')+control+
     (history?'<details><summary>'+l.replacements+' replacements here · first and latest queens</summary><ol>'+history+'</ol></details>':'')+
     '<p>One generation passes for the breeding population. Living workers keep their size, climate tolerance and scouting tendency. New sisters inherit the new family. Orders override inherited scouting. Queen replacement varies by species and is simplified here.</p></section>'
 }
