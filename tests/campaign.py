@@ -55,12 +55,13 @@ def play(page, url, screenshots):
     def persist():
         # Pause first. Reload must preserve clocks and positions as well as ownership.
         expect(page.locator('#pauseLabel')).to_be_visible()
-        saved = page.evaluate('debugWorld()')
+        world_json = 'JSON.stringify(debugWorld())'
+        saved = json.loads(page.evaluate(world_json))
         page.keyboard.press('Escape')
         click('save')
         page.reload()
         expect(page.locator('#pauseLabel')).to_be_visible()
-        assert page.evaluate('debugWorld()') == saved, 'World changed on reload'
+        assert json.loads(page.evaluate(world_json)) == saved, 'World changed on reload'
 
     page.goto(url)
     expect(page.locator('#pauseLabel')).to_be_visible()
@@ -99,6 +100,8 @@ def play(page, url, screenshots):
     click('site:home')
     click('supply:home')
     wait("w.trips.some(t => t.from === 'garden' && t.kind === 'supply' && t.to === 'home')")
+    convoy = page.evaluate("debugWorld().trips.find(t => t.kind === 'supply')")
+    assert convoy['route'] == ['garden', 'home'] and convoy['duration'] == 25
     assert page.evaluate("debugGame().sugar") == garden_sugar - 6
     capture('05-convoy')
     click('visit:home')
@@ -120,6 +123,7 @@ def play(page, url, screenshots):
     click('site:garden')
     click('visit:garden')
     wait("w.active === 'garden' && s.foods[0].amount === 0")
+    assert page.evaluate('debugWorld().routes') == ['garden:home']
     capture('07-rain')
 
     # Take over a worker when rain wipes out the peach. Return to the nest

@@ -17,7 +17,7 @@ const regions = s => s.regions || [{id:0,name:'Fair Oaks'}]
 const regionName = (s,n) => esc(regions(s).find(r=>r.id===regionOf(n))?.name)
 const crossings = (s,n) => n.links.map(id=>node(s,id)).filter(other=>other&&regionOf(other)!==regionOf(n))
 const color =  (s,id) => !id?'#ead5af': id===s.me.id?'#a8ee8a': ally(s,id)?'#76ebf1':ai(s,id)?'#ff9575':'#dfb5ff'
-const distance = (a,b) => (regionOf(a)===regionOf(b)?4:64) + Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/4)
+const distance = (a,b) => (regionOf(a)===regionOf(b)?4:ocean(a,b)?184:64) + Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/4)
 const node = (s,id) => s.nodes.find(n=>n.id===id)
 const holdings = s => s.nodes.filter(n=>n.owner===s.me.id)
 const meter = (glyph, count, label) => `<span>${icon(glyph)}${count} <em>${label}</em></span>`
@@ -41,10 +41,12 @@ function terrain() {
   </svg>`
 }
 const landscape = terrain()
+const arrow = '<svg aria-hidden="true" viewBox="0 0 16 16" style="width:15px;height:15px;vertical-align:middle"><path d="M3 13L13 3M4 3H13V12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>'
+const guardsLabel = n => n.guard+(n.guard===1?' guard':' guards')
 function directory(s,sites){
   if(sites.length<=12)return ''
   return `<details class="f-list"><summary>Browse all ${sites.length} sites</summary>
-    <div>${sites.map(n=>button('list:'+n.id,`${esc(n.name)} · ${owner(s,n.owner)} · ${n.guard} guards`)).join('')}</div>
+    <div>${sites.map(n=>button('list:'+n.id,`${esc(n.name)} · ${owner(s,n.owner)} · ${guardsLabel(n)}`)).join('')}</div>
   </details>`
 }
 function board(s,from,to,region) {
@@ -60,11 +62,11 @@ function board(s,from,to,region) {
         stroke="${marked?'#ffe293':'#d9dbbd73'}" stroke-width="${marked?3:1.6}" stroke-dasharray="${marked?'':'4 5'}"/>`
     }
     const chosen=n===to || (n===from&&!to)
-    const title=esc(n.name)+' · '+owner(s,n.owner)+' · '+n.guard+' guards · '+n.yield+' yield'
+    const title=esc(n.name)+' · '+owner(s,n.owner)+' · '+guardsLabel(n)+' · '+n.yield+' yield'
     sites+=`<button data-front="site:${n.id}" aria-pressed="${chosen}" aria-label="${title}"
       title="${title}" style="left:${n.x}%;top:${n.y}%;--team:${color(s,n.owner)}"
       class="f-site ${n===from?'f-from':''} ${chosen?'f-picked':''}">
-      <span>${n.siegeUntil>s.tick?'!':''}${icon(n.owner?'home':'food')}${n.guard}${crossings(s,n).length?' ↗':''}</span><b>${esc(n.name)}</b><em>${owner(s,n.owner)} · +${n.yield}</em>
+      <span>${n.siegeUntil>s.tick?'!':''}${icon(n.owner?'home':'food')}${n.guard}${crossings(s,n).length?arrow:''}</span><b>${esc(n.name)}</b><em>${owner(s,n.owner)} · +${n.yield}</em>
     </button>`
   }
   let parties=''
@@ -75,9 +77,8 @@ function board(s,from,to,region) {
     parties+=`<circle cx="${a.x+(b.x-a.x)*pct}%" cy="${a.y+(b.y-a.y)*pct}%"
       r="6" stroke="#142117" stroke-width="2" fill="${color(s,route.owner)}"/>`
   }
-  return `<div class="f-map f-region-${region} ${nodes.length>12?'f-expanded':''}">${landscape}<svg class="f-lines" aria-hidden="true">${links}</svg>${sites}
-    <svg class="f-lines" aria-hidden="true">${parties}</svg></div>
-    <div class="f-legend"><span>Number = guards</span><span>+ yield per harvest</span><span>↗ Border trail · red = AI</span></div>${directory(s,nodes)}`
+  return `<div class="f-map f-region-${region} ${nodes.length>12?'f-expanded':''}">${landscape}<svg class="f-lines" aria-hidden="true">${links}${parties}</svg>${sites}</div>
+    <div class="f-legend"><span>Number = guards</span><span>+ yield per harvest</span><span>${arrow} Border trail · red = AI</span></div>${directory(s,nodes)}`
 }
 
 function welcome(){
@@ -119,8 +120,8 @@ function plans(s,from,to){
   const siege=picked.siegeUntil>s.tick
     ? '<p class="f-caution">Under siege. Guard growth paused for '+(picked.siegeUntil-s.tick)+'s. '+(picked.owner===s.me.id||ally(s,picked.owner)?'Send supply to defend.':'Send another wave before recovery.')+'</p>'
     : ''
-  const gates=crossings(s,picked).map(n=>button('cross:'+n.id,'↗ '+regionName(s,n)+' · '+esc(n.name)+' · '+distance(n,picked)+'s')).join('')
-  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${picked.guard} guards · +${picked.yield} stock</div>`+siege+gates
+  const gates=crossings(s,picked).map(n=>button('cross:'+n.id,arrow+regionName(s,n)+' · '+esc(n.name)+' · '+distance(n,picked)+'s')).join('')
+  const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+siege+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
@@ -134,16 +135,21 @@ function plans(s,from,to){
   const order=(type,label,n)=>button(type,label+' · '+n+' stock',true,from.guard<=n||labor<n)
   let orders=''
   if(adjacent){
-    if(!to.owner && s.nodes.filter(n=>!n.owner).length===1){
+    if(!to.owner && (s.wild??s.nodes.filter(n=>!n.owner).length)===1){
       orders='<p>The last wild site is reserved for new founders. Select a rival nest to contest instead.</p>'
     }else if(friendly){
       if(regionOf(from)!==regionOf(to)){
-        const gain=to.owner===s.me.id?'8 stock for your colony':'4 stock each'
-        orders='<p>Send 3 guards across the border for '+gain+' if both sides still hold their sites and share access on arrival.</p>'+order('trade','Trade',3)
+        const value=ocean(from,to)?8:4
+        const gain=to.owner===s.me.id?2*value+' stock for your colony':value+' stock each'
+        const bonus=ocean(from,to)?' Each end raises 1 more guard per site each harvest for 90s.':''
+        const treaty=s.deals.find(d=>d.accepted&&(d.from===to.owner||d.to===to.owner))
+        const expires=treaty && treaty.expires<s.tick+distance(from,to)
+        orders='<p>Send 3 guards for '+gain+' if both ends remain friendly and unchanged on arrival.'+bonus+'</p>'+
+          (expires?'<p class="f-caution">Your pact expires before arrival. Renew access in time or lose the shipment.</p>':'')+order('trade','Trade',3)
       }
       orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
     }else{
-      orders='<p>Send 5 guards. To take the site, outnumber its defenders on arrival. A failed claim removes 5 guards and pauses their growth for 75s.</p>'+order('claim','Claim',5)
+      orders='<p>'+claimsPreview(s,from,to)+' Send 5 guards. Outnumber defenders to capture, or remove 5 and halt growth for 75s.</p>'+order('claim','Claim',5)
       if(to.owner)orders+='<p>Send 3 guards. Raid for up to 5 stock against fewer than 4 defenders, or remove 2 guards and pause their growth for 75s.</p>'+order('raid','Raid',3)
     }
     if(from.guard<=5||labor<5)orders+='<p class="f-caution">Leave one guard behind. Harvest every 15 seconds. Sieges pause guard growth.</p>'
@@ -164,35 +170,127 @@ function diplomacy(s){
     (rows||'<p>Open this server in a separate browser profile and qualify another colony to negotiate.</p>'))
 }
 
-function shared(s,from,to,region) {
-  const current=regions(s).find(r=>r.id===region)
-  const tabs=regions(s).map(r=>{
-    const sites=s.nodes.filter(n=>regionOf(n)===r.id)
-    const count=sites.filter(n=>n.owner===s.me.id).length
-    const free=sites.filter(n=>!n.owner).length
-    return button('region:'+r.id,esc(r.name)+'<span>'+count+' yours · '+free+' wild</span>',r===current)
+// Public-domain Natural Earth 110m land, simplified in an equirectangular
+// projection. See research/atlas.md for the source revision and checksum.
+const land = 'M301,425 300,428 286,426ZM337,420 342,425 315,426ZM147,409 152,410 146,410 144,408ZM279,402 275,406 265,406 262,404 265,403 270,403 274,397ZM303,385 286,394 294,400 297,410 273,417 257,417 266,420 255,423 304,433 379,426 361,424 362,420 403,414 433,402 523,401 535,396 549,399 591,390 604,395 622,395 620,405 625,406 636,399 670,391 743,392 787,391 788,388 792,392 814,392 878,404 859,416 867,422 849,427 874,435 900,437 900,450 0,450 2,435 92,438 66,434 68,430 58,428 84,426 62,423 54,417 68,419 85,416 84,413 165,409 198,413 191,407 263,410 282,406 279,398 283,391ZM281,360 286,363 277,364 267,360 263,357 272,360 277,356ZM813,327 821,327 819,332 815,334ZM883,327 886,329 883,335 871,342 866,340ZM887,315 896,319 888,329 882,311ZM575,259 568,287 559,286 559,278 561,266 573,255ZM809,259 833,290 833,302 825,319 816,323 804,321 796,311 792,313 795,307 790,312 778,304 742,313 738,310 737,296 733,290 736,291 735,279 752,274 765,260 774,262 780,253 791,255 789,262 801,269 805,253ZM752,251 747,249 750,248ZM745,245 748,247 743,248ZM722,242 739,246 726,245 713,242ZM830,239 824,241 821,239 825,238 830,235ZM785,228 789,233 796,229 815,237 827,251 812,244 807,248 794,246 795,238 782,235 780,232 784,231 776,227ZM763,221 750,224 752,229 758,227 754,230 758,238 754,236 751,232 751,239 748,238 750,224ZM772,222 769,226 769,220ZM715,240 706,236 697,220 688,213 694,212 710,225ZM745,220 747,223 740,235 726,232 722,224 726,221 742,208 748,211 743,217ZM766,204 763,211 757,206 764,201ZM653,210 649,204 650,200 652,202ZM760,199 757,202 757,199ZM764,195 761,198 761,194ZM753,179 756,179 754,189 758,192 750,188ZM269,175 279,178 273,179 264,179ZM726,178 722,177 726,175ZM251,168 265,174 256,175 252,171 238,170ZM753,168 752,164 755,163ZM489,129 485,132 481,130ZM473,122 474,127 471,127ZM802,132 801,137 789,141 777,140 780,142 777,147 774,142 799,129 801,122 805,125ZM810,115 814,117 800,121 805,111ZM310,98 308,100 318,105 314,106 301,105ZM809,98 812,103 806,105 809,110 805,110 805,101 806,89ZM433,94 425,95 431,87 436,89ZM67,82 63,81 66,80 70,81ZM442,78 440,81 445,81 442,85 454,93 454,97 436,100 443,90 435,83 437,78ZM237,61 250,66 244,66 232,66ZM414,59 416,62 406,66 393,65 390,63 395,62 389,61 391,59ZM260,57 257,56 260,54ZM12,59 25,60 19,64 9,62 0,60 0,63 0,53ZM3,48 2,46 6,47ZM224,51 232,57 240,50 247,52 247,57 217,70 213,78 219,82 244,87 250,97 253,94 250,88 259,84 254,78 255,69 265,69 276,72 281,79 289,74 311,95 284,99 272,108 287,102 292,111 299,107 300,110 287,116 289,112 282,112 273,117 275,121 261,126 260,132 259,127 261,136 246,148 249,162 241,150 213,151 207,155 205,169 209,177 218,179 232,171 228,186 241,186 240,197 244,203 258,203 271,194 271,202 274,195 280,199 295,198 307,210 322,214 324,225 339,232 350,232 363,242 353,258 348,280 331,287 328,297 315,311 304,310 308,317 294,322 295,327 287,328 291,331 281,341 286,343 277,352 280,356 271,360 261,351 265,342 261,342 268,331 264,333 275,274 260,262 246,237 257,215 255,204 248,207 237,201 231,192 191,179 165,146 163,150 175,168 139,124 138,105 144,107 143,102 131,98 115,80 82,73 71,77 73,72 59,83 38,89 57,78 45,78 35,71 48,63 30,61 46,60 34,53 59,47 106,53 143,50 178,57 185,53 210,54 210,57 214,52 209,50 212,45ZM165,42 180,46 179,42 184,42 198,50 182,52 160,52 157,50 169,49 151,46ZM234,42 269,46 295,58 290,63 280,59 288,67 278,66 285,70 254,64 265,61 268,56 255,50 228,49 224,44ZM199,40 207,41 208,46 204,47 194,44ZM217,43 211,45 211,40 224,40ZM149,46 135,45 138,39 146,39 161,41ZM204,33 205,38 198,36 194,34ZM179,34 184,37 159,37ZM594,48 579,45 589,37 603,34 622,34 596,39 589,44ZM213,32 249,38 219,38 207,33ZM717,33 735,35 724,40 767,41 778,48 801,43 843,47 849,51 897,51 900,63 894,63 899,69 859,75 855,79 858,85 842,97 839,87 842,80 861,69 850,74 842,71 832,78 805,77 788,88 803,92 800,104 787,117 776,119 768,127 773,137 766,139 767,133 761,125 753,128 754,123 744,128 756,131 748,138 755,152 747,164 726,174 720,171 714,177 722,187 723,196 713,204 713,200 700,191 698,202 711,222 703,218 695,204 694,185 685,185 686,179 679,168 667,171 651,185 650,199 644,205 632,172 626,173 616,161 593,161 570,150 579,165 591,159 600,169 587,183 560,194 537,151 535,156 531,150 557,196 562,199 578,195 578,198 571,212 551,231 547,241 552,262 537,274 539,285 531,289 531,297 521,307 497,311 485,279 479,270 484,252 472,228 474,216 461,209 427,213 408,195 407,171 435,136 478,132 476,141 489,147 499,149 500,144 507,143 534,148 540,133 524,135 515,126 534,120 551,122 554,118 542,112 548,107 537,109 541,112 535,114 529,108 519,119 522,122 507,124 510,131 506,134 497,119 483,111 481,115 496,124 492,124 490,130 487,123 471,114 458,117 445,133 428,133 427,117 447,115 447,110 439,103 472,90 471,82 476,81 475,89 485,91 503,87 504,81 511,81 508,77 523,75 503,73 503,68 513,62 505,61 495,68 493,72 497,75 490,85 482,87 476,76 464,79 462,70 487,55 511,47 553,56 546,60 533,58 543,65 543,62 560,60 559,54 570,58 584,53 600,54 601,50 621,55 617,47 625,42 632,44 634,54 628,59 631,60 638,56 633,46 637,43 638,47 654,46 651,41 668,37ZM713,29 699,30 705,27ZM496,26 504,28 493,33 483,30 476,26ZM700,28 678,24 690,22ZM232,26 218,29 210,26 219,22ZM279,17 295,19 258,27 262,29 249,35 226,34 231,32 229,30 238,31 230,29 237,28 233,24 245,24 221,20ZM382,16 398,18 372,20 419,22 400,25 406,25 401,28 404,33 396,33 402,39 391,42 394,45 388,44 396,48 386,46 384,49 394,50 350,61 342,75 334,73 329,73 316,60 323,50 313,51 322,49 310,46 313,44 304,36 279,35 271,32 283,32 267,29 286,27 280,25 299,20 339,21 333,18 341,17Z'
+const point = r=>[(180+r.lon)*2.5,(90-r.lat)*2.5]
+const ocean = (a,b) => regionOf(a)!==regionOf(b) && Math.max(regionOf(a),regionOf(b))>=4
+const routeETA = (s,r) => Math.max(0,r.arrival-s.tick)
+const territory = (s,r) => r.owned??s.nodes.filter(n=>n.owner===s.me.id&&regionOf(n)===r.id).length
+const season = r => r.changeIn ? esc(r.season)+' · '+r.changeIn+'s' : 'Mild'
+function regionButton(s,r,active){
+  const own=territory(s,r)
+  const wild=r.wild??s.nodes.filter(n=>!n.owner&&regionOf(n)===r.id).length
+  const news=r.incoming?'<b class="f-attack">'+r.incoming+' incoming</b>':own+' yours · '+wild+' wild'
+  return button('region:'+r.id,esc(r.name)+'<span>'+news+'</span>',active)
+}
+function atlas(s,current){
+  const all=regions(s)
+  let paths='',pins='',cards=''
+  for(const r of all){
+    const [x,y]=point(r)
+    const own=territory(s,r)
+    const focus=r===current
+    // Separate the four Sacramento area labels, retaining geographic anchors.
+    const [px,py]=[[93,141],[186,114],[181,157],[116,182]][r.id]||[x,y]
+    const table=r.incoming?'f-alert':own?'f-owned':''
+    const tag='data-front="region:'+r.id+'" class="'+table+(focus?' f-current':'')+'"'
+    pins+='<button '+tag+' aria-label="'+esc(r.name)+'" title="'+esc(r.name)+'" style="left:'+px/9+'%;top:'+py/4.5+'%">'+(r.id+1)+'</button>'
+    if(r.id<4)paths+='<path stroke="#ecdb9b" d="M'+x+' '+y+'L'+px+' '+py+'"/>'
+    for(const id of r.links??[]){
+      const to=all.find(item=>item.id===id)
+      if(!to||id<r.id)continue
+      const [ex,ey]=point(to)
+      const stroke=focus||id===current.id?'#ffe080':'#d8ecde90'
+      const dx=ex-x>450?-900:ex-x< -450?900:0
+      for(const wrap of dx?[0,-dx]:[0]){
+        paths+='<path stroke="'+stroke+'" stroke-width="2.5" stroke-dasharray="6 5" d="M'+(x+wrap)+' '+y+'L'+(ex+wrap+dx)+' '+ey+'"/>'
+      }
+    }
+    cards+='<button '+tag+'><strong>'+(r.id+1)+'. '+esc(r.name)+'</strong><span>'+season(r)+' · '+(r.wild??0)+' wild</span><span>'+
+      (r.incoming?'Under attack · '+r.incoming:own+' yours · '+(r.hostiles??0)+' hostile')+'</span></button>'
+  }
+  return `<div class="f-atlas"><div>
+    <div class="f-split"><h2>Crossing oceans</h2>${button('atlas','Return to '+esc(current.name))}</div>
+    <div class="f-world"><svg aria-hidden="true" viewBox="0 0 900 450">
+      <path fill="#47694a" stroke="#93b87f" d="${land}"/>${paths}</svg>${pins}</div>
+    <p>Follow dashed routes to other ports. Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
+    <div class="f-brief">Gold marks your view, green your holdings and red an attack. Bloom gives +1 stock per site each harvest. Public region anchors on Natural Earth. Sites and voyages are fictional.</div>
+  </div><div class="f-index">${cards}</div></div>`
+}
+
+function threats(s){
+  return s.routes.filter(r=>node(s,r.to)?.owner===s.me.id&&r.owner!==s.me.id&&
+      !ally(s,r.owner)&&['raid','claim'].includes(r.type)).sort((a,b)=>a.arrival-b.arrival)
+}
+function travel(s,region,from,to){
+  const voyages=s.routes.filter(r=>r.owner===s.me.id&&regionOf(node(s,r.from))!==regionOf(node(s,r.to)))
+  const manifests=voyages.slice(0,3).map(r=>{
+    const to=node(s,r.to)
+    const eta=routeETA(s,r)
+    return '<div class="f-sailing"><span>'+esc(r.type)+' · '+esc(to.name)+'</span><strong>'+eta+'s</strong></div>'
   }).join('')
+  if(manifests)return card('CROSSINGS IN PROGRESS',manifests)
+  if(!from||to||regionOf(from)===region)return ''
+  const links=regions(s).find(r=>r.id===region).links||[]
+  return '<section class="f-border"><small>GETTING HERE</small><p>Select a border trail from a linked region. Each crossing risks the guards you leave at home.</p>'+
+    links.map(id=>button('via:'+id,arrow+esc(regions(s).find(r=>r.id===id).name))).join('')+'</section>'
+}
+function dispatches(s){
+  const attack=threats(s)[0]
+  if(!attack)return ''
+  const dest=node(s,attack.to)
+  const support=holdings(s).filter(n=>n.links.includes(dest.id)&&n.guard>5&&distance(n,dest)<routeETA(s,attack))
+    .sort((a,b)=>distance(a,dest)-distance(b,dest))[0]
+  return '<section class="f-warning"><small>INCOMING '+esc(attack.type.toUpperCase())+' · '+routeETA(s,attack)+'s</small>'+
+    '<p>'+owner(s,attack.owner)+' is heading for '+esc(dest.name)+' · '+guardsLabel(dest)+'.</p>'+
+    (support?button('rescue:'+support.id+':'+dest.id,'Plan relief from '+esc(support.name),true):
+      button('alert:'+dest.id,'View '+esc(dest.name)))+'</section>'
+}
+function claimsPreview(s,from,to){
+  const arrival=s.tick+distance(from,to)
+  if(s.routes.some(r=>r.to===to.id&&r.arrival<=arrival))return 'Another group reaches this site first. Its defenses may change.'
+  if(!to.owner)return 'No defenders here. Five guards can establish an outpost.'
+  const low=Math.floor((arrival-1)/15)-Math.floor(Math.max(s.tick,(to.siegeUntil??0)-1)/15)
+  const cycles=Math.max(0,low)
+  const min=Math.min(12,to.guard+cycles)
+  const max=Math.min(12,to.guard+cycles*3)
+  if(min>=5)return 'Expect resistance. One wave can weaken the site for the next.'
+  if(max>=5)return 'The next harvest could bring enough defenders to hold off one wave.'
+  return 'Likely to fall to one wave unless reinforced.'
+}
+
+function shared(s,from,to,region,global) {
+  const current=regions(s).find(r=>r.id===region)
+  if(global)return atlas(s,current)
+  const all=regions(s)
+  const nearby=[...new Set([current.id,...(current.links??[]),...all.filter(r=>r.incoming||r.owned).map(r=>r.id),...all.map(r=>r.id)])]
+  const tabs=button('atlas',icon('map')+'World · '+all.length)+nearby.slice(0,3).map(id=>regionButton(s,all.find(r=>r.id===id),id===current.id)).join('')
+  const weather=current.changeIn ? ' · '+season(current)+(current.season==='Bloom'?' (+1 stock/site)':''):''
+  const bonus=current.bonusUntil>s.tick?' · Trade +1 guard/site for '+(current.bonusUntil-s.tick)+'s':''
   const departure=from && regionOf(from)!==region ?
-    button('return','↩ '+esc(from.name)+' · '+from.guard+' guards') : ''
+    button('return','Return to '+esc(from.name)+' · '+guardsLabel(from)) : ''
 
   const own = holdings(s)
   const guards=s.me.policy==='guard'
   const party=s.routes.map(r=>`<li><b>${owner(s,r.owner)} · ${esc(r.type)}</b> to ${regionName(s,node(s,r.to))} · ${esc(node(s,r.to)?.name)} · ${Math.max(0,r.arrival-s.tick)}s</li>`).join('')
-  const log=s.log.map(line=>'<li>'+esc(line)+'</li>').join('')
+  const reports=[...new Set([...(s.me.chronicle??[]),...s.log])]
+  const log=reports.map(line=>'<li>'+esc(line)+'</li>').join('')
   return `<nav class="f-regions">${tabs}</nav><div class="f-grid"><div>
-    <div class="f-split"><h2>${esc(current.name)}</h2>
+    <div class="f-split"><div><h2>${esc(current.name)}</h2><div class="f-brief">${esc(current.climate)}${weather}${bonus}</div></div>
       <div class="f-meters">${meter('home',own.length,own.length===1?'site':'sites')}${meter('sugar',s.me.stock,'stock')}</div>
     </div>
     ${board(s,from,to,region)}
     <div class="f-logs">
       ${card('ON THE MOVE','<ul>'+(party||'<li>All trails are quiet</li>')+'</ul>')}
-      ${card('FIELD REPORTS','<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
+      ${card('COLONY HISTORY · LATEST FIRST','<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
     </div>
   </div><div>
-    ${departure}${plans(s,from,to)}
+    ${dispatches(s)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
     ${card('STANDING ORDERS',`
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards)}</div>
       <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
+      ${guards?'<p>Last site only · After 2 min and a full garrison, a repelled attack leaving fewer than 5 guards spends 12 stock to restore all 12 and lift the siege. <strong>Relief teams left · '+(s.me.relief??2)+'/2</strong></p>':''}
       <div class="f-brief">Next harvest in ${15-(s.tick%15)}s · up to 12 guards per site and 80 stock.</div>`)}
     ${diplomacy(s)}
   </div></div>`
@@ -214,7 +312,7 @@ export function openFrontier(onClose) {
   document.body.append(popup)
   popup.showModal()
   let s=null, origin=null, target=null, busy=false, done=false, timer=0, pending=null
-  let region=null, queued=null
+  let region=null, queued=null, global=false, switching=false
   const content=popup.querySelector('main')
   const status=popup.querySelector('#f-connection')
   const notice=popup.querySelector('.f-notice')
@@ -233,6 +331,7 @@ export function openFrontier(onClose) {
     if(e.key!=='Escape')return
     e.preventDefault()
     e.stopPropagation()
+    if(global){global=false;render();return}
     close()
   }
   window.addEventListener('keydown',escape,true)
@@ -251,8 +350,8 @@ export function openFrontier(onClose) {
       const owned=holdings(s)
       if(!owned.some(n=>n.id===origin))origin=owned[0]?.id??null
       if(origin===target)target=null
-      if(region===null)region=regionOf(node(s,origin))
-      content.innerHTML=shared(s,node(s,origin),node(s,target),region)
+      if(region===null)region=s.region??regionOf(node(s,origin))
+      content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
     }
     const list=content.querySelector('details')
     if(list && expanded)list.open=true
@@ -281,9 +380,11 @@ export function openFrontier(onClose) {
     try{
       if(!['http:','https:'].includes(location.protocol))throw Error()
       if(request)status.textContent='Sending…'
+      if(switching)status.textContent='Traveling…'
+      const scope=region??'home'
       const response=await fetch('/api/'+(join?'join':request?'order':'state'),{
         method:request?'POST':'GET', credentials:'same-origin',cache:'no-store',redirect:'error',
-        headers:request?{'Content-Type':'application/json'}:{},
+        headers:{'X-Ants-Region':String(scope),...(request?{'Content-Type':'application/json'}:{})},
         body:request?JSON.stringify(join?{}:request):undefined,signal:ctrl.signal
       })
       if(done)return
@@ -294,6 +395,8 @@ export function openFrontier(onClose) {
         status.textContent='Ready'
         notice.textContent=s?'Your server session expired. Join again to continue.':''
         pending=null
+        region=null
+        global=switching=false
         s=null
         render()
         return
@@ -307,6 +410,8 @@ export function openFrontier(onClose) {
       }
       if(!snapshot.me)throw Error()
       const recovered=status.textContent==='Disconnected'||!!pending
+      if(!request && switching && region!==scope)return
+      if(switching && region===scope)switching=false
       const prior=s
       s=snapshot
       status.textContent='Connected'
@@ -319,6 +424,10 @@ export function openFrontier(onClose) {
         else notice.textContent=''
       }else if(holdings(prior).length&&!holdings(s).length){
         notice.textContent='Your last foothold fell. The sanctuary is safe. Settle another wild site.'
+      }
+      if(!request && s.me.qualified && s.me.chronicle?.length &&
+          s.me.chronicle[0]!==prior?.me.chronicle?.[0] && holdings(s).length){
+        notice.textContent=s.me.chronicle[0]
       }
       if(s.me.qualified&&(request?.type==='found'||request?.type==='claim'))target=null
       if(request||!prior||s.me.qualified||prior.me.qualified||s.me.home.turn!==prior.me.home.turn)render()
@@ -337,21 +446,36 @@ export function openFrontier(onClose) {
         const next=queued
         queued=null
         if(s&&!done)update(next)
-      }else if(s&&!done)timer=setTimeout(()=>update(pending),2000)
+      }else if(s&&!done)timer=setTimeout(()=>update(pending),switching && status.textContent!=='Disconnected'?0:2000)
     }
   }
   popup.addEventListener('click',e=>{
     const key=e.target.closest('[data-front]')?.dataset.front
     if(!key)return
-    const [type,arg]=key.split(':')
+    const [type,arg,extra]=key.replace(/^via:/,'region:').split(':')
     if(type==='leave')return close()
     if(type==='refresh')return update()
-    if(type==='region'||type==='cross'||type==='return'){
+    if(type==='atlas'){
+      global=!global
+      popup.scrollTop=0
+      return render()
+    }
+    if(type==='region'||type==='cross'||type==='return'||type==='alert'||type==='rescue'||type==='reset'){
       const gate=node(s,target??origin)
       if(type==='cross' && gate?.owner===s.me.id)origin=gate.id
-      target=type==='cross'&&Number(arg)!==origin?Number(arg):null
+      if(type==='rescue')origin=Number(arg)
+      target=type==='rescue'?Number(extra):['cross','alert'].includes(type)&&Number(arg)!==origin?Number(arg):null
       region=type==='region'?Number(arg):regionOf(node(s,target??origin))
-      return render()
+      if(type==='region'){
+        const local=holdings(s).find(n=>regionOf(n)===region)
+        if(local)origin=local.id
+      }
+      global=false
+      popup.scrollTop=0
+      if(s.region===region)return render()
+      switching=true
+      if(!busy)update(pending)
+      return
     }
     if(type==='list'){
       content.querySelector('details').open=false
@@ -360,9 +484,8 @@ export function openFrontier(onClose) {
       content.querySelector('[data-front="site:'+arg+'"]')?.focus()
       return
     }
-    if(type==='site'||type==='source'||type==='reset'){
+    if(type==='site'||type==='source'){
       if(type==='source')origin=target
-      if(type==='reset')region=regionOf(node(s,origin))
       target=type==='site'&&Number(arg)!==origin?Number(arg):null
       return render()
     }

@@ -1,6 +1,7 @@
 // A cutaway in fixed simulation coordinates, with text and hit areas in CSS pixels.
 import {drawAnt} from './art.js'
-import {entrance, pantryPath, queenPath, nursePath, digPaths} from './tunnels.js'
+import {entrance, pantryPath, queenPath, nursePath, digPaths, shaftPath} from './tunnels.js'
+import {shaftCost} from './entrances.js'
 
 const PI = Math.PI, tau = 2*PI
 const last = path => path[path.length-1]
@@ -48,7 +49,7 @@ function pathFrom(points) {
 // Painted once when the viewport or excavated geometry changes.
 let bg
 function crossSection(w,h,s,layout) {
-  const key=[w,h,s.seed,s.rooms].join('/')
+  const key=[w,h,s.seed,s.rooms,!!s.shaft].join('/')
   if(bg?.key===key) return bg.image
   const image=document.createElement('canvas')
   image.width=w
@@ -121,6 +122,7 @@ function crossSection(w,h,s,layout) {
   const rooms=[[queen,120,60],[nursery,126,62],[pantry,100,51],
     ...digPaths.slice(0,s.rooms).map(path=>[last(path),89,47])]
   const tunnels=[queenPath,nursePath,...digPaths.slice(0,s.rooms)].map(pathFrom)
+  if(s.shaft)tunnels.push(pathFrom(shaftPath.slice(pantryPath.length-1)))
   const shapes=rooms.map(([pos,rx,ry],i)=>chamber(pos,rx,ry,i))
   // Layer both outlines before filling the joined chambers and routes.
   for(const [color,size] of [['#210f0c51',20],['#3d1a12',12],['#b27543',6],['#ecac63',3]]) {
@@ -148,6 +150,10 @@ function crossSection(w,h,s,layout) {
   }
   c.fillStyle=radial(c,530,-15,145,'#ffdf9ace')
   c.fillRect(350,-180,360,360)
+  if(s.shaft){
+    c.fillStyle=radial(c,last(shaftPath).x,-15,116,'#ffdf9ace')
+    c.fillRect(600,-160,280,280)
+  }
   c.fillStyle=radial(c,550,198,Math.max(670,(r-l)*.58),'#0d050400','#0d0504b8')
   c.fillRect(l,t,r-l,b-t)
   bg={key,image}
@@ -230,6 +236,12 @@ export function nestTargets(s,w,h) {
     add('dig',pos,pos.x,pos.y+(occupied?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
         compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar','+3 spaces  ·  30 sec',70)
   }
+  if(s.rooms){
+    const builder=workers.find(a=>a.task==='shaft')
+    add(s.shaft?'east':'shaft',last(shaftPath),665,5,
+      s.shaft?'↑  East entrance':builder?'Excavating '+Math.floor(builder.progress*100)+'%':'East shaft · '+shaftCost+' sugar',
+      s.shaft?'Shortcut to fruit':builder?'Opening a shortcut':'36 sec · raids cost 2 defense',38)
+  }
   const pupa=workers.length===1 && s.brood.find(b=>b.stage==='pupa')
   if(pupa) {
     const seconds=Math.ceil((1-pupa.progress)*240)
@@ -251,6 +263,7 @@ export function nestTargets(s,w,h) {
       if(p.type==='visit'){p.x=w*.23;p.y=y-39}
       if(p.type==='feed'){p.x=w*.74;p.y=y-39}
       if(p.type==='exit'){p.x=w/2;p.y=y-94}
+      if(p.type==='shaft'||p.type==='east'){p.x=w*.72;p.y=y+5}
       if(p.type==='home'||p.type==='drop'){p.x=w/2;p.y=y+470*k+67}
       if(p.type==='dig'){p.x=Math.max(68,Math.min(w-68,p.cx));p.y=y+470*k+19}
     }
@@ -303,6 +316,21 @@ function label(c,p,hover,k) {
   c.restore()
 }
 function construction(c,s,time,clean) {
+  if(s.rooms&&!s.shaft){
+    const builder=s.ants.find(a=>!a.rival&&a.task==='shaft')
+    const path=pathFrom(shaftPath.slice(pantryPath.length-1))
+    if(!clean){
+      c.setLineDash([5,7])
+      stroke(c,path,'#ffdfab91',2)
+      c.setLineDash([])
+    }
+    if(builder){
+      c.setLineDash([Math.max(.1,builder.progress*251),300])
+      stroke(c,path,'#d99659',34)
+      stroke(c,path,'#492310',29)
+      c.setLineDash([])
+    }
+  }
   const path=digPaths[s.rooms]
   if(!path)return
   const pos=last(path)
@@ -361,6 +389,8 @@ function contextTip(c,s,p,w,h) {
       if(earliest>=0) tip+='   ·   Next worker '+Math.floor(earliest*100)+'%'
       break
     case 'dig': tip='One worker digs for 30 seconds.'; break
+    case 'shaft': tip='Shorten east trips. Repelling a raid will require two defense.'; break
+    case 'east': tip='Emerge closer to the sunny slab. Marked trails use the main entrance.'; break
     case 'drop': case 'home': tip='Workers eat sugar. Larvae eat protein.'; break
     case 'exit':
       tip=s.larvae&&!s.protein?'Return to the surface to find protein for the larvae.':'Go outside to forage or follow a trail.'

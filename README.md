@@ -4,15 +4,23 @@
 
 ## Play the campaign
 
-**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [28-second gameplay clip](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
+**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Atlas to worker tour](play/atlas-tour.mp4) · [First food run](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
 
 Extract the ZIP and open **Ants-of-Earth.html** on a computer with a keyboard and mouse. Everything runs locally. If your browser blocks local files, run the included `python3 play.py` or `py play.py` with Python 3.8+. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
 
-**Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Restart replaces the active save. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
+**Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 
 **Play together locally** with Node 24. From the extracted ZIP, run `node server/index.js` instead of the Python launcher. Open the printed address in two separate browser profiles and choose Shared frontier. The [server guide](server/README.md) covers persistent saves, PvE qualification, alliances, raids, backups and capacity.
 
-![A worker carrying sugar from a peach to her nest, captured in the game](play/peach.jpg)
+![A worker carrying sugar in the outdoor 3D macro view](play/worker.jpg)
+
+**What happens after the first summer?** Lead a field party, race Red to the garden or risk a busy pantry. A fast new colony needs food, workers and protection. Sending three sisters there may leave too few at home to raid. Set up relief routes that can run while you are away. A lost relay can strand cargo.
+
+![The California campaign with seven living nests](play/campaign.jpg)
+
+Select a site and choose **Trail memories** to follow a saved journey, including losses. You can see a trip made before the latest generation inherited the nest. Open **Missions** after nine objectives to choose between two endings for your species. You can try again after failure and keep playing after victory.
+
+![Shared frontier with regions and trading routes](play/world.jpg)
 
 You start as the colony's only worker. Follow a scent. When a sister emerges, try leaving the next trip to her. Can you trust the nest to feed itself while you follow a rival home?
 
@@ -20,10 +28,10 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | --- | --- |
 | Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
-| Find a route | V surveys the yard. WASD pans in survey. Scroll to zoom outdoors. F returns to your worker. M toggles macro view. |
+| Find a route | V surveys the yard. WASD pans in survey. Scroll to zoom outdoors. F returns to your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |
 | Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. D digs while underground. |
-| Change plans | O opens Orders. C calls a helper. Z cancels an order. R retreats. |
-| Take your time | Space pauses. X cycles 1×, 2× and 4×. J opens the journal. Esc opens the guide, sound, save and restart options. |
+| Change plans | P rallies a field party. B opens the Atlas. O opens Orders. C calls a helper. Z cancels an order. R retreats. |
+| Take your time | Space pauses. X cycles 1×, 2× and 4×, plus 8× after six workers. J opens the journal. Esc opens the guide, sound, save and restart options. |
 
 Start **Beneath the oak**, try scarce fruit in **A lean summer**, or meet competing foragers **At the crossing**. Esc → Restart lets you replay your seed or choose another opening. Starting over replaces the active colony.
 

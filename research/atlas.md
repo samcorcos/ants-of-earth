@@ -21,3 +21,5 @@ Regional geometry uses the California administrative polygon, plus the Sacrament
 The globe's light, colors, mountains, vegetation and habitat icons are stylized. Named campaign sites represent approximate regions. Links, journey times, ownership and the single gateway through Willow Creek describe game decisions. No real ant range, migration corridor or claim to land is implied.
 
 The local view depicts fictional paths, roofs, roses, trees and water. See [the yard notes](place.md) for a proposed public-site recognition test. At this scale, all detail is invented. The atlas has no data about any player's home or a route connecting a solo sanctuary to a shared frontier.
+
+The shared frontier uses the same Natural Earth 110m land source for a simplified equirectangular world map, projected to 900 × 450. Ports, adjacency, seasonal conditions and colony territories are game data. For mapped terrain affecting worker journeys see [habitat sources](site.md).

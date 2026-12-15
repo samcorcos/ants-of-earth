@@ -1,3 +1,5 @@
+import {gate,startShaft,finishShaft} from './entrances.js'
+import {shaftPath} from './tunnels.js'
 import {workerSeconds,sugarPerLoad} from './economy.js'
 import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow} from './shadow.js'
@@ -12,7 +14,7 @@ function notify(s,text,kind='info'){
   if(s.events.length>40) s.events.shift()
 }
 
-function worker(s,rival=false){
+export function worker(s,rival=false){
   const a={career:{born:s.time,delivered:0,fed:0,dug:0,finds:0,escapes:0},...point(rival?s.rival:s.home),id:s.next++,rival,angle:-.6,moving:false,
     load:null,task:'idle',role:'general',auto:true,inside:false,reason:'Ready to scout',progress:0,
     target:null,path:[],walked:[],crumbs:[],wait:0,source:-1,visible:!rival,
@@ -69,7 +71,8 @@ function walkNest(a,path,job,reason){
 
 function surface(s,a,to,job,reason,via=null){
   if(a.inside){
-    walkNest(a,[entrance],'exit','Returning to daylight')
+    const east=!via&&job==='forage'&&gate(s,a,to)===s.shaft
+    walkNest(a,east?shaftPath:[entrance],'exit',east?'Leaving through the east shaft':'Returning to daylight')
     a.outbound={to:point(to),job,reason,via}
     return
   }
@@ -79,18 +82,18 @@ function surface(s,a,to,job,reason,via=null){
   if(a.auto&&!via) a.path=shadedRoute(s,a,to,a.path)
 }
 
-function nest(s,a,job='enter'){
+function nest(s,a,job='enter',door=gate(s,a)){
   if(a.load) job='deposit'
   const c=a.rival?s.rival:s
-  if(!a.inside&&dist(a,a.rival?c:s.home)>15){
-    surface(s,a,a.rival?c:s.home,'home',a.load?'Bringing '+a.load+' to storage':'Returning to the nest')
+  if(!a.inside&&dist(a,door)>15){
+    surface(s,a,door,'home',a.load?'Bringing '+a.load+' to storage':'Returning to the nest')
     a.job=job
     return
   }
   if(!a.inside){
-    a.ux=entrance.x
-    a.uy=entrance.y
-    a.walked=[entrance]
+    a.walked=door===s.shaft?shaftPath.slice():[entrance]
+    a.ux=a.walked.at(-1).x
+    a.uy=a.walked.at(-1).y
     a.crumbs=[]
     a.markedTrip=false
   }
@@ -110,7 +113,7 @@ function harvest(s,a,f){
     const approach=a.inside||dist(a,s.home)<1?[]:route(s,a,s.home)
     return surface(s,a,f,'forage','Following your route to '+f.name,approach.concat(f.planned.path.slice(1)))
   }
-  const via=!a.rival&&a.auto&&dist(a,s.home)<35&&f.taught&&f.line?.length?f.line:null
+  const via=gate(s,a,f)!==s.shaft&&!a.rival&&a.auto&&dist(a,s.home)<35&&f.taught&&f.line?.length?f.line:null
   surface(s,a,f,'forage',via?'Following the '+f.name+' trail':'Seeking '+f.kind+' at '+f.name,via)
 }
 
@@ -182,7 +185,7 @@ export function command(s,c){
   if(!a||s.over) return
   // Clicking a chamber while the pantry bar fills queues one next action.
   // Repeated home/drop clicks must not restart the unloading timer.
-  if(a.load&&a.inside&&['food','move','feed','dig','visit','exit','home','drop','enter'].includes(c.type)){
+  if(a.load&&a.inside&&['food','move','feed','dig','shaft','east','visit','exit','home','drop','enter'].includes(c.type)){
     const depositing=a.task==='deposit'||(a.task==='tunnel'&&a.job==='deposit')
     if(!depositing) nest(s,a)
     if(!['home','drop','enter'].includes(c.type)){
@@ -236,7 +239,7 @@ export function command(s,c){
       return notify(s,'Worker released to colony duties')
     case 'help': {
       const waiting=s.foods[a.source]
-      const helpers=s.ants.filter(b=>b!==a&&b.auto&&!b.rival&&!b.load&&!['feed','dig'].includes(b.task))
+      const helpers=s.ants.filter(b=>b!==a&&b.auto&&!b.rival&&!b.load&&!['feed','dig','shaft'].includes(b.task)&&!(b.task==='tunnel'&&b.job==='shaft'))
       const b=helpers.sort((u,v)=>dist(a,u)-dist(a,v))[0]
       if(!b) return notify(s,'No free worker to answer')
       if(waiting?.heavy&&waiting.amount&&['forage','waiting'].includes(a.task)) harvest(s,b,waiting)
@@ -259,13 +262,22 @@ export function command(s,c){
       a.auto=false
       harvest(s,a,f)
       return
+    case 'east':
+      if(!a.inside||!s.shaft)return
+      a.auto=false
+      return walkNest(a,shaftPath,'exit','Leaving through the east shaft')
+    case 'shaft': {
+      const reason=startShaft(s)
+      if(reason)return notify(s,reason)
+      break
+    }
     case 'exit':
       if(!a.inside) return
       a.auto=false
       a.outbound=null
       return walkNest(a,[entrance],'exit','Returning to daylight')
     case 'enter':
-      if(dist(a,s.home)>75) return notify(s,'Move closer to the nest entrance')
+      if(dist(a,gate(s,a))>75) return notify(s,'Move closer to the nest entrance')
       break
     case 'retreat':
       a.auto=false
@@ -293,12 +305,12 @@ export function command(s,c){
     default:return
   }
   a.auto=false
-  nest(s,a,['home','drop'].includes(c.type)?'enter':c.type)
+  nest(s,a,['home','drop'].includes(c.type)?'enter':c.type,c.east===false?s.home:c.east&&s.shaft?s.shaft:gate(s,a))
 }
 
 function work(s,a,c,dt){
   const job=a.task
-  a.progress+=dt/({deposit:3,feed:6,dig:30}[job])
+  a.progress+=dt/({deposit:3,feed:6,dig:30,shaft:36}[job])
   if(a.progress<.999999) return
   reset(a)
   if(job==='deposit'&&a.load){
@@ -321,6 +333,11 @@ function work(s,a,c,dt){
       a.afterDrop=null
       command(s,queued)
     }
+  }else if(job==='shaft'){
+    if(finishShaft(s)){
+      credit(a,'dug')
+      notify(s,'East entrance opened · watch both gates','dig')
+    }else notify(s,'The shaft needs six sugar to open')
   }else if(job==='dig'&&c.sugar&&c.rooms<4){
     c.sugar--
     credit(a,'dug')
@@ -361,13 +378,14 @@ function travelTunnel(s,a,dt){
   a.walked=a.destination.slice()
   if(a.job==='exit'){
     a.inside=false
-    a.crumbs=[point(a.rival?s.rival:s.home)]
+    Object.assign(a,point(a.rival?s.rival:a.walked.length>1&&s.shaft?s.shaft:s.home))
+    a.crumbs=[point(a)]
     reset(a)
     const out=a.outbound
     a.outbound=null
     if(out) surface(s,a,out.to,out.job,out.reason,out.via)
   }else{
-    const labels={deposit:'Storing '+a.load,feed:'Feeding a larva',dig:'Excavating space for three more'}
+    const labels={shaft:'Opening east entrance',deposit:'Storing '+a.load,feed:'Feeding a larva',dig:'Excavating space for three more'}
     reset(a,labels[a.job]?a.job:'idle',labels[a.job]||'Resting in the nest')
   }
 }
@@ -552,7 +570,7 @@ function travel(s,a,dt){
 
 function grow(s,c,dt){
   const rival=c!==s
-  const workers=s.ants.filter(a=>a.rival===rival)
+  const workers=s.ants.filter(a=>a.rival===rival&&!a.visiting)
   c.energy+=dt*workers.length
   if(c.energy>=workerSeconds&&c.sugar){
     c.sugar--
@@ -566,7 +584,7 @@ function grow(s,c,dt){
     c.hungry=60
   }
   c.lay+=dt
-  if(c.lay>=100&&c.brood.length+workers.length<c.capacity&&c.sugar){
+  if(c.lay>=100&&c.brood.length+workers.length+(c.incoming||0)+(c.outgoing||0)<c.capacity&&c.sugar){
     c.lay=0
     c.brood.push({stage:'egg',progress:0})
   }
@@ -630,7 +648,7 @@ function perceive(s){
 // Outnumbered workers break contact and drop their loads. A retreat can
 // be canceled, but repeated exposure before resting can be fatal.
 function lose(s,a,c,cause){
-  c.stats.lost++
+  if(!a.visiting)c.stats.lost++
   s.ants.splice(s.ants.indexOf(a),1)
   if(a.rival) return
   const survivor=s.ants.find(v=>!v.rival)
@@ -683,14 +701,14 @@ export function step(s,dt=1/30){
   s.heat=temp
   for(const a of s.ants){
     const c=a.rival?s.rival:s
-    if(a.inside||dist(a,a.rival?c:s.home)<70) a.health=Math.min(1,a.health+dt/25)
+    if(a.inside||dist(a,gate(s,a))<70) a.health=Math.min(1,a.health+dt/25)
     a.moving=false
     a.wait-=dt
     if(a.task==='idle'){
       if(a.auto&&a.wait<=0) auto(s,a,c)
     }else if(a.task==='tunnel') travelTunnel(s,a,dt)
     else if(a.task==='shadow')trackShadow(s,a,dt)
-    else if(a.task==='feed'||a.task==='dig'||a.task==='deposit') work(s,a,c,dt)
+    else if(a.task==='feed'||a.task==='dig'||a.task==='shaft'||a.task==='deposit') work(s,a,c,dt)
     else if(a.task==='guard'){
       if(a.wait<=0) reset(a)
     }else travel(s,a,dt)

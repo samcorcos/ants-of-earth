@@ -1,0 +1,9 @@
+.archives article{margin-top:14px;border:1px solid var(--line);background:#101a15a8;border-radius:14px;padding:16px}
+#panel .archives h2{margin:9px 0 3px;font:21px Georgia,serif}
+.archives .a-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.archives time{font-size:12px;color:#c8c6b4}
+.archives summary{cursor:pointer;color:var(--gold)}
+.archives ul{margin:6px auto;padding-left:18px;color:#dcdecb;line-height:1.5}
+.archives details{margin-bottom:12px}
+#panel .archives button{background:#37503c;color:var(--leaf);font-weight:600}
+#panel .archives button:hover{background:#53674c;color:white}

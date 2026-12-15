@@ -136,3 +136,24 @@ The normal-speed build predates the atlas, worker histories, additional openings
 **Headless.** The original autonomous pantry target of 12 meant an unattended nest could fail to accumulate the 16 sugar for regional expansion. The Atlas now allows a 32-sugar reserve and one planned excavation. A scripted controller can expand via the house, retake the garden, cross the creek and reach three remote sites. The first balance concern is waiting through two consecutive growth periods once that routine is automated. See `node tests/campaign-run.js trail` for a reproducible strategy.
 
 **Server.** Local HTTP tests cover two players, timed territory races, simultaneous orders, deals, absence, capture, reconnect, backup restore and recovery after territorial loss. See [server measurements](server/README.md). No human playtest has yet measured whether the trip from a local colony into a separate contested economy feels connected.
+
+## Seven nests and a choice of endings
+
+Automated evidence from the 15 December campaign, before dependent founding. Node 24, Linux, desktop Chromium. The established shortcut runs the ordinary opening to 1,638 simulation seconds. Times below count additional simulation time from that point. They exclude human reading, planning and pauses.
+
+| Lineage | First ending | Alternate | Seconds to either win |
+| --- | --- | --- | ---: |
+| Pavement | Three convoys | Marked trails | 2,117 |
+| Wood ant | Three defenses | Shelter escorts | 2,681 |
+| Harvester | Share seed | Collect grain | 2,088 |
+| Leafcutter | Harvest fungus | Donate cuttings | 2,088 |
+
+Run `node tests/campaign-run.js trail --save /tmp/win.json` with trail, guard, seed or fungus. Add `--alternate` for the second ending or `--qualified` to stop at the choice. These policies use ordinary orders. Seven colonies remained alive in all eight runs. All 12 qualified or winning exports loaded in Chromium. A separate leafcutter client run donated three cuttings through the UI, won, reloaded and continued. Finishing both paths at the same time reflects the scripted two-minute finale, not identical labor.
+
+- The same simulated raid stole eight sugar unattended. A four-sister rally scattered all three invaders. A guard post instead consumed one charge. A second entrance changes the guard bill to two.
+- Sending three workers cut time to settle Willow Creek from 723 to 300 seconds in the transfer scenario. Raiding strength at the donor dropped by one third. A large recognition gap requires an introduction before a group moves.
+- Review found three simultaneous identical convoys qualified a network. Now three deliveries must use at least two pairs of nests. A directed leg stays busy until arrival. An alternative path is possible through another nest. Releasing a critical branch had also permanently locked the campaign. Reunification now transfers twelve sugar.
+- Replayed a saved carrier journey from a qualified campaign, zoomed into the worker, visited the same living patch and opened Lineage and Missions. [Watch the recording](play/atlas-tour.mp4). The replay restores the sampled path on reconstructed terrain and retimes travel by distance.
+- Two Chromium profiles exercised the server after restart, loss and recovery, plus a pact and trade. A 203-second voyage lost its departure site, a 202-second alternative delivered. See [server benchmarks](server/README.md) for AI turnover, offline survival, throughput and limits.
+
+Repeat after `npm run package` with Python Playwright and system Chromium. Run tests/campaign.py, tests/archive.py, tests/groups.py, tests/field3d.py, tests/frontier.py --voyages and tests/endings.py with a qualified fungus save. Run `python3 scripts/check_package.py` with port 5173 free. Most timing here measures automated execution. Uncoached play remains the test of whether any of these decisions earns a replay.

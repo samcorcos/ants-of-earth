@@ -1,0 +1,12 @@
+.ending { padding:16px; border:1px solid #efc88177; border-radius:16px; background:linear-gradient(125deg,#54432955,#20261ce8); margin:12px 0 20px }
+.ending article + article { margin-top:18px; border-top:1px solid var(--line) }
+.ending article strong { display:block; font-size:14px; margin-bottom:12px }
+.ending .setback { color:#ffd09c }
+.ending-time,.ending-ledger>div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:14px }
+.ending progress { width:100%; height:10px; margin:8px 0; accent-color:var(--gold) }
+.ending-ledger { display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:6px }
+.ending-ledger>div { padding:9px; border-radius:8px; background:#10140980 }
+#panel .ending-ledger small { display:block; color:var(--leaf); font-size:12px; letter-spacing:normal; text-transform:none; margin-top:2px }
+#panel .ending-ledger button { font-size:13px; padding:6px 9px; min-height:32px }
+.ending-outlook { display:block; color:var(--leaf); font-size:13px; margin:8px 0 }
+.ending svg { display:block; width:100%; height:auto; margin-top:4px }

@@ -1,5 +1,5 @@
 // node server/bench.js [players ...]  — isolated, temporary SQLite worlds.
-// Measures loopback HTTP bursts, including JSON parsing, against eight AI colonies.
+// Measures loopback HTTP bursts, including JSON parsing, against 32 AI colonies.
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir, cpus } from 'node:os'
@@ -9,7 +9,7 @@ import { advance, apply, createRegion, register } from './region.js'
 import { createFrontier } from './index.js'
 
 async function benchmark(count) {
-  assert.ok(Number.isInteger(count)&&count>=1&&count<=64)
+  assert.ok(Number.isInteger(count)&&count>=1&&count<=256)
   const dir=mkdtempSync(join(tmpdir(),'ants-benchmark-'))
   const path=join(dir,'region.db')
   let now=100, api, base, seq=0
@@ -25,10 +25,10 @@ async function benchmark(count) {
   }
   function client() {
     let cookie=''
-    return async function request(cmd) {
+    return async function request(cmd,scope='home') {
       const action=cmd?(cmd.type?'order':'join'):'state'
       const res=await fetch(base+action,{
-        method:cmd?'POST':'GET',headers:{Cookie:cookie,'Content-Type':'application/json'},
+        method:cmd?'POST':'GET',headers:{...(scope===null?{}:{'X-Ants-Region':scope}),Cookie:cookie,'Content-Type':'application/json'},
         body:cmd ? JSON.stringify({...cmd,key:String(++seq)}) : undefined
       })
       const data=await res.json()
@@ -47,12 +47,12 @@ async function benchmark(count) {
         await request({type:'yard',action})
     }))
     for(const request of clients) {
-      const state=await request()
+      const state=await request(null,null)
       await request({type:'found',to:state.nodes.find(n=>!n.owner).id})
     }
     const setup=performance.now()-begin
     const times=[]
-    let sites,peak=0
+    let sites,peak=0,maxVisible=0
     const start=performance.now()
     // Twelve simultaneous bursts. Alternate polls with durable policy changes.
     for(let turn=0;turn<12;turn++) {
@@ -62,7 +62,8 @@ async function benchmark(count) {
         const s=await request(turn%2?{type:'policy',policy:turn%4===1?'harvest':'guard'}:null)
         assert.equal(s.tick,(turn+1)*15)
         times.push(performance.now()-sent)
-        sites=s.nodes.length
+        sites=s.regions.reduce((sum,r)=>sum+r.count,0)
+        maxVisible=Math.max(maxVisible,s.nodes.length)
       }))
       peak=Math.max(peak,process.memoryUsage().rss)
     }
@@ -78,7 +79,7 @@ async function benchmark(count) {
     const state=await clients[0]()
     assert.equal(state.tick,3780)
     const catchup=performance.now()-restart
-    return {clients:count,ai:8,sites,setupMs:Math.round(setup),requests:times.length,
+    return {clients:count,ai:32,sites,maxVisible,setupMs:Math.round(setup),requests:times.length,
       reqPerSec:Math.round(1000*times.length/elapsed),p95Ms:+times[Math.ceil(times.length*.95)-1].toFixed(1),
       peakRSSMiB:Math.ceil(peak/2**20),databaseKiB:Math.ceil(statSync(path).size/1024),
       backupMs:+backup.toFixed(1),restartPlusHourMs:+catchup.toFixed(1)}
@@ -90,7 +91,7 @@ async function benchmark(count) {
 
 console.log(process.version,process.platform,process.arch,cpus()[0].model)
 const results=[]
-for(const count of process.argv.length>2 ? process.argv.slice(2).map(Number) : [2,8,32,64])
+for(const count of process.argv.length>2 ? process.argv.slice(2).map(Number) : [2,32,128,256])
   results.push(await benchmark(count))
 console.table(results)
 
@@ -99,7 +100,7 @@ console.table(results)
 // to the same AI controller and perform one hour of elapsed event processing.
 function simulate(count) {
   const w=createRegion()
-  for(let i=8;i<count;i++) {
+  for(let i=32;i<count;i++) {
     const p=register(w)
     for(const action of ['defend','defend','forage','nurse','nurse','nurse']) apply(w,p,{type:'yard',action})
     apply(w,p,{type:'found',to:w.nodes.find(n=>!n.owner).id})
@@ -110,4 +111,4 @@ function simulate(count) {
   return {ai:count,sites:w.nodes.length,simulatedSeconds:w.tick,wallMs:+ms.toFixed(2),
     acceleratedBy:Math.round(1000*w.tick/ms)}
 }
-console.table([8,16,32,64].map(simulate))
+console.table([32,64,128,256].map(simulate))

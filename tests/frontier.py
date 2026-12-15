@@ -1,8 +1,9 @@
 """Run npm run build, then python tests/frontier.py.
 
-Two browsers play the packaged game using clicks against the real HTTP server.
+Two Chromium profiles play the packaged game using clicks against the real HTTP server.
 The injected clock replaces waiting. No snapshots, orders or saves are mocked.
 """
+import argparse
 import os
 from contextlib import contextmanager
 from pathlib import Path
@@ -17,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCH = """
 import {createFrontier} from './server/index.js'
 import {readFileSync} from 'node:fs'
-const {server}=createFrontier({now:()=>Number(readFileSync(process.env.CLOCK,'utf8'))})
+const {server}=createFrontier({seed:42, now:()=>Number(readFileSync(process.env.CLOCK,'utf8'))})
 server.listen(Number(process.env.PORT),'127.0.0.1',()=>console.log(server.address().port))
 """
 
@@ -55,15 +56,22 @@ def frontier(context, port, errors):
     return page
 
 
-def qualify(page, site):
+def qualify(page, site, region=0):
     order(page, 'join')
     for action in ['defend', 'defend', 'forage', 'nurse', 'nurse', 'nurse']:
         order(page, 'yard:'+action)
+    if region:
+        control(page, 'atlas').click()
+        page.locator(f'.f-world [data-front="region:{region}"]').click()
     control(page, f'site:{site}').click()
     return order(page, 'found')['me']
 
 
-def play(browser, tmp):
+def play(browser, tmp, screenshots):
+    def capture(page, name):
+        if screenshots:
+            page.screenshot(path=screenshots/f'{name}.png', full_page=True)
+
     errors = []
     a, b = [browser.new_context(viewport={'width':1280, 'height':720}) for _ in range(2)]
 
@@ -79,7 +87,9 @@ def play(browser, tmp):
         one = qualify(first, 4)
         two = qualify(second, 3)
         assert one['id'] != two['id']
+        expect(second.locator('.f-grid')).to_contain_text('Relief teams left · 2/2')
         order(second, 'policy:harvest')
+        expect(second.locator('.f-grid')).not_to_contain_text('Relief teams left')
         second.close()
         tick(15)
         control(first, 'site:3').click()
@@ -88,7 +98,8 @@ def play(browser, tmp):
         tick(45)
         control(first, 'site:3').click()
         state = order(first, 'claim')
-        assert state['nodes'][2]['guard'] == 1
+        assert next(n for n in state['nodes'] if n['id']==3)['guard'] == 1
+        capture(first, 'siege')
         print('Siege started. Rival offline. Restarting server.', flush=True)
 
     tick(56)
@@ -101,7 +112,7 @@ def play(browser, tmp):
         control(second, 'site:13').click()
         state = order(second, 'found')
         assert state['me']['qualified'] and state['me']['home'] == two['home']
-        assert state['nodes'][12]['owner'] == two['id']
+        assert next(n for n in state['nodes'] if n['id']==13)['owner'] == two['id']
         order(first, 'offer:'+str(two['id']))
         state = order(second, 'accept:'+str(one['id']))
         assert state['deals'][0]['accepted']
@@ -112,20 +123,79 @@ def play(browser, tmp):
         control(first, 'cross:13').click()
         state = order(first, 'trade')
         assert any(r['type']=='trade' and r['to']==13 for r in state['routes'])
+        capture(first, 'crossing')
         tick(158)
         expect(first.locator('.f-logs')).to_contain_text('The crossing paid out')
         expect(first.locator('.f-logs')).to_contain_text('Reinforcements arrived.')
+        capture(first, 'arrival')
+        assert len(state['regions']) >= 16 and state['region'] == 1
+        assert len(state['nodes']) < sum(r['count'] for r in state['regions'])
+        control(first, 'atlas').click()
+        capture(first, 'world')
+        assert first.locator('.f-world svg').bounding_box()['height'] > 200
+        first.locator('.f-world [data-front="region:15"]').click()
+        expect(first.locator('.f-grid h2').first).to_have_text('Auckland')
+        expect(first.locator('.f-map .f-site')).to_have_count(12)
+        capture(first, 'auckland')
+        control(first, 'return').click()
+        expect(first.locator('.f-grid h2').first).to_have_text('Fair Oaks')
         first.keyboard.press('Escape')
         expect(first.locator('#frontier')).to_have_count(0)
         expect(first.locator('[data-act="frontier"]')).to_be_visible()
         assert not errors, errors
+        a.close()
+        b.close()
         print('Restored identities, offline capture, sanctuary, resettlement, treaty supply and interregional trade verified.')
 
 
+def voyage(browser, tmp, screenshots, source, destination, survives):
+    """Same seed and treaty. A different pair of ports changes the outcome."""
+    clock = tmp/'clock'
+    clock.write_text('1000000')
+    a, b = [browser.new_context(viewport={'width':1280, 'height':720}) for _ in range(2)]
+    errors = []
+    with server(tmp) as port:
+        first = frontier(a, port, errors)
+        second = frontier(b, port, errors)
+        one = qualify(first, source, region=1)
+        two = qualify(second, destination, region=4)
+        order(first, 'offer:'+str(two['id']))
+        order(second, 'accept:'+str(one['id']))
+        control(first, 'cross:'+str(destination)).click()
+        state = order(first, 'trade')
+        trip = next(r for r in state['routes'] if r['type']=='trade')
+        assert trip['arrival'] >= 180
+        assert trip['to'] == destination
+        path = tmp/'next'
+        path.write_text(str(1000000+trip['arrival']))
+        path.replace(clock)
+        outcome = 'Overseas stores arrived' if survives else 'The trade route closed'
+        expect(first.locator('.f-logs')).to_contain_text(outcome, timeout=12000)
+        if survives:
+            expect(second.locator('.f-grid .f-brief').first).to_contain_text('Trade +1 guard')
+        if screenshots:
+            first.screenshot(path=screenshots/f'voyage-{source}.png')
+        assert not errors, errors
+        a.close()
+        b.close()
+        print(f'Port {source} to {destination} in {trip["arrival"]}s · {outcome}', flush=True)
+
+
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--voyages', action='store_true', help='Compare two international routes')
+    args = parser.parse_args()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
         try:
-            play(browser, Path(tmp))
+            play(browser, Path(tmp), args.screenshots)
+            if args.voyages:
+                for source, destination, survives in [(20, 53, False), (23, 50, True)]:
+                    folder = Path(tmp)/str(source)
+                    folder.mkdir()
+                    voyage(browser, folder, args.screenshots, source, destination, survives)
         finally:
             browser.close()

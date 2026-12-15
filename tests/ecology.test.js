@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,command,step} from '../src/sim.js'
+import {beach} from '../src/locality.js'
 import {prepareHabitat,tickHabitat,ecologyOrder,ecologyView} from '../src/ecology.js'
 
 function found(id,auto=false){
@@ -195,4 +196,25 @@ test('the desert needs a workforce as well as reserves, even at an unobserved si
   assert.equal(s.ecology.success,false)
   play(s,149)
   assert.ok(s.ecology.success)
+})
+
+test('a level route across the bay alternates between dry land and the inlet',()=>{
+  // At one x the slough is behind a spit of land. A flat y cutoff or a
+  // height field can only represent the final shoreline crossing.
+  const across=[1250,1300,1360,1400].map(y=>beach({x:1130,y}))
+  assert.deepEqual(across,[false,true,false,true])
+  const s=found('coast')
+  play(s,89)
+  const spit=structuredClone(s)
+  for(const game of [s,spit]){
+    Object.assign(game.ants[0],{x:game===s?1130:1400,y:1300,load:'sugar',source:0})
+    play(game,1)
+  }
+  assert.equal(s.ants[0].load,null)
+  assert.equal(spit.ants[0].load,'sugar')
+  assert.equal(s.ecology.loss,1)
+  assert.equal(spit.ecology.loss,0)
+  assert.equal(beach(s.home),false)
+  assert.equal(beach(s.rival),false)
+  assert.equal(beach(s.foods[2]),true)
 })

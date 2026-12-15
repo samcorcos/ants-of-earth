@@ -1,0 +1,7 @@
+.trace-book select{display:block;width:100%;padding:10px 9px;margin:9px 0 12px;background:#101a15;color:#fff0ca;border:1px solid #f8df9c44;border-radius:8px;font:inherit}
+.trace-book canvas{display:block;width:100%;height:auto;border-radius:11px}
+.trace-book input{display:block;width:100%;accent-color:#ffda83;margin:10px 0;cursor:pointer}
+.trace-controls{display:flex;align-items:center;gap:7px}
+.trace-controls output{margin-left:auto;color:#ffda83;font-variant-numeric:tabular-nums}
+#panel .trace-book .trace-fate{color:#ffdf98;margin:14px 0 3px}
+#panel .trace-book .trace-note{font-size:12px;color:#bbc1af}

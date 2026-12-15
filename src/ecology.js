@@ -1,12 +1,13 @@
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
+import {beach,drawTide} from './locality.js'
 import {dist, point, route} from './terrain.js'
 
 const cycle = 150
 const bank = {x:1000,y:930}
 const titles = {
   garden:'The rose stem', house:'Kitchen traffic', creek:'Rising water',
-  desert:'Dry wash', forest:'Damp litter', coast:'The wrack line'
+  desert:'Dry wash', forest:'Damp litter', coast:'Monterey Bay'
 }
 const policies = {
   garden:['Protect aphids','Release tender'],
@@ -293,9 +294,9 @@ function coast(s,e,ants,delivered,t){
     replenish(s.foods[2],8)
     e.secured=false
   }
-  if(t>=60&&e.policy&&!e.secured)for(const f of s.foods)if(f.y>1360)warn(s,f)
+  if(t>=60&&e.policy&&!e.secured)for(const f of s.foods)if(beach(f))warn(s,f)
   if(t>=90&&!e.secured){
-    for(const a of ants)if(!a.inside&&a.load&&a.y>1360){
+    for(const a of ants)if(!a.inside&&a.load&&beach(a)){
       a.load=null
       a.job='enter'
       a.reason='Returning empty after high tide'
@@ -303,7 +304,7 @@ function coast(s,e,ants,delivered,t){
       report(s,'A wave swept a load off the wrack line','alarm')
     }
   }else{
-    const loads=delivered.filter(id=>s.foods[id].y>1360).length
+    const loads=delivered.filter(id=>beach(s.foods[id])).length
     if(loads){
       s.sugar+=loads
       e.harvest+=loads
@@ -371,7 +372,7 @@ export function ecologyView(s){
       detail='Mold spoils half the protein at 105s. Venting ties up one worker during bloom and earns fresh prey. Or feed 2 larvae and empty the protein store before spoilage.'
       break
     case 'coast':
-      detail=(e.secured?'Shells protect this tide. ':'Carry loads north before high tide at 90s. ')+'Bank 2 beach loads ('+e.harvest+'/2) for 1 extra sugar each.'+(e.secured?'':' Recall diverts new trips inland at 60s.')
+      detail=(e.secured?'Shells protect this tide. ':'Carry loads above the seaweed before high tide at 90s. ')+'Bank 2 beach loads ('+e.harvest+'/2) for 1 extra sugar each.'+(e.secured?'':' Recall diverts new trips inland at 60s.')
       actions.push({id:'wall',label:'Breakwater · 3 sugar',disabled:s.sugar<3||e.secured||t>=90})
       break
   }
@@ -471,10 +472,10 @@ export function drawHabitat(ctx,s,screen,zoom){
       }
     }
   }
-  if(s.habitat==='creek'||s.habitat==='coast'){
-    const shore=s.habitat==='coast'?1360:1280
-    const rise=s.habitat==='coast'?Math.min(1,Math.max(0,(t-60)/30)):Math.min(1,Math.max(0,(t-65)/35))
-    const y=shore+(1-rise)*340
+  if(s.habitat==='coast')drawTide(ctx,s,Math.min(1,Math.max(0,(t-60)/30)))
+  if(s.habitat==='creek'){
+    const rise=Math.min(1,Math.max(0,(t-65)/35))
+    const y=1280+(1-rise)*340
     const water=ctx.createLinearGradient(0,y,0,y+160)
     water.addColorStop(0,'#8ad9eb44')
     water.addColorStop(1,'#216d8588')
@@ -483,12 +484,6 @@ export function drawHabitat(ctx,s,screen,zoom){
     for(let i=0;i<160;i++){
       const x=i*329%3200,v=y+(i*147)%Math.floor(2200-y)
       line(x,v,x+20+10*Math.sin(s.time+i),v,2,'#c4eced66')
-    }
-    if(e.secured&&s.habitat==='coast'){
-      for(let x=0;x<3200;x+=18){
-        oval(x,shore,14,10,'#7e7159',.2)
-        oval(x,shore-3,11,9,'#efddb9',.1)
-      }
     }
     ctx.beginPath()
     for(let x=0;x<=3200;x+=8)ctx.lineTo(x,y+5*Math.sin(.036*x+s.time*2))

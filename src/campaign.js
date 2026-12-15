@@ -1,3 +1,8 @@
+import {recordTrace} from './tracememory.js'
+import {endingStep} from './endings.js'
+import {arriveParty,withdrawParty} from './incursion.js'
+import {readiness,relocate,settle} from './migration.js'
+import {stepGroup} from './groups.js'
 // The atlas owns one ordinary simulation per inhabited patch. No simulation
 // holds a reference back to the atlas, so a save is a plain JSON tree.
 import {createGame,step} from './sim.js'
@@ -14,7 +19,8 @@ const places=[
   ['forest','Sierra Grove','Keep the nursery alive through changing moisture.'],
   ['coast','Monterey Dunes','Gather between tides or build a breakwater.']
 ]
-export const links=[['home','garden'],['home','house'],['garden','house'],['garden','creek'],['house','creek'],['creek','desert'],['creek','forest'],['creek','coast']]
+import {links,supplyRoute,supplyTime,supplyArrived} from './supply.js'
+export {links}
 export const adjacent=(a,b)=>a!==b&&links.some(pair=>pair.includes(a)&&pair.includes(b))
 export const site=(w,id=w.active)=>w.nodes.find(n=>n.id===id)
 export const workers=s=>s.ants.filter(a=>!a.rival).length
@@ -81,6 +87,12 @@ export function launch(w,id,index){
 export function order(w,kind,id){
   const a=site(w),s=a.sim,n=site(w,id)
   if(!n)return 'Choose a site'
+  if((kind==='move1'||kind==='move3')&&n.owner==='us'&&adjacent(a.id,n.id)){
+    const count=Number(kind.at(-1)),reason=readiness(a,n,count)
+    if(reason)return reason
+    send(w,a,n,'move',40,relocate(a,n,count))
+    return log(w,'Migration to '+n.name+' · '+count+' on the way',n.id)
+  }
   if(kind==='reserve'){
     s.reserve=s.reserve===32?12:32
     return s.reserve===32?'Build a 32 sugar reserve. More carriers will leave the nest.':'Gather up to 12 sugar. Spare labor returns to other duties.'
@@ -101,8 +113,10 @@ export function order(w,kind,id){
   }
   if(kind==='supply'&&a!==n&&n.owner==='us'){
     if(s.sugar<7)return 'Need seven sugar to pack a convoy'
+    const route=supplyRoute(w,a.id,id)
+    if(!route)return 'No open route · wait for a convoy or secure the intermediate nests'
     s.sugar-=6
-    send(w,a,n,'supply',adjacent(a.id,id)?25:65)
+    send(w,a,n,'supply',supplyTime(route),{route})
     return log(w,'Six sugar traveling to '+n.name,id)
   }
   if(kind==='raid'&&n.owner==='red'&&adjacent(a.id,id)){
@@ -117,6 +131,11 @@ export function order(w,kind,id){
     n.owner='kin';n.aid=null
     return log(w,n.name+' now follows its own lineage. Its workers keep foraging.',id)
   }
+  if(kind==='reunite'&&n.owner==='kin'){
+    if(s.sugar<12)return 'Set aside twelve sugar for a joint pantry'
+    s.sugar-=12;n.sim.sugar+=12;n.owner='us'
+    return log(w,n.name+' rejoined the network · the branch keeps its adaptations',id)
+  }
   if(kind==='exchange'&&n.owner==='kin'){
     if(s.sugar<6||n.sim.protein<2)return 'Trade requires six sugar here and two protein there'
     s.sugar-=6;n.sim.sugar+=6;n.sim.protein-=2;s.protein+=2
@@ -126,6 +145,7 @@ export function order(w,kind,id){
 }
 function arrive(w,t){
   const n=site(w,t.to),a=site(w,t.from)
+  if(t.kind==='move')return log(w,settle(a,n,t),n.id)
   if(t.kind==='found'){
     if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.',a.id)
     const s=createGame(t.seed)
@@ -137,8 +157,8 @@ function arrive(w,t){
     return log(w,'First worker at '+n.name+' · visit the daughter nest',n.id)
   }
   if(t.kind==='supply'){
-    if(n.owner!=='us')return log(w,'Convoy lost its destination',t.from)
-    n.sim.sugar+=6;w.deliveries=(w.deliveries||0)+1
+    if(!supplyArrived(w,t))return log(w,'Convoy lost its route to '+n.name,t.from)
+    n.sim.sugar+=6
     return log(w,n.name+' received six sugar',n.id)
   }
   if(t.kind==='red'){
@@ -155,12 +175,24 @@ function arrive(w,t){
     }
     return log(w,'Red held '+n.name+' · '+n.defense+' defense remains',n.id)
   }
-  if(t.kind==='theft'&&n.owner==='us'&&a.owner==='red'){
-    if(n.defense){n.defense--;return log(w,'Guards repelled Red at '+n.name,n.id)}
-    const amount=Math.min(8,n.sim.sugar)
-    n.sim.sugar-=amount;a.stores+=amount
+  if(t.kind==='theft'&&n.sim){
+    const held=withdrawParty(n.sim,t)
+    if(n.owner!=='us'||!raiding(w,t))return
+    if(held)return log(w,'Your workers scattered Red at '+n.name,n.id)
+    const guards=n.sim.shaft?2:1
+    if(n.defense>=guards){n.defense-=guards;return log(w,'Guards repelled Red at '+n.name,n.id)}
+    const amount=Math.min(n.sim.shaft?12:8,n.sim.sugar)
+    n.sim.sugar-=amount
+    if(t.local)a.sim.rival.sugar+=amount
+    else a.stores+=amount
     return log(w,'Red took '+amount+' sugar from '+n.name,n.id)
   }
+}
+function raiding(w,t){
+  const base=site(w,t.from)
+  if(t.destSeed!=null&&site(w,t.to).sim?.seed!==t.destSeed)return false
+  if(!t.local)return base.owner==='red'
+  return base.sim?.seed===t.sourceSeed&&!base.sim.over&&base.sim.ants.some(a=>a.rival&&!a.visiting)
 }
 function red(w){
   const home=site(w,'home').sim
@@ -177,8 +209,19 @@ function red(w){
     const raider=reds.find(n=>ours(w).some(a=>adjacent(a.id,n.id)))
     const victim=raider&&ours(w).filter(a=>adjacent(raider.id,a.id)).sort((a,b)=>b.sim.sugar-a.sim.sugar)[0]
     if(victim){
-      send(w,raider,victim,'theft',45)
+      send(w,raider,victim,'theft',45,{field:true,destSeed:victim.sim.seed})
       log(w,'Red raiding '+victim.name+' in 45s · guard an entrance',victim.id)
+    }
+  }else if(ours(w).length>=4){
+    // A prosperous rival under the slab can finance an expedition even
+    // after all open sites are settled. Quiet patches stay quiet.
+    const sources=ours(w).filter(n=>n.sim.rival.sugar>=8&&n.sim.ants.filter(a=>a.rival&&!a.visiting).length>=4)
+    const victim=ours(w).filter(n=>sources.some(a=>adjacent(a.id,n.id))).sort((a,b)=>b.sim.sugar-a.sim.sugar)[0]
+    if(victim){
+      const a=sources.find(n=>adjacent(n.id,victim.id))
+      a.sim.rival.sugar-=4
+      send(w,a,victim,'theft',45,{field:true,local:true,sourceSeed:a.sim.seed,destSeed:victim.sim.seed})
+      log(w,'Rivals from '+a.name+' raiding '+victim.name+' in 45s',victim.id)
     }
   }
   w.redAt=w.time+185
@@ -200,7 +243,7 @@ export function mission(w){
     ['regions','Adapt in two distant regions',own.filter(n=>n.index>=4&&n.sim.ecology?.success).length>=2],
     ['adapt','Guide selection through two eras',own.some(n=>n.sim.lineage.eras>=2)],
     ['legacy',label+' · '+count+'/'+goal,count>=goal],
-    ['network','Deliver three convoys · '+(w.deliveries||0)+'/3',w.deliveries>=3]
+    ['network','Deliver three convoys · '+(w.deliveries||0)+'/3 · '+(w.routes?.length||0)+'/2 routes',w.deliveries>=3&&w.routes?.length>=2]
   ]
 }
 function second(w){
@@ -212,7 +255,11 @@ function second(w){
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
     if(n.aid&&s.sugar>=16&&target?.owner==='us'&&target.sim.sugar<7&&!w.trips.some(t=>t.kind==='supply'&&t.to===n.aid)){
-      s.sugar-=6;send(w,n,target,'supply',adjacent(n.id,n.aid)?25:65)
+      const route=supplyRoute(w,n.id,n.aid)
+      if(route){
+        s.sugar-=6
+        send(w,n,target,'supply',supplyTime(route),{route})
+      }
     }
     if(s.sugar===0&&!n.warned){
       n.warned=true
@@ -226,24 +273,44 @@ function second(w){
   }
   const goals=mission(w)
   for(const [id,,met] of goals)if(met)w.achieved[id]=true
-  if(!w.won&&goals.every(([id])=>w.achieved[id])){
-    w.won=true
-    log(w,'Campaign complete · your lineage spans California',w.active)
+  if(!w.won&&!w.qualified&&goals.every(([id])=>w.achieved[id])){
+    w.qualified=true
+    log(w,'Choose a final challenge · open Missions',w.active)
   }
+  if(w.qualified&&!w.won)endingStep(w)
 }
 // Called after the currently viewed patch has stepped and recorded its history.
 export function advance(w,dt){
+  advanceTick(w,dt)
+  // No controllable workers remain while a queen is aloft. Resolve the
+  // journey, including competing flights, before declaring extinction.
+  if(site(w).sim?.over){
+    const start=w.time
+    while(site(w).sim?.over&&w.trips.some(t=>t.kind==='found'))advanceTick(w,dt)
+    if(w.time>start&&!site(w).sim?.over)log(w,'After '+Math.ceil(w.time-start)+'s in flight, the last queen landed at '+site(w).name,w.active)
+  }
+}
+function advanceTick(w,dt){
   w.tick++;w.time+=dt
   for(const n of w.nodes){
     const s=n.sim
     if(!s||s.over||!['us','kin'].includes(n.owner))continue
     if(n.id!==w.active)step(s,dt)
+    stepGroup(s,dt)
+    recordTrace(w,n)
     traits(s,dt)
     if(n.id!=='home')tickHabitat(s,dt)
     if(n.id!==w.active)recordHistory(s)
   }
   for(const t of w.trips){
     t.progress=Math.min(1,(w.time-t.start)/t.duration)
+    if(t.field&&!t.raiders&&t.progress>=1-20/t.duration&&t.progress<1){
+      const n=site(w,t.to)
+      if(n.owner==='us'&&raiding(w,t)){
+        arriveParty(n.sim,t)
+        log(w,'Red at '+n.name+' · intercept at the glowing entrance',n.id)
+      }
+    }
     if(t.progress===1)arrive(w,t)
   }
   w.trips=w.trips.filter(t=>t.progress<1)

@@ -1,3 +1,6 @@
+import {supplyRoute,supplyTime} from './supply.js'
+import {endingsHTML} from './endings.js'
+import {readiness,freeSpaces} from './migration.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission} from './campaign.js'
 import {founders,species,lineageHTML} from './lineage.js'
 import {ecologyView} from './ecology.js'
@@ -5,7 +8,7 @@ const button=(key,text,style='',disabled=false)=>'<button data-act="'+key+'" cla
 const desc=text=>'<p class="detail">'+text+'</p>'
 const link=(id,text)=>button('site:'+id,text)
 const names={us:'Our nest',wild:'Open ground',red:'Red territory',kin:'Independent kin'}
-const tripNames={found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
+const tripNames={move:'Migration',found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 function stock(s){
   return '<div class="counts"><b>'+workers(s)+' workers</b><span>'+s.sugar+' sugar</span><span>'+s.protein+' protein</span></div>'
@@ -15,25 +18,35 @@ export function ecologyHTML(s){
   if(!e)return ''
   return '<div class="habitat"><small>'+ (s.ecology.success?'HABITAT MASTERED':'HABITAT ORDERS')+'</small><h2>'+e.title+'</h2>'+desc(e.detail)+'<div class="choices">'+e.actions.map(a=>button('habitat:'+a.id,a.label,'',a.disabled)).join('')+'</div></div>'
 }
+function migration(a,n){
+  if(!adjacent(a.id,n.id))return ''
+  return '<hr><small>RELOCATE · '+freeSpaces(n.sim)+' SPACES FREE</small>'+
+    desc('Adopt related workers permanently. Each carries her experience and eats one sugar en route. 40s to arrive.')+
+    [1,3].map(count=>{
+      const reason=readiness(a,n,count)
+      const left=workers(a.sim)-count
+      return button('move'+count+':'+n.id,reason||('Move '+count+' · '+left+' left here'+(left<6?' · flights stop':'')+' · raid strength '+(Math.floor(left/3)+a.defense)),'',!!reason)
+    }).join('')
+}
 function choices(w,n){
   const a=site(w),s=a.sim
   if(n.owner==='us'){
-    const at=n===a
-    return stock(n.sim)+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guarded entrances · '+n.sim.stats.delivered+' deliveries')+
+    const at=n===a,route=supplyRoute(w,a.id,n.id)
+    return stock(n.sim)+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guard posts · '+n.sim.stats.delivered+' deliveries')+
       (at?ecologyHTML(s)+
         '<small>STANDING ORDERS</small>'+
         button('reserve:'+a.id,s.reserve===32?'Target 32 sugar · restore balance':'Stockpile 32 sugar',s.reserve===32?'active':'')+
         (s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar',s.buildTo>s.rooms?'active':''):'')+
         button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4)+
-        desc('One guard post turns back one raid. Guard posts also strengthen outgoing raids.')+
+        desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
         button('lineages','Traits & adaptations'):
         button('visit:'+n.id,'Visit '+n.name,'primary')+desc('Your current worker resumes colony duty while you are away.')+
-        button('supply:'+n.id,'Send 6 sugar · '+(adjacent(a.id,n.id)?25:65)+'s','',s.sugar<7)+
+        button('supply:'+n.id,route?'Send 6 sugar · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
         button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
-        (n.id!=='home'?button('branch:'+n.id,'Grant independence…'):''))
+        migration(a,n)+(n.id!=='home'?button('branch:'+n.id,'Grant independence…'):''))
   }
-  if(n.owner==='kin')return stock(n.sim)+desc('This branch governs itself. Its history lives on.')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')
+  if(n.owner==='kin')return stock(n.sim)+desc('This branch governs itself. Its history lives on.')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)
   if(n.owner==='red'){
     const power=Math.floor(workers(s)/3)+a.defense
     return desc('Red holds '+n.defense+' defense. Each raid weakens the site by your strength. At zero, Red abandons the site and you recover up to five sugar.')+
@@ -52,14 +65,14 @@ export function expeditionHTML(w,id,notice){
   const n=site(w,id),a=site(w)
   const goals=mission(w),goal=goals.find(([id])=>!w.achieved[id])
   return '<div class="expedition"><div>'+
-    '<div class="mapTabs">'+button('missions',w.won?'Campaign complete':goal?.[1]||'Campaign', 'chapter')+
+    '<div class="mapTabs">'+button('missions',w.won?'Campaign complete':w.qualified?(w.finale?.title||'Choose your finale'):goal?.[1]||'Campaign', 'chapter')+
     button('lineages','Lineage')+button('frontier','Frontier')+'</div>'+
     '<canvas id="earth" width="1300" height="920" aria-label="Campaign map"></canvas>'+
     '<div class="places">'+w.nodes.map(b=>button('site:'+b.id,b.name,(b===n?'active ':'')+b.owner)).join('')+'</div>'+
     '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
     (notice?'<p class="notice">'+notice+'</p>':'')+
     w.trips.map(t=>'<div class="moving">'+tripNames[t.kind]+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
-    '<hr><small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail)+choices(w,n)+
+    '<hr><small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+desc(n.detail)+choices(w,n)+button('memory','Trail memories')+
     '<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
     (w.log.length?w.log.slice(-6).reverse().map(e=>link(e.id,clock(e.time)+' · '+e.text)).join(''):desc(w.unlocked?'Send a mating flight to Rose Garden or Pantry Lane before Red arrives.':'Red is scouting for new ground. Raise six workers to launch a mating flight.'))+
     '</section></div>'
@@ -80,10 +93,10 @@ export function missionsHTML(w){
     'From Willow Creek choose two of three habitats. A cooler lineage might find refuge in the Sierra.',
     'Choose Lineage. Advance an established population through two periods of selection.',
     {trail:'Draw a route through Orders and keep carriers using it.',guard:'Assign guards to accompany loaded carriers.',seed:'Have workers collect grain before the heat.',fungus:'Keep nurse labor available to tend the fungus.'}[w.species],
-    'Send supplies or enable automatic relief between established nests.'
+    'Send supplies or enable automatic relief. Use two different pairs of nests. Each leg takes 25s and needs an open trail through your territory.'
   ]
   return (w.won?'<h2>Your lineage spans California</h2><p>Keep playing, try another lineage, or compete on the frontier.</p>':'')+
-    mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+(w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(hints[i])+'</div>').join('')+button('campaign','Back to atlas','primary')
+    (w.qualified?endingsHTML(w):'')+mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+(w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(hints[i])+'</div>').join('')+button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){
   return lineageHTML(site(w).sim)+'<h2>Flights & descendants</h2>'+

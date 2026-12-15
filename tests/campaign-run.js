@@ -1,4 +1,5 @@
-// node tests/campaign-run.js [trail|guard|seed|fungus] [--save file.json] [--verbose]
+// node tests/campaign-run.js [trail|guard|seed|fungus] [--save file.json] [--qualified|--alternate] [--verbose]
+// --qualified stops after every habitat succeeds, ready for a player to pick the ending.
 // Start with the earned colony available in Restart. All changes after setup
 // come from the same commands and 30 Hz simulation steps used by the client.
 import assert from 'node:assert/strict'
@@ -8,12 +9,14 @@ import {mature} from './mature.js'
 import {advance, blocked, campaign, launch, mission, order, ours, site, visit, workers} from '../src/campaign.js'
 import {command, step} from '../src/sim.js'
 import {ecologyOrder} from '../src/ecology.js'
+import {endingOrder} from '../src/endings.js'
 import {recordHistory} from '../src/history.js'
 import {lineageOrder} from '../src/lineage.js'
 
 const {values, positionals} = parseArgs({
-  allowPositionals:true, options:{save:{type:'string'}, verbose:{type:'boolean'}}
+  allowPositionals:true, options:{save:{type:'string'}, verbose:{type:'boolean'}, qualified:{type:'boolean'}, alternate:{type:'boolean'}}
 })
+assert.ok(!values.qualified || !values.alternate,'Pick either --qualified or --alternate')
 const species = positionals[0] ?? 'trail'
 const w = campaign(mature().s, species)
 assert.equal(w.species, species, 'Choose trail, guard, seed or fungus')
@@ -38,7 +41,7 @@ function manage({sim:s,id}){
     here()
     order(w,'plan',id)
   }
-  if(species==='trail' && !w.achieved.legacy){
+  if(species==='trail' && (!w.achieved.legacy || (values.alternate && ready()))){
     for(const f of s.foods){
       if(!f.seen || !f.amount || f.planned)continue
       here()
@@ -115,12 +118,62 @@ function play(){
   }
 }
 
+function ready(){
+  return w.qualified && ours(w).length===7 && ours(w).every(n => n.id==='home' || n.sim.ecology.success)
+}
+
 function complete(){
-  return w.won && ours(w).length===7 && ours(w).every(n => n.id==='home' || n.sim.ecology.success)
+  return ready() && (values.qualified || w.won)
+}
+
+const choice = values.alternate
+  ? {trail:'roads',guard:'escort',seed:'sow',fungus:'graft'}[species]
+  : {trail:'relay',guard:'guard',seed:'mill',fungus:'garden'}[species]
+let started
+function finish(){
+  // Guard the two wealthiest sites through three waves. Other lineages
+  // have built granaries, staffed fungus beds or stockpiled caravan food.
+  if(choice==='guard'){
+    const rich = ours(w).sort((a,b) => b.sim.sugar-a.sim.sugar).slice(0,2)
+    for(const n of rich){
+      visit(w,n.id)
+      for(let i=n.defense;i<3;i++)order(w,'defend',n.id)
+    }
+  }
+  if(choice==='escort'){
+    for(const id of ['home','house','garden']){
+      visit(w,id)
+      lineageOrder(site(w).sim,'shelter')
+    }
+  }
+  const result = endingOrder(w,choice)
+  assert.equal(w.finale?.status,'running',String(result))
+  started = elapsed()
+  console.log(started, 'Started', choice)
+  if(choice==='relay'){
+    for(const [from,to] of [['house','garden'],['garden','home'],['home','house']]){
+      visit(w,from)
+      order(w,'supply',to)
+    }
+  }else if(['roads','escort','sow'].includes(choice)){
+    // Create real foraging demand before the deadline. The oldest three
+    // colonies can send surplus sugar while replacements are gathered.
+    for(const [id,a,b] of [['home','house','garden'],['house','garden','creek'],['garden','house','creek']]){
+      visit(w,id)
+      order(w,'supply',a)
+      order(w,'supply',b)
+    }
+  }
 }
 
 for(let i=0; i<3600 && ours(w).length && !complete(); i++){
   if(i%5===0)play()
+  if(ready() && !w.finale && !values.qualified)finish()
+  if(choice==='graft' && started!==undefined){
+    const donor = {0:'home',40:'garden',80:'house'}[elapsed()-started]
+    if(donor)endingOrder(w,'cut-'+donor)
+  }
+  if(w.finale?.status==='failed')assert.fail(JSON.stringify(w.finale))
   if(values.verbose && i%100===0)console.log(i, summary())
   for(let j=0;j<30;j++){
     const s = site(w).sim
@@ -134,7 +187,8 @@ for(const event of w.log){
     console.log(Math.round(event.time)-start/30, event.text)
   }
 }
-console.log(species,elapsed()+'s',mission(w).find(([id]) => id==='legacy')[1],w.deliveries+' convoys')
+console.log(species,elapsed()+'s',w.finale?.status || 'qualified',mission(w).find(([id]) => id==='legacy')[1],w.deliveries+' convoys')
+if(w.won)console.log(w.finale.title, w.finale.record)
 console.log('Site*/workers/sugar/protein (* habitat solved)',summary())
 if(values.save){
   const s = site(w).sim

@@ -193,10 +193,11 @@ function draw(ui){
       c.setLineDash([])
     }
     for(const t of world.trips||[]){
-      const a=sites[region(t.from)],b=sites[region(t.to)]
-      if(!a||!b||a===b)continue
-      const p=Math.max(0,Math.min(t.progress,1))
-      if(!Number.isFinite(p))continue
+      const path=t.route||[t.from,t.to]
+      const progress=Math.max(0,Math.min(t.progress,1))*(path.length-1)
+      const leg=Math.min(path.length-2,Math.floor(progress)),p=progress-leg
+      const a=sites[region(path[leg])],b=sites[region(path[leg+1])]
+      if(!a||!b||a===b||!Number.isFinite(p))continue
       const x=a[0]+(b[0]-a[0])*p,y=a[1]+(b[1]-a[1])*p
       c.save();c.translate(x,y);c.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]))
       dot(c,0,0,10,ink,gold,1.5)

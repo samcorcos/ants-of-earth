@@ -77,7 +77,7 @@ export function createLineage(id='trail',seed=42) {
 // A dry specialization saves energy on dry ground but loses it under cover.
 // In neutral terrain either extreme costs a little. Positive numbers mean
 // higher upkeep. The population marker is neutral and does not affect upkeep.
-function cost(bias,habitat) {
+export function cost(bias,habitat) {
   return Math.round(100*(.08*Math.abs(bias)-.38*bias*climate[place(habitat)]))
 }
 function describe(upkeep) {

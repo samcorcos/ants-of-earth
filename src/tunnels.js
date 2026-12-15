@@ -9,3 +9,7 @@ export const digPaths = [
   [...nursePath,{x:924,y:205},{x:988,y:265},{x:988,y:318},{x:951,y:384}],
   [...queenPath,{x:209,y:229},{x:147,y:269},{x:112,y:274},{x:98,y:329},{x:134,y:348}]
 ]
+
+// Keep the pantry prefix so the existing tunnel walker can backtrack from
+// either entrance, even when a worker changes task halfway up the east shaft.
+export const shaftPath = [...pantryPath,{x:622,y:83},{x:683,y:78},{x:734,y:40},{x:742,y:0}]

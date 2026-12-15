@@ -5,12 +5,13 @@ import { readFileSync, mkdirSync, chmodSync, renameSync, existsSync } from 'node
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
-import { createRegion, migrate, apply, register, advance, snapshot, RuleError } from './region.js'
+import { VERSION, createRegion, migrate, apply, register, advance, snapshot, RuleError } from './region.js'
 
 const hash = token=>createHash('sha256').update(token).digest('hex')
 const developmentBundle = new URL('../dist/Ants-of-Earth.html',import.meta.url)
 const packagedBundle = new URL('../Ants-of-Earth.html',import.meta.url)
 const DAY = 86400
+const MAX_PLAYERS = 256
 
 function storage(path) {
   if(path!==':memory:') mkdirSync(dirname(path),{recursive:true,mode:0o700})
@@ -59,24 +60,34 @@ export function createFrontier({
   else {
     const row=read.get()
     const w=JSON.parse(row.data)
-    if(path!==':memory:'&&(!existsSync(path+'.bak')||w.version===1)) backup()
-    if(w.version!==2) write.run(JSON.stringify(migrate(w,seed)),row.stamp)
+    if(path!==':memory:'&&(!existsSync(path+'.bak')||w.version<VERSION)) backup()
+    if(w.version!==VERSION) write.run(JSON.stringify(migrate(w,seed)),row.stamp)
   }
 
+  // Cache only committed data. A failed order invalidates the cache and
+  // SQLite's data_version detects changes from another database connection.
+  const version=db.prepare('PRAGMA data_version')
+  let cached, revision
   // Serialize read/check/write, including the receipt, under one SQLite lock.
   // Failure discards this command's in-memory region as well as its writes.
-  function processRequest(route,token,cmd) {
+  function processRequest(route,token,cmd,scope) {
     db.exec('BEGIN IMMEDIATE')
     try {
-      const row=read.get()
-      const world=JSON.parse(row.data)
-      const current=Math.max(row.stamp,now())
+      const currentVersion=version.get().data_version
+      if(!cached || currentVersion!==revision) {
+        const row=read.get()
+        cached={world:JSON.parse(row.data),stamp:row.stamp}
+        revision=currentVersion
+      }
+      const {world,stamp}=cached
+      if(scope!==undefined && scope!=='home' && !world.regions[scope]) throw new HTTPError(400,'Unknown region.')
+      const current=Math.max(stamp,now())
       // Suspend absences beyond one day to bound work after a long shutdown.
-      advance(world,Math.min(current-row.stamp,DAY))
+      advance(world,Math.min(current-stamp,DAY))
       let id=token && lookup.get(hash(token))?.player
       let cookie
       if(!id && route==='/api/join') {
-        if(world.players.filter(p=>!p.ai).length>=64) throw new RuleError('Region full. Start another local world.')
+        if(world.players.filter(p=>!p.ai).length>=MAX_PLAYERS) throw new RuleError('Region full. Start another local world.')
         id=register(world).id
         cookie=randomBytes(32).toString('hex')
         record.run(hash(cookie),id)
@@ -95,13 +106,16 @@ export function createFrontier({
           receipt.run(id,key,signature)
         }
       }
-      if(current>row.stamp || route!=='/api/state') write.run(JSON.stringify(world),current)
+      if(current>stamp || route!=='/api/state') write.run(JSON.stringify(world),current)
+      const body=snapshot(world,p,scope)
       db.exec('COMMIT')
+      cached.stamp=current
       if(current-lastBackup>=300) {
         try { backup() } catch (error) {console.error('Backup failed',error.message)}
       }
-      return {cookie,body:snapshot(world,p)}
+      return {cookie,body}
     } catch(error) {
+      cached=null
       db.exec('ROLLBACK')
       throw error
     }
@@ -144,8 +158,8 @@ export function createFrontier({
       const token=/(?:^|;\s*)ants_session=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1]
       const known=token && lookup.get(hash(token))?.player
       if(!known && route!=='/api/join') throw new HTTPError(401,'Join this region first.')
-      limit(known || req.socket.remoteAddress,100,60)
-      if(!known) limit('joins',1500,70)
+      if(known) limit(known,100,60)
+      else limit('joins',1500,MAX_PLAYERS)
       let cmd={}
       if(post) {
         if(req.headers['content-type']?.split(';')[0]!=='application/json') throw new HTTPError(415,'Send JSON.')
@@ -158,7 +172,12 @@ export function createFrontier({
         try { cmd=JSON.parse(body) } catch { throw new HTTPError(400,'Malformed request.') }
         if(!cmd||typeof cmd!=='object'||Array.isArray(cmd))throw new HTTPError(400,'Invalid order.')
       }
-      const {cookie,body}=processRequest(route,token,cmd)
+      let scope=req.headers['x-ants-region']
+      if(scope!==undefined && scope!=='home') {
+        if(!/^\d{1,3}$/.test(scope)) throw new HTTPError(400,'Unknown region.')
+        scope=Number(scope)
+      }
+      const {cookie,body}=processRequest(route,token,cmd,scope)
       if(cookie) res.setHeader('Set-Cookie','ants_session='+cookie+'; Path=/api; HttpOnly; SameSite=Strict; Max-Age=31536000')
       json(200,body)
     } catch(error) {

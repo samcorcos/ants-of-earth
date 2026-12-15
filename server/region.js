@@ -12,7 +12,7 @@ export function register(world,aiName) {
   const id = world.players.length + 1
   const player = {
     id, name:aiName || 'Grove '+(1+world.players.filter(p=>!p.ai).length),
-    ai:!!aiName, qualified:!!aiName, home:yard(), stock:aiName?20:0, policy:'guard', report:''
+    chronicle:[],bonus:{},ai:!!aiName, qualified:!!aiName, home:yard(), stock:aiName?20:0, policy:'guard', report:''
   }
   world.players.push(player)
   return player
@@ -40,7 +40,19 @@ const locations=[
   ['Fair Oaks',38.64,-121.27,'Oak woodland'],
   ['Folsom Lake',38.72,-121.13,'Dry shore'],
   ['American River',38.59,-121.39,'Riparian canopy'],
-  ['Sacramento Delta',38.24,-121.56,'Tidal marsh']
+  ['Sacramento Delta',38.24,-121.56,'Tidal marsh'],
+  ['Vancouver Island',49.7,-125.5,'Coastal forest'],
+  ['Veracruz',19.17,-96.13,'Tropical coast'],
+  ['Panama Canal',9.1,-79.7,'Canal forest'],
+  ['Amazon Basin',-3.12,-60.02,'Floodplain'],
+  ['Valparaíso',-33.05,-71.62,'Dry hills'],
+  ['Azores',37.75,-25.67,'Volcanic islands'],
+  ['Cape Town',-33.93,18.42,'Fynbos'],
+  ['Rift Valley',-0.72,36.43,'Lake margins'],
+  ['Mekong Delta',10.04,105.79,'Rice fields'],
+  ['Okinawa',26.33,127.8,'Subtropical forest'],
+  ['Cairns',-16.92,145.77,'Mangrove fringe'],
+  ['Auckland',-36.85,174.76,'Harbor scrub']
 ]
 
 function connect(a,b) {
@@ -55,7 +67,8 @@ function patch(w,region) {
     ['Bluff','Shale','Cove','Spillway','Shore','Boulder','Granite','Beach','Saddle','Dam','Ridge','Driftwood'],
     ['Alder','Moss','Laurel','Ford','Buckeye','Cottonwood','Brook','Heron','Vine','Sycamore','Gravel','Pool'],
     ['Reeds','Tule','Channel','Meadow','Sedge','Levee','Rushes','Island','Slough','Sandbar','Thicket','Dike']
-  ][region-1]
+  ][region-1] || ['Grove','Ridge','Pool','Jetty','Verge','Trail','Clearing','Harbor','Landing','Gully','Bank','Bluff']
+    .map(word=>locations[region][0].split(' ')[0]+' '+word)
   for (let i=0;i<12;i++) {
     const n={id:start+i+1,region,name:habitat[i],x:12+25*(i%4),y:18+32*Math.floor(i/4),
       owner:0,guard:0,yield:1+Math.floor(rng()*4),links:[]}
@@ -68,11 +81,48 @@ function patch(w,region) {
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
+export const VERSION=3
 export function migrate(w,seed=42) {
+  if (w.version===VERSION) return w
+  if (w.version===1) addCalifornia(w,seed)
+  if (w.version!==2) throw new Error('Unsupported frontier save version.')
+  for (const p of w.players) {
+    p.chronicle=[]
+    p.bonus={}
+  }
+  const colonies=[
+    ['Cedar','Rain'],['Palm','Clay'],['Gatun','Mist'],['Canopy','Flood'],
+    ['Sage','Salt'],['Cloud','Basalt'],['Cape','Wind'],['Acacia','Lake'],
+    ['Lotus','Rice'],['Coral','Reef'],['Mangrove','Rainfall'],['Fern','Kauri']
+  ]
+  const maps=w.regions.map(({id})=>w.nodes.filter(n=>n.region===id))
+  for (let id=4;id<locations.length;id++) {
+    const [name,lat,lon,climate]=locations[id]
+    w.regions.push({id,name,lat,lon,climate})
+    const local=patch(w,id)
+    maps.push(local)
+    for(const i of [0,1]) apply(w,register(w,colonies[id-4][i]),{type:'found',to:local[i?11:0].id})
+  }
+  // Ports represent long-distance transport of founders and resources.
+  for(const [a,b] of [[1,4],[3,5],[5,6],[6,7],[6,8],[7,9],[8,15],
+      [9,10],[10,11],[11,12],[12,13],[12,14],[14,15],[13,4],[7,10]]) {
+    connect(maps[a][7],maps[b][4])
+    connect(maps[a][10],maps[b][1])
+  }
+  for(const r of w.regions) {
+    const neighbors=maps[r.id].flatMap(n=>n.links.map(id=>w.nodes[id-1].region))
+    r.links=[...new Set(neighbors.filter(id=>id!==r.id))]
+    r.log=[]
+  }
+  w.version=VERSION
+  return w
+}
+
+function addCalifornia(w,seed) {
   if(w.version===2) return w
   if(w.version!==1) throw new Error('Unsupported frontier save version.')
   w.seed=seed>>>0
-  w.regions=locations.map(([name,lat,lon,climate],id)=>({id,name,lat,lon,climate}))
+  w.regions=locations.slice(0,4).map(([name,lat,lon,climate],id)=>({id,name,lat,lon,climate}))
   for (const p of w.players) p.ai=p.id<=2
   for (const n of w.nodes) n.region=0
   const oak=w.nodes.slice(0,12)
@@ -88,9 +138,25 @@ export function migrate(w,seed=42) {
   return w
 }
 
-function log(w,text) {
+function log(w,text,participants=[],region) {
   w.log.unshift(text)
   if (w.log.length>24) w.log.pop()
+  const local=w.regions?.[region]?.log
+  if(local) {
+    local.unshift(text)
+    if(local.length>16) local.pop()
+  }
+  for (const id of new Set(participants)) {
+    const diary=w.players[id-1]?.chronicle
+    if(!diary || w.players[id-1].ai) continue
+    diary.unshift(text)
+    if(diary.length>16) diary.pop()
+  }
+}
+
+function season(region,tick) {
+  if(region.id<4) return 'Mild'
+  return (Math.floor(tick/300)+(region.lat<0?1:0))%2 ? 'Dry' : 'Bloom'
 }
 
 function train(p,action) {
@@ -128,7 +194,11 @@ function train(p,action) {
 }
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-const wild=w=>w.nodes.filter(n=>!n.owner)
+function lastLanding(w) {
+  let vacant=0
+  for (const n of w.nodes) if (!n.owner && ++vacant>1) break
+  return vacant
+}
 const allied=(w,a,b)=>w.deals.some(d=>d.accepted && pair(d,a,b))
 const pair=(d,a,b)=>(d.from===a&&d.to===b)||(d.to===a&&d.from===b)
 const credit=(p,amount)=>{p.stock=Math.min(80,p.stock+amount)}
@@ -139,19 +209,21 @@ function nursery(w) {
   // If expansion already gave each active lineage room for two sites, a
   // founding flight displaces a distant outpost of the largest landholder.
   const active=w.players.filter(p=>p.qualified)
-  if(w.nodes.length>=Math.max(48,2*active.length+6)) {
+  if(w.nodes.length>=Math.max(w.regions.length*12,2*active.length+6)) {
     const count=new Map()
     for(const n of w.nodes) count.set(n.owner,(count.get(n.owner)||0)+1)
     const crowded=[...count].sort((a,b)=>b[1]-a[1])[0][0]
     const spare=w.nodes.filter(n=>n.owner===crowded).sort((a,b)=>a.yield-b.yield || a.guard-b.guard)[0]
-    log(w,w.players[crowded-1].name+' withdrew from '+spare.name+' as a new colony settled.')
+    log(w,w.players[crowded-1].name+' withdrew from '+spare.name+' as a new colony settled.',[crowded],spare.region)
     spare.owner=0
     spare.guard=0
     spare.siegeUntil=0
+    spare.mustered=false
+    spare.readyAt=0
     return
   }
   const id = w.nodes.length+1
-  const region=(w.seed+id)%4
+  const region=(w.seed+id)%w.regions.length
   const local=w.nodes.filter(n=>n.region===region)
   const n = {id, region,name:'Seed bank '+(id-12), x:0,y:0,owner:0,guard:0,yield:1,links:[]}
   let best=0
@@ -180,33 +252,38 @@ export function apply(w,p,c) {
     const d=w.deals.find(d=>pair(d,p.id,c.to))
     if (c.type==='offer') {
       requireRule(!d,'These colonies already have a pact or proposal.')
+      requireRule(w.deals.filter(d=>d.from===p.id||d.to===p.id).length<12 &&
+        w.deals.filter(d=>d.from===c.to||d.to===c.to).length<12,'Too many current proposals or pacts.')
       w.deals.push({from:p.id,to:c.to,expires:w.tick+90,accepted:false})
     } else {
       requireRule(d && !d.accepted && d.to===p.id,'No offer from this colony.')
       d.accepted=true
       d.expires=w.tick+300
-      log(w,other.name+' and '+p.name+' opened their supply lines for five minutes.')
+      log(w,other.name+' and '+p.name+' opened their supply lines for five minutes.',[p.id,other.id])
     }
     return
   }
 
-  const target=w.nodes.find(n=>n.id===c.to)
+  const target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
   if (c.type==='found') {
     requireRule(!w.nodes.some(n=>n.owner===p.id),'Expand from your existing nest.')
     requireRule(!target.owner,'That landing is occupied.')
     requireRule(p.stock>=8,'Founding costs eight stores. Your sanctuary sends one every 15 seconds.')
     p.stock-=8
+    p.relief=2
     target.owner=p.id
+    target.mustered=false
+    target.readyAt=w.tick+120
     target.guard=5
     target.siegeUntil=0
-    if (!wild(w).length) nursery(w)
-    log(w,p.name+' founded at '+target.name+'.')
+    if (!lastLanding(w)) nursery(w)
+    log(w,p.name+' founded at '+target.name+'.',[p.id],target.region)
     return
   }
 
   requireRule(['supply','claim','raid','trade'].includes(c.type),'Unknown order.')
-  const origin=w.nodes.find(n=>n.id===c.from)
+  const origin=Number.isInteger(c.from) && w.nodes[c.from-1]
   requireRule(origin?.owner===p.id,'Choose one of your occupied sites.')
   requireRule(origin.links.includes(c.to),'Send workers along a connecting trail.')
   const friendly=target.owner===p.id || allied(w,p.id,target.owner)
@@ -216,32 +293,56 @@ export function apply(w,p,c) {
   else {
     requireRule(!friendly,'This route leads to a friendly nest.')
     if (c.type==='raid') requireRule(target.owner,'There are no stores to raid here.')
-    if (!target.owner) requireRule(wild(w).length>1,'The last landing is reserved for founders.')
+    if (!target.owner) requireRule(lastLanding(w)>1,'The last landing is reserved for founders.')
   }
   const cost=c.type==='raid'||c.type==='trade'?3:5
   requireRule(origin.guard>cost,'Leave a guard behind. This trip needs '+cost+' more.')
   requireRule(p.stock>=cost,'This trip costs '+cost+' stores.')
   origin.guard-=cost
   p.stock-=cost
-  const arrival=w.tick+(crossing?60:0)+4+Math.ceil(distance(origin,target)/4)
+  const overseas=crossing && Math.max(origin.region,target.region)>=4
+  const arrival=w.tick+(overseas?180:crossing?60:0)+4+Math.ceil(distance(origin,target)/4)
   w.routes.push({from:c.from,to:c.to,owner:p.id,type:c.type,arrival,partner:target.owner})
+}
+
+// A last nest needs a mature garrison before its standing policy can call
+// reinforcements. Even a full pantry can fund at most two relief waves.
+function besiege(w,n) {
+  n.siegeUntil=w.tick+75
+  const p=w.players[n.owner-1]
+  if(p.policy!=='guard' || !n.mustered || n.readyAt>w.tick || n.guard>=5 ||
+     (p.relief??2)<=0 || p.stock<12 || w.nodes.some(o=>o!==n && o.owner===p.id)) return
+  p.stock-=12
+  p.relief=(p.relief??2)-1
+  n.siegeUntil=0
+  n.guard=12
+  log(w,p.name+' rallied at '+n.name+' · siege lifted for 12 stock. '+p.relief+' relief teams left.',[p.id],n.region)
 }
 
 function arrive(w,r) {
   const p=w.players[r.owner-1], n=w.nodes[r.to-1]
   const friendly=n.owner===p.id||allied(w,p.id,n.owner)
-  const dispatch=text=>log(w,p.name+' at '+n.name+' · '+text)
+  const dispatch=text=>log(w,p.name+' at '+n.name+' · '+text,[r.owner,n.owner],n.region)
   // A treaty signed in transit takes precedence. Supply never reinforces an enemy.
   if (r.type==='trade') {
     if(!friendly || n.owner!==r.partner || w.nodes[r.from-1].owner!==p.id)
       return dispatch('The trade route closed before the exchange.')
-    credit(p,4)
-    credit(w.players[n.owner-1],4)
+    const origin=w.nodes[r.from-1]
+    const partner=w.players[n.owner-1]
+    const overseas=Math.max(n.region,origin.region)>=4
+    credit(p,overseas?8:4)
+    credit(partner,overseas?8:4)
+    if(overseas) {
+      p.bonus[origin.region]=w.tick+90
+      partner.bonus[n.region]=w.tick+90
+      return dispatch('Overseas stores arrived. Each endpoint recruits extra guards for 90 seconds.')
+    }
     return dispatch('The crossing paid out a harvest at each end.')
   }
   if (r.type==='supply' || friendly) {
     if (friendly && r.type!=='raid') {
       n.guard=Math.min(12,n.guard+5)
+      if(n.guard===12) n.mustered=true
       dispatch('Reinforcements arrived.')
     } else dispatch('Allegiance changed. Expedition withdrew.')
     return
@@ -250,8 +351,8 @@ function arrive(w,r) {
     if (!n.owner) return dispatch('The nest was empty.')
     if (n.guard>=4) {
       n.guard-=2
-      n.siegeUntil=w.tick+75
-      return dispatch('Defenders repelled the raid and lost two guards.')
+      besiege(w,n)
+      return dispatch('Raid repelled. '+n.guard+' guards remain.')
     }
     const victim=w.players[n.owner-1]
     const amount=Math.min(5,victim.stock,80-p.stock)
@@ -259,25 +360,29 @@ function arrive(w,r) {
     credit(p,amount)
     return dispatch('Carried off '+amount+' stores from '+victim.name+'.')
   }
-  if (!n.owner && wild(w).length===1) return dispatch('The last landing is reserved.')
+  if (!n.owner && lastLanding(w)===1) return dispatch('The last landing is reserved.')
   if (n.guard>=5) {
     n.guard-=5
-    n.siegeUntil=w.tick+75
+    besiege(w,n)
     return dispatch('The defenders held. '+n.guard+' guards remain.')
   }
   dispatch(n.owner ? 'Captured from '+w.players[n.owner-1].name+'.' : 'A new outpost took root.')
   n.owner=p.id
+  n.mustered=false
+  n.readyAt=w.tick+120
   n.guard=5-n.guard
   n.siegeUntil=0
 }
 
 function income(w) {
   for (const p of w.players) if (p.qualified) credit(p,1)
+  const bonus=w.regions.map(r=>Number(season(r,w.tick)==='Bloom'))
   for (const n of w.nodes) if(n.owner) {
     const p=w.players[n.owner-1]
     const guard=p.policy==='guard'
-    credit(p,n.yield*(guard?1:2))
-    if (!(n.siegeUntil>w.tick)) n.guard=Math.min(12,n.guard+(guard?2:1))
+    credit(p,n.yield*(guard?1:2)+bonus[n.region])
+    if (!(n.siegeUntil>w.tick)) n.guard=Math.min(12,n.guard+(guard?2:1)+Number(p.bonus[n.region]>w.tick))
+    if(n.guard===12) n.mustered=true
   }
   for (const d of w.deals) if (d.accepted) {
     credit(w.players[d.from-1],1)
@@ -285,26 +390,29 @@ function income(w) {
   }
 }
 
-function ai(w,p) {
-  const owned=w.nodes.filter(n=>n.owner===p.id)
+function ai(w,p,owned) {
   if (!owned.length) {
-    if (p.stock>=8) apply(w,p,{type:'found',to:wild(w)[0].id})
+    if (p.stock>=8) apply(w,p,{type:'found',to:w.nodes.find(n=>!n.owner).id})
     return
   }
   if(p.stock<5) return
   const candidates=[]
+  const open=lastLanding(w)>1
+  const incoming=new Set(w.routes.filter(r=>r.owner===p.id).map(r=>r.to))
   for(const from of owned) if(from.guard>5) for(const id of from.links) {
     const to=w.nodes[id-1]
-    if (to.owner===p.id || (!to.owner && wild(w).length<=1)) continue
-    if (w.routes.some(r=>r.to===id&&r.owner===p.id)) continue
+    if (to.owner===p.id || (!to.owner && !open)) continue
+    if (incoming.has(id)) continue
     const score=to.yield*3-to.guard+(to.owner?2:0)
     candidates.push({from,to,score})
   }
   // Prefer a vulnerable flank over a repeated, ineffective raid.
+  const strength=new Map()
+  for (const {from,to} of candidates)
+    strength.set(to.id,(strength.get(to.id)||0)+5*Math.floor((from.guard-1)/5))
   for (const candidate of candidates) {
     const defenders = candidate.to.guard
-    const force = candidates.filter(c=>c.to===candidate.to)
-      .reduce((sum,c)=>sum+5*Math.floor((c.from.guard-1)/5),0)
+    const force = strength.get(candidate.to.id)
     if (defenders>=5 && Math.min(p.stock,force)>defenders) candidate.score+=12
   }
   const best=candidates.sort((a,b)=>b.score-a.score)[0]
@@ -326,6 +434,7 @@ function ai(w,p) {
 // Visit only event boundaries. After downtime we replay the same transitions,
 // including route arrivals in dispatch order, rather than grant a lump sum.
 export function advance(w,seconds,aiCount) {
+  if(!seconds) return
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
   const end=w.tick+seconds
   while (w.tick<end) {
@@ -339,15 +448,65 @@ export function advance(w,seconds,aiCount) {
       // Each region has two AI founders. Benchmarks can also delegate
       // additional simulated colonies, split across the same two phases.
       if (w.tick%30===0) {
-        for(let i=(w.tick/30)%2;i<agents.length;i+=2) ai(w,agents[i])
+        const holdings=new Map()
+        for(const n of w.nodes) if(n.owner) {
+          if(!holdings.has(n.owner)) holdings.set(n.owner,[])
+          holdings.get(n.owner).push(n)
+        }
+        for(let i=(w.tick/30)%2;i<agents.length;i+=2) {
+          const p=agents[i]
+          ai(w,p,(holdings.get(p.id)||[]).filter(n=>n.owner===p.id))
+        }
       }
     }
   }
 }
 
-export function snapshot(w,p) {
-  const {tick,nodes,routes,log,regions}=w
-  return {tick,nodes,routes,log,regions,me:p,
-    players:w.players.filter(v=>v.qualified).map(({id,name,ai})=>ai?{id,name,ai}:{id,name}),
-    deals:w.deals.filter(d=>d.from===p.id||d.to===p.id)}
+export function snapshot(w,p,scope) {
+  const {tick}=w
+  const deals=w.deals.filter(d=>d.from===p.id||d.to===p.id)
+  const allies=new Set(deals.filter(d=>d.accepted).flatMap(d=>[d.from,d.to]))
+  const firstHome=w.nodes.find(n=>n.owner===p.id)
+  const region=scope==='home' ? firstHome?.region??0 : scope
+  const scoped=scope!==undefined
+  const visible=new Set()
+  const people=new Set([p.id,...deals.flatMap(d=>[d.from,d.to])])
+  let wild=0
+  const residents=w.regions.map(()=>new Set())
+  const regions=w.regions.map(({log,...r})=>({...r,season:season(r,tick),
+    changeIn:r.id<4?0:300-tick%300,bonusUntil:p.bonus[r.id]||0,
+    wild:0,count:0,owned:0,players:0,incoming:0,departures:0,hostiles:0}))
+  for (const n of w.nodes) {
+    const r=regions[n.region]
+    r.count++
+    if (!n.owner) { wild++; r.wild++ }
+    else {
+      residents[n.region].add(n.owner)
+      if(n.owner===p.id) r.owned++
+      else if(!allies.has(n.owner)) r.hostiles++
+    }
+    if(n.region===region || n.owner===p.id) {
+      visible.add(n.id)
+      for(const id of n.links) visible.add(id)
+    }
+  }
+  for (const r of regions) r.players=residents[r.id].size
+  const routes=w.routes.filter(route=>{
+    const from=w.nodes[route.from-1], to=w.nodes[route.to-1]
+    if(route.owner===p.id) regions[from.region].departures++
+    if(to.owner===p.id && ['raid','claim'].includes(route.type)) regions[to.region].incoming++
+    if (!scoped || from.region===region || to.region===region || route.owner===p.id || to.owner===p.id) {
+      visible.add(from.id)
+      visible.add(to.id)
+      people.add(route.owner)
+      return true
+    }
+    return false
+  })
+  const nodes=scoped?w.nodes.filter(n=>visible.has(n.id)):w.nodes
+  for(const n of nodes) people.add(n.owner)
+  const players=w.players.filter(v=>v.qualified&&(!scoped||people.has(v.id)))
+    .map(({id,name,ai})=>ai?{id,name,ai}:{id,name})
+  const log=scoped?[...new Set([...p.chronicle,...w.regions[region].log])].slice(0,24):w.log
+  return {tick,nodes,routes,log,regions,wild,me:p,players,deals,region}
 }

@@ -1,0 +1,77 @@
+// Cross-nest adoption is a campaign abstraction. Move individuals with their
+// careers, reserving space at both ends until a flight is safely received.
+import {worker} from './sim.js'
+
+const local=s=>s.ants.filter(a=>!a.rival)
+const available=s=>local(s).filter(a=>a.id!==s.player&&a.auto&&!a.load&&!a.errand&&a.health>=.8&&
+  !s.group?.members.some(m=>m.id===a.id)&&!['dig','shaft','feed','flee','deposit','tunnel'].includes(a.task))
+export function freeSpaces(s){
+  return s.capacity-s.brood.length-local(s).length-(s.incoming||0)-(s.outgoing||0)
+}
+// Inherit() samples the recognition score with a change of -18 to +8.
+// This game threshold keeps a direct daughter within reach. A wider gap
+// between branches takes a single successful introduction. Flight windows,
+// marker distance and worker recognition remain separate.
+const tolerance=18
+const scentGap=(a,n)=>Math.abs((a.sim.lineage?.recognition??100)-(n.sim.lineage?.recognition??100))
+const familiar=(a,n)=>a.sim.familiar?.[n.id]===n.sim.seed && n.sim.familiar?.[a.id]===a.sim.seed
+const introducing=(a,n)=>a.sim.introducing?.[n.id]===n.sim.seed
+export function readiness(a,n,count){
+  const s=a.sim
+  if(!n.sim.rooms)return 'Dig the first chamber at '+n.name
+  const gap=scentGap(a,n)
+  if(gap>tolerance&&!familiar(a,n)){
+    if(introducing(a,n)||introducing(n,a))return 'Wait for the first sister to share her scent'
+    if(count>1)return 'Scent gap '+gap+' exceeds '+tolerance+' · send one sister first'
+  }
+  if(freeSpaces(n.sim)<count)return 'Reserve '+count+' spaces at '+n.name
+  if(local(s).length<count+2)return 'Keep at least two workers here'
+  if(s.sugar<count)return 'Pack '+count+' sugar for the trip'
+  if(available(s).length<count)return 'Need '+count+' healthy free sisters on Auto'
+  return ''
+}
+export function relocate(a,n,count){
+  const s=a.sim,team=available(s).slice(0,count)
+  if(scentGap(a,n)>tolerance&&!familiar(a,n)){
+    s.introducing??={}
+    s.introducing[n.id]=n.sim.seed
+  }
+  s.sugar-=count
+  s.ants=s.ants.filter(ant=>!team.includes(ant))
+  n.sim.incoming=(n.sim.incoming||0)+count
+  s.outgoing=(s.outgoing||0)+count
+  return {destSeed:n.sim.seed,sourceSeed:s.seed,party:team.map(b=>({
+    career:b.career,role:b.role,origin:b.origin||a.name,health:b.health,
+    age:s.time-(b.career?.born||0),number:b.number
+  }))}
+}
+export function settle(a,n,t){
+  const count=t.party.length
+  const valid=n.sim?.seed===t.destSeed
+  const source=a.sim?.seed===t.sourceSeed
+  if(valid)n.sim.incoming=Math.max(0,(n.sim.incoming||0)-count)
+  if(source)a.sim.outgoing=Math.max(0,(a.sim.outgoing||0)-count)
+  const introduction=source&&a.sim.introducing?.[n.id]===t.destSeed
+  if(introduction)delete a.sim.introducing[n.id]
+  const recipient=valid&&n.owner==='us'&&!n.sim.over?n:source&&a.owner==='us'&&!a.sim.over?a:null
+  if(!recipient)return 'The migration was lost when both routes closed'
+  const s=recipient.sim
+  for(const migrant of t.party){
+    const b=worker(s)
+    b.origin=migrant.origin
+    b.career={...migrant.career,born:s.time-migrant.age-t.duration}
+    b.health=migrant.health
+    b.role=migrant.role
+    b.reason='Resettling from '+migrant.origin
+  }
+  // Record the receiving nests, never alter a worker's inherited lineage.
+  // Check the seeds at both ends so a replacement nest starts unfamiliar.
+  if(recipient===n&&source&&a.owner==='us'&&!a.sim.over){
+    a.sim.familiar??={}
+    n.sim.familiar??={}
+    a.sim.familiar[n.id]=s.seed
+    n.sim.familiar[a.id]=a.sim.seed
+    if(introduction)return 'One worker settled at '+n.name+' · shared scent now admits groups both ways'
+  }
+  return count+' '+(count===1?'worker':'workers')+(recipient===n?' settled at ':' returned to ')+recipient.name
+}

@@ -4,12 +4,22 @@
 
 ## What to try
 
-1. Keep your current colony or use **Esc → Restart → Begin with an established colony** to skip ahead. Restart replaces the current save. Choose a species before starting. The shortcut uses a real headless playthrough through the heat challenge.
+1. Keep your current colony or use **Esc → Restart → Begin with an established colony** to skip ahead. Esc → Lineage archives retains recent games if browser storage permits. Choose a species before starting. The shortcut uses a real headless playthrough through the heat challenge.
 2. **B** opens the Atlas and pauses time. Start a flight to Rose Garden or Pantry Lane before Red arrives. Compare what the two mates cost their descendants in different habitats. Close the atlas to resume time. Visit a daughter nest and let your previous worker return to colony duties.
 3. Use the habitat orders, stockpile food, plan a chamber and send aid. Red can take sites and raid your reserves. Contest a neighboring site to reopen it. Survive the creek and launch into two distant habitats. Esc → Missions tracks objectives and Lineage models compressed generations.
 4. Choose **Shared frontier** from Esc to earn a place through a short server-side nursery challenge. The private yard cannot be attacked. Solo saves remain separate so edited food and progress cannot enter the multiplayer economy. See [server guide](server/README.md).
 
 Campaign regions use a fictional Fair Oaks yard, geographic outlines and invented ant habitats. Biology and compressed clocks are comparative models. [Campaign goal](MMO_GOAL.md) · [Map provenance](research/atlas.md) · [Playtests](PLAYTESTS.md)
+
+## Playable systems
+
+- **Worker and backyard** • M follows a worker in 3D outdoors, with a 2D fallback. P directs escorts, patrols and rallies. Dig the east shaft to shorten hauls at a cost in guards. Intercept Red at the entrance.
+- **Garden, house and neighborhood** • Seven autonomous sites. Choose habitat policies, relocate individuals, route provisions via occupied relay nests, trade with an independent branch or invite it back. A queen in flight can outlive the parent colony.
+- **Inheritance and victory** • Four economies, mate choice, climate tradeoffs, drift, isolation and compressed generations. Colony recognition affects worker introductions separately. Nine objectives lead to two alternative endings per lineage, then sandbox play. Trail memories preserve journeys and their outcomes across generations. The archive keeps up to 24 stories and six restorable runs, storage permitting.
+- **Geography** • [Atlas tour](play/atlas-tour.mp4) from the Americas to Rose Garden, recorded in Chromium at 1.25× playback. The yard is fictional. [Mapped habitats](research/site.md) use compressed geography. No address lookup, photogrammetry or user location.
+- **Shared Earth** • Separate authoritative PvE nursery, persistent SQLite, 16 regions, 32 resident AI colonies, 192 initial sites, alliances, raids, international trading, recovery and finite offline defense. Two Chromium profiles verified play. A 256-client synthetic burst tests one machine. Read [server results and limitations](server/README.md) before considering wider access. The frontier simulates sites, not individual workers.
+
+**Next playtest** • Give someone the established colony with no instructions. Watch which site they pick, whether they notice the first raid in time, and what they choose to do after losing a convoy. Record the first pause longer than a minute and the first decision they want to try differently. No human retention claim follows from scripted runs.
 
 ## Earlier milestone
 

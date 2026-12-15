@@ -1,9 +1,11 @@
+import {cost} from './lineage.js'
+const effectiveWorkers=(s,n)=>s.lineage?.generation?n*(1+cost(s.lineage.genes.climate,s.habitat)/100):n
 // One unit feeds one worker for this many game seconds.
 export const workerSeconds = 75
 export const sugarPerLoad = 2
 
 export function pantryTime(s,workers){
-  return Math.max(0,Math.ceil((s.sugar*workerSeconds-s.energy)/Math.max(1,workers)))
+  return Math.max(0,Math.ceil((s.sugar*workerSeconds-s.energy)/effectiveWorkers(s,Math.max(1,workers))))
 }
 
 // Project the next cooling at the current workforce, with no excavation.
@@ -12,7 +14,7 @@ export function fruitNeeded(s,workers){
   const elapsed=s.time%960
   const cool=720-Math.asin(.4)*480/Math.PI
   const untilCool=cool-elapsed+(elapsed>=cool?960:0)
-  const consumption=Math.floor((s.energy+workers*untilCool)/workerSeconds)
+  const consumption=Math.floor((s.energy+effectiveWorkers(s,workers)*untilCool)/workerSeconds)
   return Math.max(0,Math.ceil((3+consumption-s.sugar)/sugarPerLoad))
 }
 

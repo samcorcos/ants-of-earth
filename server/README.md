@@ -11,14 +11,15 @@ This is a local multiplayer experiment. Keep it on loopback. It trusts the opera
 1. Secure a private nursery in six turns. Red takes up to two sugar on turns three and six unless two guards are ready. Try raising the guards before the first raid, gathering enough sugar and feeding three brood. Failure resets this challenge. The server keeps the sanctuary independent of solo saves.
 2. Choose any wild landing. The sanctuary grants 20 starting stock and one more every 15 seconds. Founding costs eight. Inspect a neighbor's defenses and production before sending workers. A high-yield patch one link from a rival can be expensive to hold.
 3. Keep at least one guard at departure. Claims and supplies cost five guards and five stock. Raids cost three of each. A repelled raid strips two guards, a repelled claim strips five. Either pauses local recruitment for 75 seconds. Supply an ally during the gap or send another wave before the defenders recover.
-4. Try settling at Mill pond in Fair Oaks and Bluff in Folsom Lake with a second player. Negotiate access and trade across the border. Each trip costs three guards and three stock. A crossing adds 60 seconds to local travel. The exchange credits four stock at each end if the owners and permission hold at delivery. Own both endpoints to collect both credits. Offers last 90 seconds, accepted pacts five minutes. A pact suspends attacks and grants both participants an extra stock each harvest.
-5. Leave guard policy active while away for faster reinforcement, or harvest for extra stock. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
+4. Try settling at Mill pond in Fair Oaks and Bluff in Folsom Lake with a second player. Negotiate access and trade across the border. Each trip costs three guards and three stock. A crossing between Californian regions adds 60 seconds to local travel. The exchange credits four stock at each end if the owners and permission hold at delivery. Own both endpoints to collect both credits. Offers last 90 seconds, accepted pacts five minutes. A pact suspends attacks and grants both participants an extra stock each harvest.
+5. At an international port, try a long-distance exchange. Travel adds 180 seconds. Each end gains eight stock plus 90 seconds of faster local recruitment. Send the trade early in a pact so it arrives while the agreement is active. Outside California, the north and south have opposite five-minute blooming seasons. Bloom adds one stock per harvest for each site in the region.
+6. Leave Guard active while away for faster reinforcement, or harvest for extra stock. Your last stronghold can call two emergency teams per founding. The site must be at least two minutes old and have reached 12 guards. If an attack is repelled with fewer than five guards left, Guard spends 12 stock to restore 12 guards and lift the siege. A successful capture cannot be reversed this way. Teams also serve AI defenders. Frontier time follows the server clock. The world advances when a player makes a request, including after a restart. Each gap advances by up to one day. Losing every frontier site leaves the sanctuary and its passive income intact. Choose another landing when stock reaches eight.
 
 ## World and persistence
 
-Fair Oaks, Folsom Lake, the American River and the Sacramento Delta are approximate public landmarks in northern California. Their broad coordinates are hand-entered. The terrain, species behavior, trails, production and sites are fictional game abstractions. Both AI and players use the same claim, raid and income rules. Each region starts with two AI founders. Four interconnected trail maps share one world clock.
+Sixteen public regions span California and twelve other locations around Earth. Their approximate coordinates are hand-entered. Each contains twelve initial sites. Long-distance links stand in for transport via ports and shipping. Site positions are schematic and do not represent observed colonies or precise habitat boundaries. The synchronized blooming seasons are a game simplification. The terrain, species behavior, trails, production and sites are fictional game abstractions. Both AI and players use the same claim, raid and income rules. Each region starts with two AI founders. Sixteen interconnected trail maps share one world clock.
 
-The last wild landing is reserved for founders. As more lineages join, settlement can reveal an extra seed bank linked to two nearby sites. Land creation stops at a population-dependent cap. At capacity, the largest holder gives up a low-yield outpost to keep a landing open. The public map and orders are visible to everyone in this world. Private yard state, credentials and solo locations are excluded from other players' snapshots.
+The last wild landing is reserved for founders. As more lineages join, settlement can reveal an extra seed bank linked to two nearby sites. Land creation stops at a population-dependent cap. At capacity, the largest holder gives up a low-yield outpost to keep a landing open. The public map and orders are visible to participants in this world. The browser sends X-Ants-Region with a numeric region ID or the word home. Regional snapshots include the selected province, personal sites, neighboring gateways, relevant parties and partners, plus summary counts for the other regions. An unscoped request retains the complete public snapshot for compatibility. Scope is a bandwidth optimization. The server computes the same outcomes regardless of which region a client observes. Private yard state, credentials and solo locations are excluded from other players' snapshots.
 
 Environment variables are optional.
 
@@ -28,9 +29,9 @@ Environment variables are optional.
 | ANTS_DB | ~/.ants-of-earth/region.db | SQLite file outside the served files. Choose a separate path for an independent world. |
 | ANTS_SEED | Random | Integer seed for a new world or the expansion of a version-one save. Existing expanded worlds retain their seed. |
 
-Use one server process per database. SQLite serializes commands, stores successful order keys per player and persists the clock, simulation and hashed session identifiers together. Retrying the same successful key returns the current snapshot without applying the action again. Reusing the key with a different command fails. New identities are limited to 64 human sessions per world. Sessions and order receipts remain in the database. Heavy repeated requests are rate-limited.
+Use one server process per database. SQLite serializes commands, stores successful order keys per player and persists the clock, simulation and hashed session identifiers together. Retrying the same successful key returns the current snapshot without applying the action again. Reusing the key with a different command fails. New identities are limited to 256 human sessions per world. Sessions and order receipts remain in the database. Heavy repeated requests are rate-limited.
 
-After five minutes of activity, the next successful request writes a consistent sibling backup with suffix .bak. The server also takes a copy before expanding a version-one world. A later backup replaces this copy. Preserve an independent copy before upgrading. To restore, stop the server, keep the current database and any SQLite sidecars together in a safe location, copy the backup to a fresh path, set ANTS_DB to that path and restart. Restoration rolls progress and order receipts back to the backup. Keep the database and backups private.
+After five minutes of activity, the next successful request writes a consistent sibling backup with suffix .bak. The server also takes a copy before expanding a version-one or version-two world. A later backup replaces this copy. Preserve an independent copy before upgrading. To restore, stop the server, keep the current database and any SQLite sidecars together in a safe location, copy the backup to a fresh path, set ANTS_DB to that path and restart. Restoration rolls progress and order receipts back to the backup. Keep the database and backups private.
 
 ## Reproduce validation
 
@@ -38,11 +39,30 @@ From a source checkout run `node --test tests/server.test.js` for command, recov
 
 A Linux x64 cloud run used Node 24.22.3 on an AMD EPYC 9V74. Each row represents twelve synchronized bursts, alternating snapshot polls and persistent policy changes. Each client joined and qualified separately. The clock advances 15 simulated seconds per burst. Clients and server shared one process, so RSS includes both and earlier runs. Restart time includes one hour of elapsed-world recovery and the first request.
 
-| HTTP clients | AI | Sites | Requests/s | p95 ms | Peak RSS MiB | Backup ms | Restart ms |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 8 | 48 | 446 | 6.6 | 61 | 2.2 | 48.4 |
-| 8 | 8 | 48 | 609 | 20.7 | 78 | 2.3 | 25.5 |
-| 32 | 8 | 48 | 655 | 73.2 | 108 | 2.4 | 16.0 |
-| 64 | 8 | 73 | 628 | 173.1 | 152 | 3.3 | 15.2 |
+| HTTP clients | AI | Sites | Max sites in scoped response | Requests/s | p95 ms | Peak RSS MiB | Backup ms | Restart ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 32 | 192 | 16 | 412 | 7.5 | 64 | 1.9 | 52.9 |
+| 32 | 32 | 192 | 16 | 657 | 78.4 | 118 | 2.3 | 35.4 |
+| 128 | 32 | 192 | 18 | 618 | 501.1 | 235 | 4.1 | 45.8 |
+| 256 | 32 | 289 | 24 | 346 | 2215.2 | 314 | 11.1 | 196.1 |
 
-A separate simulation-only test with 64 AI-controlled colonies reached 134 sites in one simulated hour, computed in 95.19 ms. It excludes client rendering, HTTP and persistence. These short local measurements do not establish sustained capacity, Internet performance or MMO scale. The server currently serializes whole-world snapshots and has a single writer.
+At the 256-client limit the 95th percentile exceeded the client's two-second polling interval. Expect lag when many players act simultaneously. The single SQLite writer still rewrites the saved world on every successful order. World and log sizes are bounded, but the SQLite order receipt table grows over time.
+
+A separate simulation-only test delegated 256 colonies to AI and reached 518 sites in one simulated hour, computed in 284.42 ms. It excludes rendering, HTTP and persistence.
+
+Run `node server/soak.js` for a longer simulation. In seven simulated days, 256 scripted hostile participants and 32 AI colonies issued or faced 12,562 scripted dispatches. The script counted 8,814 player refoundings. This high loss rate is a balance risk for players who spend all their guards then go offline. The soak verified 168 hourly JSON reloads, daily comparisons of second-by-second outcomes with batched updates and a 582-site upper bound. It reached 429 KiB of serialized world state, 224 MiB process RSS and 16.53 seconds of elapsed compute time. This test does not exercise SQLite or real clients. None of these local tests establishes Internet performance or MMO capacity.
+
+## What happens while you are away?
+
+Run `node server/absence.js` to compare the same 42 openings before and after giving the founding player two relief teams. Every player settles a single site on Guard and takes no further actions. Both groups face identical AI rules. The baseline starts with its two teams already spent. We used seven seeds per location, 42 through 102 in increments of ten. The simulation checks ownership at the end of each minute for one hour.
+
+| Landing | Median loss minute without relief | With relief | Still held after 30 min without relief | With relief |
+| --- | ---: | ---: | ---: | ---: |
+| Fallen peach | 5 | 7 | 0/7 | 0/7 |
+| Honeydew stand | 7 | 8 | 0/7 | 0/7 |
+| Mill pond | 20 | 53 | 2/7 | 5/7 |
+| Bluff | 18 | 20 | 0/7 | 0/7 |
+| Vine | 15 | 50 | 3/7 | 4/7 |
+| Cairns Trail | 5 | 6 | 0/7 | 0/7 |
+
+At Mill pond, the reserve often bought time for rival pressure to move elsewhere. At the two contested food sites in Fair Oaks, every unattended nest still fell within ten minutes. For a longer absence, choose a less contested site and leave stores unspent. These are seeded AI matchups with no human opponents. They do not imply a safe duration against another player.

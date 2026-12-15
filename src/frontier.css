@@ -90,3 +90,33 @@
 .f-map.f-region-2{background:linear-gradient(140deg,#415953,#1c554c,#22372f)}
 .f-map.f-region-3{background:linear-gradient(165deg,#286058,#424632,#244150)}
 @media(max-width:680px){.f-regions{grid-template-columns:repeat(2,1fr)}}
+.f-atlas{display:grid;grid-template-columns:1.64fr 1fr;gap:20px}
+.f-world{position:relative;aspect-ratio:2;background:radial-gradient(ellipse,#214c55,#153135);border:1px solid #98b0a460;border-radius:12px;margin:18px 0}
+.f-world svg{width:100%;height:100%;display:block}
+#frontier .f-world button{position:absolute;transform:translate(-50%,-50%);border:1px solid #98b0a4;border-radius:50%;background:#112525;padding:0;width:26px;height:26px;font-size:13px}
+.f-index{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#frontier .f-index button{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 11px;text-align:left;border:1px solid var(--line)}
+.f-index span{font-size:12px}
+#frontier .f-atlas button.f-current,#frontier .f-atlas button:is(:hover,:focus-visible){background:var(--gold);color:#20221b}
+#frontier .f-atlas button.f-owned:not(.f-current,:hover,:focus-visible){background:#345b38;color:#d4f9c2}
+#frontier .f-atlas button.f-alert:not(.f-current,:hover,:focus-visible){background:#76382e;color:#ffded5}
+#frontier .f-attack{color:#ef7358}
+#frontier .f-primary .f-attack{color:#782d17}
+.f-grid section.f-warning{background:#4a3022;border-color:#dc9260}
+#frontier button[data-front=atlas]{flex-direction:row;color:var(--gold)}
+#frontier .f-site.f-from{z-index:1}
+@media(max-width:960px){
+  .f-atlas{display:block}
+  .f-index{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:12px}
+}
+@media(max-width:650px){
+  #frontier .f-world button{width:19px;height:19px;font-size:11px}
+}
+.f-legend svg{display:inline}
+#frontier .f-border{background:#192b26;border-color:#55746a}
+#frontier .f-sailing{display:flex;justify-content:space-between;gap:4px;margin-top:8px;font-size:13px}
+#frontier .f-sailing strong{color:var(--gold)}
+@media(max-width:1150px){
+  #frontier .f-site b{white-space:normal;line-height:1.12}
+  #frontier button.f-site{max-width:22%;padding:6px}
+}

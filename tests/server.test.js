@@ -133,7 +133,7 @@ test('offline colony loses a site, reconnects after restart, recovers, and resto
   assert.equal(result.nodes[5].owner,bob.id)
   assert.deepEqual(result.me.home,alice.home)
   assert.equal(result.tick,41)
-  assert.ok(result.log.some(l=>l.includes('Captured from')))
+  assert.ok(result.me.chronicle.some(l=>l.includes('Captured from')))
   backup()
   await a.order({type:'policy',policy:'harvest'})
   await restart(true)
@@ -189,7 +189,7 @@ test('a well-timed second attack can break a full garrison during recovery',()=>
 test('one day of disconnected AI play preserves a landing without unbounded growth',()=>{
   const w=createRegion()
   advance(w,86400)
-  assert.equal(w.nodes.length,48)
+  assert.equal(w.nodes.length,192)
   assert.ok(w.nodes.some(n=>!n.owner))
   assert.equal(w.log.length,24)
   assert.ok(w.nodes.every(n=>n.guard>=0 && n.guard<=12))
@@ -209,7 +209,7 @@ test('cross-region trade needs permission and both endpoints at delivery',async 
   const route=sent.routes[0]
   assert.equal(route.type,'trade')
   assert.equal(route.arrival,83)
-  assert.equal(sent.regions.length,4)
+  assert.equal(sent.regions.length,16)
   await restart()
   elapse(82)
   const beforeA=await a.state(), beforeB=await b.state()
@@ -217,10 +217,10 @@ test('cross-region trade needs permission and both endpoints at delivery',async 
   const afterA=await a.state(), afterB=await b.state()
   assert.equal(afterA.me.stock,beforeA.me.stock+4)
   assert.equal(afterB.me.stock,beforeB.me.stock+4)
-  assert.ok(afterA.log[0].includes('crossing'))
-  assert.deepEqual(afterA.regions,sent.regions)
+  assert.ok(afterA.me.chronicle[0].includes('crossing'))
+  assert.deepEqual(afterA.regions.map(r=>r.links),sent.regions.map(r=>r.links))
   assert.deepEqual(afterA.nodes.map(n=>n.yield),sent.nodes.map(n=>n.yield))
-  assert.ok(afterA.players.filter(p=>p.ai).length===8)
+  assert.ok(afterA.players.filter(p=>p.ai).length===32)
 })
 
 test('a trade pact expiring in transit cancels the delivery',()=>{
@@ -234,7 +234,7 @@ test('a trade pact expiring in transit cancels the delivery',()=>{
   apply(w,a,{type:'trade',from:4,to:13})
   advance(w,83)
   assert.deepEqual(w.deals,[])
-  assert.ok(w.log[0].includes('trade route closed'))
+  assert.ok(a.chronicle[0].includes('trade route closed'))
 })
 
 test('seeded public territory keeps gate trails reciprocal and replayable',()=>{
@@ -244,7 +244,7 @@ test('seeded public territory keeps gate trails reciprocal and replayable',()=>{
   for(const n of first.nodes) for(const id of n.links) assert.ok(first.nodes[id-1].links.includes(n.id))
   const reached=new Set([1])
   for(const id of reached) for(const next of first.nodes[id-1].links) reached.add(next)
-  assert.equal(reached.size,48)
+  assert.equal(reached.size,192)
 })
 
 test('v1 migration preserves an existing user, territory, cookie and in-flight order with a pre-upgrade copy',async t=>{
@@ -277,9 +277,170 @@ test('v1 migration preserves an existing user, territory, cookie and in-flight o
   assert.equal(state.me.qualified,true)
   assert.deepEqual(state.me.home,old.home)
   assert.equal(state.nodes[5].owner,3)
-  assert.equal(state.nodes.length,48)
+  assert.equal(state.nodes.length,192)
   assert.deepEqual(state.routes,w.routes)
   const before=new DatabaseSync(path+'.bak',{readOnly:true})
   assert.equal(JSON.parse(before.prepare('SELECT data FROM region').get().data).version,1)
   before.close()
+})
+
+test('scoped snapshots follow home, preserve gateway visibility and summarize distant attacks',async t=>{
+  const {client,elapse}=await setup(t)
+  const a=client(), b=client()
+  const pa=await a.qualify(), pb=await b.qualify()
+  await a.order({type:'found',to:4})
+  await b.order({type:'found',to:13})
+  const view=async (client,region,status=200)=>client.request('state',null,status,{'X-Ants-Region':region})
+  await view(a,'-1',400)
+  await view(a,'24',400)
+  const home=await view(b,'home')
+  assert.equal(home.region,1)
+  assert.ok(home.nodes.some(n=>n.id===4))
+  assert.equal(home.regions[1].owned,1)
+  assert.ok(home.regions[1].links.includes(4))
+  const distant=await view(a,'15')
+  assert.ok(distant.nodes.length < 40)
+  assert.equal(distant.nodes.filter(n=>n.region===15).length,12)
+  assert.ok(distant.nodes.some(n=>n.owner===pa.id))
+  assert.equal(distant.regions.reduce((sum,r)=>sum+r.wild,0),distant.wild)
+  assert.deepEqual(distant.regions.map(r=>r.id),Array.from({length:16},(_,i)=>i))
+  assert.equal(distant.regions[0].season,'Mild')
+  assert.notEqual(distant.regions[4].season,distant.regions[7].season)
+  elapse(15)
+  await b.order({type:'claim',from:13,to:4})
+  const inbound=await view(a,'4')
+  assert.equal(inbound.regions[0].incoming,1)
+  assert.ok(inbound.routes.some(r=>r.owner===pb.id))
+  assert.equal((await view(b,'4')).regions[1].departures,1)
+})
+
+test('a long-distance trade grants a temporary local guard bonus at each port',()=>{
+  const w=createRegion(), a=register(w), b=register(w)
+  for(const p of [a,b]) for(const action of opening) apply(w,p,{type:'yard',action})
+  apply(w,a,{type:'found',to:20})
+  apply(w,b,{type:'found',to:53})
+  apply(w,a,{type:'offer',to:b.id})
+  apply(w,b,{type:'accept',to:a.id})
+  apply(w,a,{type:'trade',from:20,to:53})
+  const arrival=w.routes[0].arrival
+  assert.equal(arrival,203)
+  // Isolate the mechanics of crossing from territorial interference.
+  for(const p of w.players) if(p.ai) p.ai=false
+  advance(w,arrival)
+  assert.equal(a.bonus[1],293)
+  assert.equal(b.bonus[4],293)
+  assert.equal(snapshot(w,a,1).regions[1].bonusUntil,293)
+  apply(w,a,{type:"claim",from:20,to:19})
+  assert.equal(w.nodes[19].guard,7)
+  advance(w,7)
+  assert.equal(w.nodes[19].guard,10)
+  advance(w,90)
+  assert.equal(snapshot(w,a,4).regions[4].season,"Dry")
+})
+
+test('v2 world upgrade preserves identities, terrain, in-flight traffic, receipts and outstanding pacts',async t=>{
+  const {client,restart,close,path}=await setup(t)
+  const a=client(),b=client()
+  const pa=await a.qualify(),pb=await b.qualify()
+  const founder={key:'land-4',type:'found',to:4}
+  await a.order(founder)
+  await b.order({type:'found',to:13})
+  await a.order({type:'offer',to:pb.id})
+  await b.order({type:'accept',to:pa.id})
+  const sent=await a.order({type:'trade',from:4,to:13})
+  await close()
+  const db=new DatabaseSync(path)
+  const w=JSON.parse(db.prepare('SELECT data FROM region').get().data)
+  w.version=2
+  w.nodes=w.nodes.slice(0,48)
+  for(const n of w.nodes) n.links=n.links.filter(id=>id<=48)
+  w.regions=w.regions.slice(0,4).map(({id,name,lat,lon,climate})=>({id,name,lat,lon,climate}))
+  // Reconstruct the pre-expansion human IDs after the eight original AIs.
+  w.players=[...w.players.slice(0,8),...w.players.slice(-2)]
+  for(const p of w.players) {
+    delete p.chronicle
+    delete p.bonus
+    if(p.id>8) p.id-=24
+  }
+  for (const n of w.nodes) if(n.owner>8) n.owner-=24
+  w.deals[0].from-=24
+  w.deals[0].to-=24
+  w.routes[0].owner-=24
+  w.routes[0].partner-=24
+  db.exec('UPDATE sessions SET player=player-24; UPDATE receipts SET player=player-24;')
+  db.prepare('UPDATE region SET data=?').run(JSON.stringify(w))
+  db.close()
+  await restart()
+  const state=await a.order(founder)
+  assert.equal(state.me.id,9)
+  assert.equal(state.me.stock,sent.me.stock)
+  assert.equal(state.nodes[3].owner,9)
+  assert.deepEqual(state.routes,w.routes)
+  assert.deepEqual(state.deals,w.deals)
+  assert.equal(state.regions.length,16)
+  assert.equal(state.regions[4].lat,49.7)
+  assert.deepEqual(state.nodes.slice(0,48).map(n=>n.yield),w.nodes.map(n=>n.yield))
+})
+
+test('Guard spends a finite reserve on the last mature garrison and persists across a restart',()=>{
+  const w=createRegion(), a=register(w), b=register(w)
+  for(const p of [a,b]) for(const action of opening) apply(w,p,{type:'yard',action})
+  // Isolate the two players. Every flight uses the real duration and guards.
+  for(const p of w.players) p.ai=false
+  apply(w,a,{type:'found',to:3})
+  apply(w,b,{type:'found',to:4})
+  advance(w,120)
+  let save=w
+  for(let i=0;i<3;i++) {
+    const attacker=save.players[a.id-1], defender=save.players[b.id-1]
+    const target=save.nodes[3]
+    assert.ok(target.mustered)
+    assert.equal(target.guard,12)
+    assert.equal(defender.relief,2-i)
+    const stock=defender.stock
+    for(let wave=0;wave<2;wave++) apply(save,attacker,{type:'claim',from:3,to:4})
+    advance(save,11)
+    if(i<2) {
+      assert.equal(target.guard,12)
+      assert.equal(target.siegeUntil,0)
+      assert.equal(defender.stock,stock-12)
+      assert.equal(defender.relief,1-i)
+      assert.ok(defender.chronicle.some(event=>event.includes('rallied')))
+      advance(save,64)
+    } else {
+      assert.equal(target.guard,2)
+      assert.ok(target.siegeUntil>save.tick)
+      assert.equal(defender.stock,stock)
+      advance(save,20)
+      apply(save,attacker,{type:'claim',from:3,to:4})
+      advance(save,11)
+      assert.equal(target.owner,attacker.id)
+      apply(save,defender,{type:'found',to:8})
+      assert.equal(defender.relief,2)
+    }
+    save=JSON.parse(JSON.stringify(save))
+  }
+})
+
+test('harvesting, short reserves and another surviving site prevent emergency relief',()=>{
+  for(const situation of ['harvest','poor','multiple']) {
+    const w=createRegion(), a=register(w), b=register(w)
+    for(const p of [a,b]) for(const action of opening) apply(w,p,{type:'yard',action})
+    for(const p of w.players) p.ai=false
+    apply(w,a,{type:'found',to:3})
+    apply(w,b,{type:'found',to:4})
+    if(situation==='multiple'){
+      advance(w,15)
+      apply(w,b,{type:'claim',from:4,to:8})
+      advance(w,105)
+    } else advance(w,120)
+    if(situation==='harvest') apply(w,b,{type:'policy',policy:'harvest'})
+    if(situation==='poor') b.stock=11
+    const before=b.stock
+    for(let wave=0;wave<2;wave++) apply(w,a,{type:'claim',from:3,to:4})
+    advance(w,11)
+    assert.equal(w.nodes[3].guard,2)
+    assert.equal(b.stock,before)
+    assert.equal(b.relief,2)
+  }
 })

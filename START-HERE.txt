@@ -73,3 +73,21 @@ For a quick start, Esc → Restart → Begin with an established colony
 replaces your current game. Choose your species above that button.
 Check Esc → Missions for your campaign goals and Lineage for evolution.
 X also offers 8× after your first six workers.
+
+P opens Field party. Rally sisters to hold your position or send them
+along a carrier route. Rally at the glowing entrance to stop a raid.
+After the first chamber, the east shaft saves steps on eastern trips.
+A second entrance increases guard costs.
+
+Transfer one worker to introduce unfamiliar colonies or move three to
+jump-start a new site. Their parent loses workers and raiding strength.
+Convoys need friendly relays and take 25 seconds per leg. Busy trails
+can force a longer detour. Keep the relay nests in your network.
+
+To see a journey again, choose a site in Atlas → Trail memories. Open
+Esc → Lineage archives after starting over to revisit earlier runs.
+Browser storage limits how many playable saves can be kept.
+
+After nine objectives choose a final challenge in Missions. A defeat
+costs resources. Rebuild and retry or choose the other path. After you
+win, keep playing in the same world.
