@@ -1,3 +1,25 @@
+# Active development • 15 December 2026
+
+**The full goal is open.** The active run began at 14:59 UTC. Its first eight-hour checkpoint is no earlier than 22:59 UTC on 15 December, extended by any interruptions. Continue past that checkpoint while the [completion challenges](MMO_GOAL.md#completion-and-handoff) are unmet. Do not count wall time during a stopped run. Resume from the last observed activity and record any gap. The previous packaged baseline is b7e0fa4.
+
+## Work log
+
+- **14:59–15:06 UTC.** Started six independent assignments, launched a normal-speed opening, and confirmed a dominant play on a mature save. Contesting Red's first settlement gave the same remaining sugar, workers and deliveries as leaving it alone. Testing named expeditions, real travel costs, a second worker's live handoff, traffic, garden predators and personal relief during a shared siege. No interruption observed. Next compare immediate attack with using the same labor to accelerate a daughter colony.
+
+## Evidence still needed
+
+| Horizon | Best current evidence | Weakness and experiment |
+| --- | --- | --- |
+| 5 min | Scripted collection, brood and first independent trip | Watch an uncoached player recognize and use the handoff. |
+| 30 min | Scripted heat survival and recovery | Find when players voluntarily leave a profitable line and what brings them back. |
+| 2 hours | Alternative campaign victories via scripted orders | Search for one dominant plan and long waits. Test viable rival responses. |
+| 10 hours | Autonomous local simulations during short campaigns | Test unattended stability, persistent threats and how a player diagnoses a distant failure. |
+| 50 hours | Compressed selection in a scripted campaign | Measure whether an offshoot can displace a parent in actual competition. |
+| 200 hours | Limited branch histories and route replays | Preserve unexpected causes across sessions and seek independent campaign accounts. |
+| 1,000+ hours | Synthetic seven-day regional simulation on a local server | Persistent social and ecological change, public capacity and voluntary return remain unverified. |
+
+All human experience horizons remain unverified. Keep deterministic observations, agent critiques and human feedback separate. Do not infer retention from simulation length.
+
 # Campaign and frontier · 15 December 2026
 
 **[Download the desktop browser game](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)**. Extract the ZIP. Run `python3 play.py` inside the folder for solo play or `node server/index.js` with Node 24 for solo and the local shared frontier. Both use port 5173, so choose one. For a second player use another browser profile. The frontier is a local test, with persistent AI and multiplayer. No public service has been deployed.
