@@ -16,6 +16,8 @@
 
 - **15:43–16:00 UTC.** About 61 active minutes. Added a shipment history that follows migrating workers, local raids driven by sightings, a choice of river crossings, kitchen traffic and a faster server replay. Passed 320 tests, both extracted launchers, offline browser restore and both scripted and earned raid checks. [Drought and raid evidence](PLAYTESTS.md#two-donors-in-a-drought). Next test whether inherited differences and delegated care improve long-term survival.
 
+- **16:00–16:04 UTC.** About 65 active minutes. Added [queen replacement, stewardship and search orders](PLAYTESTS.md#handing-the-nest-to-its-workers), colony scent on routes, a rose defense decision and scoped server receipts. Clean package passed 350 tests, both launcher checks, offline browser restore, succession and rose defense. Bounded receipts reduced storage after 30,720 orders from 5,788 to 1,748 KiB but p95 latency rose from 893 to 1,105 ms. Next compare fixed and adaptive food relief and investigate the narrow window between sighting a rival and discovering its nest.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

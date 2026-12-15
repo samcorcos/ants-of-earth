@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { readFileSync, mkdirSync, chmodSync, renameSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,13 +12,14 @@ const developmentBundle = new URL('../dist/Ants-of-Earth.html',import.meta.url)
 const packagedBundle = new URL('../Ants-of-Earth.html',import.meta.url)
 const DAY = 86400
 const MAX_PLAYERS = 256
+const RECEIPTS = 32
 
 function storage(path) {
   if(path!==':memory:') mkdirSync(dirname(path),{recursive:true,mode:0o700})
   const db=new DatabaseSync(path)
   if(path!==':memory:') chmodSync(path,0o600)
   const version=db.prepare('PRAGMA user_version').get().user_version
-  if(version>1) {
+  if(version>2) {
     db.close()
     throw new Error('Unknown database version. Use a newer server.')
   }
@@ -27,7 +28,8 @@ function storage(path) {
     CREATE TABLE region (id INTEGER PRIMARY KEY, data TEXT NOT NULL, stamp INTEGER NOT NULL);
     CREATE TABLE sessions (digest TEXT PRIMARY KEY, player INTEGER NOT NULL);
     CREATE TABLE receipts (player INTEGER, key TEXT, command TEXT NOT NULL, PRIMARY KEY(player,key));
-    PRAGMA user_version=1;
+    CREATE INDEX receipt_order ON receipts(player);
+    PRAGMA user_version=2;
     COMMIT;
   `)
   return db
@@ -56,11 +58,38 @@ export function createFrontier({
     renameSync(tmp,path+'.bak')
     lastBackup=now()
   }
+  const upgrading=db.prepare('PRAGMA user_version').get().user_version===1
+  if(upgrading) {
+    // Keep a pre-upgrade backup. Trimming by player avoids sorting the entire
+    // old command history in memory. The index implicitly orders by rowid.
+    if(read.get()) backup()
+    try {
+      db.exec('BEGIN IMMEDIATE; CREATE INDEX receipt_order ON receipts(player)')
+      const old=db.prepare('SELECT DISTINCT player FROM receipts').all()
+      const prune=db.prepare(`DELETE FROM receipts WHERE player=? AND rowid < (
+        SELECT rowid FROM receipts WHERE player=? ORDER BY rowid DESC LIMIT 1 OFFSET ${RECEIPTS-1})`)
+      for(const {player} of old) prune.run(player,player)
+      db.exec('PRAGMA user_version=2; COMMIT')
+    } catch(error) {
+      if(db.isTransaction) db.exec('ROLLBACK')
+      db.close()
+      throw error
+    }
+  }
+  const latest=db.prepare('SELECT key FROM receipts WHERE player=? ORDER BY rowid DESC LIMIT 1')
+  const trim=db.prepare(`DELETE FROM receipts WHERE rowid=(
+    SELECT rowid FROM receipts WHERE player=? ORDER BY rowid DESC LIMIT 1 OFFSET ${RECEIPTS})`)
+  // Only the session's next order can be accepted without a receipt. A fresh
+  // secret on restart prevents restoring a backup from reviving spent keys.
+  let secret=randomBytes(32)
+  function issue(id,last) {
+    return 'v2.'+createHmac('sha256',secret).update(id+':'+(last??'')).digest('base64url').slice(0,24)
+  }
   if(!read.get()) write.run(JSON.stringify(createRegion(seed)),now())
   else {
     const row=read.get()
     const w=JSON.parse(row.data)
-    if(path!==':memory:'&&(!existsSync(path+'.bak')||w.version<VERSION)) backup()
+    if(!upgrading&&path!==':memory:'&&(!existsSync(path+'.bak')||w.version<VERSION)) backup()
     if(w.version!==VERSION) write.run(JSON.stringify(migrate(w,seed)),row.stamp)
   }
 
@@ -84,20 +113,26 @@ export function createFrontier({
     }
     if(!id) throw new HTTPError(401,'Join this region first.')
     const p=world.players[id-1]
+    let next=issue(id,latest.get(id)?.key)
     if(route==='/api/order') {
       const {key}=cmd
-      if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(key)) throw new HTTPError(400,'Missing order key.')
+      if(typeof key!=='string'||!/^(?:v2\.)?[a-zA-Z0-9_-]{1,96}$/.test(key)) throw new HTTPError(400,'Missing order key.')
       const signature=hash(JSON.stringify(cmd,Object.keys(cmd).sort()))
       const prior=previous.get(id,key)
       if(prior) {
-        if(prior.command!==signature) throw new HTTPError(409,'Order key already used.')
+        if(prior.command!==signature) throw new HTTPError(409,'Another order already used this key. Review the refreshed state.','stale_order')
       } else {
+        if(key!==next) throw new HTTPError(409,'Order expired. Review the refreshed state before ordering again.','stale_order')
         apply(world,p,cmd)
         receipt.run(id,key,signature)
+        trim.run(id)
+        next=issue(id,key)
       }
     }
     // Freeze this exact response before the next order changes its objects.
-    return {cookie,body:JSON.stringify(snapshot(world,p,scope))}
+    const state=snapshot(world,p,scope)
+    state.me.orderKey=next
+    return {cookie,body:JSON.stringify(state)}
   }
 
   // Coalesce only requests already received in this event-loop turn. One
@@ -109,6 +144,7 @@ export function createFrontier({
       const currentVersion=version.get().data_version
       const time=now()
       if(currentVersion!==revision) {
+        if(revision!==undefined) secret=randomBytes(32)
         cached=replay=undefined
         revision=currentVersion
       }
@@ -237,7 +273,7 @@ export function createFrontier({
     } catch(error) {
       const status=error.status || (error instanceof RuleError ? 409 : 500)
       if(status===500) console.error(error)
-      json(status,{error:status===500?'Frontier unavailable.':error.message})
+      json(status,{error:status===500?'Frontier unavailable.':error.message,code:error instanceof HTTPError?error.code:undefined})
     }
   })
   server.requestTimeout=10000
@@ -247,7 +283,7 @@ export function createFrontier({
 }
 
 class HTTPError extends Error {
-  constructor(status,message) { super(message); this.status=status }
+  constructor(status,message,code) { super(message); this.status=status; this.code=code }
 }
 
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {

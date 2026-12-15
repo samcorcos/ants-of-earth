@@ -22,3 +22,6 @@ body.lens #toast{top:18px;bottom:auto}
 @media(max-width:740px){
   #documentary div{width:100%;text-align:center}
 }
+
+body.lens #pauseLabel{display:none}
+#documentary button:disabled{opacity:.68;cursor:default}

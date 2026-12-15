@@ -11,6 +11,7 @@ const lanes=['north','south','tiles']
 const opposite=side=>side==='north'?'south':'north'
 const ordinate=side=>side==='north'?965:1310
 const pretty=side=>side[0].toUpperCase()+side.slice(1)
+const crumbs=n=>n+(n===1?' crumb':' crumbs')
 function lane(a){
   if(a.inside||a.x<=1210||a.x>=1430)return
   if(a.y>1000&&a.y<1280)return 'tiles'
@@ -108,19 +109,19 @@ export function kitchenOrders(s,actions){
   if(e.swept)return 'Jam wiped away. Quiet returns in '+(150-t)+'s. Try a different edge next time.'
   if(f.seen&&f.amount&&f.name==='Jam'){
     for(const side of ['tiles','north','south']){
-      const selected=f.planned?.placed>=(f.fell||0)&&f.planned.points.length===paths[side].length&&
+      const selected=f.planned?.placed>=(f.fell||0)&&f.planned.points?.length===paths[side].length&&
         f.planned.points.every((p,i)=>p.x===paths[side][i].x&&p.y===paths[side][i].y)
       actions.push({id:side,label:(selected?'✓ ':'')+pretty(side)+' trail',disabled:selected})
     }
   }
-  const status='Jam '+e.harvest+'/3 · exposure '+e.exposure+'%. '
+  const status=e.harvest+(e.harvest===1?' jam load':' jam loads')+' · exposure '+e.exposure+'%. '
   if(t>=115)return status+'Inspection over. Quiet returns in '+(150-t)+'s.'
-  const goal=e.success?'Each jam load adds 1 sugar. ':'Bring 3 loads or 1 at breakfast (65–115s) without a wipe. '
-  if(k?.next)return status+pretty(k.next)+' edge watched in '+(k.at-t)+'s. Shift '+opposite(k.next)+' for toast. '+goal
+  const goal=e.success||e.harvest>=3||e.breakfast?'Keep the jam until 115s. ':'Bring 3 loads or 1 at breakfast (65–115s) without a wipe. '
+  if(k?.next)return status+(k.watched?pretty(k.watched)+' watched now. ':'')+pretty(k.next)+' edge watched in '+(k.at-t)+'s. Shift '+opposite(k.next)+' for toast. '+goal
   if(k?.watched)return status+'Avoid tiles and the '+k.watched+' edge. '+(k.crumbs?
-    k.crumbs+' toast crumbs '+opposite(k.watched)+' · carry jam there for +1 sugar. ':
-    k.banked+' crumbs banked. ')+goal
-  return status+goal+'Ten worker-seconds on bright tiles at breakfast trigger cleaning. Busy trails attract attention.'
+    crumbs(k.crumbs)+' of toast '+opposite(k.watched)+' · carry jam there for +1 sugar. ':
+    crumbs(k.banked)+' banked. ')+goal
+  return status+goal+'Jam adds 1 sugar. Ten worker-seconds on bright tiles at breakfast trigger cleaning. Busy trails attract attention.'
 }
 
 function ribbon(c,x,y,color,label,zoom){

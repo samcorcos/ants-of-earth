@@ -10,7 +10,7 @@ import {advance} from '../server/region.js'
 
 async function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'ants-replay-')),path=join(root,'region.db')
-  let stamp=100,cookie
+  let stamp=100,cookie,key
   const {server}=createFrontier({path,seed:42,now:()=>stamp})
   const db=new DatabaseSync(path)
   server.listen(0,'127.0.0.1')
@@ -23,11 +23,12 @@ async function fixture(t) {
   })
   async function post(cmd,expected=200) {
     const res=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+(cmd?'order':'join'),{
-      method:'POST',body:JSON.stringify(cmd??{}),
+      method:'POST',body:JSON.stringify(cmd?{...cmd,key}:{}),
       headers:{'Content-Type':'application/json',Cookie:cookie??''}})
     const state=await res.json()
     assert.equal(res.status,expected,state.error)
     cookie??=res.headers.get('set-cookie').split(';')[0]
+    if(!cmd) key=state.me.orderKey
     return state
   }
   await post(null)
@@ -35,7 +36,7 @@ async function fixture(t) {
     read:()=>JSON.parse(db.prepare('SELECT data FROM region').get().data)}
 }
 
-const stale={type:'yard',action:'invalid',key:'retry'}
+const stale={type:'yard',action:'invalid'}
 const valid={...stale,action:'defend'}
 
 test('rejected reconnects share only elapsed time, never spend or create receipts',async t=>{
@@ -62,6 +63,8 @@ test('an external SQLite commit invalidates a pending absence replay',async t=>{
   const replacement=read()
   replacement.players.at(-1).name='Restored session'
   db.prepare('UPDATE region SET data=?,stamp=?').run(JSON.stringify(replacement),800)
+  assert.equal((await post(valid,409)).code,'stale_order')
+  await post(null)
   const result=await post(valid)
   assert.equal(result.tick,200)
   assert.equal(result.me.name,'Restored session')

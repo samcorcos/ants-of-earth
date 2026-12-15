@@ -1,5 +1,5 @@
 import {kitchenStep,kitchenExposure,kitchenOrders,kitchenOrder,drawKitchen} from './kitchen.js'
-import {roseStatus,roseStep} from './rose.js'
+import {roseStatus,roseStep,roseCommunity,tendRose,drawRose} from './rose.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
 import {beach,drawTide,drawRiver,riverWet,onBridge} from './locality.js'
@@ -146,6 +146,12 @@ export function ecologyOrder(s,action){
   if(!valid(s.habitat)||!e||s.over)return false
   const id=typeof action==='string'?action:action?.id
   if(s.habitat==='house'&&kitchenOrder(s,id,report))return true
+  if(s.habitat==='garden'&&id==='thin'){
+    const r=roseCommunity(e)
+    r.thin=!r.thin
+    report(s,r.thin?'Free haulers will collect at four drops unless focused elsewhere':'Honeydew left to ordinary demand')
+    return true
+  }
   if(id==='policy'){
     e.policy=!e.policy
     if(!e.policy) release(s)
@@ -165,7 +171,7 @@ export function ecologyOrder(s,action){
     report(s,'Earth dam raised for the next flood')
     return true
   }
-  if(id==='hide'&&s.habitat==='house'&&s.sugar>=2&&e.exposure>0){
+  if(id==='hide'&&s.habitat==='house'&&!e.swept&&s.sugar>=2&&e.exposure>0){
     s.sugar-=2
     e.exposure=0
     report(s,'Kitchen scent masked')
@@ -185,12 +191,13 @@ function garden(s,e,ants,delivered,t){
   // Generic fruit falls can reuse a depleted sugar patch after 30 minutes.
   // A rose stem remains an aphid site, never a 20-load peach.
   if(stem.max!==6)Object.assign(stem,{amount:2,max:6})
-  const arrived=staff(s,ants,stem,'Protecting aphids')
-  const guarding=arrived||ants.some(a=>!a.inside&&!a.load&&dist(a,stem)<90)
+  staff(s,ants,stem,'Protecting aphids')
+  const r=roseCommunity(e)
+  const guarding=ants.filter(a=>!a.inside&&!a.load&&dist(a,stem)<90).length
   const contested=s.ants.some(a=>a.rival&&!a.inside&&dist(a,stem)<110)
-  e.guarded=guarding&&!contested
+  r.guards=contested?0:guarding
+  e.guarded=r.guards>0
   roseStep(s,t,stem,report)
-  const r=e.rose
   e.phase=phase(s,t)
   if(t===0){
     replenish(fruit,7)
@@ -205,6 +212,7 @@ function garden(s,e,ants,delivered,t){
       replenish(stem,Math.min(6,stem.amount+1))
     }
   }
+  r.lastDrops=stem.amount
   if(r.beetle&&!r.beetle.retreat&&!e.guarded)warn(s,stem)
   if(t===105){
     if(s.focus===fruit.id)s.focus=-1
@@ -385,6 +393,7 @@ export function tickHabitat(s,dt=1/30){
     }
     if(a?.errand&&a.reason===a.errand&&a.task==='guard'&&a.auto){
       a.wait=3
+      if(s.habitat==='garden')tendRose(s,a,dt)
       // Give credit only for time physically at the vent. Interrupted shifts
       // can resume in this bloom. Once cleared, free the worker for other jobs.
       if(s.habitat==='forest'&&e.policy&&e.phase==='Spore bloom'&&dist(a,bank)<18){
@@ -412,11 +421,15 @@ export function ecologyView(s){
   let detail
   switch(s.habitat){
     case 'garden':
-      detail='Bank 4 peach loads before rain at 105s ('+e.harvest+'/4), or protect the west stem and haul honeydew. '+roseStatus(e)+' · '+s.foods[3].amount+'/6 drops.'
+      actions.push({id:'thin',label:e.rose?.thin?'Stop extra harvesting':'Collect at 4 drops'})
+      detail=roseStatus(e)+' · '+s.foods[3].amount+'/6 drops. '+
+        (e.success?'':'Bank 4 peach loads before 105s ('+e.harvest+'/4) or tend and deliver honeydew. ')+
+        (e.rose?.thin?(s.focus>=0?'Food focus overrides extra collecting.':'Free haulers collect at 4 drops.'):
+          e.rose?.beetle?.pair?'An extra hand can save the aphids.':'A full stem attracts more ladybirds.')
       break
     case 'house':
       detail=kitchenOrders(s,actions)
-      actions.push({id:'hide',label:'Mask scent · 2 sugar',disabled:s.sugar<2||!e.exposure})
+      actions.push({id:'hide',label:'Mask scent · 2 sugar',disabled:e.swept||s.sugar<2||!e.exposure})
       break
     case 'creek':
       detail=t<100?(e.secured?'High bank ready. ':'Use a porter or dam to save half your sugar. ')+
@@ -465,33 +478,7 @@ export function drawHabitat(ctx,s,screen,zoom){
     ctx.stroke()
   }
   if(s.habitat==='garden'){
-    const stem=s.foods[3]
-    ctx.translate(stem.x,stem.y)
-    line(-108,130,55,-92,13,'#465c2c')
-    line(-110,130,53,-92,4,'#859445')
-    for(let i=0;i<4;i++){
-      const x=i*33-40,y=i%2?20:-18
-      oval(x,y,69,35,i%2?'#49683a':'#668542',.22*i-.65)
-      line(x-43,y+8,x+50,y-10,1,'#a8b75f')
-    }
-    for(let i=0;i<(e.rose?.aphids??4);i++){
-      const x=Math.sin(i*2)*36,y=i*13-32
-      oval(x,y,7,5,'#203e24')
-      oval(x-1,y-1,6,4,'#b5ce53')
-      if(i<stem.amount)oval(x-8,y+6,3,3,'#ffe08c')
-    }
-    if(e.rose?.beetle){
-      const b=e.rose.beetle
-      const travel=b.distance+(b.retreat?17:-13)*(e.fraction??0)
-      ctx.save()
-      ctx.translate(Math.max(0,travel)*.6,-Math.max(0,travel)*.8)
-      const x=35+Math.sin(s.time)*6
-      oval(x,-37,11,9,'#331c10')
-      oval(x+3,-35,11,10,'#e75832')
-      for(const k of [-1,1])oval(x+4,-35+k*4,2.5,2,'#291b13')
-      ctx.restore()
-    }
-    ctx.translate(-stem.x,-stem.y)
+    drawRose(ctx,s)
     if(e.phase==='Rain')for(let i=0;i<460;i++){
       const x=(i*431+3200-s.time*50%3200)%3200,y=(i*137+s.time*320)%2200
       line(x,y,x-4,y+21,1.5,'#cff6ff55')

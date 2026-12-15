@@ -56,7 +56,7 @@ function assess(w,a,p){
   if(inFlight.some(t=>t.from===a.id))return {state:'transit'}
   const risk=seasonForecast(w,n)
   const target=kind==='protein'?4:risk.level===2&&risk.peakLeft>0&&risk.peakIn<=360?32:16
-  if(n.sim[kind]+inFlight.length*p.needed>=target)return {state:'full'}
+  if(n.sim[kind]+inFlight.reduce((sum,t)=>sum+(t.barrier?2*p.needed/3:p.needed),0)>=target)return {state:'full'}
   if(s[kind]<floor(kind))return {state:'reserve'}
   const route=supplyRoute(w,a.id,p.to)
   if(!route)return {state:w.trips.some(t=>t.kind==='supply')&&supplyRoute({...w,trips:[]},a.id,p.to)?'busy':'blocked'}

@@ -88,13 +88,21 @@ Environment variables are optional.
 | ANTS_DB | ~/.ants-of-earth/region.db | SQLite file outside the served files. Choose a separate path for an independent world. |
 | ANTS_SEED | Random | Integer seed for a new world or the expansion of a version-one save. Existing expanded worlds retain their seed. |
 
-Use one server process per database. SQLite serializes commands, stores successful order keys per player and persists the clock, simulation and hashed session identifiers together. Retrying the same successful key returns the current snapshot without applying the action again. Reusing the key with a different command fails. New identities are limited to 256 human sessions per world. Sessions and order receipts remain in the database. Heavy repeated requests are rate-limited.
+Use one server process per database. SQLite commits the clock, simulation, successful orders and hashed session identifiers together. A world admits 256 human sessions. Heavy repeated requests are rate-limited.
 
-After five minutes of activity, the next successful request writes a consistent sibling backup with suffix .bak. The server also takes a copy before expanding a version-one or version-two world. A later backup replaces this copy. Preserve an independent copy before upgrading. To restore, stop the server, keep the current database and any SQLite sidecars together in a safe location, copy the backup to a fresh path, set ANTS_DB to that path and restart. Restoration rolls progress and order receipts back to the backup. Keep the database and backups private.
+### Retrying an order
+
+Use the private `me.orderKey` from your latest authenticated snapshot as `key` on exactly one order. Send commands in sequence. Retry a dropped reply with the identical payload and key. The last 32 successful orders per player have durable receipts. Repeating one returns the current state without spending again, even after a restart. A rejected game action leaves its key available. Other players' public records never include this key.
+
+Two tabs may see the same next key. Identical orders count once. If they differ, the first accepted command wins. An older request outside the window, a conflicting payload or an unknown key from a previous server process gets HTTP 409 and `stale_order`. The browser refreshes the state and leaves the next decision to the player. Reload any tabs running a build from before the upgrade.
+
+Each next key depends on a private process secret, player ID and last successful key. A restart or external SQLite write changes the secret. This keeps an unrecorded order from executing silently after a restore. A vanished response from outside the receipt window cannot tell you if that order was applied. Check your holdings before issuing another.
+
+After five minutes of activity, the next successful request writes a consistent sibling backup with suffix .bak. The server also takes a copy before expanding a version-one or version-two world or upgrading the original receipt schema. This schema migration indexes receipts and retains the newest 32 per player. Allow room for the backup, rollback journal and new index. Freed pages in an existing database are reused by SQLite. Backups contain a compact copy. A later backup replaces this copy. Preserve an independent copy before upgrading. To restore, stop the server, keep the current database and any SQLite sidecars together in a safe location, copy the backup to a fresh path, set ANTS_DB to that path and restart. Restoration rolls progress and order receipts back to the backup. Keep the database and backups private.
 
 ## Reproduce validation
 
-From a source checkout run `node --test tests/server*.test.js tests/load-replay.test.js tests/shared-field.test.js tests/orchard.test.js` for command, recovery, replay, migration and time checks. Run `python tests/frontier.py` after building, with Python Playwright and Chromium installed, for two browser profiles. Run `node server/bench.js` for the synthetic load test. Temporary benchmark databases and credentials are isolated from regular play.
+From a source checkout run `node --test tests/server*.test.js tests/load*.test.js tests/shared-field.test.js tests/orchard.test.js` for command, recovery, replay, migration and time checks. Run `python tests/frontier.py` after building, with Python Playwright and Chromium installed, for two browser profiles. Run `node server/bench.js` for the synthetic load test. Temporary benchmark databases and credentials are isolated from regular play.
 
 Before batching requests, a Linux x64 cloud run used Node 24.22.3 on an AMD EPYC 9V74. Each row represents twelve synchronized bursts, alternating snapshot polls and persistent policy changes. Each client joined and qualified separately. The clock advances 15 simulated seconds per burst. Clients and server shared one process, so RSS includes both and earlier runs. Restart time includes one hour of elapsed-world recovery and the first request.
 
@@ -114,7 +122,7 @@ We repeated `node server/bench.js 256` three times per version on the same machi
 | One transaction per request | 402 | 1296.3 | 1175.4–1766.5 | 286–313 |
 | Batched transactions | 1267 | 258.4 | 168.5–635.7 | 270–282 |
 
-These synchronized bursts favor grouping. Sparse traffic will see fewer opportunities to share a commit. The single SQLite writer still rewrites the saved world once per group with updates. World and log sizes are bounded, but the SQLite order receipt table grows over time.
+These synchronized bursts favor grouping. Sparse traffic will see fewer opportunities to share a commit. The single SQLite writer still rewrites the saved world once per group with updates. The benchmark above predates the bounded order history.
 
 A separate simulation-only test delegated 256 colonies to AI and reached 518 sites in one simulated hour, computed in 284.42 ms. It excludes rendering, HTTP and persistence.
 
@@ -229,6 +237,25 @@ Three additional matched sessions with 32 identities alternated run order. Media
 
 In a simulation-only check, 32, 128 and 256 computer-controlled colonies simulated one day in 1.62, 3.69 and 8.09 seconds respectively. The last world had 518 sites and 226 trips still underway. This worst case would use an entire eight-second browser request timeout before transport and disk costs. The live server runs 32 regional AI founders. Treat all these figures as local test results.
 
-The longer 256-client run wrote one policy change per minute per client for two simulated hours. The 30,720 additional accepted orders took SQLite from 700 to 3,796 KiB, including regular clock-driven backup activity. The driver then used a real 30-second observation window with staggered browser-style delays. Two clients waited 750 ms between responses and subsequent requests, the rest waited two seconds, and every fifth request changed policy. This produced 3,812 requests, median 9 ms, p95 210 ms and maximum 534 ms. The server peaked at 215 MiB RSS.
+Before receipt limits, the longer 256-client run wrote one policy change per minute per client for two simulated hours. The 30,720 additional accepted orders took SQLite from 700 to 3,796 KiB, including regular clock-driven backup activity. The driver then used a real 30-second observation window with staggered browser-style delays. Two clients waited 750 ms between responses and subsequent requests, the rest waited two seconds, and every fifth request changed policy. This produced 3,812 requests, median 9 ms, p95 210 ms and maximum 534 ms. The server peaked at 215 MiB RSS.
 
-The final database had 35,053 order receipts and occupied 3,856 KiB, with 207 KiB of serialized world state. A 3,608 KiB backup took 72 ms. The driver uses short numeric keys. Browser orders use longer random keys, so allow extra space. Order history grows even when the geography stays fixed. The server reads, writes and backs up one SQLite world synchronously. Keep an eye on free space, protect both database files, and plan for latency during absence recovery. Pruning order keys without a compatible retry policy could let an old expedition run twice. The current code keeps all receipts.
+The final database had 35,053 order receipts and occupied 3,856 KiB, with 207 KiB of serialized world state. A 3,608 KiB backup took 72 ms. This original driver used short numeric keys.
+
+### Bounded order history
+
+A schema migration test runs a 256-player save with 32,768 legacy receipts through startup. The backup retains all 32,768 rows. The active database keeps 8,192 and a returning client can replay the oldest retained command. The next valid action retires that receipt. The browser test also races different orders from two tabs after restart and checks that a rejected order stays rejected after refresh.
+
+Run `node tests/load-frontier.js 256 --hours=2 --live=30` to measure disk use through 30,720 policy orders, followed by 30 seconds of staggered live traffic. For a comparison on the same machine we padded the original driver's numeric keys to the old browser width of 32 characters. Current keys use a private 24-character signature with a three-character version prefix.
+
+| Local measurements | Unbounded | Latest 32 |
+| --- | ---: | ---: |
+| SQLite KiB immediately before policy run | 908 | 912 |
+| SQLite KiB after 30,720 orders | 5,788 | 1,748 |
+| Latest automatic backup KiB at that point | 5,224 | 1,500 |
+| Policy orders per second | 367 | 369 |
+| Policy p95 ms | 893 | 1,105 |
+| Receipts after live traffic | 34,871 | 8,192 |
+| Final explicit backup ms | 67 | 33 |
+| Peak server RSS MiB | 218 | 222 |
+
+These two runs overlapped on a busy machine. Storage fell by about 70% after the same number of policy orders. Timing is noisier. The new path reads the last receipt and computes an HMAC per snapshot. Each successful order also checks for an eviction. The tail of a synchronized burst still exceeds a worker view's 750 ms poll delay. Both runs resumed the same 256 identities after two simulated hours offline. This checks one local database, with no public hosting or cross-server guarantees.

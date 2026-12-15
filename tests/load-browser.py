@@ -19,6 +19,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_frontier_package import open_frontier, package, serve
 
 
+def race_tabs(profile, url, html, page):
+    # Delay a real order until another tab has consumed the same key. Neither
+    # the server response nor the browser's retry behavior is simulated.
+    other = open_frontier(profile, url, html)
+    expect(control(other, "outpost:on")).to_be_visible()
+    held = []
+    other.route("**/api/order", lambda route: held.append(route), times=1)
+    with other.expect_request("**/api/order"):
+        control(other, "outpost:on").click()
+    current = order(page, "policy:harvest")
+    assert not current["me"]["outpost"]
+    assert len(held) == 1
+    with other.expect_response("**/api/state") as refresh:
+        with other.expect_response("**/api/order") as rejected:
+            held[0].continue_()
+    assert rejected.value.status == 409
+    assert rejected.value.json()["code"] == "stale_order"
+    assert refresh.value.json()["me"]["policy"] == "harvest"
+    expect(control(other, "policy:guard")).to_be_enabled()
+    updated = order(other, "policy:guard")
+    assert updated["me"]["policy"] == "guard" and not updated["me"]["outpost"]
+    other.close()
+    return current
+
+
 def play(browser, tmp, seconds):
     game = package(tmp)
     html = (game / "Ants-of-Earth.html").read_bytes()
@@ -62,7 +87,7 @@ def play(browser, tmp, seconds):
         for profile, identity in zip(profiles, identities):
             page = open_frontier(profile, url, html)
             expect(page.locator("#f-who")).to_have_text(identity["name"])
-            state = order(page, "policy:harvest")
+            state = race_tabs(profile, url, html, page)
             assert state["me"]["id"] == identity["id"]
             profile.close()
     assert not errors, errors

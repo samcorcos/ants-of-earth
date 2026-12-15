@@ -12,7 +12,7 @@ async function benchmark(count) {
   assert.ok(Number.isInteger(count)&&count>=1&&count<=256)
   const dir=mkdtempSync(join(tmpdir(),'ants-benchmark-'))
   const path=join(dir,'region.db')
-  let now=100, api, base, seq=0
+  let now=100, api, base
   const open=async()=>{
     api=createFrontier({path,seed:42,now:()=>now})
     api.server.listen(0,'127.0.0.1')
@@ -24,15 +24,16 @@ async function benchmark(count) {
     await once(api.server,'close')
   }
   function client() {
-    let cookie=''
+    let cookie='',key
     return async function request(cmd,scope='home') {
       const action=cmd?(cmd.type?'order':'join'):'state'
       const res=await fetch(base+action,{
         method:cmd?'POST':'GET',headers:{...(scope===null?{}:{'X-Ants-Region':scope}),Cookie:cookie,'Content-Type':'application/json'},
-        body:cmd ? JSON.stringify({...cmd,key:String(++seq)}) : undefined
+        body:cmd ? JSON.stringify({...cmd,key}) : undefined
       })
       const data=await res.json()
       assert.equal(res.status,200,data.error)
+      key=data.me.orderKey
       cookie=res.headers.get('set-cookie')?.split(';')[0]??cookie
       return data
     }

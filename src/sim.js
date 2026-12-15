@@ -1,3 +1,4 @@
+import {searchTarget,recordSearch} from './search.js'
 import {advanceOpening,releaseShift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {packDeposit} from './pledge.js'
@@ -150,6 +151,8 @@ function setRole(s,id,role){
 // Explore neighboring unvisited sectors, turning toward a scent only within
 // sniffing distance. Never consult distant, undiscovered food or rival locations.
 function scout(s,a){
+  const probe=searchTarget(s,a,'sugar')
+  if(probe)return surface(s,a,probe.point,'scout',probe.why)
   s.surveyed??={}
   const team=s.ants.filter(v=>!v.rival&&v!==a&&v.task==='scout'&&v.target)
   const visited=s.surveyed
@@ -329,6 +332,7 @@ function work(s,a,c,dt){
     credit(a,'delivered')
     c.stats.delivered++
     if(!a.rival){
+      recordSearch(s,a)
       const packed=packDeposit(s,a,units)
       notify(s,packed?'Packed '+packed+' '+a.load+' for export':'Stored '+units+' '+a.load,'delivery')
       const f=s.foods[a.source]
@@ -448,7 +452,9 @@ function auto(s,a,c){
   for(const f of s.foods){
     const clue=signals?.get(f.id),amount=clue?.amount??(a.rival?0:f.amount)
     if(!amount||(a.rival?!clue:!f.seen))continue
-    const focus=c.focus===f.id||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
+    const thinRose=!a.rival&&s.habitat==='garden'&&c.focus<0&&c.ecology?.rose?.thin&&
+      f.id===3&&f.amount>=4&&!routes.get(f.id)&&!(f.alarm>s.time)
+    const focus=c.focus===f.id||thinRose||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
     if(!a.rival&&f.alarm>s.time&&!focus)continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1
@@ -478,6 +484,8 @@ function auto(s,a,c){
     a.wait=2+(a.id%7)/3
     return
   }
+  const probe=!a.rival&&searchTarget(s,a,sugarNeed>0?'sugar':'protein')
+  if(probe)return surface(s,a,probe.point,'scout',probe.why)
   const heading=(s.seed+137*a.id+67*Math.floor(s.time/10))*Math.PI/180
   const r=400+(s.tick+73*a.id)%1150
   surface(s,a,{x:base.x+Math.cos(heading)*r,y:base.y+Math.sin(heading)*r},'scout','Searching for fresh supplies')

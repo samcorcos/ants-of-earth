@@ -416,7 +416,7 @@ function groundLayer(s){
   drawBiome(c,s)
   drawShaft(c,s)
   if(s.ecology)drawHabitat(c,s,p=>p,1)
-  for(const f of s.foods)if(f.seen&&f.amount)drawFood(c,f,s.time)
+  for(const f of s.foods)if(f.seen&&f.amount&&!(s.habitat==='garden'&&f.id===3))drawFood(c,f,s.time)
   return b
 }
 function workerSpot(s,a){

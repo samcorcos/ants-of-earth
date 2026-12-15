@@ -1,3 +1,6 @@
+import {caretakerStep,endCaretaking} from './caretaker.js'
+import {scentBarrier} from './scent.js'
+import {successionStep} from './queens.js'
 import {shipmentStops,shipmentReport} from './shipment.js'
 import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed} from './red-region.js'
 import {recolonize} from './recolonize.js'
@@ -77,6 +80,8 @@ export function blocked(w,n){
 }
 function send(w,a,n,kind,seconds,extra={}){
   if(kind==='supply'&&extra.route){
+    const barrier=scentBarrier(w,extra.route)
+    if(barrier)extra.barrier=barrier
     extra.senderSeed=a.sim.seed
     extra.stops=shipmentStops(w,extra.route)
   }
@@ -108,6 +113,15 @@ export function launch(w,id,index){
   a.ready=w.time+145
   send(w,a,n,'found',seconds,{lineage,seed,special})
   return log(w,(special?.label||'Queen in flight')+' to '+n.name+' · '+seconds+'s',id)
+}
+function independent(w,n){
+  severPledges(w,n.id)
+  for(const other of w.nodes)if(other.aid===n.id)other.aid=null
+  n.owner='kin'
+  n.aid=null
+  // Don't leave a worker waiting forever for direct controls in an
+  // independent nest. Her existing path and any cargo remain intact.
+  for(const a of n.sim.ants)if(!a.rival)a.auto=true
 }
 export function order(w,kind,id){
   const a=site(w),s=a.sim,n=site(w,id)
@@ -152,12 +166,21 @@ export function order(w,kind,id){
     return log(w,partyNames(team.party)+' contesting '+n.name+' · strength '+team.power,id)
   }
   if(kind==='split'&&a!==n&&n.owner==='us'){
-    severPledges(w,n.id)
-    n.owner='kin';n.aid=null
+    independent(w,n)
     return log(w,n.name+' now follows its own lineage. Its workers keep foraging.',id)
+  }
+  if(kind==='steward'&&n.owner==='kin'&&!n.sim.over&&a.owner==='us'&&!s.over){
+    if(w.trips.some(t=>t.from===a.id||t.to===a.id||t.route?.includes(a.id))||s.incursion||s.reclaim)
+      return 'Wait for departing parties, convoys and threats here to resolve first'
+    endCaretaking(n)
+    n.owner='us'
+    visit(w,n.id)
+    independent(w,a)
+    return log(w,'Following '+n.name+' · '+a.name+' governs itself',n.id)
   }
   if(kind==='reunite'&&n.owner==='kin'){
     if(s.sugar<12)return 'Set aside twelve sugar for a joint pantry'
+    endCaretaking(n)
     s.sugar-=12;n.sim.sugar+=12;n.owner='us'
     return log(w,n.name+' rejoined the network · the branch keeps its adaptations',id)
   }
@@ -188,6 +211,17 @@ function arrive(w,t){
     const received=supplyArrived(w,t)
     shipmentReport(w,t,received)
     if(!received)return log(w,'Convoy lost its route to '+n.name,t.from)
+    if(t.barrier){
+      const first=site(w,t.barrier.from),second=site(w,t.barrier.to)
+      const kind=t.cargo||'sugar'
+      // One load is lost in the scuffle. Do not multiply the penalty if
+      // the route contains additional unfamiliar relays.
+      const delivered=kind==='protein'?2:4
+      n.sim[kind]+=delivered
+      n.refusal={...t.barrier,time:w.time,kind,delivered}
+      return log(w,second.name+' turned away a carrier from '+first.name+' · '+n.name+' received '+delivered+' '+kind,n.id)
+    }
+    delete n.refusal
     if(t.cargo==='protein'){
       n.sim.protein+=3
       return log(w,n.name+' received three protein',n.id)
@@ -287,6 +321,8 @@ function second(w){
   seasonStep(w,log)
   recolonize(w,log)
   for(const n of w.nodes){
+    successionStep(w,n,log)
+    caretakerStep(w,n,log)
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)
     if(s.pledge)pledgeStep(w,n,send,log)
@@ -328,6 +364,7 @@ export function advance(w,dt){
       const refuge=w.nodes.filter(n=>n.owner==='kin'&&!n.sim.over).sort((a,b)=>workers(b.sim)-workers(a.sim))[0]
       if(refuge){
         w.active=refuge.id
+        endCaretaking(refuge)
         refuge.owner='us'
         log(w,'Kin at '+refuge.name+' took in the surviving lineage',refuge.id)
       }

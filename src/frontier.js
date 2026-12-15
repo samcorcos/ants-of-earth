@@ -424,10 +424,6 @@ function shared(s,from,to,region,global) {
   </div></div>`
 }
 
-function makeKey(){
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
-}
-
 export function openFrontier(onClose) {
   if(document.querySelector('#frontier'))return
   const popup=document.createElement('dialog')
@@ -504,7 +500,7 @@ export function openFrontier(onClose) {
 
   function sendForage(command){
     if(done||global!=='forage'||pending||busy==='posting'||queued)return
-    const order={type:'forage',to:fieldId,key:makeKey(),...command}
+    const order={type:'forage',to:fieldId,key:s?.me.orderKey,...command}
     if(busy)queued=order
     else update(order)
   }
@@ -526,6 +522,7 @@ export function openFrontier(onClose) {
     const ctrl=new AbortController()
     const timeout=setTimeout(()=>ctrl.abort(),8000)
     const join=request?.type==='join'
+    let refresh=false
     try{
       if(!['http:','https:'].includes(location.protocol))throw Error()
       if(request)status.textContent='Sending…'
@@ -553,6 +550,7 @@ export function openFrontier(onClose) {
       if(!response.ok){
         if(response.status>=500)throw Error()
         pending=null
+        refresh=snapshot.code==='stale_order'
         notice.textContent=snapshot.error||'Order declined. Check your stores.'
         status.textContent='Connected'
         return
@@ -602,7 +600,7 @@ export function openFrontier(onClose) {
         const next=queued
         queued=null
         if(s&&!done)update(next)
-      }else if(s&&!done)timer=setTimeout(()=>update(pending),switching && status.textContent!=='Disconnected'?0:global==='forage'&&!pending?750:2000)
+      }else if(s&&!done)timer=setTimeout(()=>update(pending),refresh || switching && status.textContent!=='Disconnected'?0:global==='forage'&&!pending?750:2000)
     }
   }
   popup.addEventListener('click',e=>{
@@ -665,7 +663,7 @@ export function openFrontier(onClose) {
       notice.textContent='Waiting for the server. Try again when connected.'
       return
     }
-    const order={type,key:makeKey()}
+    const order={type,key:s?.me.orderKey}
     if(['scout','teach','recall'].includes(type)){
       order.to=fieldId
       if(type==='scout')order.step=Number(arg)

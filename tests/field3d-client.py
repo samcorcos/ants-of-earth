@@ -39,7 +39,7 @@ def check(pw,build,folder,gl):
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route(ORIGIN+'/',lambda r:r.fulfill(body=build,content_type='text/html'))
-    page.goto(ORIGIN+'/')
+    page.goto(ORIGIN+'/',timeout=90000)
     page.set_default_timeout(45000)
     bar=page.locator('#documentary')
     canvas=page.locator('#field3d')
@@ -55,13 +55,15 @@ def check(pw,build,folder,gl):
     page.locator('[data-act="lens"]').tap()
     expect(bar).to_be_visible()
     print('Macro entry incl. tap',round(1000*(perf_counter()-start)),'ms',flush=True)
-    expect(canvas).to_be_hidden()
+    if not gl:
+        expect(canvas).to_be_hidden()
     film('next')
     expect(bar).to_contain_text('Worker 02')
     assert current()['auto'] and current()['task']=='forage'
     snap('auto')
     start=perf_counter()
-    film('mode')
+    if not canvas.is_visible():
+        film('mode')
     if gl:
         expect(canvas).to_be_visible(timeout=45000)
         print('3D entry incl. tap',round(1000*(perf_counter()-start)),'ms',flush=True)

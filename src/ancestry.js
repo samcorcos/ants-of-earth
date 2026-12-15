@@ -47,6 +47,8 @@ function branch(a,row){
   const state=row.lost?'Lost':n===a?'Here':n.owner==='kin'?'Independent':''
   const upkeep=l.generation?cost(l.genes.climate,row.id):0
   const stat=(label,value)=>'<span>'+label+'<b>'+value+'</b></span>'
+  const queens=(l.successionLog||[]).map(r=>'<li>Gen '+r.generation+' · '+r.queen+' · upkeep '+pct(r.from)+' → '+pct(r.upkeep)+
+    ' · scent '+r.previousRecognition+' → '+r.recognition+'</li>').join('')
   const details=row.lost?(row.ended!=null?'<p>Lost at '+stamp(row.ended)+'.</p>':'')+
     (row.archive?'<p>Only the founding record survives.</p>':''):
     n===a?'':comparison(a,n)
@@ -54,7 +56,7 @@ function branch(a,row){
     ' <em>'+state+'</em></span><span class="branch-generation">Gen '+l.generation+'</span>'+
     '<span class="branch-stats">'+stat('Divergence',l.divergence??0)+stat('Scent',l.recognition??100)+
     stat('Isolation',(l.isolation??0)+'%')+stat('Upkeep',pct(upkeep))+'</span></summary>'+
-    '<div class="branch-body">'+changes(row)+details+'</div></details>'
+    '<div class="branch-body">'+changes(row)+(queens?'<p>Local queen succession · '+l.replacements+'</p><ol>'+queens+'</ol>':'')+details+'</div></details>'
 }
 
 export function ancestryHTML(w){

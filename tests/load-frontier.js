@@ -73,17 +73,17 @@ async function load(count,seconds,hours) {
     return usage
   }
   const clients=Array.from({length:count},()=>({}))
-  let seq=0
   async function request(c,body,status=200,scope='home') {
     const endpoint=body?(body.type?'order':'join'):'state'
     const res=await fetch(address+endpoint,{method:body?'POST':'GET',
       headers:{Cookie:c.cookie??'','Content-Type':'application/json',...(scope?{'X-Ants-Region':scope}:{})},
-      body:body?JSON.stringify({key:String(++seq),...body}):undefined})
+      body:body?JSON.stringify({key:c.orderKey,...body}):undefined})
     const text=await res.text()
     const data=JSON.parse(text)
     assert.equal(res.status,status,endpoint+' '+data.error)
     c.cookie??=res.headers.get('set-cookie')?.split(';')[0]
     if(data.me) {
+      c.orderKey=data.me.orderKey
       c.id??=data.me.id
       assert.equal(data.me.id,c.id)
     }
@@ -162,6 +162,8 @@ async function load(count,seconds,hours) {
     const stats=await stop()
     const db=new DatabaseSync(path,{readOnly:true})
     const receipts=db.prepare('SELECT COUNT(*) AS n FROM receipts').get().n
+    assert.ok(receipts<=32*count)
+    if(hours) assert.equal(receipts,32*count)
     const {data,stamp}=db.prepare('SELECT data,stamp FROM region').get()
     const tick=JSON.parse(data).tick
     db.close()

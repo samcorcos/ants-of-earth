@@ -1,3 +1,6 @@
+import {caretakerHTML} from './caretaker.js'
+import {scentBarrier,scentAdvice} from './scent.js'
+import {queenHTML} from './queens.js'
 import {redRegionHTML} from './red-region.js'
 import {reclaimHTML} from './recolonize.js'
 import {pledgeHTML} from './pledge.js'
@@ -39,8 +42,10 @@ function choices(w,n){
   const a=site(w),s=a.sim
   if(n.owner==='us'){
     const at=n===a,route=supplyRoute(w,a.id,n.id)
+    const barrier=scentBarrier(w,route)
     return stock(n.sim)+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guard posts · '+n.sim.stats.delivered+' deliveries')+
-      (at?ecologyHTML(s)+pledgeHTML(w,a,n)+
+      (n.refusal?'<p>Last shipment · '+n.refusal.delivered+' '+n.refusal.kind+' received after a carrier was turned away at '+site(w,n.refusal.to).name+'.</p>':'')+
+      (at?ecologyHTML(s)+pledgeHTML(w,a,n)+caretakerHTML(w,n)+
         '<small>STANDING ORDERS</small>'+
         button('reserve:'+a.id,s.reserve===32?'Target 32 sugar · restore balance':'Stockpile 32 sugar',s.reserve===32?'active':'')+
         (s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar',s.buildTo>s.rooms?'active':''):'')+
@@ -48,12 +53,14 @@ function choices(w,n){
         desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
         button('lineages','Traits & adaptations'):
         button('visit:'+n.id,'Visit '+n.name,'primary')+desc('Your current worker resumes colony duty while you are away.')+
-        button('supply:'+n.id,route?'Send 6 sugar · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
+        scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):''):'Route busy or disconnected','',!route||s.sugar<7)+
         button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
         pledgeHTML(w,a,n)+migration(a,n)+button('branch:'+n.id,'Grant independence…'))
   }
-  if(n.owner==='kin')return stock(n.sim)+desc('This branch governs itself. Its history lives on.')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)
+  if(n.owner==='kin')return stock(n.sim)+caretakerHTML(w,n)+
+    desc('This branch governs itself. Its history lives on.')+
+    button('backBranch:'+n.id,'Back this branch instead…','primary')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)+queenHTML(w,n)
   if(n.owner==='red'){
     const {party,power,reason,cap}=muster(a)
     const away=w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id)
@@ -114,5 +121,5 @@ export function missionsHTML(w){
     (w.qualified?endingsHTML(w):'')+mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+(w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(hints[i])+'</div>').join('')+button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){
-  return lineageHTML(site(w).sim)+ancestryHTML(w)+button('campaign','Atlas')
+  return queenHTML(w,site(w))+lineageHTML(site(w).sim)+ancestryHTML(w)+button('campaign','Atlas')
 }

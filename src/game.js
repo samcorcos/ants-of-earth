@@ -1,3 +1,5 @@
+import {queenOrder} from './queens.js'
+import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
@@ -72,7 +74,7 @@ function toggleLens(){
     changeScene(!!player()?.inside)
     zoom=clamp(Math.min(w/320,h/190),2,5)
     document.body.classList.add('lens')
-    toast('Macro view · '+(inside?'':'Move with WASD · ')+'Click or press M to return')
+    toast(matchMedia('(pointer:coarse)').matches?'Macro view · Tap Back to return':'Macro view · Press M to return')
   }
   keys.clear()
 }
@@ -311,7 +313,7 @@ function surface(){
     drawScents(ctx,s,time)
     drawRecruit(ctx,s,zoom)
   }
-  for(const f of s.foods)if(f.seen)drawFood(ctx,f,time)
+  for(const f of s.foods)if(f.seen&&!(s.habitat==='garden'&&f.id===3))drawFood(ctx,f,time)
   if(s.ecology)drawHabitat(ctx,s,p=>p,1)
   if(s.web)drawWeb(ctx,s,zoom,!!lens)
   if(a?.target && !a.auto&&!lens&&!editing){
@@ -586,6 +588,14 @@ function openPanel(name,interruption=false){
       title='Your lineage'
       body=bloodlineHTML(realm)
       break
+    case 'steward':{
+      const from=site(realm),to=site(realm,selected)
+      title='Back '+to.name+'?'
+      body='<p>Take charge of '+to.name+' and let '+from.name+' govern itself. Its workers continue foraging and choosing local successors. Its relief orders and supply lines close, including routes through it. Other managed nests stay yours.</p>'+
+        '<p>No sugar changes hands. You can later return by exchanging stewardship again or reunite the two nests for 12 sugar.</p>'+
+        btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
+      break
+    }
     case 'branch':
       title='Release '+site(realm,selected).name+'?'
       body='<p>This branch will manage itself. Its trails close to your convoys. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
@@ -604,7 +614,7 @@ function openPanel(name,interruption=false){
       break
     case 'orders':
       title='Foraging orders'
-      body=openingHTML(s)+'<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+webHTML(s)+trafficHTML(s)+recruitHTML(s)+ordersHTML(s,btn)
+      body=openingHTML(s)+'<strong>'+cycle()+'</strong>'+btn('groupPanel','Field party · P','workers')+(sisters().length>=8&&!s.history.won?'<p>'+forecast(s,sisters().length)+'</p>':'')+webHTML(s)+trafficHTML(s)+searchHTML(s)+recruitHTML(s)+ordersHTML(s,btn)
       break
     case 'stores':
       title='Inside the nest'
@@ -763,6 +773,18 @@ function action(key){
     openPanel('workers')
     return
   }
+  if(type==='queen'){
+    const top=$('panel').scrollTop
+    toast(queenOrder(realm,arg))
+    save();openPanel('lineages');$('panel').scrollTop=top
+    return
+  }
+  if(type==='search'){
+    const top=$('panel').scrollTop
+    toast(searchOrder(s,arg))
+    save();openPanel('orders');$('panel').scrollTop=top
+    return
+  }
   if(type==='recruit'){
     const top=$('panel').scrollTop
     toast(recruitOrder(s,arg))
@@ -785,6 +807,12 @@ function action(key){
     return
   }
   if(type==='visit'&&arg){if(visit(realm,arg)){closePanel();inhabit()}return}
+  if(type==='backBranch'){selected=arg;openPanel('steward');return}
+  if(type==='steward'){
+    const message=order(realm,type,arg)
+    if(realm.active!==arg){notice=message;openPanel('campaign');return}
+    closePanel();inhabit();toast(message);return
+  }
   if(type==='branch'){selected=arg;openPanel('branch');return}
   if(['site','found','habitat','planwork','reserve','move1','move3','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg

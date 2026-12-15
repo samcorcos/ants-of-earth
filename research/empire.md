@@ -14,6 +14,14 @@ node tests/empire-report.js --sites /tmp/empire-results/*-pledge.json.endurance.
 
 The Linux prefix limits the launcher and descendants to one CPU. Select an available core or omit the prefix on other systems. The runner saves the exact campaign controller and game hashes in the results directory. Repeating the command verifies those files and resumes from the last checkpoint. Every five simulated minutes it samples all sites. Every half hour it atomically saves the live world and the accumulated samples. Dashboard checkpoints include the observations. The save-size measurement serializes only the ordinary playable save, with one copy of the active site.
 
+For storage diagnostics, run the watcher in a second terminal once the output directory exists. It reads new checkpoints as they replace previous versions. Stop it with Ctrl+C. The summary reports the observed range of each component, the number of stale inbound records at the first and last observation, and the maximum number of other stale references. It can start midway through a run. The first two columns after the label show which hours it covered.
+
+```sh
+node tests/empire-memory.js --watch /tmp/empire-results >> /tmp/empire-sizes.jsonl
+node tests/empire-memory.js --summarize /tmp/empire-sizes.jsonl
+node tests/empire-memory.js /tmp/empire-results/*.endurance.json
+```
+
 For a short comparison, run a single profile. Replace `pledge` with `aid`, `both` or `local` to compare the same victory. Profile creation refuses to overwrite an existing fixture.
 
 ```sh
@@ -90,10 +98,18 @@ The other seed illustrates a positive feedback loop. Willow Creek had no residen
 | Seed | Policy | Nests held | Workers | Starved | Empty nest-seconds | Deliveries of six sugar | Save KiB start → peak → end |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 17 | Local | 6 | 42 | 13 | 1,073 | 0 | 399 → 450 → 382 |
+| 17 | Aid | 7 | 50 | 0 | 0 | 27 | 399 → 510 → 425 |
 | 17 | Pledge | 7 | 51 | 0 | 34 | 30 | 400 → 477 → 425 |
+| 17 | Both | 7 | 51 | 0 | 0 | 31 | 400 → 475 → 445 |
 | 73 | Local | 4 | 26 | 20 | 1,399 | 0 | 418 → 415 → 316 |
+| 73 | Aid | 7 | 48 | 0 | 449 | 27 | 418 → 458 → 418 |
 | 73 | Pledge | 7 | 48 | 4 | 580 | 28 | 418 → 460 → 427 |
+| 73 | Both | 7 | 49 | 4 | 554 | 30 | 418 → 461 → 435 |
 
 Peak size here is the largest sample after setup, so an initial save can be larger. Seed 73's unassisted Monterey Dunes illustrates why the last incident is a poor explanation for colony loss. It began the storm peak with seven workers. Six died of starvation. The final worker died of old age at elapsed second 3,143.
 
 Both pledged networks kept all seven sites. In the first half hour of seed 17, Mojave's workforce changed from four light and three standard sisters to five light and two standard. Neither seed advanced a queen generation or changed its inherited climate or recognition markers during the two hours. The histories record new workers and altered local competition without a new heritable branch.
+
+Ordinary aid prevented starvation deaths in both seeds. On seed 73, it spent more time with fewer than seven sugar than the pledged network did (1,917 vs 1,123 nest-seconds), yet Willow Creek ran completely dry for only 12 seconds instead of 190. Mojave received 11 emergency loads instead of nine pledged ones. The timing and distribution of deliveries matter even when the networks end with identical total worker counts.
+
+Combining both rules limited the time under seven sugar to 98 nest-seconds on seed 17. On seed 73, the same combination still cost four lives in Mojave. Both relief mechanisms drew from the same stressed donor. A useful decision before a drought would be whether to reserve emergency supplies at a second nest.

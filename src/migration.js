@@ -13,9 +13,7 @@ export function freeSpaces(s){
 // This game threshold keeps a direct daughter within reach. A wider gap
 // between branches takes a single successful introduction. Flight windows,
 // marker distance and worker recognition remain separate.
-const tolerance=18
-const scentGap=(a,n)=>Math.abs((a.sim.lineage?.recognition??100)-(n.sim.lineage?.recognition??100))
-const familiar=(a,n)=>a.sim.familiar?.[n.id]===n.sim.seed && n.sim.familiar?.[a.id]===a.sim.seed
+import {tolerance,scentGap,familiar} from './scent.js'
 const introducing=(a,n)=>a.sim.introducing?.[n.id]===n.sim.seed
 export function readiness(a,n,count){
   const s=a.sim

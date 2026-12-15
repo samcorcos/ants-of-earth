@@ -106,6 +106,7 @@ export function inherit(parentLineage,habitat,choice,seed=42) {
   const mate=mates.find(m=>m.id===(choice?.id??choice))??mates[2]
   const child=createLineage(parent.species,seed)
   child.generation=parent.generation+1
+  if(parent.search)child.search=parent.search
   for(const key of ['eras','season','isolation','speciated','corridor'])child[key]=parent[key]??child[key]
   const key=seed^Math.imul(child.generation,0x9e3779b9)
   // Simplified quantitative inheritance and founder sampling. Habitat affects

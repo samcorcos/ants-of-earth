@@ -82,7 +82,7 @@ function caption(s,a,lens,paused,action){
   const next=team[(team.indexOf(a)+1)%team.length]
   const subject='Worker '+String(a.number).padStart(2,'0')
   const location=terrain(s,a)
-  write(ui.title,subject+(location?' · '+location:''))
+  write(ui.title,(paused?'Paused · ':'')+subject+(location?' · '+location:''))
   const status=a.load?'Carrying '+a.load:a.task==='idle'&&!a.auto?'Choose a scent or release to Auto':a.reason
   write(ui.status,status||a.task)
   const lifting=a.task==='waiting'
@@ -96,7 +96,7 @@ function caption(s,a,lens,paused,action){
   write(ui.auto,a.auto?'Take over':'Auto','auto')
   write(ui.next,next!==a?'Follow '+String(next.number).padStart(2,'0'):'','watch:'+next.id)
   write(ui.pause,paused?'Play':'Pause','pause')
-  write(ui.mode,a.inside?'':lens.opening?'Focusing…':lens.failed?'Overhead':lens.side?'Overhead':'3D')
+  write(ui.mode,a.inside?'':lens.opening?'Focusing…':lens.failed?'2D only':lens.side?'Overhead':'3D')
   ui.mode.disabled=!!lens.failed
   write(ui.back,'Back','lens')
 }

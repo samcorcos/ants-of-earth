@@ -216,18 +216,41 @@ function food(r,f,a){
   const near=clamp((Math.hypot(a.x-x,a.y-z)-13)/45,.23,1)
   const scale=(.64+.36*portion)*near
   if(f.kind==='sugar'){
-    const color=f.name==='Plum'?0x822953:f.name==='Honeydew'?0xdbe768:0xff7320
-    const radius=(f.name==='Honeydew'?9:38)*scale
-    shadowAt(r,x+4,z-4,radius*1.56,radius*1.23)
-    r.shell.add(v(x,-radius*.16,z),radius,radius*.8,radius*.92,color)
-    r.shell.add(v(x,radius*.24,z),radius*.83,radius*.47,radius*.83,0xffb646)
-    for(let i=0;i<19;i++){
-      const angle=i*2.4,j=angle*.6
-      const size=(1.2+Math.cos(j)*.56)*scale
-      r.shell.add(v(x+radius*.88*Math.cos(angle),radius*.34,z+radius*.82*Math.sin(angle)),
-        size,size*.83,size*2,0xffdb71)
+    if(f.name==='Honeydew'){
+      shadowAt(r,x,z,11*scale,7*scale)
+      r.shell.add(v(x,2*scale,z),8*scale,4*scale,7*scale,0xdbe768)
+      return
     }
-    r.stone.add(v(x,radius*.65,z),radius*.35,radius*.22,radius*.24,0x873415)
+    // A split stone fruit. Put the accessible edge, rather than its pit, on
+    // the harvest coordinate. The main shape stays put while the ant feeds.
+    const plum=f.name==='Plum'
+    const R=(plum?21:27)*(.66+.34*portion)
+    const Z=z-R*.86
+    const size=R*clamp((Math.hypot(a.x-x,a.y-Z)-7)/(R*.58),.28,1)
+    const face=new Quaternion().setFromAxisAngle(v(1,0,0),.42)
+    const P=(dx,y,dz)=>v(dx,y,dz).multiplyScalar(size).applyQuaternion(face).add(v(x,.43*size,Z))
+    const lobe=(dx,y,dz,w,h,d,color)=>r.shell.add(P(dx,y,dz),w*size,h*size,d*size,color,face)
+    shadowAt(r,x+2,Z-2,size*1.43,size*1.25)
+    lobe(0,-.25,0,1.03,.53,.97,plum?0x662441:0xb83012)
+    lobe(-.01,-.04,.025,.99,.37,.93,plum?0xaf5272:0xee7222)
+    lobe(-.01,.12,.03,.925,.244,.875,plum?0xffbc62:0xffb343)
+    lobe(-.09,.255,0,.55,.129,.62,0xcd5128)
+    lobe(-.13,.335,.03,.33,.165,.52,0x88391e)
+    for(let i=0;i<13;i++){
+      const u=i/12
+      const dx=.28*Math.sin(11*i),dz=-.38+.76*u
+      const y=.335+.16*Math.sqrt(Math.max(0,1-(dx/.33)**2-(dz/.52)**2))
+      lobe(dx-.13,y,dz,.041,.026,.095,i%2?0x632910:0xab5423)
+    }
+    for(let i=0;i<21;i++){
+      const t=turn*i/21,dx=Math.cos(t),dz=Math.sin(t)
+      stick(r.limbs,P(dx*.37-.08,.36,dz*.44),P(dx*(.6+.16*Math.cos(11*i)),.31,dz*.63),
+        size*.023,i%3?0xe67921:0xffd05e)
+    }
+    for(let i=0;i<7;i++){
+      const t=i*1.73,drop=.022+.023*Math.sin(t)**2
+      lobe(.79*Math.cos(t),.244,.742*Math.sin(t),drop,drop,drop,0xffda8c)
+    }
   }else{
     const big=f.heavy
     const body=(big?25:16)*scale

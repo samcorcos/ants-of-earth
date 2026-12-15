@@ -13,7 +13,7 @@ const opening = ['defend','defend','forage','nurse','nurse','nurse']
 async function setup(t) {
   const dir=mkdtempSync(join(tmpdir(),'ants-region-'))
   const path=join(dir,'world.db')
-  let stamp=1_000_000, api, url, sequence=0
+  let stamp=1_000_000, api, url
   async function close() {
     if(api.server.listening) {
       api.server.close()
@@ -31,7 +31,8 @@ async function setup(t) {
   await restart()
   t.after(async()=>{await close();rmSync(dir,{recursive:true})})
   const client=()=>{
-    let cookie=''
+    let cookie='', session, next
+    const used=new Map()
     async function request(endpoint,body,expected=200,headers={}) {
       const res=await fetch(url+'/api/'+endpoint,{
         method:body?'POST':'GET',
@@ -40,10 +41,17 @@ async function setup(t) {
       })
       const data=await res.json()
       assert.equal(res.status,expected,endpoint+' '+data.error)
+      if(data.me) { session=api; next=data.me.orderKey }
       if(res.headers.has('set-cookie')) cookie=res.headers.get('set-cookie').split(';')[0]
       return data
     }
-    const order=(cmd,status)=>request('order',{key:String(++sequence),...cmd},status)
+    async function order(cmd,status) {
+      if(session!==api) await request('state')
+      const key=used.get(cmd.key)??next
+      const data=await request('order',{...cmd,key},status)
+      if(cmd.key&&data.me) used.set(cmd.key,key)
+      return data
+    }
     async function qualify() {
       let state=await request('join',{})
       for(const action of opening) state=await order({type:'yard',action})
