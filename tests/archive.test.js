@@ -7,12 +7,13 @@ import {campaign} from '../src/campaign.js'
 
 const active='ants-of-earth.1'
 const key='ants-of-earth.archive.1'
-function device(limit=Infinity){
+function device(limit=Infinity,total=Infinity){
   const items=new Map()
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
     getItem:k=>items.get(k)??null,
     setItem(k,v){
-      if(v.length>limit)throw new DOMException('Full','QuotaExceededError')
+      const others=[...items.entries()].reduce((n,[key,text])=>n+(key===k?0:text.length),0)
+      if(v.length>limit||others+v.length>total)throw new DOMException('Full','QuotaExceededError')
       items.set(k,v)
     }
   }})
@@ -91,4 +92,41 @@ test('retention limits, blocked storage, corruption and failed restore leave act
   assert.equal(JSON.parse(tiny.get(key))[0].save,undefined)
   device(0)
   assert.equal(archiveRun(game(3)),false)
+})
+
+test('running out of space during a swap preserves the selected save and allows retry',()=>{
+  const current=game(41), target=game(42)
+  target.realm.nodes[1].sim=createGame(43)
+  const d=device()
+  d.set(active,JSON.stringify(current))
+  assert.ok(archiveRun(target))
+  const id=JSON.parse(d.get(key))[0].id
+  // Archiving the current run only fits after evicting the larger target.
+  // Making that target active then exceeds the combined storage quota.
+  const full=device(Infinity,d.get(key).length+d.get(active).length+100)
+  for(const [k,v] of d)full.set(k,v)
+  assert.equal(restoreRun(id,current),false)
+  assert.deepEqual(full,d)
+  const retry=device()
+  for(const [k,v] of full)retry.set(k,v)
+  assert.ok(restoreRun(id,current))
+  assert.deepEqual(load(retry.get(active)),load(JSON.stringify(target)))
+})
+
+test('an active write failure also rolls back routine retention and legacy migration',()=>{
+  const d=device()
+  for(let seed=1;seed<=6;seed++)assert.ok(archiveRun(game(seed)))
+  const records=JSON.parse(d.get(key))
+  for(const r of records){delete r.version;delete r.save.version}
+  d.set(key,JSON.stringify(records))
+  const current=game(7)
+  d.set(active,JSON.stringify(current))
+  const before=new Map(d)
+  const write=localStorage.setItem
+  localStorage.setItem=(k,v)=>{
+    if(k===active)throw new DOMException('Blocked','SecurityError')
+    write(k,v)
+  }
+  assert.equal(restoreRun(records[0].id,current),false)
+  assert.deepEqual(d,before)
 })

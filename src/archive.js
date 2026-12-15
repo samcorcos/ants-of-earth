@@ -56,8 +56,7 @@ function story(data,id){
     save:s.over?previous(data):playable(data)?data:undefined
   }
 }
-function persist(data,requireSave=false){
-  const records=read()
+function persist(data,requireSave=false,records=read()){
   const id=identity(data)
   const current=records.find(r=>r.id===id)??story(data,id)
   if(!current.save&&playable(data))current.save=data
@@ -92,11 +91,20 @@ export function archiveRun(data){
 }
 export function restoreRun(id,current){
   try{
-    const save=read().find(r=>r.id===id)?.save
+    const original=localStorage.getItem(archiveKey)
+    const records=loadArchive(original??'[]')
+    const save=records.find(r=>r.id===id)?.save
     if(!playable(save) || !current?.s)return false
     if(!current.s.over&&!playable(current))return false
-    if(!persist(current,!current.s.over))return false
-    localStorage.setItem(activeKey,dump(save))
+    const next=dump(save)
+    if(!persist(current,!current.s.over,records))return false
+    // Fitting the current run can evict the selected continuation. If the
+    // second write fails, restore the exact collection that fit before.
+    try{localStorage.setItem(activeKey,next)}
+    catch{
+      localStorage.setItem(archiveKey,original)
+      return false
+    }
     return true
   }catch{return false}
 }
