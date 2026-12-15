@@ -1,0 +1,55 @@
+import {drawAtlas,atlasHit} from './atlas.js'
+import {planRoute} from './trail.js'
+
+export function ordersHTML(s,button){
+  const sites=s.foods.filter(f=>f.seen&&f.amount)
+  const workers=s.ants.filter(a=>!a.rival)
+  const fuel=Math.ceil((s.sugar*75-s.energy)/workers.length)
+  function site(f){
+    const plan=planRoute(s,f,f.planned?.points)
+    const alert=f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
+    const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
+    return '<div class="site list" data-site="'+f.id+'">'+number+
+      '<span><b>'+f.name+(f.heavy?' · Pair':'')+'</b> · '+f.amount+
+      '<span class="detail">'+plan.seconds+'s trip'+alert+'</span></span>'+
+      button('go:'+f.id,'Go')+button('plan:'+f.id,f.planned?'Edit trail':'Trail')+
+      button('focus:'+f.id,s.focus===f.id?'Selected':'Focus',null,s.focus===f.id?'active':'')+'</div>'
+  }
+  const available=sites.length?sites.map(site).join(''):'<p>Discover a patch of food to organize a trail. Follow a gold or coral scent outside the nest.</p>'
+  return '<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
+    '<p>Gold marks fruit. Coral marks prey. Select a number to find its orders.</p>'+
+    '<div class="row">'+button('workers','Worker duties','workers')+button('retreat','Retreat','retreat')+'</div></div>'+
+    '<div><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
+    '<p>Focus sends free carriers to a patch. Use Trail to plan a safer path or Go to harvest it yourself.</p>'+
+    '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
+    '<div id="sites">'+available+'</div></div></div>'
+}
+
+export function bindAtlas(s){
+  const canvas=document.getElementById('atlas')
+  const rows=[...document.querySelectorAll('[data-site]')]
+  let selected
+  const show=id=>{
+    if(selected===id)return
+    selected=id
+    drawAtlas(canvas,s,id)
+    for(const row of rows)row.classList.toggle('lit',Number(row.dataset.site)===id)
+  }
+  const hit=e=>{
+    const box=canvas.getBoundingClientRect()
+    return atlasHit(s,(e.clientX-box.left)*3200/box.width,(e.clientY-box.top)*2200/box.height)
+  }
+  canvas.onpointermove=e=>{
+    const id=hit(e)
+    canvas.style.cursor=id===null?'default':'pointer'
+    show(id)
+  }
+  canvas.onclick=e=>{
+    const id=hit(e)
+    if(id===null)return
+    show(id)
+    rows.find(r=>Number(r.dataset.site)===id)?.scrollIntoView({block:'nearest'})
+  }
+  for(const row of rows)row.onpointerenter=()=>show(Number(row.dataset.site))
+  show(s.focus)
+}

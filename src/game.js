@@ -1,10 +1,13 @@
+import {ordersHTML,bindAtlas} from './orders.js'
+import { explain } from './reasons.js'
+import {planRoute,drawPlan} from './trail.js'
 import {initHistory,recordHistory,journalHTML,lateObjective,returnSummary} from './history.js'
 import {notesHTML,noteCount} from './fieldnotes.js'
 import {drawTactics} from './tactical.js'
 import { createGame, command, step } from './sim.js'
 import { drawYard } from './yard.js'
 import { drawMap } from './map.js'
-import { drawFood, drawAnt } from './art.js'
+import { drawFood, drawAnt, sampleMotion } from './art.js'
 import { drawAir, drawScents } from './atmosphere.js'
 import { drawNest, nestClick } from './nest.js'
 import { sound } from './sound.js'
@@ -36,7 +39,7 @@ const duties={
 }
 function notifyBirth(e){
   birthUntil=performance.now()+16000
-  html('birth',icon('ant')+'<span><small>NEW WORKER</small>Worker '+e.number+' emerged</span>'+button('watch:'+e.id,'Follow her',null,'primary'))
+  html('birth',icon('ant')+'<span><small>NEW WORKER</small>Worker '+String(e.number).padStart(2,'0')+' emerged</span>'+button('watch:'+e.id,'Follow her',null,'primary'))
 }
 const player=()=>s.ants.find(a=>a.id===s.player)
 const sisters=()=>s.ants.filter(a=>!a.rival)
@@ -51,7 +54,10 @@ function save(){
 }
 function start(seed=42,restore=false){
   let loaded
-  if(restore) try{loaded=JSON.parse(localStorage.getItem(storeKey))}catch{}
+  if(restore)try{
+    const data=JSON.parse(localStorage.getItem(storeKey))
+    if(data?.s?.ants?.some(a=>a.id===data.s.player)||data?.s?.over)loaded=data
+  }catch{}
   s=loaded?.s||createGame(seed)
   initHistory(s);tripUntil=birthUntil=0
   muted=loaded?.muted??muted; scents=loaded?.scents??scents
@@ -74,10 +80,13 @@ function send(type,opts={}){
 function act(type,opts={}){
   if(type==='cancel')toast('Order canceled')
   if(type==='move'||type==='drive')htmlToastClear()
-  if(type==='switch'||type==='follow'){keys.clear();mark=null}
+  if(type==='switch'||type==='follow'){keys.clear();mark=null;birthUntil=0}
   pendingFood=null
   send(type,opts)
-  if(!['help','assign'].includes(type)){follow=true;survey=false}
+  if(!['help','assign'].includes(type)){
+    follow=true;survey=false
+    changeScene(!!player()?.inside)
+  }
 }
 function selectFood(id){
   const f=s.foods.find(f=>f.id===id)
@@ -87,6 +96,13 @@ function selectFood(id){
   act('move',{x:f.x,y:f.y});pendingFood=id
   toast('Following the '+(f.kind==='sugar'?'sweet':'savory')+' scent…')
 }
+function changeScene(nest){
+  if(inside===nest)return
+  inside=nest
+  sound(nest?'nest':'surface')
+  mark=null
+  keys.clear()
+}
 function tick(){
   const a=player()
   if(!a||s.over)return
@@ -95,27 +111,24 @@ function tick(){
   if(!inside&&!survey&&(dx||dy))act('drive',{dx,dy})
   if(pendingFood!=null&&s.foods.find(f=>f.id===pendingFood)?.seen)act('food',{id:pendingFood})
   step(s,1/30)
+  sampleMotion(s)
   const won=recordHistory(s)
   const entry=returnSummary(s)
   if(entry&&sisters().length>=2){
-    tripUntil=performance.now()+6000
-    $('trip').textContent=entry
+    tripUntil=performance.now()+3500
+    $('trip').textContent='While away · '+entry.slice(5)
   }
   const event=s.events.at(-1)
   if(event&&lastEvent!==event){
     lastEvent=event
     if(event.kind==='birth')notifyBirth(event)
+    if(event.kind==='delivery')tripUntil=0
     sound(event.kind)
     if(event.kind!=='birth' && (event.kind==='alarm'||sisters().length<=2||!['delivery','pickup'].includes(event.kind)))toast(event.text)
   }
   if(won){sound('birth');toast('Summer survivors · The colony held through the heat!')}
   if(s.over){openPanel('end');save();return}
-  if(inside!==player()?.inside){
-    inside=!!player()?.inside
-    sound(inside?'nest':'surface')
-    follow=true;survey=false;mark=null
-    if(inside)keys.clear()
-  }
+  if(follow)changeScene(!!player()?.inside)
 }
 function camera(dt){
   const p=player()||s.home
@@ -193,25 +206,41 @@ function surface(){
   for(const ant of s.ants){
     if(ant.inside||(ant.rival&&!ant.visible))continue
     if(ant===a){
+      if(ant.health<1){
+        ctx.beginPath();ctx.arc(ant.x,ant.y,32,-Math.PI/2,(ant.health*2-.5)*Math.PI)
+        ctx.strokeStyle='#ff8264';ctx.lineWidth=3/zoom;ctx.stroke()
+      }
       circle(ant,28,'#29190dab',3/zoom)
       circle(ant,28,gold,1.6/zoom)
     }else circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     drawAnt(ctx,ant,time)
   }
   drawAir(ctx,s,time)
-  if(survey)drawTactics(ctx,s,time,world(hover),zoom)
+  if(editing)drawPlan(ctx,s,editing.plan,zoom)
+  else if(survey)drawTactics(ctx,s,time,world(hover),zoom)
   ctx.restore()
   const grad=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.26,w*.5,h*.5,Math.hypot(w,h)*.55)
   grad.addColorStop(0,'#13150c00');grad.addColorStop(1,'#12190ed0')
   ctx.fillStyle=grad;ctx.fillRect(0,0,w,h)
+  if(editing){
+    badge(s.home,40,'Nest',cream,{})
+    badge(editing.food,-46,editing.food.name,gold,{})
+    return
+  }
   badge(s.home,Math.max(44,54*zoom),'Nest',cream,{type:'home'})
+  const shadowable=s.ants.filter(b=>b.rival&&b.visible&&!b.inside&&dist(a,b)<380)
+  if(shadowable.length&&!a.load&&!a.inside){
+    const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.load)||shadowable[0]
+    badge(target,-Math.max(33,36*zoom),target.id===a.shadowId?'Following rival':'Shadow rival',coral,{type:'shadow',id:target.id})
+  }
   if(s.rival.seen)badge(s.rival,-54*zoom,'Rival nest',coral,{type:'move',...s.rival})
   for(const f of s.foods){
     if(!visible(f)||!f.amount)continue
     const sweet=f.kind==='sugar'
     if(!f.seen&&!scents)continue
 
-    const text=f.seen?f.name+' · '+f.amount+(f.heavy?' · Pair':'')+(!a.load&&dist(f,a)<80?' · E':''):(sweet?'Sweet scent':'Savory scent')
+    const waiting=a.task==='waiting'&&a.source===f.id
+    const text=f.seen?f.name+' · '+f.amount+(f.heavy?' · Pair':'')+(!a.load&&!waiting&&dist(f,a)<80?' · E':''):(sweet?'Sweet scent':'Savory scent')
     badge(f,f.seen?-Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
   drawMap($('map'),s,view)
@@ -222,6 +251,8 @@ function hit(p){
   if(label)return label.cmd
   const q=world(p)
   const a=player()
+  const rival=s.ants.find(b=>b.rival&&b.visible&&!b.inside&&dist(q,b)<22)
+  if(rival)return {type:'shadow',id:rival.id}
   const food=s.foods.find(f=>f.seen&&f.amount&&dist(f,q)<50)
   if(food&&!a.load)return {type:'food',id:food.id}
   const ant=s.ants.find(a=>!a.inside&&!a.rival&&dist(q,a)<Math.max(20,14/zoom))
@@ -246,6 +277,12 @@ canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(modal)return
   hover={x:e.clientX,y:e.clientY}
+  if(editing){
+    if(e.button===2)editing.points.pop()
+    else if(editing.points.length<8)editing.points.push(world(hover))
+    updateRoute()
+    return
+  }
   const c=hit(hover)
   if(c?.type==='inspect'&&!e.button){inspectId=c.id;openPanel('inspect');return}
   if(c?.type==='food')selectFood(c.id)
@@ -256,7 +293,7 @@ canvas.onpointerdown=e=>{
   }
 }
 function magnify(factor){zoom=clamp(zoom*factor,Math.max(w/3200,h/2200),3.5)}
-canvas.onwheel=e=>{if(!inside)magnify(Math.exp(-e.deltaY*.0012))}
+canvas.onwheel=e=>{if(!inside||editing)magnify(Math.exp(-e.deltaY*.0012))}
 $('map').onpointerdown=e=>{
   const box=$('map').getBoundingClientRect()
   cam.x=(e.clientX-box.left)/box.width*3200;cam.y=(e.clientY-box.top)/box.height*2200
@@ -270,11 +307,16 @@ const html=(id,val)=>{
 const button=(action,label,glyph,cls='',key='')=>`<button class="${cls}" data-act="${action}">${glyph?icon(glyph):''}${label}${key?'<kbd>'+key+'</kbd>':''}</button>`
 const statusName=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
 function objective(a){
+  if(a.task==='waiting'&&sisters().some(b=>b!==a&&b.source===a.source&&(b.task==='forage'||b.outbound?.job==='forage')))return ['A sister is coming','Stay here to lift the beetle together, or choose a different job.']
   if(a.task==='waiting'&&sisters().length===1)return ['It takes two','You need a sister to move this beetle. Try the savory scent northwest of the nest.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
+  if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
+  if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
   if(a.load)return ['Carry it home','Follow your load to the pantry. Use Nest to return if you get sidetracked.']
+  if(a.task==='forage')return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
   if(!s.stats.delivered)return ['Find the first meal','Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
   if(s.hungry>0)return ['The workers are hungry','Find fruit now. Workers will start dying in '+clock(120-s.hungry)+'.']
+  if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
   if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
   if(s.sugar<=1)return ['Running on empty','Find a sweet scent or redirect free workers to fruit under Orders.']
   if(!s.stats.fed&&s.protein)return ['Tend the brood','Feed a larva in the nursery. The older pupa needs time alone.']
@@ -293,8 +335,15 @@ function hud(){
   html('time',clock(s.time))
   html('pause',icon(paused?'play':'pause'))
   html('speed',speed+'×')
-  $('pauseLabel').hidden=!paused||!!modal
+  $('routeTitle').hidden=$('routeTools').hidden=!editing
+  $('pauseLabel').hidden=!paused||!!modal||!!editing
+  for(const id of ['dock','status'])$(id).hidden=!!editing
+  if(editing){
+    for(const id of ['goal','radar','trip','birth'])$(id).hidden=true
+    return
+  }
   $('goal').hidden=$('radar').hidden=inside
+  html('scene',icon(inside?'map':'eye')+'<span>'+(inside?'View yard':'View nest')+'</span>')
   $('mapTools').children[1].classList.toggle('active',follow)
   html('stores',[
     ['sugar',s.sugar,gold],['protein',s.protein,coral],['brood',s.brood.length,cream],['workers',sisters().length,'#b8df99']
@@ -313,7 +362,31 @@ function hud(){
   if(performance.now()>toastEnd)htmlToastClear()
 }
 function htmlToastClear(){if($('toast').textContent)$('toast').textContent=''}
-let inspectId
+let inspectId, editing
+function openRoute(id){
+  const food=s.foods.find(f=>f.id===id)
+  if(!food?.seen||!food.amount)return
+  editing={food,points:food.planned?.points.slice()||[],previous:{zoom,cam,follow,survey}}
+  cam={x:(s.home.x+food.x)/2,y:(s.home.y+food.y)/2}
+  zoom=Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
+  follow=false;survey=true;keys.clear();htmlToastClear()
+  updateRoute()
+}
+function updateRoute(){
+  const {food,points}=editing
+  const plan=editing.plan=planRoute(s,food,points)
+  const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.risk?' · Rival nearby':''):'Unreachable waypoint'
+  html('routeTitle','<small>TRAIL PLANNING · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.</span>')
+  html('routeTools',button('undo','Undo')+button('resetpath','Direct')+button('release','Let ants choose')+button('discard','Cancel')+button('apply','Set trail',null,'primary'))
+}
+function finishRoute(type){
+  if(!editing)return
+  if(type==='apply'&&!editing.plan.path.length)return
+  if(type!=='discard')send('trail',{id:editing.food.id,points:type==='release'?null:editing.points})
+  ;({zoom,cam,follow,survey}=editing.previous)
+  editing=null;keys.clear()
+}
+
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
 function openPanel(name){
   if(s.over&&name!=='end')return
@@ -333,9 +406,7 @@ function openPanel(name){
       break
     case 'orders':
       title='Foraging orders'
-      body='<strong>'+cycle()+' · '+s.sugar+' sugar in store</strong><p>Free workers can balance supplies or focus on one source. A full pantry buys time to explore.</p>'+row('Balance sugar and protein',btn('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':''))+
-        s.foods.filter(f=>f.seen&&f.amount).map(f=>row('<b>'+f.name+'</b> · '+f.amount+' '+f.kind+(f.heavy?' · Pair':''),btn('go:'+f.id,'Go')+btn('focus:'+f.id,s.focus===f.id?'Selected':'Focus',null,s.focus===f.id?'active':''))).join('')+
-        '<div class="row">'+btn('workers','Inspect workers','workers')+btn('retreat','Retreat home','retreat')+'</div>'
+      body='<strong>'+cycle()+'</strong>'+ordersHTML(s,btn)
       break
     case 'stores':
       title='Inside the nest'
@@ -349,7 +420,7 @@ function openPanel(name){
       break
     case 'inspect':
       title=statusName(a)
-      body='<p>'+a.reason+'</p>'+row('Current job',cap(a.task))+row('Location',a.inside?'Underground':'Surface')+row('Carrying',a.load||'Nothing')+
+      body='<p><strong>'+a.reason+'</strong></p><p>'+explain(s,a)+'</p>'+row('Strength',Math.round(a.health*100)+'%')+row('Current job',cap(a.task))+row('Location',a.inside?'Underground':'Surface')+row('Carrying',a.load||'Nothing')+
         '<p>'+(a.auto?'She chooses work as stores and trails change. A direct order takes priority.':'She waits for your next order when this job ends. Release her to choose colony work.')+'</p>'+
         '<div class="row">'+btn('take:'+a.id,'Take control','ant','primary')+btn('watch:'+a.id,'Follow','eye')+btn('workers','All workers','workers')+'</div>'+
         '<h2>Assign a job</h2><p>Assigning a job releases this worker to act on her own.</p>'+
@@ -362,14 +433,16 @@ function openPanel(name){
     default:
       title='Ants of Earth'
       body='<p>Fair Oaks, California · Beneath the oak</p><div class="row">'+btn('close','Resume','play','primary')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
-        '<h2>Walk the trail</h2><p>Click to move. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat.</p>'+
-        '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. A red ring marks a rival.</p>'+
+        '<h2>Walk the trail</h2><p>Click to move. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+        '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p>'+
         '<footer>'+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'
   }
+  $('panel').classList.toggle('wide',name==='orders')
   $('panel').innerHTML=(name==='end'?'':btn('close','','close','close'))+'<small>FAIR OAKS · '+clock(s.time)+'</small><h1>'+title+'</h1>'+body
   $('shade').hidden=false;$('panel').scrollTop=0
+  if(name==='orders')bindAtlas(s)
 }
 function closePanel(){
   if(s.over)return
@@ -378,6 +451,13 @@ function closePanel(){
 function action(key){
   if(s.over&&!['retry','new'].includes(key))return
   const [type,arg]=key.split(':'),id=Number(arg)
+  if(editing){
+    if(type==='undo')editing.points.pop()
+    if(type==='resetpath')editing.points=[]
+    if(['apply','release','discard'].includes(type))finishRoute(type)
+    if(editing)updateRoute()
+    return
+  }
   if(type==='inspect')inspectId=arg==null?s.player:id
   if(['notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
   if(type==='sound'){muted=!muted;sound(muted?'mute':'unmute');openPanel('menu');return}
@@ -390,16 +470,30 @@ function action(key){
     case 'plus':return magnify(1.25)
     case 'minus':return magnify(.8)
     case 'scents':scents=!scents;return
-    case 'survey':survey=!survey;follow=!survey;return
-    case 'follow':follow=true;survey=false;return
+    case 'scene':
+      changeScene(!inside)
+      follow=false;survey=!inside
+      toast('Observing · F to follow your worker')
+      return
+    case 'survey':
+      if(inside){changeScene(false);survey=true}
+      else survey=!survey
+      follow=!survey
+      if(follow)changeScene(!!player()?.inside)
+      return
+    case 'follow':follow=true;survey=false;changeScene(!!player()?.inside);return
     case 'pause':paused=!paused;keys.clear();return
     case 'speed':speed=speed===1?2:speed===2?4:1;return
+    case 'plan':return openRoute(id)
     case 'go':return selectFood(id)
     case 'focus':return act('assign',{id})
     case 'watch':birthUntil=0;return act('follow',{id})
     case 'role':return send('role',{id,role:key.split(':')[2]})
     case 'take':return act('switch',{id})
     case 'auto':return player()?.auto?act('switch',{id:s.player}):act('auto')
+    case 'exit':
+      if(!player()?.inside){action('follow');return}
+      return act(type)
     default:return act(type)
   }
 }
@@ -413,9 +507,17 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
   const k=e.key.toLowerCase()
   sound('unlock')
+  if(editing){
+    if(k==='escape')finishRoute('discard')
+    else if(k==='enter')finishRoute('apply')
+    else if(k==='backspace')action('undo')
+    else keys.add(k)
+    return
+  }
   if(k==='escape'){modal?closePanel():openPanel('menu');return}
   if(modal)return
-  if(k===' ')e.preventDefault()
+  if(k===' '||k==='tab')e.preventDefault()
+  if(k==='tab'){action('scene');return}
   keys.add(k)
   if(k==='e'&&!inside){
     const f=s.foods.find(f=>f.amount&&f.seen&&dist(f,player())<80)
@@ -437,7 +539,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){save();pau
 let prev,acc=0,autosave=0
 function frame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
-  if(!modal&&!paused){
+  if(!modal&&!paused&&!editing){
     acc+=dt*speed
     while(acc>=1/30&&!s.over){tick();acc-=1/30}
   }
@@ -445,9 +547,9 @@ function frame(now){
   camera(dt)
   ctx.setTransform(dpr,0,0,dpr,0,0)
   if(s.over){requestAnimationFrame(frame);return}
-  if(inside)drawNest(ctx,s,w,h,s.time,hover)
+  if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover)
   else surface()
-  canvas.style.cursor=hit(hover)?'pointer':'crosshair'
+  canvas.style.cursor=!editing&&hit(hover)?'pointer':'crosshair'
   hud()
   requestAnimationFrame(frame)
 }

@@ -14,7 +14,10 @@ export function drawYard(ctx, s) {
     key = next
   }
   ctx.drawImage(terrain,0,0)
-  drawHeat(ctx,s)
+  if (s.rival) {
+    drawHeat(ctx,s)
+    drawExcavation(ctx,s)
+  }
   if (s.rival?.seen) {
     ctx.save()
     ctx.translate(s.rival.x, s.rival.y)
@@ -417,4 +420,83 @@ function drawHeat(c,s) {
     c.stroke()
   }
   c.restore()
+}
+
+// The minimap only needs the underlying terrain. Keep construction and airborne
+// particles separate, so restoring a late save cannot bake them into the chart.
+const mounds = []
+function grain(ctx,x,y,size,tint){
+  ctx.fillStyle='#321a0b99'
+  ctx.beginPath()
+  ctx.arc(x+size*.55,y+size*.7,size*1.14,0,TAU)
+  ctx.fill()
+  ctx.fillStyle=tint
+  ctx.beginPath()
+  ctx.arc(x,y,size,0,TAU)
+  ctx.fill()
+  ctx.fillStyle='#ffecad69'
+  ctx.beginPath()
+  ctx.arc(x-size*.35,y-size*.33,size*.48,0,TAU)
+  ctx.fill()
+}
+
+function earthwork(level){
+  if(mounds[level])return mounds[level]
+  const sprite=document.createElement('canvas')
+  sprite.width=sprite.height=208
+  const c=sprite.getContext('2d')
+  c.translate(104,104)
+  const soil=c.createRadialGradient(0,0,30,0,0,52+level*9)
+  soil.addColorStop(0,'#88481400')
+  soil.addColorStop(.29,'#ac692bbe')
+  soil.addColorStop(.54,'#774222dc')
+  soil.addColorStop(1,'#44342100')
+  c.fillStyle=soil
+  c.fillRect(-104,-104,208,208)
+  // Golden angle distributes the clods around the mouth. Noise shared
+  // between successive builds preserves every previously deposited grain.
+  const tints=['#98532a','#d99959','#bf793a','#b96428','#e4ac69']
+  let seed=517
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+  for(let layer=1;layer<=level;layer++){
+    for(let i=0;i<220;i++){
+      const angle=i*2.39996+layer
+      const roughness=7*Math.cos(3*angle)+3*Math.sin(8*angle)
+      const r=36+layer*9+roughness+(rand()-.5)*19
+      if(r<34)continue
+      grain(c,Math.cos(angle)*r,Math.sin(angle)*r,.48+rand()**2*2.8,tints[i%5])
+    }
+  }
+  mounds[level]=sprite
+  return sprite
+}
+
+function drawExcavation(ctx,s){
+  const digging=s.ants?.some(a=>!a.rival&&a.task==='dig')
+  if(!digging&&!s.rooms)return
+  const active=digging||s.events?.some(e=>e.kind==='dig'&&s.time-e.time<20)
+  ctx.save()
+  ctx.translate(s.home.x,s.home.y)
+  ctx.scale(1,.82)
+  if(s.rooms)ctx.drawImage(earthwork(s.rooms),-104,-104)
+  if(active){
+    // A few pellets arc out together, then settle onto the advancing rim.
+    const time=s.time*.67
+    for(let i=0;i<13;i++){
+      const age=(time%1)*2.2-i*.036
+      if(age<0||age>=1)continue
+      const angle=Math.floor(time)*2.4+Math.sin(i*9)*.49
+      const r=18+age*(26+8*s.rooms+9*Math.cos(i))
+      const x=Math.cos(angle)*r, ground=Math.sin(angle)*r
+      const lift=age*(1-age)*87
+      ctx.globalAlpha=.36
+      ctx.fillStyle='#2a1e0e'
+      ctx.beginPath()
+      ctx.arc(x+lift*.32,ground+lift*.5,2,0,TAU)
+      ctx.fill()
+      ctx.globalAlpha=Math.min(1,age*8,(1-age)*6)
+      grain(ctx,x,ground-lift,.8+i%4*.55,i%2?'#d3904d':'#f6cd89')
+    }
+  }
+  ctx.restore()
 }

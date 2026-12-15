@@ -1,3 +1,6 @@
+import {beginShadow,trackShadow} from './shadow.js'
+import {windfall} from './windfall.js'
+import {planRoute} from './trail.js'
 import {terrain,route,dist,point,passable,exposed,heat,shadedRoute} from './terrain.js'
 import {entrance,pantryPath,queenPath,nursePath,digPaths} from './tunnels.js'
 
@@ -39,7 +42,7 @@ export function createGame(seed=42){
 }
 
 function reset(a,task='idle',reason='Awaiting orders'){
-  Object.assign(a,{task,reason,path:[],target:null,progress:0,wait:0,moving:false,drive:null})
+  Object.assign(a,{task,reason,shadowId:null,path:[],target:null,progress:0,wait:0,moving:false,drive:null})
 }
 function walkNest(a,path,job,reason){
   a.outbound=null
@@ -89,6 +92,12 @@ function nest(s,a,job='enter'){
 
 function harvest(s,a,f){
   a.source=f.id
+  // A marked trail is a standing order. Rejoin at the nest so a carrier
+  // never jumps sideways or cuts through a rock when assigned in the field.
+  if(!a.rival&&f.planned&&f.planned.placed>=(f.fell||0)){
+    const approach=a.inside||dist(a,s.home)<1?[]:route(s,a,s.home)
+    return surface(s,a,f,'forage','Following your route to '+f.name,approach.concat(f.planned.path.slice(1)))
+  }
   const via=!a.rival&&a.auto&&dist(a,s.home)<35&&f.taught&&f.line?.length?f.line:null
   surface(s,a,f,'forage',via?'Following the '+f.name+' trail':'Seeking '+f.kind+' at '+f.name,via)
 }
@@ -174,8 +183,20 @@ export function command(s,c){
   if(['feed','dig'].includes(c.type)&&(a.task===c.type||(['home','tunnel'].includes(a.task)&&a.job===c.type))) return
   const f=s.foods.find(v=>v.id===c.id)
   switch(c.type){
+    case 'shadow':return beginShadow(s,a,c.id)
     case 'role':
       return setRole(s,c.id,c.role)
+    case 'trail': {
+      if(!f?.amount||!f.seen)return notify(s,'This source is unavailable')
+      if(c.points===null){
+        f.planned=null
+        return notify(s,'Workers can choose their path again')
+      }
+      const plan=planRoute(s,f,c.points)
+      if(!plan.path.length)return notify(s,'The trail is blocked')
+      f.planned={path:plan.path,points:plan.waypoints,placed:s.time}
+      return notify(s,f.name+' route set · applies on the next trip')
+    }
     case 'assign':
       if(c.id!==-1&&(!f?.seen||!f.amount)) return notify(s,'Find an active food source first')
       s.focus=c.id
@@ -413,6 +434,13 @@ function pick(s,a,f){
       f.line.push(...route(s,a,f))
     }
   }
+  if(!a.rival&&f.planned&&f.planned.placed>=(f.fell||0)){
+    const path=f.planned.path.slice().reverse()
+    // A helper may have joined near the food rather than exactly on it.
+    surface(s,a,s.home,'home','Carrying '+a.load+' along your route',route(s,a,f).concat(path.slice(1)))
+    a.job='deposit'
+    return
+  }
   nest(s,a)
 }
 
@@ -633,6 +661,7 @@ export function step(s,dt=1/30){
     if(a.task==='idle'){
       if(a.auto&&a.wait<=0) auto(s,a,c)
     }else if(a.task==='tunnel') travelTunnel(s,a,dt)
+    else if(a.task==='shadow')trackShadow(s,a,dt)
     else if(a.task==='feed'||a.task==='dig'||a.task==='deposit') work(s,a,c,dt)
     else if(a.task==='guard'){
       if(a.wait<=0) reset(a)
@@ -645,6 +674,7 @@ export function step(s,dt=1/30){
     encounters(s)
   }
   if(s.tick%30===0){
+    windfall(s)
     for(const f of s.foods) if(f.fades<s.time){
       f.taught=false
       f.line=null

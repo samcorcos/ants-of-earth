@@ -75,6 +75,10 @@ function antShell(c, queen, rival) {
   ball(c, -2.6, 0, 1.55, 1.85, shell);
   ball(c, .1, 0, 2.6, 3.25, shell);
   ball(c, 4.4, 0, queen ? 6.4 : 3.9, queen ? 5 : 3.45, shell);
+}
+
+function head(c, rival) {
+  const shell = rival ? chestnut : black;
   for (const sign of [-1, 1]) {
     line(c, ink, 1.65, 16, sign * 2.1, 18.7, sign * 1.9, 19.9, sign * .4);
     line(c, '#b57036', .5, 18.8, sign * 1.9, 19.9, sign * .4);
@@ -87,17 +91,65 @@ function antShell(c, queen, rival) {
   oval(c, 11.9, -3.1, 1.75, .39, '#fff5d754');
 }
 
+// Transient presentation only. The simulation owns position and intent.
+// Sample once per fixed tick, even for workers outside the camera, so skipping
+// a display frame never skips a turn. Reset poses at the surface transition.
+const poses = new Map();
+let previousWorld;
+const stance = .61;
+const reachLength = 5;
+const stride = 2 * reachLength / stance;
+const seedAngle = a => Math.abs(Number(a.id) || 0) * 9.3;
+
+export function sampleMotion(s) {
+  if (s !== previousWorld) {
+    poses.clear();
+    previousWorld = s;
+  }
+  for (const a of s.ants) {
+    const x = a.inside ? a.ux : a.x;
+    const y = a.inside ? a.uy : a.y;
+    const target = a.task === 'feed' ? 0 : a.angle;
+    const prev = poses.get(a.id);
+    const dt = s.time - prev?.time;
+    if (!prev || !(dt > 0 && dt < .15) || prev.inside !== a.inside) {
+      poses.set(a.id, { x, y, inside: a.inside, time: s.time, angle: target,
+        phase: seedAngle(a), turn: 0, effort: 0 });
+      continue;
+    }
+    const difference = target - prev.angle;
+    const arc = Math.atan2(Math.sin(difference), Math.cos(difference));
+    // Up to 36 degrees per tick. Let the head probe into the turn first.
+    const turn = Math.sign(arc) * Math.min(Math.abs(arc) * .73, 19 * dt);
+    const travel = Math.hypot(x - prev.x, y - prev.y);
+    const activity = a.task === 'dig' ? .74 : Math.min(1, travel / (dt * 18));
+    prev.effort += (activity - prev.effort) * (activity > prev.effort ? .92 : .43);
+    prev.phase += tau * (a.task === 'dig' ? 44 * dt : travel) / stride;
+    prev.angle += turn;
+    prev.turn = turn;
+    prev.time = s.time;
+    prev.x = x;
+    prev.y = y;
+  }
+  // Lost workers need no further samples.
+  for (const id of poses.keys()) {
+    if (poses.get(id).time !== s.time) poses.delete(id);
+  }
+}
+
 export function drawAnt(c, a, time = 0) {
   c.save();
   c.translate(a.x, a.y);
-  const seed = (Number(a.id) || 0) * 9.3;
-  // A foot travels eight units during the 61% stance portion of a stride.
-  const pace = a.queen ? 20 : a.task === 'flee' ? 145 : a.load ? 53 : a.auto ? 70 : 94;
-  const phase = time * tau * .61 * pace / 8 + seed;
-  const active = a.moving ? 1 : 0;
+  const seed = seedAngle(a);
+  const pose = poses.get(a.id);
+  const sample = pose?.time === time ? pose : null;
+  const phase = sample?.phase ?? (time * tau * 70 / stride + seed);
+  const active = sample?.effort ?? (a.moving ? 1 : 0);
+  const angle = sample?.angle ?? (a.angle || 0);
+  const scan = Math.sin(2.7 * time + seed) * Math.sin(1.29 * time + seed);
   if (a.queen) c.scale(1.43, 1.43);
-  oval(c, 1.2, 2.8, a.queen ? 25 : 20, a.queen ? 9 : 6, '#1a0b0366', a.angle || 0);
-  c.rotate((a.angle || 0) + active * .043 * Math.sin(phase));
+  oval(c, 1.2, 2.8, a.queen ? 25 : 20, a.queen ? 9 : 6, '#1a0b0366', angle);
+  c.rotate(angle + .012 * active * Math.sin(phase) + .043 * (1-active) * scan);
   c.lineCap = c.lineJoin = 'round';
 
   // Alternating tripods. During the long stance phase the foot slides
@@ -105,13 +157,13 @@ export function drawAnt(c, a, time = 0) {
   for (const sign of [-1, 1]) {
     for (let j = -1; j <= 1; j++) {
       const step = (phase / tau + (sign * (j ? 1 : -1) > 0 ? 0 : .5)) % 1;
-      const swing = Math.max(0, (step - .61) / .39);
-      const reach = active * (swing ? -Math.cos(swing * Math.PI) : 1 - 2 * step / .61);
+      const swing = Math.max(0, (step - stance) / (1 - stance));
+      const reach = active * (swing ? -Math.cos(swing * Math.PI) : 1 - 2 * step / stance);
       const lift = active * Math.sin(Math.PI * swing);
       const hip = 2.4 + 3.3 * j;
       const kneeX = hip + j * 6 + reach * 2;
       const kneeY = sign * (9.8 + lift - j);
-      const foot = (j < 0 ? -15 : j ? 15 : -.6) + 4 * reach;
+      const foot = (j < 0 ? -15 : j ? 15 : -.6) + reachLength * reach;
       const footY = sign * (16 - j * 2.3 - lift * 4);
       const tip = foot + (j || -.7) * 3;
       line(c, '#17090055', 2, hip, 0, kneeX + .6, kneeY + 1.8, foot, footY + .5, tip, footY + sign * 2);
@@ -120,17 +172,24 @@ export function drawAnt(c, a, time = 0) {
       line(c, ink, .96, foot, footY, tip, footY + sign * 2);
       line(c, a.rival ? '#d47941' : '#a15f34', .56, hip, sign, kneeX, kneeY - .4, foot, footY - .4);
     }
-    const t = time * 5.7 + sign * 2 + seed;
+  }
+  stamp(c, 'ant-' + !!a.queen + '-' + !!a.rival, 58, 4, g => antShell(g, a.queen, a.rival));
+  c.translate(8, 0);
+  c.rotate(.38 * (sample?.turn ?? 0) + (a.load ? .025 : .17 - active*.12) * scan);
+  c.translate(-8, 0);
+  for (const sign of [-1, 1]) {
+    const t = time * (5.1 + .59 * sign) + seed + sign * 2;
     const elbow = 8 + 1.5 * Math.cos(t);
-    const tipY = sign * (elbow + 1 + 5 * Math.sin(t * 1.22));
-    const tipX = 30 + 1.6 * Math.cos(t * 1.22);
+    const probe = Math.sin(t * 1.22) * (.65 + .35 * Math.sin(t * .42));
+    const tipY = sign * (elbow + (a.load ? 2.6 : 1) + 5 * probe);
+    const tipX = 31 - 1.6 * probe * probe;
     line(c, ink, 1.09, 15, sign * 2.4, 21, sign * elbow, tipX, tipY);
     line(c, '#452113', 1.45, tipX, tipY, tipX + 2, tipY + Math.cos(t));
   }
-  stamp(c, 'ant-' + !!a.queen + '-' + !!a.rival, 58, 4, g => antShell(g, a.queen, a.rival));
+  stamp(c, 'head-' + !!a.rival, 52, 4, g => head(g, a.rival));
   if (a.load) {
     c.translate(22.6, 0);
-    c.rotate(.15 * Math.sin(phase));
+    c.rotate(.15 * active * Math.sin(phase));
     stamp(c, 'load-' + a.load, 17, 4, g => {
       const colors = a.load === 'protein' ? meat : amber;
       ball(g, 0, 0, 5, 5.6, colors);
