@@ -26,7 +26,6 @@ import {drawPantry,pantryHTML,pantryOrder} from './pantry.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
 import {inboundSugar} from './cargo.js'
-import {daughterAction} from './daughter.js'
 import {drawOpening,openingOrder,openingHTML,liftHint} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
@@ -1223,7 +1222,10 @@ function action(key){
   const field=habitatView(s)?.fieldOrder?.(s,type)
   if(field){
     if(field.action)return action(field.action)
-    if(field.look){
+    if(field.run){
+      const message=field.run(realm,s,arg,selectFood,act,order)
+      if(message)toast(message)
+    }else if(field.look){
       changeScene(false);follow=false;survey=true
       cam={...field.look};zoom=1
     }else if(field.focus!=null)act('assign',{id:field.focus})
@@ -1234,12 +1236,6 @@ function action(key){
     notice=launch(realm,selected,2,true)
     save()
     openPanel('campaign')
-    return
-  }
-  if(type==='jam'){
-    const message=daughterAction(realm,s,arg,selectFood,act,order)
-    if(message)toast(message)
-    save()
     return
   }
   if(type==='joinScout'){
@@ -1675,7 +1671,7 @@ function frame(now){
   drawDistress(realm,modal,!!(editing||s.over))
   drawHandoff(s,hideInset)
   drawOpening(s,realm,!!(modal||editing||lens||s.over||hideInset&&!(s.track?.offer||s.track?.mission||s.track?.report)))
-  drawWelcome(realm,hideInset||!$('opening').hidden&&s.habitat==='house')
+  drawWelcome(realm,hideInset||!$('opening').hidden&&habitatView(s)?.reserveOpening)
   camera(dt)
   // Only the paused backdrop behind a dialog can wait. Foreground panels
   // animate independently. Closing a panel restores painting this frame.

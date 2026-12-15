@@ -169,7 +169,7 @@ function kitchen(s,e,ants,delivered,t,{warn,report,replenish,achieve}){
 }
 
 export default {
-  id:'kitchen',habitat:'house',
+  id:'kitchen',habitat:'house',applies:s=>s.habitat==='house',
   second:kitchen,
   foodPriority(s,f){
     if(f.id===0&&s.focus===0&&hidingJam(s))return 'avoid'

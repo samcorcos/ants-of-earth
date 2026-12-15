@@ -5,7 +5,8 @@ import {start,play} from './border-run.js'
 import {command,worker} from '../src/sim.js'
 import {site,visit,launch,order} from '../src/campaign.js'
 import {inboundSugar} from '../src/border.js'
-import {daughterCard,daughterAction} from '../src/daughter.js'
+import {daughterCard} from '../src/daughter.js'
+import {habitatView} from '../src/mechanics/view.js'
 
 const runway=flight()
 function arrive(){
@@ -19,7 +20,7 @@ function arrive(){
 }
 function select(w,key){
   const s=site(w).sim
-  return daughterAction(w,s,key,id=>{
+  return habitatView(s).fieldOrder(s,'jam').run(w,s,key,id=>{
     const f=s.foods[id]
     command(s,{type:'move',x:f.x,y:f.y})
     for(let t=0;t<240&&!f.seen;t++)play(w,1/30)

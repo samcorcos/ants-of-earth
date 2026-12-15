@@ -1,4 +1,12 @@
 import {pretty} from '../kitchen.js'
+import {daughterAction} from '../daughter.js'
+
+export default {
+  reserveOpening:true,
+  fieldOrder(s,type){
+    if(type==='jam')return {run:daughterAction}
+  }
+}
 
 const ordinate=side=>side==='north'?965:1310
 function ribbon(c,x,y,color,label,zoom){

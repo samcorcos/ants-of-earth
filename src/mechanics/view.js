@@ -2,6 +2,7 @@ import {rules,terrainRule,habitatRule} from './index.js'
 import {descendNatoma,returnSunrise} from '../earth.js'
 import hopper from './hopper.view.js'
 import web from './webs.view.js'
+import kitchen from './kitchen.view.js'
 import border from './border.view.js'
 import litter from './litter.view.js'
 import park from './park.view.js'
@@ -10,7 +11,7 @@ import shoreline from './shoreline.view.js'
 
 // Only the browser loads this list. Reuse the simulation's applicability
 // predicate so stale prompts can never activate a different habitat's keys.
-const visuals={hopper,litter,rose:{...web,hideFood:f=>f.id===3},natoma:{arrive:descendNatoma},park,sunrise:{...sunrise,enter:returnSunrise},shoreline,border}
+const visuals={hopper,litter,kitchen,rose:{...web,hideFood:f=>f.id===3},natoma:{arrive:descendNatoma},park,sunrise:{...sunrise,enter:returnSunrise},shoreline,border}
 export const habitatView=s=>visuals[habitatRule(s)?.id]
 export const terrainView=s=>visuals[terrainRule(s.mode)?.id]
 const views=rules.filter(rule=>visuals[rule.id]).map(rule=>({rule,...visuals[rule.id]}))
