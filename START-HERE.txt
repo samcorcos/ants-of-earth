@@ -34,10 +34,10 @@ northwest of home.
 
 Space     Pause or resume                X       Switch between 1x, 2x and 4x
 Tab       Look above or below ground     F       Follow the selected worker
-V         Survey the yard                Wheel   Zoom above ground
+V         Show whole yard                Wheel   Zoom above ground
 M         Close-up without the HUD       Esc     Guide, audio, save or restart
 H         Return to the nest             E       Collect nearby food or emerge
-N         Feed a larva                   D       Dig while underground
+N         Feed a larva                   K       Dig in the nest view
 I         Inspect a worker               T       Release or take control
 C         Call a sister                  R       Retreat home
 Z         Stop the current job           O       Plan routes and set priorities
@@ -48,8 +48,8 @@ Workers → Inspect lets you change jobs. Follow selects a worker and leaves
 the previous one on Auto. I inspects the selected worker.
 
 Tab only changes your view. Press F to return to your worker. Use E to
-emerge from the nest. In Survey, WASD pans the camera. Click or press M
-to leave macro view.
+emerge from the nest. V or F leaves Survey and restores the zoom.
+WASD pans in Survey. Click or press M to leave macro view.
 
 A red ring marks a rival. Click her to shadow her. Getting too close can
 force a retreat. An escort can change the odds.

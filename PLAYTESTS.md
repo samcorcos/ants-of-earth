@@ -540,3 +540,7 @@ The first frozen desktop story check timed out in the jam trial under heavy load
 ## Two workers at the beetle · automated desktop and simulation
 
 Worker 01 kept the peach run while 02 scouted. With 03 free to help at +364 s, the first lift split the load and fed 04 at +372.3 s. Continuing to scout took until +394.4 s but found the plum, leaving 16 sugar versus 13. The lift now asks for an available helper. Check whether a new player recognizes the opportunity cost. Chromium in the 3D field passed steering, camera turn, pickup, detour, delivery and exit. Distinct prey cost 25.15 vs 22.95 ms across 24 paired samples. No new human sessions.
+
+## Desktop steering and Survey · issue #3
+
+Held D at the pantry with no dig or sugar expense. E followed by held D brought the worker safely outside and steered east. K starts an excavation. V fit the yard's four corners around the desktop HUD and both V and F restored the prior zoom. Measured follow jitter 0.16 px/frame at 60 Hz and zero survey drift. Verified in Chromium with yard-keys, steering, navigation and desktop-motion. Automated only.

@@ -95,13 +95,24 @@ let realm,selected,meetingIndex,notice='',chosen='trail',atlasRead=0
 let s, paused=false, speed=1, modal='', follow=true, survey=false, scents=true, muted=false
 let w,h,dpr,zoom,cam,view,hover={x:-1,y:-1},toastEnd=0,lastEvent,inside,mark,labels=[],pendingFood=null
 const keys=new Set()
-let lens=null, previousFocus=null
+let lens=null, previousFocus=null,overview
+// V fits the entire yard between the dock and header. Panning by itself
+// (middle drag, minimap, trail planning) keeps the current magnification.
+const fitYard=()=>Math.min((w-24)/3200,Math.max(h*.5,h-200)/2200)
+const zoomFloor=()=>overview&&!editing?fitYard():Math.max(w/3200,h/2200)
+function leaveOverview(){
+  if(!overview)return
+  wheel=null
+  zoom=overview.saved
+  overview=null
+}
 function toggleLens(){
   if(lens){
     zoom=lens.zoom; lens=null
     document.body.classList.remove('lens')
     htmlToastClear()
   }else{
+    leaveOverview()
     lens={zoom}
     follow=true;survey=false
     changeScene(!!player()?.inside)
@@ -168,7 +179,7 @@ async function tryTurn(id){
   if(modal!==from||origin!==realm)return
   if(!trial){
     save()
-    homeGame={data:snapshot(),speed,acc,inside,zoom,cam,follow,survey}
+    homeGame={data:snapshot(),speed,acc,inside,zoom,cam,follow,survey,overview}
   }
   trial={...turn,start:data.realm.time,loads:data.s.stats.delivered,meals:data.s.stats.fed,fed:data.realm.active==='garden'?data.s.stats.fed:data.realm.nodes.find(n=>n.id==='garden').sim?.stats.fed}
   data.muted=muted
@@ -182,7 +193,7 @@ function returnHome(){
   const old=homeGame
   trial=homeGame=null
   start(42,true,'oak',false,old.data)
-  ;({speed,acc,inside,zoom,cam,follow,survey}=old)
+  ;({speed,acc,inside,zoom,cam,follow,survey,overview}=old)
   toast('Your colony · paused')
 }
 function save(){
@@ -210,6 +221,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   inside=!!player()?.inside; sound(inside?'nest':'surface')
   speed=1;paused=false;follow=true;survey=false;modal='';mark=null
   $('shade').hidden=true;keys.clear()
+  overview=null
   zoom=clamp(Math.min(w/940,h/570),.65,2)
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
   if(s.over){openPanel('end');return}
@@ -224,6 +236,7 @@ function inhabit(){
   pendingFood=null;mark=null;keys.clear()
   inside=!!player()?.inside;survey=false;follow=true
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
+  overview=null
   zoom=clamp(Math.min(w/940,h/570),.65,2)
   selected=realm.active;birthUntil=tripUntil=0;lastEvent=s.events.at(-1)
   $('brand').querySelector('small').textContent=site(realm).name.toUpperCase()+' · CA'
@@ -248,6 +261,7 @@ function act(type,opts={}){
   if(type==='feed'||type==='dig')opts={...opts,queue:true}
   send(type,opts)
   if(!['help','assign'].includes(type)){
+    leaveOverview()
     follow=true;survey=false
     changeScene(!!player()?.inside)
   }
@@ -264,12 +278,13 @@ function selectFood(id){
   act('move',{x:f.x,y:f.y});pendingFood=id
   toast('Following the '+(f.kind==='sugar'?'sweet':'savory')+' scent…')
 }
-function changeScene(nest){
+function changeScene(nest,emerging=false){
   if(inside===nest)return
   inside=nest
   sound(nest?'nest':'surface')
   mark=null
-  keys.clear()
+  // A direction held while walking up the exit should take effect outside.
+  if(!emerging)keys.clear()
 }
 function tick(){
   const a=player()
@@ -281,6 +296,7 @@ function tick(){
     send('food',{id:pendingFood})
     pendingFood=null
   }
+  const exiting=a.inside&&a.job==='exit'
   step(s,1/30)
   if(a.id!==s.player||a.task==='flee')pendingFood=null
   sampleMotion(s)
@@ -347,12 +363,13 @@ function tick(){
     if(trial.result)report(trial.title,trial.result,'menu','Replay or return','journal',30000)
   }
   if(s.over){if(!trial)archiveRun(snapshot());openPanel('end');save();return}
-  if(follow)changeScene(!!player()?.inside)
+  if(follow)changeScene(!!player()?.inside,exiting&&a.id===s.player&&!a.inside)
 }
 let wheel,grab
 const atFrame=a=>surfacePose(s,a,acc*30)
 function camera(dt){
   const p=player()?atFrame(player()):s.home
+  if(overview?.fit&&!editing)zoom=fitYard()
   if(wheel){
     // The point beneath the pointer stays put as the scale changes. In
     // Follow, zoom around center so a moving worker never slips off screen.
@@ -376,10 +393,10 @@ function camera(dt){
     cam.x+=(p.x-cam.x)*k
     cam.y+=(p.y-cam.y)*k
   }
-  zoom=Math.max(zoom,w/3200,h/2200)
+  zoom=Math.max(zoom,zoomFloor())
   const vw=w/zoom,vh=h/zoom
-  cam.x=clamp(cam.x,vw/2,3200-vw/2)
-  cam.y=clamp(cam.y,vh/2,2200-vh/2)
+  cam.x=vw>=3200?1600:clamp(cam.x,vw/2,3200-vw/2)
+  cam.y=vh>=2200?1100:clamp(cam.y,vh/2,2200-vh/2)
   view={x:cam.x-vw/2,y:cam.y-vh/2,w:vw,h:vh}
 }
 const screen=p=>({x:(p.x-view.x)*zoom,y:(p.y-view.y)*zoom})
@@ -418,6 +435,7 @@ function badge(p,offset,text,color,cmd){
 function surface(){
   const a=player(), time=s.time
   labels=[]
+  if(overview){ctx.fillStyle='#11180f';ctx.fillRect(0,0,w,h)}
   ctx.save()
   ctx.scale(zoom,zoom);ctx.translate(-view.x,-view.y)
   drawYard(ctx,s)
@@ -593,6 +611,10 @@ canvas.onpointerdown=e=>{
     return
   }
   if(e.button===2&&!inside&&canBend(s,player()))return bendHome(world(hover))
+  if(overview&&!inside&&!hit(hover)){
+    const p=world(hover)
+    if(p.x<0||p.x>3200||p.y<0||p.y>2200)return
+  }
   const c=hit(hover,e.button===0&&e.shiftKey)
   if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
   if(c?.type==='orders'&&!e.button)return openPanel('orders')
@@ -607,7 +629,11 @@ canvas.onpointerdown=e=>{
     act('move',q);mark={...q,t:s.time}
   }
 }
-function magnify(factor){wheel=null;zoom=clamp(zoom*factor,Math.max(w/3200,h/2200),lens?6:3.5)}
+function magnify(factor){
+  wheel=null
+  zoom=clamp(zoom*factor,zoomFloor(),lens?6:3.5)
+  if(overview&&!editing)overview.fit=zoom===fitYard()
+}
 canvas.onwheel=e=>{
   if(modal||inside&&!editing||grab||e.ctrlKey)return
   e.preventDefault()
@@ -618,7 +644,8 @@ canvas.onwheel=e=>{
   }
   if(lens)return magnify(factor)
   const base=wheel?.cam===cam?wheel.target:zoom
-  wheel={cam,target:clamp(base*factor,Math.max(w/3200,h/2200),3.5),x:e.clientX,y:e.clientY}
+  wheel={cam,target:clamp(base*factor,zoomFloor(),3.5),x:e.clientX,y:e.clientY}
+  if(overview&&!editing)overview.fit=false
 }
 attachTouch(canvas,(dx,dy,factor)=>{
   if(modal||lens||inside&&!editing)return
@@ -790,7 +817,7 @@ function hud(){
   const task=a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   html('dock',actions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
   if(performance.now()>toastEnd)htmlToastClear()
 }
@@ -939,9 +966,9 @@ function openPanel(name,interruption=false){
       title='Ants of Earth'
       body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore',park:'The sunny clearing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign',matchMedia('(pointer:coarse)').matches?'Atlas':'Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<footer>'+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'+
-        '<details><summary>Controls and field guide</summary><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Drag with the middle mouse button to survey. In Survey mode WASD pans the map and the wheel zooms under the pointer. Press F to follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+        '<details><summary>Controls and field guide</summary><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
-        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
+        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
   }
   if(trial){
@@ -1327,17 +1354,24 @@ function action(key){
       return toast('Back to the entrance · look for another savory scent')
     case 'scents':scents=!scents;return
     case 'scene':
+      leaveOverview()
       changeScene(!inside)
       follow=false;survey=!inside
       toast(matchMedia('(pointer:coarse)').matches?'Observing · Tap Follow to return':'Observing · F to follow your worker')
       return
     case 'survey':
-      if(inside){changeScene(false);survey=true}
-      else survey=!survey
-      follow=!survey
-      if(follow)changeScene(!!player()?.inside)
+      if(!survey){
+        changeScene(false)
+        wheel=null
+        overview={saved:zoom,fit:true}
+        survey=true;follow=false
+        return
+      }
+      // A second V returns to the worker just like F.
+    case 'follow':
+      leaveOverview()
+      follow=true;survey=false;changeScene(!!player()?.inside)
       return
-    case 'follow':follow=true;survey=false;changeScene(!!player()?.inside);return
     case 'pause':paused=!paused;sound(paused?'pause':'resume');keys.clear();return
     case 'speed':speed=speed===1?2:speed===2?4:speed===4&&realm.unlocked?8:1;return
     case 'plan':return openRoute(id)
@@ -1404,6 +1438,12 @@ document.addEventListener('keydown',e=>{
     const a=player()
     return bendHome({x:a.x+(k==='d'?280:k==='a'?-280:0),y:a.y+(k==='s'?280:k==='w'?-280:0)})
   }
+  const a=player()
+  if(a?.inside&&a.job==='exit'&&a.task==='tunnel'&&['k','n','g','e','h'].includes(k))return
+  if(overview?.fit&&['w','a','s','d'].includes(k)){
+    overview.fit=false
+    wheel={cam,target:Math.max(zoom*2,w/3200,h/2200),x:w/2,y:h/2}
+  }
   keys.add(k)
   if(k==='e'&&!inside){
     const f=s.foods.find(f=>f.amount&&f.seen&&dist(f,player())<80)
@@ -1420,7 +1460,7 @@ document.addEventListener('keydown',e=>{
   if(k==='l'&&litterPrompt(s,player()))return act('litter')
   const key={p:'groupPanel',m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)action(key)
-  if(inside&&k==='d'&&!lens)action('dig')
+  if(inside&&k==='k'&&!lens)action('dig')
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>keys.clear())

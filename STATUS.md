@@ -82,6 +82,8 @@
 
 - **20:02–20:07 UTC.** Verified 795 Node tests, both packaged launches, offline web and the desktop 3D pickup route. A free sister can join the first beetle lift. See research/realm-throughput.md for batched receipt timings and restart evidence. The unattended colony in issue #2 remains the next priority. No new frontier mechanics.
 
+- **20:07–20:14 UTC.** Issue #3 verified. K digs and D steers east without interrupting an exit. V shows the full yard. 795 Node checks and both launchers, offline web and desktop controls passed. Unattended balance and the new Orders review (#14–15) remain in progress.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

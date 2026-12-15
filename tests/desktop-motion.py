@@ -69,7 +69,9 @@ with sync_playwright() as pw:
  shot('walk')
  p.keyboard.up('d')
  frames(16)
- p.keyboard.press('v')
+ # Inspect a zoomed-in position. V now opens at the whole-yard zoom floor.
+ p.mouse.move(900,405)
+ p.mouse.click(900,405,button='middle')
  x,y,z,ox,*_=frames(2)[-1]
  point=(980-ox)/z
  wheel(650)
