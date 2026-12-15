@@ -1,9 +1,7 @@
 import {freeTender} from './staffing.js'
 import {ledge,sweep} from './sunrise.js'
 import {pullStep,dropLeaf,vent} from './litter.js'
-import {watchStep} from './mesquite.js'
 import {pacificWatch} from './pacific-pace.js'
-import {biasOf} from './worker-traits.js'
 import {habitatRule} from './mechanics/index.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
@@ -148,7 +146,7 @@ export function ecologyOrder(s,action){
   const e=s.ecology
   if(!valid(s.habitat)||!e||s.over)return false
   const id=typeof action==='string'?action:action?.id
-  if(habitatRule(s)?.order(s,id,report))return true
+  if(habitatRule(s)?.order?.(s,id,report))return true
   if(id==='policy'){
     if(s.habitat==='forest'){
       e.ventChoice=true
@@ -226,17 +224,6 @@ function creek(s,e,ants,t){
       if(!a.load||!onBridge(a))delete a.onLog
     }
   }
-}
-
-function desert(s,e,ants,t){
-  const heat=t>=45&&t<115
-  if(heat){
-    if(e.policy)for(const f of s.foods)if(f.x>1250)warn(s,f)
-    const outside=ants.filter(a=>!a.inside&&a.x>1250)
-    // Additional worker-seconds of upkeep in exposed ground.
-    for(const a of outside)s.energy+=Math.max(.5,2-biasOf(s,a))
-  }
-  if(t===115&&s.sugar>=5&&ants.length>=3)achieve(s,'The colony made it to dusk with five sugar in reserve')
 }
 
 const ventTime=10
@@ -318,13 +305,12 @@ function advance(s){
     if(t<100||!a.load)delete a.onLog
   }
   const delivered=receipts(e,ants)
-  if(s.mesquite)watchStep(s,delivered,report)
-  e.phase=phase(s,t)
   const rule=habitatRule(s)
+  rule?.receipts?.(s,delivered,report)
+  e.phase=phase(s,t)
   if(rule)return rule.second(s,e,ants,delivered,t,effects)
   switch(s.habitat){
     case 'creek':return creek(s,e,ants,t)
-    case 'desert':return desert(s,e,ants,t)
     case 'forest':return forest(s,e,ants,t)
     case 'coast':return coast(s,e,ants,delivered,t)
   }
@@ -382,9 +368,6 @@ export function ecologyView(s){
         'No dam or porter. Deliver across the log before 150s or prepare for the next flood. '
       detail+='Mark both ends of the log west of home. Deliver northbound loads during the flood for +1 sugar each.'
       actions.push({id:'levee',label:'Build dam · 2 sugar',disabled:s.sugar<2||e.secured||t>=100})
-      break
-    case 'desert':
-      detail='Open sand east costs extra energy at noon (45–115s). Rest shifts free workers west. Reach dusk at 115s with 3 workers and 5 sugar.'
       break
     case 'forest':
       detail='Vent work '+Math.floor(e.vented||0)+'/'+ventTime+'s. '+

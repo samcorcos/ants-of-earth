@@ -6,9 +6,10 @@ import natoma from '../natoma.js'
 import park from '../park.js'
 import sunrise from '../sunrise.js'
 import shoreline from '../shoreline.js'
+import mesquite from '../mesquite.js'
 
 // Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper,litter,kitchen,rose,natoma,park,sunrise,shoreline]
+export const rules=[hopper,litter,kitchen,rose,natoma,park,sunrise,shoreline,mesquite]
 
 // A habitat owns a single one-second clock. Resolve that rule once per
 // worker decision, never for each candidate food or for a rival worker.

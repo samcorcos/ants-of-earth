@@ -2,6 +2,7 @@
 // ladybirds and physical guard radius. The dry stem gets no rain reprieve.
 import {dist} from './terrain.js'
 import {roseStep} from './rose.js'
+import {biasOf} from './worker-traits.js'
 
 const site=w=>w.nodes.find(n=>n.id==='desert')
 export function wash(w){
@@ -147,4 +148,29 @@ export function watchBoard(w){
   if(lost)return '<p>'+lost+'</p>'
   return '<b>'+Math.min(60,held)+'/60s defended · '+repelled+' driven off</b>'+
     '<p>Repel at least one hunter and hold five living aphids at the stem.</p>'+watchPanel(wash(w),w.active==='desert',true)
+}
+
+function desert(s,e,ants,delivered,t,{warn,achieve}){
+  const heat=t>=45&&t<115
+  if(heat){
+    if(e.policy)for(const f of s.foods)if(f.x>1250)warn(s,f)
+    const outside=ants.filter(a=>!a.inside&&a.x>1250)
+    // Additional worker-seconds of upkeep in exposed ground.
+    for(const a of outside)s.energy+=Math.max(.5,2-biasOf(s,a))
+  }
+  if(t===115&&s.sugar>=5&&ants.length>=3)achieve(s,'The colony made it to dusk with five sugar in reserve')
+}
+
+export default {
+  id:'mesquite',habitat:'desert',second:desert,
+  receipts(s,delivered,report){
+    if(s.mesquite)watchStep(s,delivered,report)
+  },
+  foodPriority(s,f,routes,carriers){
+    if(f.perennial&&s.mesquite?.thin&&s.focus<0&&f.amount>=4&&
+      !routes.get(f.id)&&s.sugar+2*carriers.sugar<60)return 'focus'
+  },
+  orders(){
+    return 'Open sand east costs extra energy at noon (45–115s). Rest shifts free workers west. Reach dusk at 115s with 3 workers and 5 sugar.'
+  }
 }

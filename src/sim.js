@@ -199,7 +199,7 @@ function scout(s,a){
 }
 
 function escort(s,a){
-  if((s.wood||s.mesquite)&&woodEscort(s,a,surface,harvest))return
+  if(woodEscort(s,a,surface,harvest))return
   const team=s.ants.filter(b=>!b.rival&&b!==a)
   let best=-Infinity, ward
   for(const b of team){
@@ -592,11 +592,9 @@ function auto(s,a,c){
   for(const f of s.foods){
     const clue=signals?.get(f.id),amount=clue?.amount??(a.rival?0:f.amount)
     if(!amount||(a.rival?!clue:!f.seen))continue
-    const choice=priority?.(s,f,routes)
+    const choice=priority?.(s,f,routes,carriers)
     if(choice==='avoid')continue
-    const collect=!a.rival&&f.perennial&&s.mesquite?.thin&&c.focus<0&&f.amount>=4&&
-      !routes.get(f.id)&&c.sugar+2*carriers.sugar<60
-    const focus=(!paused&&c.focus===f.id)||choice==='focus'||collect||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
+    const focus=(!paused&&c.focus===f.id)||choice==='focus'||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
     if(!a.rival&&f.alarm>s.time&&!focus)continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1

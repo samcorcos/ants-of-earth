@@ -2,10 +2,13 @@ import {habitatCycle as cycle,hasHabitat as valid} from './ecology.js'
 import {drawSunrise} from './mechanics/sunrise.view.js'
 import {vent as bank} from './litter.js'
 import {drawLitter} from './mechanics/litter.view.js'
-import {drawWatch} from './mechanics/mesquite.view.js'
+import {habitatRule} from './mechanics/index.js'
+import {drawWash} from './mechanics/mesquite.view.js'
 import {drawKitchen} from './mechanics/kitchen.view.js'
 import {drawRose} from './mechanics/rose.view.js'
 import {drawTide,drawRiver} from './locality.js'
+
+const ground={mesquite:drawWash}
 
 // Called over terrain and food, before ants and labels.
 export function drawHabitat(ctx,s,screen,zoom){
@@ -15,7 +18,6 @@ export function drawHabitat(ctx,s,screen,zoom){
   const origin=screen({x:0,y:0})
   ctx.translate(origin.x,origin.y)
   ctx.scale(zoom,zoom)
-  if(s.mesquite)drawWatch(ctx,s)
   const oval=(x,y,rx,ry,color,angle=0)=>{
     ctx.beginPath()
     ctx.ellipse(x,y,rx,ry,angle,0,2*Math.PI)
@@ -50,17 +52,7 @@ export function drawHabitat(ctx,s,screen,zoom){
     }
     drawKitchen(ctx,s,zoom)
   }
-  if(s.habitat==='desert'){
-    const sand=ctx.createLinearGradient(1230,0,1370,0)
-    sand.addColorStop(0,'#ffcd7a00')
-    sand.addColorStop(1,e.phase==='Noon'?'#ffcd7a69':'#ffcd7a29')
-    ctx.fillStyle=sand
-    ctx.fillRect(1230,0,1970,2200)
-    for(let i=0;i<100;i++){
-      const x=1270+i*373%1880,y=i*183%2200
-      line(x,y,x+29,y+6,2,'#ffecb488')
-    }
-  }
+  ground[habitatRule(s)?.id]?.(ctx,s,line)
   if(s.habitat==='creek'||s.habitat==='forest'){
     oval(bank.x,bank.y,72,49,'#301d13a3')
     oval(bank.x,bank.y-8,70,47,e.secured?'#819355':'#93663e')
