@@ -22,7 +22,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         commands=[]
         p.on('request',lambda req:commands.append(req.post_data_json) if req.url.endswith('/api/order') else None)
         before=p.evaluate('JSON.stringify(debugWorld())')
-        order(p,'join')
+        order(p,'manual')
         expect(control(p,'mentor')).to_be_visible()
         if len(argv)>2:p.screenshot(path=argv[2])
         with p.expect_response(lambda r:r.url.endswith('/api/order') and r.request.post_data_json['type']=='charter') as end:

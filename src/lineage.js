@@ -1,3 +1,8 @@
+import {trailDelivery} from './trail-path.js'
+import {helping,harvestTips} from './tips.js'
+import {pathDelivery as gardenDelivery,fungalFood} from './fungus-path.js'
+import {pathDelivery as grainDelivery} from './seed-path.js'
+import {coversOthers,woodDues,traceEscort,escortedHome} from './wood-path.js'
 import {shelfStep,shelfOrder,shelfHTML} from './storeroom.js'
 import {growers} from './culture.js'
 import {harvesterOrder,harvesterHTML} from './harvester.js'
@@ -16,7 +21,7 @@ export const species = [
 const ecology = {
   trail:{
     animal:'Tetramorium immigrans',color:'#b8df99',
-    note:'Workers can recruit nestmates to food. Recruitment studied under the name T. caespitum informs our model. Exact paths and repeat bonuses are game rules.',
+    note:'Workers can recruit nestmates to food. Recruitment studied under the name T. caespitum informs our model. Trail bonuses represent extra food along the route. A real pheromone trail never turns sugar into protein.',
     source:'https://pmc.ncbi.nlm.nih.gov/articles/PMC2842817/',reference:'Collective recruitment study',
     policy:[
       ['trunk','Trunk line','Two consecutive marked trips to the same patch bring one extra sugar each time the chain continues.'],
@@ -25,7 +30,7 @@ const ecology = {
   },
   guard:{
     animal:'Formica rufa',color:'#ff9c73',
-    note:'Wood ant mounds can be connected by trails. A trail connection alone tells you little about ancestry. Guard shifts and their rewards are game rules.',
+    note:'This Eurasian species is shown outside its native range. It can live in networks of mounds linked by trails. Founding may involve budding or a queen entering a host nest. Here the solo start skips those steps. A trail connection alone tells you little about ancestry. Guard practices and their rewards are player tactics.',
     source:'https://github.com/DanFranksYork/wood-ant-analysis/blob/main/Statistical_methods.md',reference:'Wood ant genetics and trails',
     policy:[
       ['escort','Patrol','An escorted load earns one extra sugar. Assign a Guard in Workers and keep a carrier on the trail.'],
@@ -43,11 +48,11 @@ const ecology = {
   },
   fungus:{
     animal:'Atta cephalotes',color:'#b7df9f',
-    note:'Leafcutters cultivate fungi with pieces of vegetation. Their brood depends on this food. Our simplified yard supplies clippings with fruit and still allows ordinary prey to support brood.',
+    note:'Leafcutter larvae depend on a fungus grown on vegetation. The queen brings the living cultivar. You start with four servings. Protein represents other nursery supplies in the game. Real Atta do not need to hunt prey for their larvae.',
     source:'https://github.com/fernandoGarcia21/Atta-Realized-Niche-Breadth',reference:'Leafcutter habitat study',
     policy:[
-      ['brood','Brood crop','Each fruit run adds a leaf. A Nurse on duty underground cultivates one leaf into two protein.'],
-      ['energy','Adult crop','Convert one leaf into three sugar equivalents. This helps adults through a shortage but delays brood food.']
+      ['brood','Brood crop','Fruit brings leaves. A Nurse grows two fungal servings and up to two protein per leaf.'],
+      ['energy','Adult crop','Each leaf yields three sugar for workers and one fungal serving for brood. Restock protein separately.']
     ]
   }
 }
@@ -182,7 +187,7 @@ function advance(s) {
   for(const key of ['generation','season','isolation','speciated','divergence','corridor'])l[key]=next[key]
   l.genes={climate:next.climate,marker:next.marker}
   l.history.push({...next,split})
-  return split?'A new species · mating seasons have separated':'Generation '+l.generation+' · '+describe(cost(next.climate,next.habitat))
+  return split?'Model split · mating seasons have separated':'Generation '+l.generation+' · '+describe(cost(next.climate,next.habitat))
 }
 
 export function lineageOrder(s,action) {
@@ -211,9 +216,10 @@ export function lineageOrder(s,action) {
 
 function granary(s) { return 8+4*s.rooms }
 
-function delivered(s,l,trip) {
+function delivered(s,l,trip,a) {
   const e=l.economy
   if(l.species==='trail'){
+    if(s.pathId)trailDelivery(s,trip,a)
     const previous=e.previous
     e.previous=trip.marked?trip.source:null
     if(!trip.marked)return
@@ -224,6 +230,7 @@ function delivered(s,l,trip) {
   }
   if(l.species==='guard'&&trip.covered){
     e.escorts++
+    if(trip.escort)escortedHome(s,trip)
     if(e.policy==='escort'){s.sugar++;e.bonus++}
   }
   const patch=s.mode==='natoma'&&s.foods[trip.source]
@@ -234,6 +241,8 @@ function delivered(s,l,trip) {
     e.reserve++
   }
   if(l.species==='fungus'&&trip.kind==='sugar')e.garden=Math.min(e.garden+1,12)
+  if(s.pathId&&l.species==='fungus')gardenDelivery(s,l,trip,a)
+  if(s.pathId&&l.species==='seed')grainDelivery(s,l,trip,a)
 }
 
 // Call after worker updates. Count only observed, completed deposits. An
@@ -255,23 +264,28 @@ export function traits(s,dt) {
   for(const a of s.ants){
     if(a.rival)continue
     workers++
-    if(a.auto&&a.role==='nurse'&&a.inside)nurses++
+    if((a.auto&&!a.haul&&a.role==='nurse'&&a.inside)||(helping(a)&&!e.deep))nurses++
     if(a.auto&&a.role==='guard'&&!a.inside&&Math.hypot(a.x-s.home.x,a.y-s.home.y)<110)guarded=true
     if(a.load){
       if(!a.tripRecord || a.tripRecord.source!==a.source) {
         const f=s.foods[a.source]
         a.tripRecord={source:a.source,kind:a.load,before:a.career?.delivered??0,
           marked:!!f?.planned&&f.planned.placed>=(f.fell||0),covered:false}
+        if(s.pathId&&l.species==='trail')Object.assign(a.tripRecord,{
+          started:s.pathStarted,repeat:a.haul?.source===a.source,placed:f?.planned?.placed
+        })
+        if(s.pathId==='runners'&&l.species==='seed'&&a.role==='carrier')a.tripRecord.runner=true
       }
+      if(s.pathId==='traveling'&&!s.pathEarned)traceEscort(s,a)
       if(l.species==='guard'&&!a.inside&&!a.tripRecord.covered)
         a.tripRecord.covered=s.ants.some(g=>!g.rival&&g.role==='guard'&&g.auto&&
-          !g.inside&&g.task==='escort'&&g.escortId===a.id&&Math.hypot(g.x-a.x,g.y-a.y)<110)
+          !g.inside&&g.task==='escort'&&(g.escortId===a.id||coversOthers(s,g))&&Math.hypot(g.x-a.x,g.y-a.y)<110)
     } else if(a.tripRecord){
-      if(a.career?.delivered>a.tripRecord.before)delivered(s,l,a.tripRecord)
+      if(a.career?.delivered>a.tripRecord.before)delivered(s,l,a.tripRecord,a)
       delete a.tripRecord
     }
   }
-  const load=climateLoad(s,workers)
+  const load=climateLoad(s,workers)+woodDues(s)
   if(load)s.energy=clamp(s.energy+dt*load,0,75)
   if(l.species==='seed'){
     if(e.tray)shelfStep(s,dt)
@@ -292,7 +306,8 @@ export function traits(s,dt) {
         e.progress=Math.max(0,e.progress-1)
         e.garden--
         e.harvest++
-        if(e.policy==='brood'){s.protein+=2;e.bonus+=2}
+        harvestTips(s,e.policy)
+        if(e.policy==='brood'){const food=fungalFood(s,2);s.protein+=food;e.bonus+=food}
         else {s.sugar+=3;e.bonus+=3}
       }
     }
@@ -317,9 +332,9 @@ function harvestReport(s,l) {
     case 'guard': return e.escorts+' escorted deliveries · '+e.bonus+' extra sugar. A Guard must reach the loaded worker before she enters the nest.'
     case 'seed': return (s.mode==='natoma'?(e.damp||0)+' damp loads · only dry land yields grain. ':'')+e.grain+' seeds collected · '+e.reserve+(e.tray?' dry + '+e.tray.n+' on shelf':'')+'/'+granary(s)+' stored. Dig chambers for space or mill the harvest when full.'
     case 'fungus': {
-      if(e.deep)return e.harvest+' crops · '+e.garden+' spare leaves. Ordinary crop paused at '+Math.floor(e.progress*100)+'%.'
-      const tending=s.ants.filter(a=>!a.rival&&a.auto&&a.inside&&a.role==='nurse').length
-      return e.harvest+' crops · '+e.garden+' leaves · '+Math.floor(e.progress*100)+'% grown. '+
+      if(e.deep)return e.harvest+' crops · '+e.garden+(e.garden===1?' spare leaf':' spare leaves')+'. Ordinary crop paused at '+Math.floor(e.progress*100)+'%.'
+      const tending=s.ants.filter(a=>!a.rival&&a.auto&&!a.haul&&a.inside&&(a.role==='nurse'||helping(a))).length
+      return e.harvest+' crops · '+e.garden+(e.garden===1?' leaf':' leaves')+' · '+Math.floor(e.progress*100)+'% grown. '+
         Math.min(growers(s,tending),e.beds)+'/'+e.beds+' beds staffed. A crop takes '+period(s)+' nurse-seconds. Every two chambers open another bed.'
     }
   }
@@ -333,15 +348,15 @@ function eraHTML(s) {
   const l=s.lineage,next=project(s),blocked=barrier(s)
   const option=(id,label,on)=>'<button data-act="lineage:'+id+'" aria-pressed="'+on+'">'+label+'</button>'
   return '<h2>Breeding grounds · '+(l.eras??0)+' era'+(l.eras===1?'':'s')+'</h2>'+
-    '<p>Choose where founders survive. Wet sites favor foragers adapted to rain and later mating flights. Dry sites favor heat tolerance and earlier flights.</p>'+
+    '<p>Choose which habitat produces more descendants. In this model wet ground favors rain tolerance and later flights. Dry ground favors heat tolerance and earlier flights.</p>'+
     '<div class="lineage-policies">'+option('canopy','Wet canopy',next.breeding==='canopy')+option('dune','Dry ridge',next.breeding==='dune')+'</div>'+
-    (l.speciated?'<p><strong>New species</strong> · Flight seasons no longer overlap. Local mates offer less variation, slowing adaptation in new habitats.</p>':
-      '<p>Incoming males soften extremes. Isolate for at least five consistent eras to separate mating seasons and form a new species. Future mates will have less variation.</p>'+
+    (l.speciated?'<p><strong>New species in this model</strong> · Flights no longer overlap with the ancestral season. Local mates offer less variation, slowing adaptation in new habitats.</p>':
+      '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. Once the two flight windows stop overlapping, only local mates remain.</p>'+
       '<div class="lineage-policies">'+option('open','Allow gene flow',next.corridor)+option('close','Isolate',!next.corridor)+'</div>')+
-    '<p>Reproductive isolation · '+(l.isolation??0)+'% → '+next.isolation+'%<br>Next era here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
+    '<p>Flight season offset from ancestors · '+(l.isolation??0)+'% → '+next.isolation+'%<br>Next era here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+'</p>'+
     '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Advance '+span+' generations · 4 sugar + 1 protein</button>'+
     (blocked?'<p>'+blocked+'.</p>':'')+
-    '<p>Model time advances only for this branch. The yard and individual workers stay in place. Flight timing is a simplified model of speciation.</p>'
+    '<p>Each era models 250 generations of selection in this population. Worker numbers and jobs represent descendants after the jump. Real ants do not live across generations. We use separated mating seasons as a game threshold for speciation. In nature the timing and evidence vary.</p>'
 }
 
 export function lineageHTML(s) {
@@ -350,8 +365,8 @@ export function lineageHTML(s) {
   const flights=l.history.filter(h=>h.choice).length
   const generations=l.history.map(h=>{
     if(h.breeding)return '<li>Generation '+h.generation+' · '+(h.breeding==='canopy'?'Wet canopy':'Dry ridge')+
-      (h.split?' · New species':h.corridor?' · Gene flow':' · Isolated')+
-      '<span>'+h.isolation+'% isolation · '+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'
+      (h.split?' · Model split':h.corridor?' · Gene flow':' · Isolated')+
+      '<span>'+h.isolation+'% flight offset · '+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'
     const mate=mates.find(m=>m.id===h.choice)
     return '<li>Generation '+h.generation+' · '+place(h.habitat)+' · '+mate.name+
       '<span>'+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'

@@ -87,7 +87,7 @@ export function watchStep(s,delivered,report){
     if(text.startsWith('Two ladybirds')&&r.guards>=2)text='Two ladybirds approaching · both leaves guarded'
     report(s,label(observer)+' · '+text.replaceAll('rose','mesquite').replace('The tender','A worker'),kind)
   }
-  roseStep({ecology:m},1,f,note)
+  roseStep(s,1,f,note,m)
   if(m.guarded&&r.aphids&&(m.dues+=r.aphids)>=60){
     m.dues=0
     f.amount=Math.min(6,f.amount+1)

@@ -4,7 +4,7 @@ import {dist,point,route} from './terrain.js'
 import {planRoute} from './trail.js'
 
 const crew=(s,id)=>s.ants.find(a=>!a.rival&&a.id===id)
-const active=(s,a)=>a&&a.auto&&!a.errand&&['general','carrier'].includes(a.role)&&
+const active=(s,a)=>a&&a.auto&&!a.haul&&!a.errand&&['general','carrier'].includes(a.role)&&
   a.task!=='flee'&&a.cooldown<=s.time&&!s.group?.members.some(m=>m.id===a.id)&&
   !(s.opening?.active&&s.opening.id===a.id)
 const eligible=(s,a)=>active(s,a)&&!a.rival&&a.id!==s.player&&a.health>=.8&&!a.load&&

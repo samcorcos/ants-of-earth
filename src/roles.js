@@ -13,10 +13,10 @@ const duties = [
 ]
 
 const cap = word => word[0].toUpperCase() + word.slice(1)
-const canGather = a => a.auto && ['carrier','general'].includes(a.role || 'general')
-const canFeed = a => a.auto && ['nurse','general'].includes(a.role || 'general')
+const canGather = a => a.auto && (a.haul || ['carrier','general'].includes(a.role || 'general'))
+const canFeed = a => a.auto && !a.haul && ['nurse','general'].includes(a.role || 'general')
 const team = s => s.ants.filter(a => !a.rival)
-const duty = a => cap(a.role || 'general')
+const duty = a => a.haul ? 'Repeat' : cap(a.role || 'general')
 // Older saves may have no personal record. Never infer a worker's past
 // from her current job or from colony totals.
 function history(a) {
@@ -113,7 +113,8 @@ export function inspectorHTML(s, a, button, row) {
       ${button('workers','All workers','workers')}
     </div>
     <h2>Assign a job</h2>
-    <div class="detail">${a.load ? 'She’ll deliver her load before taking up her new job.' :
+    <div class="detail">${a.haul ? 'A new job ends Repeat. Release her in Orders to resume '+cap(a.role || 'general')+' duties.' :
+      a.load ? 'She’ll deliver her load before taking up her new job.' :
       a.task==='dig' ? 'She’ll finish digging before changing jobs.' :
       'Choose a job to let her work independently.'}</div>
     ${tip(s,a)}

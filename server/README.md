@@ -150,7 +150,7 @@ Once the sanctuary is secure, choose a charter or keep playing without one. Swit
 
 | Lineage | Honor | What counts |
 | --- | --- | --- |
-| Pavement ant | Living bridge | Complete a trade across a regional border while holding both ends yourself. |
+| Pavement ant | Trading trail | Complete a trade across a regional border while holding both ends yourself. |
 | Red wood ant | Lasting watch | Repel two raids or claims. Different nests and different opponents count. |
 | Red harvester | Bloom harvest | Send an overseas trade that reaches its destination in Bloom. At a season change, the new season applies. |
 | Leafcutter | Shared shelter | Send supplies to another player under a pact. Their nest needs room for at least one guard when the supplies arrive. |
@@ -496,3 +496,23 @@ Run `node --test tests/server-honeydew.test.js` for matched outcomes. On seed 52
 | Both workers sent, then renew the pact and send supply at 687 s | 21 | Held with 4 guards | Held with 9 guards |
 
 After building, `python tests/server-honeydew.py` plays the middle row in three desktop Chromium sessions and restarts the SQLite server while the second worker is still traveling. `node tests/honeydew-pairs.js` compares four strategies on seeds 52, 62, 72 and 82. It pairs eligible late arrivals by visible links, checks the pantry after five minutes and counts intact pairs at eight and 24 hours. Treat this as a small set of openings. Better reserves give the players time to intervene, with no guarantee of overnight survival.
+
+### From solo practice to a shared shift
+
+A completed pavement-ant campaign can suggest a shift in **Shared frontier**. The living road favors a worker staying home when food is plentiful. The last crossing highlights a border landing and a repeat trade. Both are available to every qualified player. The solo ending stays on the desktop and only affects advice. The server learns routes from actual shared deliveries. A charter or a saved game cannot unlock a shift.
+
+After a successful demonstration, look under **Standing orders** or below the worker field. Only one shift can run at a time. Choosing another replaces it. Stopping a shift cannot cancel a dispatched group.
+
+- **Hold worker at 24 stock.** Lead a worker to food, let her bring it home and teach her route. One autonomous delivery must add food to the pantry. For five minutes she can then skip departures at 24 or more stock and stay on guard. Rivals may take the food. Current trips finish and explicit planting and cargo orders take priority. Steering manually or recalling her ends this arrangement.
+- **Repeat once.** Deliver a trade across a regional boundary. The latest successful route becomes available for one more ordinary shipment. It stays dormant until you explicitly request the repeat. Access must last through arrival. The sender waits up to five minutes for 12 guards, at least 15 stock, no other expedition and no attack on the origin. Shipping costs three guards and three stock, leaving nine guards at departure. If the pact ends or either endpoint changes hands in transit, renewing access or retaking the site cannot recover that shipment.
+
+To replay the decision, run `node --test tests/server-practice.test.js`. On seed 2 with resident AI active, a worker at Vancouver Ridge learned a seed route and a trade reached Folsom Ridge at 202 seconds. Both parties renewed access at 300 and chose Harvest. Each row starts from the same restored checkpoint.
+
+| What happened next | Neither | Hold worker | Repeat trade |
+| --- | --- | --- | --- |
+| Vancouver Ridge raids at 310 seconds. Two claims reach it at 321. | Lost | Held with 0 guards | Lost |
+| Quiet home. Folsom Ridge expands at 518 seconds and receives two claims. | Lost | Lost | Held with 1 guard |
+
+In the first case the reserve shift kept a tenth guard home. In the second the repeat arrived at 517, giving the receiving port the ordinary trade recruitment boost. These are deliberately timed examples. A busy or besieged port may never launch.
+
+After building, run `python tests/frontier-practice.py /tmp/relay.json /tmp/roads.json` with completed saves from `node tests/campaign-run.js trail --save /tmp/relay.json` and `node tests/campaign-run.js trail --alternate --save /tmp/roads.json`. This uses two actual campaign saves, four independent local HTTP sessions and a SQLite restart before each attack.

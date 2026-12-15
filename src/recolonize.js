@@ -133,7 +133,7 @@ function muster(s,t){
   // Wait for carriers to unload before assembling the crossing party. No
   // sugar, loads or specialist roles are silently discarded by this order.
   const size=s.groupSize||4
-  const free=s.ants.filter(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.load&&!a.errand&&
+  const free=s.ants.filter(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&
     a.role!=='nurse'&&a.health>.4&&a.cooldown<=s.time&&['idle','scout','escort','forage','guard'].includes(a.task))
   if(free.length<(t.eta-s.time>50?size:Math.min(size,2)))return 'Waiting for free sisters to unload'
   const old=s.groupSize

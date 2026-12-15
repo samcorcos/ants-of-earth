@@ -6,7 +6,7 @@ import {dist,point,route} from './terrain.js'
 const worker=(s,id)=>s.ants.find(a=>!a.rival&&a.id===id)
 const target=(s,id)=>s.ants.find(a=>a.rival&&a.visible&&!a.inside&&a.id===id)
 const label=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
-const free=(s,a)=>!a.rival&&a.id!==s.player&&a.auto&&!a.load&&!a.errand&&
+const free=(s,a)=>!a.rival&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&
   a.role!=='nurse'&&a.health>.4&&a.cooldown<=s.time&&
   (['idle','scout','escort','forage','guard'].includes(a.task)||
     a.task==='tunnel'&&a.job==='exit')

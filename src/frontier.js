@@ -1,3 +1,4 @@
+import {optIn,shifts} from './frontier-practice.js'
 import {invitation,landings,firstTrip} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
 import {mentorHTML,nextLesson} from './founding-plan.js'
@@ -563,7 +564,7 @@ function lineageBook(s,current){
   </article>`
 }
 
-function shared(s,from,to,region,global) {
+function shared(s,from,to,region,global,role) {
   const current=regions(s).find(r=>r.id===region)
   if(global==='book')return lineageBook(s,current)
   if(global==='history')return privateHistory(s)
@@ -602,6 +603,7 @@ function shared(s,from,to,region,global) {
       <p>${guards?'Each site raises 2 guards and brings in its yield.':'Each site raises 1 guard and brings in twice its yield.'} Your sanctuary adds 1 stock.</p>
       ${guards?'<p>Last site only · After maturity (2 min or advance relief) and a full garrison, a repelled attack leaving fewer than 5 guards spends 12 stock to restore all 12 and lift the siege. <strong>Relief teams left · '+(s.me.relief??2)+'/2</strong></p>':''}
       ${pantry(s)}
+      ${shifts(s,role,esc,button)}
       ${nurseShift(s,to?.owner===s.me.id?to:from)}
       <div class="f-brief">Next harvest in ${15-(s.tick%15)}s · up to 12 guards per site and 80 stock.</div>`)}
     ${outpost(s)}
@@ -671,7 +673,9 @@ function monitor(id){
 }
 
 export function openFrontier(onClose,mentor=null,flight=null) {
-  let choosing=!!flight
+  // A live defense alert already belongs to a connected session.
+  if(jump)flight=null
+  let choosing=!!flight, manual=false
   let lesson=null
   if(document.querySelector('#frontier'))return
   const popup=document.createElement('dialog')
@@ -737,7 +741,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(!s)content.innerHTML=flight?invitation(flight,landscape+icon('ant'),button):welcome()
     else if(flight && lesson!==null)content.innerHTML='<article class="f-intro"><h2>Preparing the flight</h2><p>'+s.me.home.turn+' of 6 nursery orders confirmed.</p></article>'
     else if(choosing && s.me.qualified && !s.me.recovering && !holdings(s).length)
-      content.innerHTML=landings(s,esc,button)
+      content.innerHTML=landings(s,esc,button,flight?.role)
     else if(!s.me.qualified)content.innerHTML=sanctuary(s,mentor,lesson!==null)
     else{
       const owned=holdings(s)
@@ -746,15 +750,21 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       if(region===null)region=s.region??regionOf(node(s,origin))
       if(global==='forage'){
         field=sharedField(content,s,fieldId,field,esc,sendForage)
+        if(field){
+          const below=field.canvas.parentElement
+          if(!below.querySelector('[data-shifts]'))field.canvas.insertAdjacentHTML('afterend','<div class="f-options" data-shifts></div>')
+          below.querySelector('[data-shifts]').innerHTML=shifts(s,flight?.role,esc,button,fieldId)
+        }
         if(flight && field){
           const info=content.querySelector('.ff-layout')
           if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
-          content.querySelector('.ff-goal').textContent=firstTrip(forager(s,fieldId),field.f.coast)
+          content.querySelector('.ff-goal').textContent=s.me.job?.job==='roads' && s.me.job.from===fieldId?
+            'Reserve shift · Finish the current trip, then hold at 24 stock. Planting and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f.coast)
         }
       }
       else if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc,distance)
       else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
-      else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
+      else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global,flight?.role)
     }
     const list=content.querySelector('details')
     if(list && expanded)list.open=true
@@ -779,7 +789,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       <p>Working from the source repository? Run these two commands instead.</p>
       <code>npm ci<br>npm start</code>
       <p>Use the address printed by that server. Stop any solo launcher on the same port first.</p>
-      ${location.protocol==='file:'?'':button(flight?'join':'refresh',flight?'Retry connection and nursery orders':'Check again')}</article>`
+      ${location.protocol==='file:'?'':button(manual?'manual':flight?'join':'refresh',manual?'Retry connection':flight?'Retry connection and nursery orders':'Check again')}</article>`
   }
   async function update(request=null){
     if(done||busy)return
@@ -839,6 +849,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='duty')notice.textContent=request.action==='start'?'Nurses mobilized.':'Nurses stood down.'
         else if(request?.type==='found'&&request.rally)notice.textContent='Landed with 12 guards. One relief team remains.'
+        else if(request?.type==='practice')notice.textContent=s.me.job?'Shift started. Switching replaces it.':'Shift stopped. Trips already underway will finish.'
         else if(request?.type==='tend')notice.textContent='Worker sent. Spent 1 guard and 5 stock.'
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
         else if(['scout','teach','recall','orchard','forage'].includes(request?.type))notice.textContent=''
@@ -860,7 +871,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         notice.textContent='Title earned · '+earned.title+' at '+earned.site+' · Recorded in local honors'
       }
       if(s.me.qualified&&(request?.type==='found'||request?.type==='claim'))target=null
-      if(join && flight && !s.me.qualified){
+      if(join && flight && !manual && !s.me.qualified){
         queued=nextLesson(flight,s.me,s.me.home.turn)
         if(queued)lesson=s.me.home.turn
         else notice.textContent='Different nursery orders are in progress. Finish them here.'
@@ -876,9 +887,10 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         choosing=false
         popup.scrollTop=0
         const nest=holdings(s).find(n=>workerField(s,n.id))
-        if(nest && (join||request?.type==='found') && !threats(s).length){
-          origin=fieldId=nest.id
-          global='forage'
+        const first=nest||(request?.type==='found' && node(s,request.to))
+        if(first && (join||request?.type==='found') && !threats(s).length){
+          origin=fieldId=first.id
+          global=nest?'forage':'field'
         }
       }
       if(request||!prior||s.me.qualified||prior.me.qualified||s.me.home.turn!==prior.me.home.turn)render()
@@ -906,6 +918,11 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     const [type,arg,extra]=key.replace(/^via:/,'region:').split(':')
     if(type==='leave')return close()
     if(type==='refresh')return update()
+    if(type==='manual' && flight && !s && !busy){
+      manual=true
+      choosing=false
+      return update({type:'join'})
+    }
     if(type==='browse'){
       choosing=false
       region=s.region
@@ -989,6 +1006,11 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(['scout','teach','recall'].includes(type)){
       order.to=fieldId
       if(type==='scout')order.step=Number(arg)
+    }
+    if(type==='practice'){
+      const choice=optIn(s.me,arg)
+      if(!choice)return
+      Object.assign(order,choice)
     }
     if(type==='tend')Object.assign(order,{from:fieldId,to:Number(arg),partner:Number(extra)})
     if(type==='crest')order.mark=arg

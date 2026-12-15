@@ -4,7 +4,7 @@ export function muster(a){
   const s=a.sim
   const local=s.ants.filter(b=>!b.rival)
   const cap=Math.floor(local.length/3)
-  const ready=local.filter(b=>b.id!==s.player&&b.auto&&!b.load&&!b.errand&&b.health>=.8&&
+  const ready=local.filter(b=>b.id!==s.player&&b.auto&&!b.haul&&!b.load&&!b.errand&&b.health>=.8&&
     b.cooldown<=s.time&&!s.group?.members.some(m=>m.id===b.id)&&
     ['idle','guard','scout','forage','escort'].includes(b.task))
   // Protect nursing staff, then favor guards and workers already at home.

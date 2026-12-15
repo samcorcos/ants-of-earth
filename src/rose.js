@@ -1,6 +1,7 @@
 // A tiny population model in accelerated game seconds. Aphids produce the
 // droplets. Predators eat aphids. Discovery responds to colony size, a proxy
 // for the cues an aphid aggregation leaves on a plant.
+import {holdPair,repelPair} from './wood-path.js'
 const capacity=6
 export function roseCommunity(e){
   return e.rose??={aphids:4,growth:0,cues:0,lost:0,repelled:0,visits:0,rest:0}
@@ -38,8 +39,8 @@ export function tendRose(s,a,dt){
   }
 }
 
-export function roseStep(s,t,stem,report){
-  const e=s.ecology,r=roseCommunity(e)
+export function roseStep(s,t,stem,report,e=s.ecology){
+  const r=roseCommunity(e)
   watchDew(s,r,stem,t,report)
   if(t===0&&!r.aphids){
     r.aphids=1
@@ -67,16 +68,24 @@ export function roseStep(s,t,stem,report){
     r.sticky=0
     r.warned=false
     r.visits++
-    if(pair)report(s,'Two ladybirds · stand another worker beside the rose','alarm')
+    if(pair&&r.guards===1&&holdPair(s,stem)){
+      r.beetle.keeper=true
+      report(s,'Two ladybirds approaching · stem keeper on watch')
+    }
+    else if(pair)report(s,'Two ladybirds · stand another worker beside the rose','alarm')
     else report(s,'A ladybird found the aphids · send a worker to the rose stem','alarm')
     return
   }
   const b=r.beetle
-  const enough=e.guarded&&(!b.pair||r.guards>=2)
+  const solo=b.pair&&r.guards===1&&holdPair(s,stem)
+  if(solo)b.keeper=true
+  else if(b.keeper)delete b.keeper
+  const enough=e.guarded&&(!b.pair||r.guards>=2||solo)
   if(!b.retreat&&enough&&b.distance<70){
     b.retreat=true
     r.repelled+=b.pair?2:1
-    report(s,(b.pair?'Two workers drove off the pair':'The tender chased off a ladybird')+' · '+r.aphids+' aphids safe')
+    if(b.pair)repelPair(s,stem)
+    report(s,(solo?'A stem keeper drove off the pair':b.pair?'Two workers drove off the pair':'The tender chased off a ladybird')+' · '+r.aphids+' aphids safe')
   }
   if(b.retreat){
     b.distance+=17
@@ -111,7 +120,7 @@ export function roseStatus(e){
   let state=!r.aphids?'Stem empty':e.guarded?'Tended':'Exposed'
   if(b&&!b.retreat){
     const eta=b.distance?' · '+Math.ceil(b.distance/13)+'s':' feeding'
-    if(b.pair)return 'Two ladybirds'+eta+'. '+(r.guards>=2?'Both sides guarded':r.guards+'/2 defenders. Stand on the marked leaf')
+    if(b.pair)return 'Two ladybirds'+eta+'. '+(b.keeper?'Stem keeper on watch':r.guards>=2?'Both sides guarded':r.guards+'/2 defenders. Stand on the marked leaf')
     state='Ladybird'+eta
   }else if(b)state='Ladybird retreating'
   else if(r.sticky>=24)return 'Sticky stem · collect now or face two ladybirds.'

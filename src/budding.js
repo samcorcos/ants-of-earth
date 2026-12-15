@@ -6,7 +6,7 @@ import {worker} from './sim.js'
 function sisters(s){
   // A generalist can forage and feed the brood even if the other worker is
   // a specialist. Never pull a worker off a loaded trip or a field party.
-  return s.ants.filter(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.load&&!a.errand&&
+  return s.ants.filter(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&
     a.health>=.8&&a.cooldown<=s.time&&a.task==='idle'&&
     (a.inside||Math.hypot(a.x-s.home.x,a.y-s.home.y)<75)&&
     !s.group?.members.some(m=>m.id===a.id))

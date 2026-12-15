@@ -1,3 +1,5 @@
+import {choosePath} from './paths.js'
+import {fungalMeals,leafNeeded} from './tips.js'
 import {prompt as hopperPrompt,wrackHint,drawWrack,drawCatch} from './hopper.js'
 import {litterPrompt,litterHint,vent} from './litter.js'
 import {clashHint,clashTitle} from './clash.js'
@@ -273,6 +275,7 @@ function tick(){
   const won=recordHistory(s)
   const incursion=realm.nodes.find(n=>n.sim?.incursion)
   const last=realm.log.at(-1),victory=realm.won,qualified=realm.qualified
+  const learned=realm.path?.completed,grown=realm.achieved.opening
   advance(realm,1/30)
   if(site(realm).sim!==s){
     const lastNest=realm.nodes.find(n=>n.sim===s)
@@ -325,6 +328,8 @@ function tick(){
   }
   if(!victory&&realm.won)report('LINEAGE VICTORY',realm.finale.title,'missions','Your ending','journal',60000)
   else if(!qualified&&realm.qualified)report('FINAL CHAPTER','Choose a challenge for your lineage','missions','Choose','journal',60000)
+  else if(learned==null&&realm.path?.completed!=null)report('PRACTICE LEARNED',realm.path.story||'Your nests share a new skill','missions','Review','journal',24000)
+  else if(!grown&&realm.achieved.opening&&!realm.path&&!trial)report('MISSIONS','Choose a practice to teach your growing colony','missions','Compare','journal',25000,1)
   if(trial&&!trial.result){
     trial.result=turningResult(trial,realm)
     if(trial.result)report(trial.title,trial.result,'menu','Replay or return','journal',30000)
@@ -495,7 +500,7 @@ function surface(){
   if(border)badge(s.foods[s.border.food],Math.max(45,74*zoom),border,'#bcf5d6',{type:'pass'})
   drawMap($('map'),s,view)
 }
-function hit(p){
+function hit(p,repeat=false){
   if(inside)return nestClick(s,p.x,p.y,w,h)
   const label=labels.find(l=>Math.abs(p.x-l.x)<l.width/2&&Math.abs(p.y-l.y)<16)
   if(label)return label.cmd
@@ -504,7 +509,7 @@ function hit(p){
   const rival=s.ants.find(b=>b.rival&&b.visible&&!b.inside&&dist(q,b)<22)
   if(rival)return {type:'shadow',id:rival.id}
   const food=s.foods.find(f=>f.seen&&f.amount&&dist(f,q)<50)
-  if(food&&!a.load)return {type:'food',id:food.id}
+  if(food&&(!a.load||repeat))return {type:'food',id:food.id}
   const ant=s.ants.find(a=>!a.inside&&!a.rival&&dist(q,a)<Math.max(20,14/zoom))
   if(ant)return {type:'inspect',id:ant.id}
   if(s.shaft&&dist(q,s.shaft)<40)return {type:'home',east:true}
@@ -556,11 +561,12 @@ canvas.onpointerdown=e=>{
     return
   }
   if(e.button===2&&!inside&&canBend(s,player()))return bendHome(world(hover))
-  const c=hit(hover)
+  const c=hit(hover,e.button===0&&e.shiftKey)
   if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
   if(c?.type==='pass')return action('pass')
   if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
   if(c?.type==='inspect'&&!e.button){inspectId=c.id;openPanel('inspect');return}
+  if(c?.type==='food'&&e.button===0&&e.shiftKey&&s.foods[c.id].seen)return act('repeat',{id:c.id})
   if(c?.type==='food')selectFood(c.id)
   else if(c&&c.type!=='inspect')act(c.type,c)
   else if(!inside){
@@ -656,6 +662,7 @@ function objective(a){
   if(scents&&openingFork(s,a))return ['Find the first meal',
     (matchMedia('(pointer:coarse)').matches?'Tap':'Click')+' gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.']
   if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
+  if(s.larvae&&!fungalMeals(s))return ['Grow the next meal',leafNeeded(s)?'Collect fruit to bring leaves for the fungus.':'Assign a Nurse in Workers, or leave a General on Auto. Open Lineage to see the garden.']
   if(s.history.won&&s.sugar>1)return ['Beyond the oak','Use Atlas to visit a daughter nest, send settlers or guard the gates. Menu → Missions tracks your campaign.']
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30)return ['One job to give away','Keep a sister on fruit with Orders, or call her to help you lift a beetle.']
   if(s.contact&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
@@ -664,7 +671,7 @@ function objective(a){
   if(!s.stats.fed&&s.lineage?.species==='fungus'&&s.larvae&&(s.protein||s.brood.some(b=>b.extra))){
     return ['Tend the brood',s.brood.some(b=>b.extra)?
       'Feed twice for a large sister. Open Brood to stop after one meal.':
-      'Feed one protein per larva, or open Brood to raise a large sister who lifts beetles alone.']
+      'One fungal serving and one protein feed a larva. Open Brood to raise a large sister.']
   }
   if(!s.stats.fed&&s.protein)return ['Tend the brood','Feed a larva in the nursery. The older pupa needs time alone.']
   if(!s.stats.fed)return ['A different appetite',s.mode==='oak'&&realm.active==='home'?'Follow a savory scent for protein. Look northwest for a small meal one ant can carry.':'Follow a savory scent for protein. Leave heavy prey until you have help.']
@@ -722,7 +729,7 @@ function hud(){
   if(crossing){
     html('goal','<small>SOUTH BANK · PEACH FOUND '+icon('map')+'</small><b>Return to Sunrise</b><span>Choose a trail home. The ledge protects your load when the river floods.</span><div class="eta">Plan crossing · U</div>')
   }else html('goal',inside?'<small>ATLAS '+icon('map')+'</small><b>'+next+'</b><span>'+cycle()+'</span>':'<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
-  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
+  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
   const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   html('dock',actions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
@@ -781,8 +788,7 @@ function openPanel(name,interruption=false){
       break
     case 'campaign':
       title='Colony atlas'
-      body=expeditionHTML(realm,selected,notice,objective(player()))
-      if(departure(realm))body+=btn('sharedFlight','Send a founder beyond the yard','map')
+      body=expeditionHTML(realm,selected,notice,objective(player()),!!departure(realm))
       notice='';atlasRead=realm.log.at(-1)
       break
     case 'place':
@@ -1047,8 +1053,7 @@ function action(key){
     else toast('Could not restore · current colony unchanged')
     return
   }
-  if(type==='sharedFlight'){keys.clear();openFrontier(undefined,veterans(realm),departure(realm));return}
-  if(type==='frontier'){keys.clear();openFrontier(undefined,veterans(realm));return}
+  if(type==='sharedFlight'||type==='frontier'){keys.clear();openFrontier(undefined,veterans(realm),departure(realm));return}
   if(type==='established'){start(42,false,'oak',true);openPanel('campaign');return}
   if(type==='species'){
     chosen=arg
@@ -1064,6 +1069,7 @@ function action(key){
     toast(result)
     return
   }
+  if(type==='path'){toast(choosePath(realm,arg));save();openPanel('missions');return}
   if(type==='ending'){const top=arg.startsWith('cut-')?$('panel').scrollTop:0;toast(endingOrder(realm,arg));save();openPanel('missions');$('panel').scrollTop=top;return}
   if(type==='harvest'){
     notice=harvestOrder(realm,arg)
@@ -1210,6 +1216,15 @@ function action(key){
     case 'pause':paused=!paused;sound(paused?'pause':'resume');keys.clear();return
     case 'speed':speed=speed===1?2:speed===2?4:speed===4&&realm.unlocked?8:1;return
     case 'plan':return openRoute(id)
+    case 'repeat':return act(type,{id})
+    case 'releaseHaul':{
+      const carrier=s.ants.find(a=>a.id===id)
+      if(carrier?.haul){
+        send(type,{id})
+        toast(statusName(carrier)+' · Repeat off · Resumes duties after this trip')
+      }
+      return
+    }
     case 'go':return selectFood(id)
     case 'focus':return act('assign',{id})
     case 'locate':

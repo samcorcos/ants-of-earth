@@ -175,3 +175,7 @@ The shares of worker time use one-second observations in living sites. Brood wai
 All five ten-hour intervals on seed 17 rounded to 67% idle. Each saw 193–195 Red attacks and 688–856 sugar stolen. In the last 40 hours no site dropped below four workers. New sisters keep replacing the founders, and neighboring competitors keep recolonizing, but the established network has few reasons to change strategy. Neither run advanced the queen generations in this frozen build.
 
 Stale inbound carrier IDs reached 189 on seed 17 and 167 on seed 73. Other checked reference types stayed clean over the 97 half-hour snapshots from hour two to hour fifty on each run. Accumulated samples and events in diagnostic files are excluded from the save sizes above.
+
+### 100 hours on seed 17
+
+The frozen run held all seven sites. A total of 3,459 workers emerged and 3,461 died, including 3,448 deaths from old age and none from exhaustion of the sugar store. Workers spent 66.5% of sampled time idle, 7.3% scouting and 11.1% loaded. The network received 1,389 sugar shipments and saw 1,938 attacks. At 66.4 hours Rose Garden had 236 seconds of unmet brood demand, then recovered. Sierra Grove ended with 198 of the network's 234 protein. The frozen build still had no change of queen generations or genes. Its save ended at 462 KiB and had peaked at 526 KiB. Stale inbound carrier IDs reached 372 in the old implementation.

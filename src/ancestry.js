@@ -86,7 +86,7 @@ export function ancestryHTML(w){
   }
   if(living.length<2&&!lost.length)return ''
   return '<section class="ancestry"><h2>Compare branches</h2>'+
-    '<p>Divergence measures genetic distance from the first queen. Scent governs adoption. Both score out of 100. Isolation tracks mating seasons. Upkeep shows the local energy change.</p>'+
+    '<p>Divergence measures genetic distance from the first queen. Scent governs adoption. Both score out of 100. Isolation measures the shift from ancestral flight dates. At 100%, those seasons no longer overlap. Upkeep shows the local energy change.</p>'+
     living.map(row=>branch(a,row)).join('')+
     (lost.length?'<details class="branch-archive"><summary>Lost nests · '+lost.length+'</summary>'+
       lost.sort((x,y)=>(y.ended||0)-(x.ended||0)).map(row=>branch(a,row)).join('')+'</details>':'')+

@@ -349,7 +349,7 @@ function nursery(w) {
 // Only resolved frontier events count. Keep the small record on the lineage
 // so a lost nest, a policy change or a full event log never erases it.
 const charters = [
-  {species:'trail',title:'Living bridge',goal:1,hint:'Complete a trade between two regions you own. Hold both ends until arrival.'},
+  {species:'trail',title:'Trading trail',goal:1,hint:'Complete a trade between two regions you own. Hold both ends until arrival.'},
   {species:'guard',title:'Lasting watch',goal:2,hint:'Repel two raids or claims at your nests. Defenses carry over after defeat.'},
   {species:'seed',title:'Bloom harvest',goal:1,hint:'Send an overseas trade that arrives during Bloom at its destination.'},
   {species:'fungus',title:'Shared shelter',goal:1,hint:'Send supplies to a pact partner. Their nest must have room for guards on arrival.'}
@@ -493,10 +493,12 @@ function witness(w,p,n,kind,r) {
 }
 
 function endPact(w,d) {
+  for(const r of w.routes)if(r.type==='trade' && pair(d,r.owner,r.partner))r.broken=true
   if(d.tending)log(w,'The pact closed before both workers arrived. The aphid patch failed.',[d.from,d.to],w.nodes[d.tending.from-1].region)
   closeCompact(w,d)
   for(const [id,other] of [[d.from,d.to],[d.to,d.from]]) {
     const p=w.players[id-1]
+    if(p.job?.job==='relay' && p.job.partner===other)delete p.job
     remember(w,p,'pact',w.players[other-1].name+' · Pact '+(d.expires>w.tick?'broken':'expired')+'.')
     p.former=[{id:other,until:w.tick+300},...(p.former??[]).filter(e=>e.id!==other && e.until>w.tick)].slice(0,12)
   }
@@ -565,6 +567,8 @@ function clearBed(w,n){
 }
 
 function breakWatch(w,n) {
+  n.occupation=(n.occupation??0)+1
+  for(const r of w.routes)if(r.type==='trade' && (r.from===n.id || r.to===n.id))r.broken=true
   clearBed(w,n)
   if(w.compactId) compactLost(w,n,{log,remember})
   if(w.watches?.length) w.watches=w.watches.filter(a=>a.from!==n.id)
@@ -581,6 +585,71 @@ function sweep(w,p,n) {
     log(w,p.name+' at '+n.name+' turned away a scout from '+w.players[a.owner-1].name+'.',[p.id,a.owner],n.region)
     return false
   })
+}
+
+// One optional shift. Learn the latest paid journey of each kind, scoped to
+// its occupation. The client can request a route but cannot attest to a trip.
+function current(w,p,lane){
+  const from=w.nodes[lane.from-1]
+  if(from.owner!==p.id || (from.occupation??0)!==lane.origin)return false
+  if(!lane.to)return true
+  const to=w.nodes[lane.to-1]
+  return to.owner===lane.partner && (to.occupation??0)===lane.end
+}
+function closesAt(w,p,lane){
+  if(lane.partner===p.id)return Infinity
+  const pact=w.deals.find(d=>d.accepted&&pair(d,p.id,lane.partner))
+  return (pact?.expires??0)-journey(w.nodes[lane.from-1],w.nodes[lane.to-1])
+}
+function nextHarvest(tick){
+  return (Math.floor(tick/15)+1)*15
+}
+function practice(w,p,c){
+  const {job}=c
+  if(job==='off'){delete p.job;return}
+  requireRule(job==='roads'||job==='relay','Choose a shift.')
+  const known=p.skill?.[job]
+  requireRule(known && current(w,p,known),'Demonstrate this trip in the shared world first.')
+  requireRule(c.from===known.from,'Review the new departure site.')
+  if(job==='relay'){
+    requireRule(c.to===known.to && c.partner===known.partner,'Verify the far port.')
+    requireRule(closesAt(w,p,known)>nextHarvest(w.tick),'Renew access long enough for a trade to arrive.')
+  }
+  p.job={...known,job,until:w.tick+300}
+}
+function work(w,p){
+  const task=p.job
+  if(!task)return
+  if(!current(w,p,task) || w.tick>=task.until){
+    delete p.job
+    return
+  }
+  if(task.job!=='relay')return
+  const n=w.nodes[task.from-1], to=w.nodes[task.to-1]
+  if(closesAt(w,p,task)<=w.tick){
+    remember(w,p,'shift','Access would end before arrival. No trade sent.',n)
+    delete p.job
+    return
+  }
+  if(n.guard<12 || p.stock<15 || n.siegeUntil>w.tick)return
+  if(w.routes.some(r=>r.owner===p.id || r.to===n.id && !r.outpost && ['claim','raid'].includes(r.type)))return
+  apply(w,p,{type:'trade',from:n.id,to:to.id})
+  remember(w,p,'shift',n.name+' → '+to.name+' · Repeated one trade for 3 guards and 3 stock.',n)
+  delete p.job
+}
+function privateShifts(w,p,me){
+  if(!p.skill)return
+  const {roads,relay}=p.skill
+  me.skill={}
+  if(roads && current(w,p,roads))me.skill.roads={from:roads.from}
+  if(relay && current(w,p,relay)){
+    const {from,to,partner}=relay
+    me.skill.relay={from,to,partner,ready:closesAt(w,p,relay)>nextHarvest(w.tick)}
+  }
+  if(p.job && current(w,p,p.job) && p.job.until>w.tick){
+    const {job,from,to,until}=p.job
+    me.job={job,from,to,until}
+  } else delete me.job
 }
 
 export function apply(w,p,c) {
@@ -605,6 +674,7 @@ export function apply(w,p,c) {
     p.outpostReport=c.enabled?'Checking your nests at the next harvest.':''
     return
   }
+  if (c.type==='practice')return practice(w,p,c)
   if (c.type==='charter') {
     requireRule(charters.some(k=>k.species===c.species),'Choose a lineage charter.')
     p.charter=c.species
@@ -768,6 +838,7 @@ function arrive(w,r) {
     credit(p,overseas?8:4)
     credit(partner,overseas?8:4)
     witness(w,p,n,'trade')
+    if(!p.ai)(p.skill??={}).relay={from:r.from,to:r.to,partner:r.partner,origin:origin.occupation??0,end:n.occupation??0,at:w.tick}
     if(partner===p) progress(w,p,'trail',n)
     if(overseas && season(w.regions[n.region],w.tick)==='Bloom') progress(w,p,'seed',n)
     if(overseas) {
@@ -1069,6 +1140,7 @@ function ai(w,p,owned,incoming) {
 export function advance(w,seconds,aiCount) {
   if(!seconds) return
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
+  const jobs=w.players.filter(p=>p.job)
   const colonies=w.players.filter(p=>p.outpost)
   const end=w.tick+seconds
   const deadlines=w.players.filter(p=>p.duty && p.duty.until<=end)
@@ -1113,6 +1185,7 @@ export function advance(w,seconds,aiCount) {
         }
       }
       if(colonies.length) maintainOutposts(w,colonies)
+      for(const p of jobs)work(w,p)
       if(w.field||w.shore) fieldHarvest(w)
     }
   }
@@ -1257,6 +1330,7 @@ export function snapshot(w,p,scope) {
   const log=[...new Set([...p.chronicle,...news])].slice(0,24)
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
   const {records,former,evidence:history,...me}=p
+  privateShifts(w,p,me)
   if(p.qualified && !firstHome && (regions.length>locations.length || wild<16 || regions[region]?.wild===0)) me.landing=landing(w,p,wild)
   // Legacy saves have no defeat record. A prior founding is also proven
   // by the persisted emergency-team count, including a spent pair.

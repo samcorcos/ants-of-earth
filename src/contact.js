@@ -32,7 +32,7 @@ function sample(s,b){
 function candidate(s,o){
   let best,distance=Infinity
   for(const a of s.ants){
-    if(a.rival||a.inside||a.load||!a.auto||a.health<.8||a.errand||
+    if(a.rival||a.inside||a.load||a.haul||!a.auto||a.health<.8||a.errand||
        s.satellite?.outer===a.id||s.satellite?.inner===a.id||
        !['scout','idle','forage'].includes(a.task)||s.group?.members.some(m=>m.id===a.id))continue
     const d=dist(a,o.mark)

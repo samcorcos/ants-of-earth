@@ -8,7 +8,7 @@ export function bedClimate(s){
 }
 const label={dry:'Dry',wet:'Wet',mixed:'Mixed'}
 const economy=s=>s.lineage.economy
-export const nurses=s=>s.ants.filter(a=>!a.rival&&a.auto&&a.inside&&a.role==='nurse').length
+export const nurses=s=>s.ants.filter(a=>!a.rival&&a.auto&&!a.haul&&a.inside&&a.role==='nurse').length
 export function mismatch(s,line=economy(s).culture){
   const air=bedClimate(s)
   return Boolean(line&&air!=='mild'&&line!==air)

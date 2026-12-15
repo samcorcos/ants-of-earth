@@ -76,10 +76,12 @@ function frontier() {
 function observations(s) {
   const born = s.ants.filter(a=>!a.rival).length + s.stats.lost > 1
   return [
-    [true,meal,'Who eats the peach?', 'Fruit sugars fuel working adults. Growing larvae need protein, abundant in insect tissue. A well-fed forager can come home to a hungry nursery.', 'Real meals contain mixtures. Here each source adds just one nutrient. Watch which store empties first.'],
+    s.lineage?.species==='fungus'
+      ? [true,meal,'Who feeds the garden?', 'Leafcutters harvest plant fragments for their fungus. Their larvae depend on food from this living crop.', 'Fruit trips bring clippings here. Keep a Nurse underground to grow more servings. Protein stands for extra nursery supplies. Real leafcutters can raise brood without hunting.']
+      : [true,meal,'Who eats the peach?', 'Fruit sugars fuel working adults. Growing larvae need protein, abundant in insect tissue. A well-fed forager can come home to a hungry nursery.', 'Real meals contain mixtures. Here the icons show the main nutrient. Watch which store empties first.'],
     [s.stats.delivered>0,trail,'A message on the ground', 'Fruit gives off an odor. A returning worker can leave a different signal, a pheromone trail. In many species, repeated trips refresh a promising route.', 'Colored scent leads to food. Pale green dots trace returning carriers. The colony remembers a delivered route for longer than its dots last.'],
-    [s.stats.fed>0,brood,'The last meal before change', 'An ant passes through egg, larva and pupa before adulthood. Only the larva eats during these immature stages. A pupa can finish developing while a younger sibling waits for food.', 'One feeding starts pupation here. We compress development so you can watch a generation within one sitting.'],
-    [born,labor,'A sister at work', 'A worker can switch jobs during her lifetime. A forager helping lift prey still has the same body and belongs to the same caste.', 'Try calling a sister to a beetle. Every extra pair of mandibles here means one less worker elsewhere. Two carriers is our rule for heavy prey.'],
+    [s.stats.fed>0,brood,'The last meal before change', 'An ant passes through egg, larva and pupa before adulthood. Only the larva eats during these immature stages. A pupa can finish developing while a younger sibling waits for food.', 'A typical larva here pupates after one meal. Real larvae feed repeatedly. We compress development so you can watch a brood mature in minutes.'],
+    [born,labor,'A sister at work', 'A worker can switch jobs during her lifetime. A forager helping lift prey still has the same body and belongs to the same caste.', 'Try calling a sister to a beetle. Every extra pair of mandibles here means one less worker elsewhere. Two ordinary workers can move a beetle. A large sister can lift it alone in this game.'],
     [s.heat>=.4 || s.time>=480,hot,'A road through the shade', 'A sunlit slab can be much hotter than the air above it. Some ants change their foraging times or paths as surfaces heat up.', 'Heat slows crossings here. Compare the shaded crack at peak heat with a straight crossing once the slab cools. Our heat cycle is illustrative.'],
     [s.contact||s.rival.seen,frontier,'Whose trail is this?', 'Ants often use chemical signatures on the body to recognize nestmates. Two colonies of the same species can compete over a single fruit.', 'Red marks another colony. Keep some distance and follow a returning carrier to learn where the trail ends.']
   ]
@@ -87,6 +89,37 @@ function observations(s) {
 
 export function noteCount(s) {
   return observations(s).filter(([found])=>found).length
+}
+
+// Example study localities, never an occurrence claim about the selected map.
+const harvestStudy='shelmscahan/HelmsCahan_Pogonomyrmex_pop-gen'
+const studies={
+  trail:['Tetramorium immigrans','Denmark',
+    'Citizen scientists helped detect this introduced ant. Researchers compared where it lives with the range of a lookalike, <i>T. caespitum</i>.',
+    'In Orders, have one worker repeat a peach run. Watch what happens to the trail when she stops.',
+    'JKSheard/tetramorium-DK'],
+  guard:['Formica rufa','southern England',
+    'In England, this wood ant lives mainly in the south. Another wood ant, <i>F. lugubris</i>, lives farther north.',
+    'Assign a Guard to escort a loaded worker across the slab.',
+    'jwiethase/Ant_ENM_England_2025'],
+  seed:['Pogonomyrmex barbatus','Texas and Mexico',
+    'Red harvesters collect seeds. Other workers carry refuse away from the nest.',
+    'Save grain on cool trips. Watch the reserve open as sugar runs low in the heat.',
+    'dasbillu/02_bead_data'],
+  fungus:['Atta cephalotes','Santander, Colombia',
+    'A leafcutter queen carries living fungus from her old nest. Her daughters feed it plant fragments.',
+    'Bring fruit home for clippings. Assign a Nurse to grow fungal servings for the larvae.',
+    'fernandoGarcia21/Atta-Realized-Niche-Breadth']
+}
+export const studySite=id=>studies[id]?.[1]
+const source=(repo,label)=>`<a style="color:var(--gold)" href="https://github.com/${repo}" target="_blank" rel="noopener noreferrer">${label}</a>`
+function fieldGuide(id){
+  const [animal,place,observation,tip,repo]=studies[id]||studies.trail
+  return `<p><i>${animal}</i> · Studied in ${place}<br>${observation}</p>
+    <p class="detail"><strong>Try it here</strong> · ${tip}</p>
+    <details><summary style="cursor:pointer;color:var(--gold)">Real ranges and hybrid families</summary>
+    <p>We play all four species on the same California map. These are real study locations. Your yard is imagined. ${source(repo,id==='fungus'?'Colombian nest survey':'Study archive')}</p>
+    <p>DNA suggests some harvester ant lineages began when different species interbred in several places. In Lineage, a split means mating flights no longer overlap with the ancestors’ season. Real species boundaries can be less clear. ${source(harvestStudy,'Harvester genetics')}</p></details>`
 }
 
 export function notesHTML(s,w) {
@@ -102,9 +135,8 @@ export function notesHTML(s,w) {
       ${art()}<p>${bio}</p><p class="detail"><strong>In this yard</strong> · ${rule}</p>
     </details>`
   })
-  return fieldBook(w)+`<p><strong>${unlocked.length} of ${all.length} plates</strong> · ${unlocked.length===all.length ? 'Yard plates complete. New encounters can add notes across your colonies.' : 'Explore, feed the brood and watch the colony to fill this notebook.'}</p>
-    ${entries.join('')}
-    <p class="detail" style="border-top:1px solid var(--line);padding-top:12px">This game draws on several ant species. The setting is imagined, and the local species identification is unconfirmed.</p>`
+  return fieldGuide(s.lineage?.species??w?.species)+fieldBook(w)+`<p><strong>${unlocked.length} of ${all.length} plates</strong> · ${unlocked.length===all.length ? 'Yard plates complete. New encounters can add notes across your colonies.' : 'Explore, feed the brood and watch the colony to fill this notebook.'}</p>
+    ${entries.join('')}`
 }
 
 // Beyond the first yard, keep the observed event even after the parent
@@ -144,7 +176,7 @@ const discoveries={
   sisters:['Same nest, different families',()=>plate('An older, larger worker beside two smaller sisters',ant(76,62,1.54,-15)+ant(189,47,1.04,15)+ant(265,65,.88,-20)),
     'A daughter usually gets half her genetic material from the queen and half from one male. Sisters may have different fathers. Nutrition during development also shapes real workers.',
     r=>'Worker '+r.count+' was still alive when the next family emerged. Compare their food needs in Workers. The four size loci and the exact sugar costs are game rules.'],
-  delay:['The missing generation',brood,
+  delay:['The waiting brood',brood,
     'Adults can keep running on sugar while larvae lack the protein they need to grow. Even a thriving trail can hide a failing nursery.',
     r=>r.count+' larvae were waiting after 90 seconds with no protein in store. Check Alerts for a one-time delivery. For a lasting fix, teach a line from a colony that brings prey home.']
 }

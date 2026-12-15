@@ -1,3 +1,5 @@
+import {rushAvailable} from './trail-path.js'
+import {practiceGoal,stepPaths} from './paths.js'
 import {parkSeed} from './park.js'
 import {prepareSunrise} from './sunrise.js'
 import {fallRecord} from './fall.js'
@@ -211,9 +213,10 @@ export function order(w,kind,id,pick){
     if(s.sugar<7)return 'Need seven sugar to pack a convoy'
     const route=supplyRoute(w,a.id,id)
     if(!route)return 'No open route · wait for a convoy or secure the intermediate nests'
-    s.sugar-=6
-    send(w,a,n,'supply',supplyTime(route),{route})
-    return log(w,'Six sugar traveling to '+n.name,id)
+    const rush=rushAvailable(s)
+    s.sugar-=rush?7:6
+    send(w,a,n,'supply',supplyTime(route)-(rush?8:0),{route})
+    return log(w,'Six sugar traveling to '+n.name+(rush?' · express packing cost one sugar':''),id)
   }
   if(kind==='raid'&&n.owner==='red'&&adjacent(a.id,id)){
     if(w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id))return 'Party still away'
@@ -380,11 +383,12 @@ export function mission(w){
     ['creek','Survive Willow Creek',site(w,'creek').sim?.ecology?.success],
     ['regions','Adapt in two distant regions',own.filter(n=>n.index>=4&&n.sim.ecology?.success).length>=2],
     ['adapt','Guide selection through two eras',own.some(n=>n.sim.lineage.eras>=2)],
-    ['legacy',label+' · '+count+'/'+goal,count>=goal],
+    practiceGoal(w)||['legacy',label+' · '+count+'/'+goal,count>=goal],
     ['network','Deliver three convoys · '+(w.deliveries||0)+'/3 · '+(w.routes?.length||0)+'/2 routes',w.deliveries>=3&&w.routes?.length>=2]
   ]
 }
 function second(w){
+  if(w.path)stepPaths(w,log)
   challenge(w,send,log)
   seasonStep(w,log)
   recolonize(w,log)

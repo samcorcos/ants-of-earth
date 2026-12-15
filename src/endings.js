@@ -1,3 +1,4 @@
+import {cuttingLeaves,showerLoss} from './fungus-path.js'
 import {wash,stake,watchStatus,closeWatch,watchOrder,watchChoice,watchBoard} from './mesquite.js'
 import {rationStatus,rationOrder,rationBoard,rationChoice} from './storeroom.js'
 import {bloomChoice,plantBloom,bloomBoard,bloomStatus} from './culture.js'
@@ -39,12 +40,12 @@ const chapters={
       reward:'Every colony gains six sugar and two protein.'}
   ],
   fungus:[
-    {id:'garden',title:'The white bloom',goal:'Grow five fresh crops, with at least one crop in each of two nests. The first two spore showers each spoil two leaves in the two largest gardens.',
+    {id:'garden',title:'The white bloom',goal:'Grow five fresh crops, with at least one crop in each of two nests. The first two spore showers each spoil two leaves in the two largest gardens. A trained weeding pair saves one leaf.',
       tip:'Assign Nurses and bring fruit home. Brood and adult crops both count. The moist forest grows a crop in 40 nurse-seconds.',
       field:'harvest',target:5,minimum:1,unit:'new crops',
       story:'From the dampest chamber to the driest, the pale tips of the crop reached the brood.',
       reward:'Every nest gains four protein for its next brood.'},
-    {id:'graft',title:'A garden in exile',goal:'Save a cutting from a different nest before each spore shower. Three donors must survive. Each cutting costs four leaves and three sugar.',
+    {id:'graft',title:'A garden in exile',goal:'Save a cutting from a different nest before each spore shower. Three donors must survive. Each cutting costs four leaves and three sugar. A stored starter replaces two leaves.',
       tip:'Return to Missions during each 40-second window to select a donor. Save the richest garden or rely on a smaller nest before it runs out of leaves.',
       story:'Three cuttings took root in clean chambers. New gardens are growing across the settlements.',
       reward:'Every nest receives six fresh leaves, up to twelve, and three sugar.'}
@@ -125,8 +126,10 @@ function donate(w,id){
   if(f.donors.length>f.round)return 'One cutting is already safe this round'
   const n=branches(w).find(n=>n.id===id)
   if(!n||f.donors.some(d=>d.id===id))return 'Choose another living garden'
-  if(economy(n).garden<4||n.sim.sugar<3)return 'Need four leaves and three sugar'
-  economy(n).garden-=4
+  const leaves=cuttingLeaves(n.sim)
+  if(economy(n).garden<leaves||n.sim.sugar<3)return 'Need '+(leaves===4?'four':'two')+' leaves and three sugar'
+  economy(n).garden-=leaves
+  if(leaves===2)delete economy(n).starter
   n.sim.sugar-=3
   f.donors.push({id,seed:n.sim.seed})
   return report(w,'Cutting saved from '+n.name)
@@ -205,7 +208,7 @@ function checkpoint(w,c){
       for(const n of pair)economy(n).reserve-=3
       report(w,'Dry wind · grain spent at '+names)
     }else if(c.id==='garden'){
-      for(const n of pair)economy(n).garden=Math.max(0,economy(n).garden-2)
+      for(const n of pair)economy(n).garden=Math.max(0,economy(n).garden-showerLoss(n.sim))
       report(w,'Spoiled leaves cleared at '+names)
     }else if(c.id==='roads'){
       if(pair.some(n=>n.sim.sugar<4))return fail(w,'Two trail crews needed four sugar each')
@@ -316,10 +319,10 @@ function board(w,c){
       relay:n.sim.sugar+' sugar',guard:n.defense+' defense',mill:e.reserve+' seeds',
       sow:count+' fresh · '+(n.sim.heat<.4?'cool':'hot'),garden:count+' crops · '+e.garden+' leaves',
       roads:count+' trips · '+n.sim.sugar+' sugar',escort:count+' loads · '+(e.policy==='shelter'?'Shelter':'Patrol'),
-      graft:e.garden+' leaves · '+n.sim.sugar+' sugar'
+      graft:e.garden+' leaves · '+n.sim.sugar+' sugar'+(cuttingLeaves(n.sim)===2?' · starter saves 2 leaves':'')
     }[c.id]
     const action=c.id!=='graft'?'':donated?'<strong>Saved</strong>':
-      button('cut-'+n.id,'Save cutting','',e.garden<4||n.sim.sugar<3||f.donors.length>f.round)
+      button('cut-'+n.id,'Save cutting','',e.garden<cuttingLeaves(n.sim)||n.sim.sugar<3||f.donors.length>f.round)
     return '<div><span>'+n.name+'<small>'+detail+'</small></span>'+action+'</div>'
   }).join('')
   return '<div class="ending-time"><b>'+score+'</b><strong>'+remaining(f)+'s to next check</strong></div>'+
@@ -335,7 +338,7 @@ function outlook(w,c){
     guard:n=>n.defense>0,escort:n=>economy(n).policy==='shelter'&&n.sim.ants.some(a=>!a.rival&&a.auto&&a.role==='guard'),
     mill:n=>economy(n).reserve>=3,sow:n=>economy(n).reserve>=4&&n.sim.heat<.4,
     garden:n=>economy(n).garden&&n.sim.ants.some(a=>!a.rival&&a.auto&&a.role==='nurse'),
-    graft:n=>economy(n).garden>=4&&n.sim.sugar>=3
+    graft:n=>economy(n).garden>=cuttingLeaves(n.sim)&&n.sim.sugar>=3
   }[c.id]
   const description={
     relay:'with five sugar',roads:'with a marked food source',guard:'with guard posts',escort:'with Guards on Shelter duty',
@@ -393,3 +396,5 @@ export function endingsHTML(w){
   }
   return '<section class="ending">'+body+'</section>'
 }
+
+export const endingTitle=(species,id)=>({guard:'The wild stem',mill:'The damp shelf'})[id]||chapters[species].find(c=>c.id===id)?.title||'the final chapter'

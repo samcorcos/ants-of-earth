@@ -1,3 +1,5 @@
+import {fungalMeals} from './tips.js'
+import {young, observe} from './metamorphosis.js'
 import {eggWindow} from './brood.js'
 import {fungusPocket,bedLabel,drawFungus} from './fungus.js'
 // A cutaway in fixed simulation coordinates, with text and hit areas in CSS pixels.
@@ -166,7 +168,7 @@ function crossSection(w,h,s,layout) {
   return image
 }
 
-function broodItem(c,x,y,item,time,clean) {
+function broodItem(c,x,y,item,time,clean,guard) {
   const p=item.progress, larva=item.stage==='larva'||item.stage==='growing', pupa=item.stage==='pupa'
   c.save()
   c.translate(x,y)
@@ -178,23 +180,10 @@ function broodItem(c,x,y,item,time,clean) {
     c.lineWidth=2
     c.stroke()
   }
-  const scale=pupa?(item.major?1.26:1.13):larva?.91+.26*p:.59
+  const scale=pupa?(item.major?1.26:1.13):larva?.91+.26*p:1
   c.scale(scale,scale)
   oval(c,0,2,13,7,'#381409a3')
-  if(larva) {
-    for(let i=0;i<7;i++) {
-      const a=i/6*2.72+.2
-      const px=Math.cos(a)*8,py=4-Math.sin(a)*8+Math.sin(time*2+i*.3)*.85
-      oval(c,px,py,4,4.7,radial(c,px-1,py-2,7,'#fffed7','#d6a060'))
-    }
-  } else {
-    oval(c,0,0,13,6.8,radial(c,-4,-4,17,'#fffeda',pupa?'#c59152':'#ecd7ad'))
-    if(pupa) {
-      c.globalAlpha=.07+.7*p
-      for(const [xx,r] of [[-6,4],[1,3],[7,5]]) oval(c,xx,0,r,r,'#65341c')
-      oval(c,-7,-1,1.4,1.4,'#1c0e08')
-    }
-  }
+  young(c,item,time,guard)
   c.restore()
   if(clean||larva)return
   c.beginPath()
@@ -245,7 +234,7 @@ export function nestTargets(s,w,h) {
     count(s.brood.filter(b=>b.stage==='egg').length,'egg','eggs')+'  ·  '+
     count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae')
   add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
-       needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
+       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':needProtein?'Seek a savory scent':!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
@@ -417,7 +406,7 @@ function contextTip(c,s,p,w,h) {
       break
     case 'feed':
       tip=!s.larvae?'Pupae develop without eating.':!s.protein?'Larvae need protein. Look for savory scents.':'Feed a larva to start pupation.'
-      if(s.lineage?.species==='fungus'&&s.larvae&&s.protein)tip='Choose one or two meals in Brood.'
+      if(s.lineage?.species==='fungus'&&s.larvae)tip=!fungalMeals(s)?'Bring fruit and staff the fungus garden.':fungalMeals(s)+' fungal servings · each meal also uses one protein.'
       if(earliest>=0) tip+='   ·   Next worker '+Math.floor(earliest*100)+'%'
       break
     case 'lineages': tip='Manage the fungus garden in Lineage.'; break
@@ -458,12 +447,17 @@ export function drawNest(c,s,w,h,time,hover,clean=false) {
   granary(c,s)
   drawFungus(c,s,time)
   drawAnt(c,{id:-1,x:queen.x-43,y:queen.y-4,angle:.09*Math.sin(.8*time),queen:true},time)
+  const slots=[]
+  function item(x,y,b){
+    slots.push({x:layout.x+x*layout.k,y:layout.y+y*layout.k,r:17*layout.k,b})
+    broodItem(c,x,y,b,time,clean,s.lineage?.species==='guard')
+  }
   const wing=s.brood.slice(0,4)
-  wing.forEach((b,i)=>broodItem(c,nursery.x+31+35*(i%2),nursery.y-19+36*Math.floor(i/2),b,time,clean))
+  wing.forEach((b,i)=>item(nursery.x+31+35*(i%2),nursery.y-19+36*Math.floor(i/2),b))
   for(let i=0;i<s.rooms;i++) {
     const {x,y}=last(digPaths[i])
     const residents=s.brood.slice(4+i*3,7+i*3)
-    residents.forEach((b,j)=>broodItem(c,x+32*(j-1),y,b,time,clean))
+    residents.forEach((b,j)=>item(x+32*(j-1),y,b))
     if(!clean&&!residents.length&&!s.ants.some(a=>a.inside&&!a.rival&&Math.hypot(a.ux-x,a.uy-y)<65)){
       c.fillStyle='#ffe1a7'
       c.textAlign='center'
@@ -493,7 +487,12 @@ export function drawNest(c,s,w,h,time,hover,clean=false) {
   c.restore()
   if(clean){c.restore();return}
   const scale=labelScale(w,h)
-  for(const target of nestTargets(s,w,h))label(c,target,hover,scale)
-  contextTip(c,s,hover,w,h)
+  const targets=nestTargets(s,w,h)
+  const feed=targets.find(t=>t.type==='feed')
+  for(const target of targets)if(target!==feed)label(c,target,hover,scale)
+  const overFeed=near(feed,hover,scale)&&!feed.labelAction
+  const looking=observe(c,s,w,h,hover,slots,overFeed,feed)
+  label(c,feed,hover,scale)
+  if(!looking)contextTip(c,s,hover,w,h)
   c.restore()
 }

@@ -28,6 +28,15 @@ Try **World → Vancouver Island**. Settle at Ridge or Verge and forage as a wor
 
 Select a site and choose **Trail memories** to follow a saved journey, including losses. You can see a trip made before the latest generation inherited the nest. Open **Missions** after nine objectives to choose between two endings for your species. You can try again after failure and keep playing after victory.
 
+**Choose a colony practice.** After the second worker emerges, open Esc → Missions. Learn one of two practices for your species by doing the work in your nests. Training takes the place of chapter eight. You can switch until you finish, then all your nests share the result. Both endings remain available.
+
+| Species | One way to play | Another way to play |
+| --- | --- | --- |
+| [Pavement ant](research/trail-path.md) | Put one worker on Repeat to speed up a convoy | Split a crew across two trails for faster returns |
+| [Red wood ant](research/wood-path.md) | Defend a stem against two ladybirds | Help a migrant guard cover several returning carriers |
+| [Red harvester](research/seed-path.md) | Staff the damp shelf to prepare meals sooner | Move a veteran carrier to another nest to gather extra grain |
+| [Leafcutter](research/fungus-path.md) | Weed a deep bed with two nurses | Carry a living culture to the next garden |
+
 **Watch a family change.** Compare new queens in Esc → Lineage. A queen who suits the local climate may also raise large daughters that eat more but haul beetles alone. Inspect older workers after succession. If a neighboring nest has space, select it in Atlas and open **Choose which sister to send**. A migrant keeps her history under a new local number.
 
 **After victory**, master the beach at Monterey Dunes, then open Missions → Two Shores. Follow a fictional accidental introduction across the Pacific. In Hilo, compare an inland detour with a rain-soaked shoreline. In Honolulu the same forecast can favor a different trip. The mainland keeps running. [Map, rainfall and ecological assumptions](research/globe.md)
@@ -39,6 +48,7 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | What you want to do | Controls |
 | --- | --- |
 | Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
+| Keep one worker on a route | Shift-click a known patch or press O → Repeat. Mark a trail first to choose her path. Release her from Orders. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
 | Find a route | V surveys the yard. WASD pans in survey. Scroll to zoom outdoors. F returns to your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |
 | Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. D digs while underground. |
@@ -48,6 +58,8 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 Start **Beneath the oak**, try scarce fruit in **A lean summer**, or meet competing foragers **At the crossing**. Esc → Restart lets you replay your seed or choose another opening. Starting over replaces the active colony.
 
 ![A worker tending a larva while the older pupa develops in the nest cutaway](play/nursery.jpg)
+
+Hover over brood in the nest to see [one worker grow up](research/worker-04.jpg). Only larvae feed. A leafcutter larva needs a fungal serving even when prey is plentiful. The game compresses weeks into minutes and many meals into one. The [biology review](research/biology-review.md) separates the field observations from the game rules and identifies claims that still need expert review.
 
 **Try a different opening.** Choose Esc → Restart → Choose a Fair Oaks site. [Three pins](research/place-selection.md) sit on an actual American River bend. The site names, food and terrain are fictional. A lean start makes every supply count. At Upper Reach, Red can reach the peach before you do.
 

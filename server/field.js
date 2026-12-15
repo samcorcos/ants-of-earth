@@ -200,6 +200,12 @@ export function fieldOrder(w,n,c,check) {
     a.auto=true
     a.report='Trail taught. Watching the patch.'
   }
+  // Replacing a personally taught path also ends its reserve shift.
+  if(c.action==='home' || c.action==='move'){
+    const p=w.players[n.owner-1]
+    if(p.skill?.roads?.from===n.id)delete p.skill.roads
+    if(p.job?.job==='roads' && p.job.from===n.id)delete p.job
+  }
   if(coast) {
     f.ids??=ids(w,true)
     w.shore=f
@@ -216,6 +222,10 @@ function delegate(w,a) {
   const spare=a.duty && p.policy==='harvest' && a.paths?.[1]
   const f=host(w,n)
   const planting=a.scatter && source>0 && n.ground && !n.ground.sown
+  if(p.job?.job==='roads' && p.job.from===n.id && p.job.until>w.tick && p.stock>=24 && !planting && !(source===0 && (a.pack || a.reserveFig))) {
+    a.report='Holding the entrance until stores fall below 24.'
+    return
+  }
   if(p.stock>=capacity(p)&&!planting&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
@@ -273,6 +283,7 @@ function arrive(w,f,a,log,remember) {
       p.stock+=amount
       a.trips++
       a.earned+=amount
+      if(!p.ai && a.auto && amount>0)(p.skill??={}).roads={from:n.id,origin:n.occupation??0,at:w.tick}
       if(!a.auto) a.route=a.steps
       delete a.retry
       a.load=null

@@ -124,7 +124,7 @@ export function familyHTML(s){
       'One random sire is free. Spend 2 protein now to widen the search for the next flight. Launch costs still apply. Traits depend on both parents.')+'</p>'+
     '<div class="lineage-policies">'+buttons.join('')+'</div>'+
     '<details><summary>Family record · how size passes down</summary>'+
-    '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation limits sires to local variants. Once both copies match across the whole family at a locus, only incoming genes can restore variation there.</p>'+
+    '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation limits sires to local variants. This model omits mutation. If the whole family has the same variant at one locus, only incoming genes can restore variation there.</p>'+
     '<p>Count the ones in a worker’s two sets. At most two gives a small sister and at least six gives a large one. Mates influence the odds. A leafcutter raised on two meals grows large regardless of the count. The four loci, mating options and work rates are game rules. Real size also depends on larval development. Evidence for paternal effects comes from some leafcutters and varies by species.</p>'+
     (samples?'<p>'+samples+'</p>':'')+
     (history?'<ol>'+history+'</ol>':'')+'</details>'

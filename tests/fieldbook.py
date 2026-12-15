@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     expect(p.locator('#pauseLabel')).to_be_visible()
     act('menu')
     act('notes')
-    title={'silk':'Where the carriers converge','aphids':'A trade in droplets','sisters':'Same nest','delay':'The missing generation'}[args.plate]
+    title={'silk':'Where the carriers converge','aphids':'A trade in droplets','sisters':'Same nest','delay':'The waiting brood'}[args.plate]
     panel=p.locator('#panel details',has_text=title).first
     if not panel.locator('svg').is_visible():panel.locator('summary').tap()
     panel.scroll_into_view_if_needed()

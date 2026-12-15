@@ -135,7 +135,7 @@ export function queenHTML(w,n){
     '<button data-act="queen:'+i+'" '+((donor?canInvite(s):budget(s))?'':'disabled')+'><b>'+title+' · '+pct(Math.round(expected))+' sugar</b>'+
       '<span>Climate here '+pct(upkeep)+' · '+Math.round(odds.small*100)+'% small · '+Math.round(odds.large*100)+'% large'+
       '<br>'+labels[c.search]+' · scent '+c.recognition+
-      (l.isolation||c.isolation?' · isolation '+c.isolation+'%':'')+
+      (l.isolation||c.isolation?' · ancestral flight offset '+c.isolation+'%':'')+
       (donor?'<br>'+pedigree(c.family)+'<br>6 sugar and 2 protein here · 1 protein there':'')+'</span></button>').join('')+
     (budget(s)?'':'<p>Need 10 sugar and 3 protein before replacement.</p>'):''
   const history=l.successionLog?.map(r=>'<li>'+clock(r.time)+' · Gen '+r.generation+' · '+r.queen+(r.cross?'<span>'+r.cross+'</span>':'')+

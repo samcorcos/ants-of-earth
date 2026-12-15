@@ -10,3 +10,13 @@
 #panel .ending-ledger button { font-size:13px; padding:6px 9px; min-height:32px }
 .ending-outlook { display:block; color:var(--leaf); font-size:13px; margin:8px 0 }
 .ending svg { display:block; width:100%; height:auto; margin-top:4px }
+
+.practices { margin:12px 0 20px }
+.practices h3 { margin:6px 0 12px }
+.practices-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px }
+.practices article { padding:15px; border:1px solid #efc88177; border-radius:14px; background:linear-gradient(135deg,#52452a44,#18251d); display:flex; flex-direction:column; align-items:start }
+.practices article b { margin-top:8px; font-size:17px }
+.practices article button { margin-top:auto }
+#panel .practices p { font-size:14px; margin:9px 0 12px; line-height:1.45 }
+#panel .practices small { color:var(--gold); letter-spacing:.04em }
+#panel .practice-progress { color:var(--leaf); border-left:2px solid; padding-left:12px }

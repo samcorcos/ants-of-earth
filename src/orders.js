@@ -1,3 +1,4 @@
+import {routeReport} from './haul.js'
 import {plumReport} from './border.js'
 import {harvestLink} from './harvest.js'
 import {pantryTime} from './economy.js'
@@ -16,27 +17,32 @@ export function ordersHTML(s,button){
   sites.sort((a,b)=>priority(a)-priority(b))
   const workers=s.ants.filter(a=>!a.rival)
   const fuel=pantryTime(s,workers.length)
+  const current=workers.find(a=>a.id===s.player)
+  const name='Worker '+String(current.number??current.id+1).padStart(2,'0')
   function site(f){
+    const repeating=current.haul?.source===f.id
     const plan=planRoute(s,f,f.planned?.points)
     const alert=f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
     const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
     return '<div class="site list" data-site="'+f.id+'">'+number+
       '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+(f.heavy?' · Pair':'')+'</b> · '+f.amount+
-      '<span class="detail">'+plan.seconds+'s trip'+alert+(f===last?' · Only known sugar':'')+'</span></span>'+
-      button('go:'+f.id,'Go')+button('plan:'+f.id,f.planned?'Edit trail':'Trail')+
+      '<span class="detail">'+plan.seconds+'s trip'+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
+      button('go:'+f.id,'Go')+(f.heavy||repeating?'':button('repeat:'+f.id,'Repeat'))+button('plan:'+f.id,f.planned?'Edit trail':'Trail')+
       button('focus:'+f.id,s.focus===f.id?'Selected':'Focus',null,s.focus===f.id?'active':'')+'</div>'
   }
   const available=sites.length?sites.map(site).join(''):'<p>Discover a patch of food to organize a trail. Follow a gold or coral scent outside the nest.</p>'
   const advice=plum?'<b>'+plum.title+' · Last seen '+plum.marks+'</b><br>'+plum.next+
     (plum.flight?button('site:house','Review flight'):
       s.foods[plum.food].amount?' Red can erase marks. Go for one trip. Focus + Auto repeats it.':''):
-    'Go yourself, draw a Trail or Focus free carriers here.'
+    sites.length?'Go once or draw a Trail. Focus directs free carriers.':''
   return '<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
-    '<span class="detail">Select a number · Gold for fruit · Coral for prey</span>'+
+    (sites.length?'<span class="detail">Select a number · Gold for fruit · Coral for prey</span>':'')+
     '<div class="row">'+button('workers','Worker duties','workers')+button('retreat','Retreat','retreat')+'</div></div>'+
     '<div><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+' min '+Math.max(0,fuel)%60+'s of food at current size</strong>'+
-    '<span class="detail">'+advice+'</span>'+
+    (advice?'<span class="detail">'+advice+'</span>':'')+
     '<div class="list"><span>Balance sugar and protein</span>'+button('focus:-1',s.focus===-1?'Selected':'Balance','auto',s.focus===-1?'active':'')+'</div>'+
+    (sites.some(f=>!f.heavy)?'<span class="detail"><strong>Repeat</strong> sends '+name+' until the patch empties or danger interrupts. Shift-click known food to start or stop.</span>':'')+
+    routeReport(s)+
     harvestLink(s)+satelliteHTML(s,button)+'<div id="sites">'+available+'</div></div></div>'
 }
 

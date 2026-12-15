@@ -16,7 +16,7 @@ const count=(n,word,plural=word+'s')=>n+' '+(n===1?word:plural)
 const lead=(s,o)=>s.ants.find(a=>a.id===o.id&&!a.rival)
 
 function free(s,a){
-  return a&&a.auto&&!a.rival&&a.role==='general'&&!a.errand&&!a.afterDrop&&
+  return a&&!a.haul&&a.auto&&!a.rival&&a.role==='general'&&!a.errand&&!a.afterDrop&&
     !s.group?.members.some(m=>m.id===a.id)&&
     (a.load||['idle','forage','scout'].includes(a.task)||a.task==='tunnel'&&a.outbound?.job==='forage')
 }
@@ -115,7 +115,7 @@ export function pairedFind(s){
   const partner=here===scout?s.ants.find(a=>a!==scout&&!a.rival&&a.number===1):here
   if(!food?.seen||food.amount<2||!food.heavy||food.alarm>s.time||!scout?.auto||scout.role!=='scout')return
   for(const a of [partner,scout]){
-    if(!a||a.load||a.visiting||a.errand||a.afterDrop||s.group?.members.some(m=>m.id===a.id)||
+    if(!a||a.load||a.haul||a.visiting||a.errand||a.afterDrop||s.group?.members.some(m=>m.id===a.id)||
       !['scout','idle','forage','move','waiting'].includes(a.task))return
   }
   if(here===scout&&(!partner.auto||partner.role!=='general'))return

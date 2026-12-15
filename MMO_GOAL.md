@@ -137,6 +137,12 @@ Grow toward persistent player civilizations, alliances and federations, regional
 - Keep master playable. Commit and push verified checkpoints regularly. Refresh downloadable builds, local launch instructions, a personal preview when available, STATUS.md and PLAYTESTS.md. Record what changed, what failed, what to try, what is still provisional and the exact next playable task. Resume from this record after interruptions.
 - Keep going through the complete scope. Do not stop at a roadmap, a playable prototype, one species, the first shared region or a load-test demo. If blocked on external infrastructure, continue locally with real clients, persistence and reproducible deployment tools. Seek explicit authorization before spending money, publishing a public service, handling real player data or making irreversible infrastructure changes.
 
+## Biology review
+
+Aim for a game an ant biologist would enjoy showing a child. Protect the lesson a player takes away from an action. Compress timing and simplify costs when that improves play. Let real behavior determine which strategies work. When the rule would teach a false generalization, correct the mechanic or narrow the claim in context. Avoid breaking the flow of play with a lecture.
+
+Keep an independent biology review running alongside development. For each species and materially new mechanic, record the scientific source, its taxonomic scope, what the player actually observes and any invented rule. Revisit claims after behavior changes. Keep automated source review separate from validation by a practicing myrmecologist. Record unanswered questions for human review and never imply endorsement.
+
 ## Parallel development and independent review
 
 The lead owns the playable build, shared interfaces, integration and final judgment. Start as many independent agents as available slots and useful work permit. Refill slots immediately when tasks finish. A practical first split is worker automation, ecology, colony AI, authoritative multiplayer, playable client and an independent critic. Rotate in genetics, geography, history, performance and research as priorities change. Give each assignment a player outcome, exclusive files, shared interfaces, a failure case and a way to verify the result. Coordinate dependencies directly. Keep the lead implementing and playing while agents work. Only the lead stages, commits and pushes.

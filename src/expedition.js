@@ -1,3 +1,6 @@
+import {rushAvailable} from './trail-path.js'
+import {studySite} from './fieldnotes.js'
+import {pathsHTML} from './paths.js'
 import {pantryTime} from './economy.js'
 import {kinWarning} from './kin-flight.js'
 import {relayNotice} from './kin-relay.js'
@@ -22,7 +25,7 @@ import {muster,partyNames} from './foray.js'
 import {ancestryHTML} from './ancestry.js'
 import {specialHTML} from './budding.js'
 import {supplyRoute,supplyTime} from './supply.js'
-import {endingsHTML} from './endings.js'
+import {endingsHTML,endingTitle} from './endings.js'
 import {readiness,freeSpaces,available} from './migration.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission} from './campaign.js'
 import {founders,species,lineageHTML} from './lineage.js'
@@ -123,7 +126,7 @@ function choices(w,n,next){
         desc('Guard posts strengthen raids. Defense per incoming raid · '+(s.shaft?'2 (two entrances)':'1')+'.')+
         button('lineages','Traits & adaptations')+(early?'</details>':''):
         button('visit:'+n.id,'Visit '+n.name,'primary')+
-        scentAdvice(w,barrier)+button('supply:'+n.id,route?'Send 6 sugar'+(barrier?' · 4 arrive':'')+' · '+supplyTime(route)+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):'')+crossingDeadline(w,n.id,supplyTime(route)):'Route busy or disconnected','',!route||s.sugar<7)+
+        scentAdvice(w,barrier)+button('supply:'+n.id,route?(rushAvailable(s)?'Send 6 sugar · 1 packing':'Send 6 sugar')+(barrier?' · 4 arrive':'')+' · '+(supplyTime(route)-(rushAvailable(s)?8:0))+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):'')+crossingDeadline(w,n.id,(supplyTime(route)-(rushAvailable(s)?8:0))):'Route busy or disconnected','',!route||s.sugar<7)+
         migration(a,n)+desc('Visiting returns your current worker to colony duty.')+
         delegateHTML(w,n)+caretakerHTML(w,n)+button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
@@ -155,12 +158,13 @@ function choices(w,n,next){
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
       '<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>button('found:'+i,'<b>Send · '+f.name+'</b><span>'+f.detail+'</span>','flight')).join('')+specialHTML(s))
 }
-export function expeditionHTML(w,id,notice,next){
+export function expeditionHTML(w,id,notice,next,flight=false){
   const n=site(w,id),a=site(w)
   const goals=mission(w),goal=goals.find(([id])=>!w.achieved[id])
   return '<div class="expedition"><div>'+
     '<div class="mapTabs">'+button('missions',w.won?'Campaign complete':!w.unlocked?'Missions':w.qualified?(w.finale?.title||'Choose your finale'):goal?.[1]||'Campaign', 'chapter')+
-    (w.unlocked?button('lineages','Lineage')+button('frontier','Frontier'):'')+'</div>'+
+    (w.unlocked?button('lineages','Lineage'):'')+
+    (flight||w.unlocked?button(flight?'sharedFlight':'frontier','Shared frontier'):'')+'</div>'+
     '<canvas id="earth" width="1300" height="920" aria-label="Campaign map"></canvas>'+
     '<div class="places">'+w.nodes.map(b=>placeButton(a,b,n)).join('')+'</div>'+
     '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+
@@ -175,8 +179,8 @@ export function expeditionHTML(w,id,notice,next){
     '</section></div>'
 }
 export function restartHTML(chosen){
-  return '<h2>Choose a lineage</h2>'+desc('The next new season uses this lineage. Nonlocal species are speculative transplants.')+
-    species.map(v=>button('species:'+v.id,'<b>'+v.name+'</b><span>'+v.detail+'</span>','flight '+(chosen===v.id?'active':''))).join('')+
+  return '<h2>Choose a lineage</h2>'+desc('Choose for the next fresh season. Each species plays on the same California map. Places below are real study locations.')+
+    species.map(v=>button('species:'+v.id,'<b>'+v.name+'</b> · '+studySite(v.id)+'<span>'+v.detail+'</span>','flight '+(chosen===v.id?'active':''))).join('')+
     '<h2>Jump to expansion</h2>'+desc('Replace this save with a colony grown through its first heat wave. Ten workers, two chambers and a queen ready to fly.')+
     button('established','Begin with an established colony','primary')
 }
@@ -193,9 +197,9 @@ export function missionsHTML(w){
     'Send supplies or enable automatic relief. Use two different pairs of nests. Each leg takes 25s and needs an open trail through your territory.'
   ]
   const history=mission(w).map(([id,title],i)=>'<div class="milestone"><small>'+
-    (w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(hints[i])+'</div>').join('')
+    (w.achieved[id]?'✓ COMPLETE':'CHAPTER '+(i+1))+'</small><b>'+title+'</b>'+desc(id==='practice'?'See your colony practice above.':hints[i])+'</div>').join('')
   return (w.won?'<h2>Your lineage spans California</h2><p>Keep playing, try another lineage, or compete on the frontier.</p>':'')+
-    (w.qualified?endingsHTML(w)+pacificHTML(w)+'<details><summary>Completed chapters</summary>'+history+'</details>':history)+
+    (w.qualified?endingsHTML(w)+pathsHTML(w,endingTitle)+pacificHTML(w)+'<details><summary>Completed chapters</summary>'+history+'</details>':pathsHTML(w,endingTitle)+history)+
     button('campaign','Back to atlas','primary')
 }
 export function bloodlineHTML(w){

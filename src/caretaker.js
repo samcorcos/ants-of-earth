@@ -14,7 +14,7 @@ const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const workerName=a=>'Worker '+String(a.number).padStart(2,'0')
 const doing=(a,job)=>a.task===job||(['home','tunnel'].includes(a.task)&&a.job===job)
-const free=(s,a)=>a.auto&&a.role==='general'&&!a.load&&!a.errand&&!a.afterDrop&&a.health>=.8&&
+const free=(s,a)=>a.auto&&!a.haul&&a.role==='general'&&!a.load&&!a.errand&&!a.afterDrop&&a.health>=.8&&
   !s.group?.members.some(m=>m.id===a.id)&&!(s.opening?.active&&s.opening.id===a.id)&&
   (a.task==='idle'||a.task==='scout'||a.task==='forage'&&!s.foods[a.source]?.heavy)
 

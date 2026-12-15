@@ -1,3 +1,4 @@
+import {fastShelf,shelfPace,tendShelf,keeperMeal} from './seed-path.js'
 import {heat} from './terrain.js'
 
 // Inspired by hard seeds opening during germination in Florida harvesters.
@@ -29,8 +30,10 @@ export function shelfOrder(s,action,run){
   const n=Number(action.slice(6)),problem=obstacle(s,n)
   if(problem)return problem
   e.reserve-=n
-  s.sugar-=n/3
+  const quick=fastShelf(s,n)
+  s.sugar-=n/3+Number(quick)
   e.tray={n,left:2*n,age:0}
+  if(quick)e.tray.quick=true
   if(run){
     e.tray.run=run
     e.ration={run,served:0}
@@ -48,7 +51,8 @@ export function shelfStep(s,dt){
       delete e.tray
     }
   }else{
-    t.age+=dt*rate(s,s.time)
+    if(s.pathId==='keepers'||t.keeper!=null)tendShelf(s,t,dt)
+    t.age+=dt*rate(s,s.time)*shelfPace(s,t)
     if(t.age>=t.n*8-1e-8){t.ripe=true;t.age=0}
   }
 }
@@ -56,6 +60,7 @@ export function shelfStep(s,dt){
 // Called only on a worker upkeep tick. The meal cannot fund a shipment.
 export function eatSprout(s){
   const e=stock(s),t=e.tray
+  if(s.pathId==='keepers')keeperMeal(s,t)
   if(t.run)e.ration.served++
   e.meals=(e.meals||0)+1
   if(!--t.left){
@@ -64,34 +69,40 @@ export function eatSprout(s){
   }
 }
 
-function estimate(s,n,age=0){
+function estimate(s,n,age=0,pace=1){
   let delay=0
   // Include the next heat change, extrapolate current regional weather.
-  while(age+1e-8<n*8&&delay<160)age+=rate(s,s.time+(++delay))
+  while(age+1e-8<n*8&&delay<160)age+=rate(s,s.time+(++delay))*pace
   return delay
 }
 function trayNote(s){
   const t=stock(s).tray
   if(t.ripe)return t.left+' meals left · spoil in '+Math.ceil(60-t.age)+'s'
-  return t.n+' seeds · ready in about '+estimate(s,t.n,t.age)+'s'
+  return t.n+' seeds · ready in about '+estimate(s,t.n,t.age,shelfPace(s,t))+'s'+(t.quick?(shelfPace(s,t)>1?' · Nurse attending':' · Nurse away'):'')
 }
 const advice='<p>Short on sugar? Mill dry grain now or send six sugar by convoy in 25s per leg. Open a shelf ahead of trouble. Return seeds before they sprout to recover the grain.</p>'
 const life='<p>Each sprouted seed feeds workers in place of two sugar. Unused meals spoil after 60s. Hot pavement slows opening. Drought slows it further.</p>'
 const button=(action,label,disabled)=>'<button data-act="'+action+'"'+(disabled?' disabled':'')+'>'+label+'</button>'
 function options(s,prefix,remaining){
-  return [3,6].filter(n=>n<=remaining).map(n=>button(prefix+n,n+' seeds · '+n/3+' sugar · ~'+estimate(s,n)+'s',obstacle(s,n))).join('')
+  return [3,6].filter(n=>n<=remaining).map(n=>{
+    const quick=fastShelf(s,n)
+    return button(prefix+n,n+' seeds · '+(n/3+Number(quick))+' sugar · ~'+estimate(s,n,0,quick?2:1)+'s'+(quick?' · Nurse':''),
+      obstacle(s,n))
+  }).join('')
 }
 
 export function shelfHTML(s){
   if(s.lineage?.species!=='seed')return ''
   const e=stock(s),t=e.tray
   if(!e.grain&&!e.reserve&&!t&&!e.lastTray)return ''
-  return (t?'<p><strong>'+trayNote(s)+'</strong></p>'+(!t.ripe?button('lineage:shelf-return','Return seeds · setup sugar spent'):''):'')+
+  const help=s.pathEarned&&s.pathId==='keepers'?'<p>A Nurse underground at setup adds one sugar if you can spare it. The paid batch opens twice as fast while a Nurse is on duty.</p>':
+    s.pathEarned&&s.pathId==='runners'?'<p>Carriers gathered '+(e.extraSeeds||0)+' extra seeds in place of sugar.</p>':''
+  return help+(t?'<p><strong>'+trayNote(s)+'</strong></p>'+(!t.ripe?button('lineage:shelf-return','Return seeds · setup sugar spent'):''):'')+
     '<details><summary>Damp shelf · '+(e.meals||0)+' meals served</summary>'+advice+life+
     (t?'':options(s,'lineage:shelf-',6)+
       '<p>'+(obstacle(s,3)||obstacle(s,6)||'Keep extra grain dry for emergency milling.')+'</p>')+
     (e.lastTray?'<p>Last shelf · '+e.lastTray+'</p>':'')+
-    '<p>Florida harvester ants can eat large seeds once germination breaks the coat. We borrowed that behavior for red harvesters here. Times and yields are invented.</p></details>'
+    '<p>Florida harvesters can exploit seeds that have already germinated and split. Here red harvesters borrow that behavior. Nurse duty speeds preparation in the game. Times and yields are invented.</p></details>'
 }
 
 export function rationStatus(w){
@@ -127,9 +138,10 @@ export function rationOrder(w,action){
 
 export function rationChoice(w){
   const available=eligible(w).filter(n=>!obstacle(n.sim,3))
+  const price=w.path?.id==='keepers'&&w.path.completed?' A staffed batch costs an extra sugar when affordable.':''
   const possible=available.length,ready=possible>=3||possible===2&&available.some(n=>!obstacle(n.sim,6))
   return '<p>Feed workers 14 meals in 120s using just nine seeds across at least two nests. Choose batches of three or six. A busy nest can use a big batch before it spoils.</p>'+
-    life+'<p>'+possible+' granaries can start. Spend one sugar per three seeds. '+(ready?'Keep extra dry grain for milling.':'Prepare three small shelves or one large and one small.')+'</p>'+
+    life+'<p>'+possible+' granaries can start. Spend one sugar per three seeds.'+price+' '+(ready?'Keep extra dry grain for milling.':'Prepare three small shelves or one large and one small.')+'</p>'+
     button('ending:mill','Choose shelves · start 120s trial',!ready)
 }
 export function rationBoard(w){

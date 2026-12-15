@@ -131,7 +131,7 @@ function staff(s,ants,target,description){
     return false
   }
   if(!a){
-    a=ants.find(b=>b.auto&&!b.inside&&!b.load&&
+    a=ants.find(b=>b.auto&&!b.haul&&!b.inside&&!b.load&&
       (!b.role||['general','carrier'].includes(b.role))&&
       ['idle','scout','forage'].includes(b.task))
     if(!a)return false

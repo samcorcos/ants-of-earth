@@ -1,3 +1,6 @@
+import {meshPace} from './trail-path.js'
+import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
+import {releaseRoute,startRoute,haulStep} from './haul.js'
 import {flush,hopStep} from './hopper.js'
 import {takeLeaf} from './litter.js'
 import {recordClash} from './clash.js'
@@ -153,6 +156,7 @@ const feeding=b=>b.task==='feed'||(b.task==='tunnel'||b.task==='home')&&b.job===
 function setRole(s,id,role){
   const b=s.ants.find(v=>!v.rival&&v.id===id)
   if(!b||!roles.includes(role)) return
+  releaseRoute(s,b,'Role changed')
   releaseShift(s,b)
   b.role=role
   b.auto=true
@@ -220,6 +224,18 @@ export function command(s,c){
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
   if(!a||s.over) return
+  if(c.type==='repeat'){
+    startRoute(s,a,s.foods[c.id],harvest,notify)
+    if(a.haul)releaseShift(s,a,'Assigned a route')
+    return
+  }
+  if(c.type==='releaseHaul'){
+    const b=s.ants.find(v=>!v.rival&&v.id===c.id)
+    if(b?.haul)releaseRoute(s,b,'Released')
+    return
+  }
+  if(a.haul&&['drive','move','food','cancel','dig','shaft','feed','visit','retreat','home','shadow','auto','exit','enter','joinScout'].includes(c.type))
+    releaseRoute(s,a,'Orders changed')
   // Queue chamber orders throughout a return trip, including the surface.
   // A repeated order must preserve the route and the unloading timer.
   const chamber=['feed','dig','shaft','visit'].includes(c.type)
@@ -269,8 +285,8 @@ export function command(s,c){
     case 'assign':
       if(c.id!==-1&&(!f?.seen||!f.amount)) return notify(s,'Find an active food source first')
       s.focus=c.id
-      for(const b of s.ants) if(!b.rival&&b.auto&&hauler(b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
-      if(f?.heavy&&!s.ants.some(v=>!v.rival&&v.auto&&hauler(v)&&strong(v))&&s.ants.filter(v=>!v.rival&&v.auto&&hauler(v)).length<2){
+      for(const b of s.ants) if(!b.rival&&b.auto&&!b.haul&&hauler(b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
+      if(f?.heavy&&!s.ants.some(v=>!v.rival&&v.auto&&!v.haul&&hauler(v)&&strong(v))&&s.ants.filter(v=>!v.rival&&v.auto&&!v.haul&&hauler(v)).length<2){
         return notify(s,'Beetles take two · pair a worker or lead the harvest')
       }
       return notify(s,f?'Free workers will collect '+f.name:'Workers will balance stores')
@@ -282,7 +298,7 @@ export function command(s,c){
         a.auto=true
         a.afterDrop=null
       }
-      if(c.type==='switch') b.auto=false
+      if(c.type==='switch'){releaseRoute(s,b,'Under direct control');b.auto=false}
       s.player=b.id
       return notify(s,'Following worker '+(b.number??b.id+1))
     }
@@ -292,7 +308,7 @@ export function command(s,c){
       return notify(s,'Worker released to colony duties')
     case 'help': {
       const waiting=s.foods[a.source]
-      const helpers=s.ants.filter(b=>b!==a&&b.auto&&!b.rival&&!b.load&&!['feed','dig','shaft'].includes(b.task)&&!(b.task==='tunnel'&&b.job==='shaft'))
+      const helpers=s.ants.filter(b=>b!==a&&b.auto&&!b.haul&&!b.rival&&!b.load&&!['feed','dig','shaft'].includes(b.task)&&!(b.task==='tunnel'&&b.job==='shaft'))
       const b=helpers.sort((u,v)=>dist(a,u)-dist(a,v))[0]
       if(!b) return notify(s,'No free worker to answer')
       if(waiting?.heavy&&waiting.amount&&['forage','waiting'].includes(a.task)) harvest(s,b,waiting)
@@ -315,7 +331,7 @@ export function command(s,c){
       if(!out.length)return
       const back=route(s,out.at(-1),door)
       if(!back.length)return
-      a.auto=false
+      if(!a.haul)a.auto=false
       surface(s,a,door,'home','Carrying '+a.load+' via your marker',out.concat(back))
       a.job='deposit'
       return
@@ -333,6 +349,7 @@ export function command(s,c){
       return
     case 'east':
       if(!a.inside||!s.shaft)return
+      releaseRoute(s,a,'Orders changed')
       a.auto=false
       return walkNest(a,shaftPath,'exit','Leaving through the east shaft')
     case 'shaft': {
@@ -367,6 +384,7 @@ export function command(s,c){
     case 'feed':
       if(!s.protein) return notify(s,'Bring protein to the nest first')
       if(!s.larvae) return notify(s,'No hungry larvae')
+      if(!fungalMeals(s))return notify(s,'Need fungal food · bring fruit and keep a Nurse underground')
       break
     case 'drop':
       if(!a.load) return notify(s,'No load to deliver')
@@ -374,7 +392,7 @@ export function command(s,c){
     case 'visit': case 'home': break
     default:return
   }
-  a.auto=false
+  if(!a.haul)a.auto=false
   nest(s,a,['home','drop'].includes(c.type)?'enter':c.type,c.east===false?s.home:c.east&&s.shaft?s.shaft:gate(s,a))
 }
 
@@ -388,6 +406,7 @@ function work(s,a,c,dt){
     c[a.load]+=units
     credit(a,'delivered')
     c.stats.delivered++
+    if(a.haul&&a.haul.source===a.source)a.haul.loads++
     if(s.opening?.lift)pairedReceipt(s,a)
     if(s.hunt)huntReceipt(s,a)
     if(s.border&&a.crossed)recount(s,a)
@@ -423,9 +442,10 @@ function work(s,a,c,dt){
     if(c.buildTo<=c.rooms)c.buildTo=0
     c.capacity+=3
     if(!a.rival) notify(s,'Chamber opened · room for three more','dig')
-  }else if(job==='feed'&&c.protein){
+  }else if(job==='feed'&&c.protein&&fungalMeals(c)){
     const larva=c.brood.find(b=>b.stage==='larva')
     if(larva){
+      useTip(c)
       c.protein--
       credit(a,'fed')
       const note=meal(c,a,larva)
@@ -470,6 +490,7 @@ function travelTunnel(s,a,dt){
 // can send every worker outward while a hungry larva waits at the entrance.
 function auto(s,a,c){
   if(a.load) return nest(s,a)
+  if(a.haul&&haulStep(s,a,harvest,notify))return
   if(s.satellite&&shuttle(s,a,surface))return
   if(a.role==='scout') return scout(s,a)
   if(a.role==='guard') return escort(s,a)
@@ -478,7 +499,7 @@ function auto(s,a,c){
   const routes=new Map()
   let nurses=0, waitingNurses=0, available=0
   for(const b of team){
-    if(b.auto&&hauler(b)) available++
+    if(b.auto&&!b.haul&&hauler(b)) available++
     if(b.load) carriers[b.load]++
     else if(onFoodRoute(b)){
       const source=s.foods[b.source]
@@ -486,23 +507,24 @@ function auto(s,a,c){
       carriers[source.kind]++
       routes.set(source.id,(routes.get(source.id)||0)+1)
     }else if(feeding(b)) nurses++
-    else if(b.role==='nurse'&&b.auto) waitingNurses++
+    else if(b.role==='nurse'&&b.auto&&!b.haul) waitingNurses++
   }
-  const meals=Math.min(c.larvae,c.protein)-nurses
+  const meals=Math.min(c.larvae,c.protein,fungalMeals(c))-nurses
   if(a.role==='nurse'){
     if(meals>0) return nest(s,a,'feed')
     if(!a.inside) return nest(s,a,'attend')
     if(dist({x:a.ux,y:a.uy},nursePath.at(-1))>1) return nest(s,a,'attend')
     a.wait=.5
-    a.reason=c.larvae&&!c.protein?'Tending brood · waiting for protein':'In the nursery · watching for hungry larvae'
+    a.reason=c.larvae&&!fungalMeals(c)?'Waiting for a fungal crop':c.larvae&&!c.protein?'Tending brood · waiting for protein':'In the nursery · watching for hungry larvae'
     return
   }
   if(a.role!=='carrier'&&meals>waitingNurses) return nest(s,a,'feed')
+  if(!a.rival&&s.lineage?.species==='fungus'&&relief(s,a,nest))return
   const base=a.rival?c:s.home
   // A reserve target is a floor for autonomous demand. Higher targets commit
   // more workers to foraging and deplete the nearest sweet sources earlier.
   const goal=a.rival?redGoal(s):c.reserve||12
-  const sugarNeed=goal-c.sugar-2*carriers.sugar
+  const sugarNeed=(leafNeeded(c)?Math.max(goal-c.sugar,1):goal-c.sugar)-2*carriers.sugar
   if(!a.rival&&c.buildTo>c.rooms&&team.length>=2&&c.sugar>=5&&
     team.length+c.brood.length>=c.capacity-1&&a.role==='general'&&
     !team.some(b=>b.task==='dig'||(['home','tunnel'].includes(b.task)&&b.job==='dig'))){
@@ -666,7 +688,7 @@ function travel(s,a,dt){
   const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):s.mode==='natoma'&&a.x<1600?marshPace(a.x,a.y,a.load):
     s.mode==='park'&&a.x<=1590?parkPace(a.x,a.y,s.time):
     exposed(a.x,a.y)?1-.65*s.heat:1
-  const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed/d)
+  const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed*meshPace(s,a)/d)
   a.angle=Math.atan2(p.y-a.y,p.x-a.x)
   a.moving=true
   const x=a.x+(p.x-a.x)*t,y=a.y+(p.y-a.y)*t
@@ -780,6 +802,7 @@ function perceive(s){
 // Outnumbered workers break contact and drop their loads. A retreat can
 // be canceled, but repeated exposure before resting can be fatal.
 function lose(s,a,c,cause){
+  if(a.haul)releaseRoute(s,a,'Worker lost · '+cause)
   if(!a.visiting)c.stats.lost++
   s.ants.splice(s.ants.indexOf(a),1)
   if(a.rival) return
@@ -790,7 +813,8 @@ function lose(s,a,c,cause){
   }
   if(a.id===s.player){
     s.player=survivor.id
-    if(cause!=='old age'||!a.auto)survivor.auto=false
+    // A camera handoff must not pause another worker’s standing route.
+    if(!survivor.haul&&(cause!=='old age'||!a.auto))survivor.auto=false
   }
   notify(s,'Worker lost · '+cause,'alarm')
 }
@@ -798,6 +822,7 @@ function lose(s,a,c,cause){
 function repel(s,a,tie=false){
   if(a.cooldown>s.time) return
   a.cooldown=s.time+6
+  releaseRoute(s,a,'Driven off the trail')
   credit(a,'escapes')
   a.health-=.35
   const f=s.foods[a.source]

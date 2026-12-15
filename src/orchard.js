@@ -170,7 +170,7 @@ function display(content,bluff){
     </div>
     <div class="o-links"></div><div class="o-banks"></div>
     <details class="o-guide"><summary>How food keeps a nest alive</summary>
-      <p>Workers gather honeydew from aphids for energy. Insect prey supplies protein for growing larvae. If a siege leaves seven or fewer guards, one of each food raises three guards at the next 15-second harvest, even at rest.</p>
+      <p>Workers gather honeydew from aphids for energy. Insect prey can supply protein for growing larvae in omnivorous species. If a siege leaves seven or fewer guards, one of each food calls up three reserve guards at the next 15-second harvest, even at rest.</p>
       <p>Tending costs one guard per minute. Exchange also sends one local food and one guard from each bank when both agree and there is room. A sprint sends just one load from your bank for three guards. Keep one guard at home. Each bin holds six.</p>
       <p>Food attracts rivals. If a nest changes hands, its stores stay there. Shipments fail if ownership changes or the pact expires before arrival. Rest stops new work. Trips underway continue.</p>
     </details></article>`
@@ -200,8 +200,8 @@ function bankHTML(s,n,esc,owner){
   const me=n.owner===s.me.id
   const siege=n.siegeUntil>s.tick
   const defend=siege&&n.guard<=7
-  const diet=defend?o.honeydew&&o.prey?'Mixed meal ready · +3 guards at the next harvest.':
-    'Under siege. Need '+(!o.honeydew&&!o.prey?'both foods':!o.prey?'prey':'honeydew')+' to raise three guards.':''
+  const diet=defend?o.honeydew&&o.prey?'Reserve rations ready · +3 guards at the next harvest.':
+    'Under siege. Need '+(!o.honeydew&&!o.prey?'both foods':!o.prey?'prey':'honeydew')+' to call three reserve guards.':''
   const rich=o.changeIn<=o.harvestIn?!o.rich:o.rich
   const amount=Math.min(6-o[o.crop],rich?3:1)
   const consumption=!active(o)?'Tend for 1 guard per harvest. Exchange also trades food with the opposite bank.':

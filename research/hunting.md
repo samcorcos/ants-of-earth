@@ -50,6 +50,27 @@ Seed 17 Rose had 33 of 52 clutches mature on the circuit and 14 of 52 with immed
 
 The effect on idle labor was modest. Among the four default circuits, scouting rose by 0.8–4.3 percentage points compared with the original. Worker time spent directly carrying protein, targeting prey or feeding brood remained below 1% of the total. An early trial of posting a guard at each immature site sometimes worsened shortages. In seed 17 Oak it yielded over 6,000 seconds of blocked brood. We dropped the guard, kept an ordinary worker's ability to bring back a report and limited redundant search assignments instead.
 
+## Four species at Oak Hollow
+
+Ten more hours after each seed 42 primary victory exposed a difference between crops and hunting. The table uses the same per-second sampling method. Parentheses give the lowest worker count in each run.
+
+| Species | Rule | Workers at 10h (min) | Stock | Fed | Waiting s | Idle % | Scout % |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pavement | Earlier build | 9 (6) | 5 | 66 | 0 | 75.9 | 1.2 |
+| Pavement | Revisit | 9 (6) | 6 | 65 | 0 | 75.8 | 1.7 |
+| Pavement | Immediate | 8 (6) | 0 | 64 | 3,275 | 70.9 | 8.7 |
+| Red wood | Earlier build | 9 (6) | 6 | 64 | 0 | 75.1 | 0.9 |
+| Red wood | Revisit | 10 (6) | 6 | 63 | 0 | 76.7 | 1.7 |
+| Red wood | Immediate | 9 (6) | 6 | 66 | 0 | 73.6 | 5.0 |
+| Harvester | Earlier build | 8 (7) | 6 | 66 | 0 | 74.7 | 1.4 |
+| Harvester | Revisit | 9 (7) | 6 | 65 | 0 | 76.1 | 2.0 |
+| Harvester | Immediate | 4 (1) | 0 | 53 | 12,824 | 62.1 | 15.0 |
+| Leafcutter | Earlier build | 10 (5) | 1,159 | 66 | 0 | 76.9 | 1.3 |
+| Leafcutter | Revisit | 10 (5) | 1,146 | 65 | 0 | 77.1 | 1.2 |
+| Leafcutter | Immediate | 10 (5) | 1,146 | 65 | 0 | 77.1 | 1.2 |
+
+The immediate policy left the Harvester colony with just one worker at its lowest point. It still recovered to four workers by hour ten. At the opposite extreme, both Leafcutter branches ended with 1,146 protein in store. With a staffed fungus garden supplying the brood directly, a different hunting policy changed little. Those results motivated a separate look at the fate of excess fresh crops. This sample tests one earned start per species and cannot estimate failure probabilities across maps.
+
 ## Inspecting an actual trip
 
 ```sh

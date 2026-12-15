@@ -1,3 +1,4 @@
+import {nurseryProvision,fungalMeals} from './tips.js'
 // One commitment on a particular egg or larva. A second meal comes out of
 // ordinary stores only when a nurse reaches her. No persistent breeding order.
 export function nutrition(s,key){
@@ -89,13 +90,13 @@ export function nurseryHTML(s,row){
       b.stage==='egg'?'Egg':b.stage==='pupa'?'Pupa':'Larva'
     const remaining=Math.ceil((1-b.progress)*(b.stage==='egg'?55:b.stage==='growing'?45:240))
     const next=b.stage==='egg'?' to hatch':b.stage==='growing'?' to pupate':' to emerge'
-    const label=b.stage==='larva'?(b.nurses?.length?'1 more meal':b.extra?'2 meals':'Needs protein'):remaining+'s'+next
+    const label=b.stage==='larva'?(b.nurses?.length?'1 more meal':b.extra?'2 meals':!fungalMeals(s)?'Needs fungus':'Needs protein'):remaining+'s'+next
     return row(title+(b.extra?' · extra meal':'')+(b.nurses?.length?'<br>'+fedBy(b):''),label)
   }).join('')
-  return '<h2>Nursery</h2><p>'+eggWindow(s).detail+'</p>'+list+
-    (hungry&&s.protein?'<button data-act="feed">Feed '+(marked===hungry&&marked.nurses?.length?'again':'a larva')+' · 1 protein</button>':'')+
+  return '<h2>Nursery</h2>'+nurseryProvision(s)+'<p>'+eggWindow(s).detail+'</p>'+list+
+    (hungry&&s.protein&&fungalMeals(s)?'<button data-act="feed">Feed '+(marked===hungry&&marked.nurses?.length?'again':'a larva')+' · 1 protein</button>':'')+
     (option?'<p>In leafcutters, larval nutrition helps determine worker size. Here a second meal adds 45s of growth. A large sister lifts beetles alone but needs 22% more sugar.</p>'+
-      (marked?'<p>'+(marked.nurses?.length?'One meal served. Keep it at one to pupate now.':'Auto or Feed will serve both meals as protein arrives.')+'</p><button data-act="nutrition:ordinary">Keep to one meal</button>':
+      (marked?'<p>'+(marked.nurses?.length?'One meal served. Keep it at one to pupate now.':'Auto or Feed will serve both meals when food is ready.')+'</p><button data-act="nutrition:ordinary">Keep to one meal</button>':
       '<button data-act="nutrition:large">Raise a large sister · 2 meals</button><p>The same two protein could feed two larvae. A second meal changes her size, never her genes.</p>'):
     '<p>Larvae need protein. Pupae develop without eating.</p>')
 }

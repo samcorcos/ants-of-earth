@@ -520,7 +520,7 @@ test('Bloom harvest checks the season and treaty at delivery, including the exac
   }
 })
 
-test('only trade between retained personal outposts earns Living bridge',()=>{
+test('only trade between retained personal outposts earns Trading trail',()=>{
   const {w,a,b}=charterGame('trail',4,13)
   apply(w,a,{type:'offer',to:b.id})
   apply(w,b,{type:'accept',to:a.id})

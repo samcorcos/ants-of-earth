@@ -7,7 +7,9 @@ from sys import argv
 from tempfile import TemporaryDirectory
 from shutil import which
 from playwright.sync_api import expect,sync_playwright
+import frontier as game
 from frontier import server,control,order
+from frontier_landing import land
 
 with TemporaryDirectory() as folder, sync_playwright() as pw:
     tmp=Path(folder)
@@ -19,7 +21,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     with server(tmp) as port:
         origin=f'http://127.0.0.1:{port}'
         storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':Path(argv[1]).read_text()}]}]}
-        context=b.new_context(storage_state=storage,viewport={'width':390,'height':844})
+        context=b.new_context(storage_state=storage,viewport={'width':1280,'height':720})
         errors=[]
         p=context.new_page()
         p.on('pageerror',lambda e:errors.append(str(e)))
@@ -28,6 +30,8 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         p.goto(origin)
         p.locator('#territory').click()
         flight=p.locator('[data-act="sharedFlight"]')
+        expect(p.locator('.mapTabs [data-act="sharedFlight"]')).to_be_in_viewport(ratio=1)
+        expect(p.locator('#panel [data-act="frontier"]')).to_have_count(0)
         before=p.evaluate('JSON.stringify(debugWorld())')
         flight.click()
         expect(control(p,'join')).to_be_visible()
@@ -70,6 +74,45 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         assert not errors,errors
         print('PASS opt-in, normal server orders, direct landing, taught seed trail, safe return and resume')
         context.close()
+    # In a day-old world neither default worker region has a vacancy. A
+    # thirteenth real profile can still land and teach a supply trail.
+    late=tmp/'late'
+    late.mkdir()
+    (late/'clock').write_text('1000000')
+    game.LAUNCH=game.LAUNCH.replace('seed:42','seed:72')
+    with server(late) as port:
+        base=f'http://127.0.0.1:{port}'
+        (late/'clock').write_text(str(1000000+86400))
+        for _ in range(12):
+            client=pw.request.new_context()
+            land(client,base)
+            client.dispose()
+        storage['origins'][0]['origin']=base
+        context=b.new_context(storage_state=storage,viewport={'width':1280,'height':720})
+        p=context.new_page()
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        requests=[]
+        p.on('request',lambda req:requests.append(req.url) if '/api/' in req.url else None)
+        p.goto(base)
+        p.locator('#brand').click()
+        p.locator('[data-act="frontier"]').click()
+        expect(control(p,'manual')).to_be_visible()
+        assert not requests
+        before=p.evaluate('JSON.stringify(debugWorld())')
+        control(p,'join').click()
+        expect(p.locator('.f-flight')).to_contain_text('Cottonwood')
+        control(p,'region:2').click()
+        order(p,'settle:30')
+        for step in [4,5,6]:
+            order(p,'scout:'+str(step))
+        taught=order(p,'teach')
+        dest=next(n for n in taught['nodes'] if n['id']==30)
+        assert dest['detour']['taught'] and dest['owner']==taught['me']['id']
+        control(p,'leave').click()
+        assert p.evaluate('JSON.stringify(debugWorld())')==before
+        assert not errors,errors
+        context.close()
+        print('PASS menu opt-in, crowded-world landing, worker detour and unchanged solo yard')
     # An ordinary solo launcher serves HTML, without a multiplayer API.
     files=partial(SimpleHTTPRequestHandler,directory=str(Path(__file__).resolve().parents[1]/'dist'))
     with ThreadingHTTPServer(('127.0.0.1',0),files) as static:
