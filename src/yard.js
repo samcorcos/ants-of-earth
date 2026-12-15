@@ -1,4 +1,4 @@
-import {groundPark,parkSky} from './park.js'
+import {groundPark,parkSky} from './mechanics/park.view.js'
 import {drawSilt} from './mechanics/natoma.view.js'
 import { coolY, slabLeft } from './terrain.js'
 // A provisional patch of oak litter. Coordinates and geometry come from the sim.

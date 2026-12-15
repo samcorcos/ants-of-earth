@@ -1,7 +1,8 @@
 // The markers are public river vertices, never players' or households'
 // coordinates. Each vertex's rounded latitude in microdegrees is its seed.
 import {isWindow,windowName} from './cover.js'
-import {parkMap,parkSeed} from './park.js'
+import {parkMap} from './mechanics/park.view.js'
+import {parkSeed} from './park.js'
 import {shore,lakeSeed} from './natoma.js'
 import {river} from './locality.js'
 
@@ -21,6 +22,10 @@ export function placeStart(id){
   if(id==='selected')id=globalThis.document?.querySelector('.place-picker input:checked')?.value
   const p=id==='random'?sites[Math.floor(Math.random()*sites.length)]:sites.find(s=>s.id===id)
   return p?{seed:p.seed,mode:p.mode}:null
+}
+
+export function placeDescription(mode){
+  return {lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore',park:'The sunny clearing'}[mode]||'Beneath the oak'
 }
 
 export function placeName(seed){

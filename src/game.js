@@ -42,7 +42,7 @@ import {drawWeb,webHint,webHTML,webRisk} from './webs.js'
 import {chooseTrip,canTeachTrip,tripNotice,firstTripHTML} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
-import {placeHTML,placeStart,placeName} from './place.js'
+import {placeHTML,placeStart,placeName,placeDescription} from './place.js'
 import {activeKey,dump,readActive,recoveryDialog} from './save.js'
 import {archiveRun,archiveHTML,restoreRun} from './archive.js'
 import {traceHTML,mountTrace,replayList} from './tracememory.js'
@@ -58,9 +58,6 @@ import {drawBiome} from './biomes.js'
 import {campaign,site,advance,visit,order,launch,blocked,adjacent,cost} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
 import {startMapHTML,bindLand} from './start-map.js'
-import {isWindow} from './cover.js'
-import {patchRoutes} from './patch-routes.js'
-import {parkLight,parkWeather} from './park.js'
 import {sunriseBerry} from './sunrise.js'
 import {drawEarth,returnSunrise} from './earth.js'
 import {ecologyOrder,ecologyView} from './ecology.js'
@@ -325,7 +322,7 @@ function selectFood(id){
   const f=s.foods.find(f=>f.id===id)
   if(!f)return
   if(player()?.load){toast('Already carrying food · return to the nest');return}
-  if(s.mode==='park'&&id===0&&f.amount&&!f.taught&&!f.planned&&!lens){
+  if(f.amount&&!f.taught&&!f.planned&&!lens&&terrainView(s)?.route?.(s,f)){
     openRoute(id,[],true)
     return
   }
@@ -905,13 +902,13 @@ function hud(){
   let [title,hint]=objective(a)
   if(inside&&title==='Find the first meal'&&a.task==='idle'&&!a.load)
     hint=a.inside?'Press E to surface and search for sugar.':'Press Tab to see the yard again. '+(scents?'Click a gold scent for sugar.':'Press Q to show food scents.')
-  if(s.mode==='park'&&!inside&&!s.stats.delivered&&!a.load&&a.task==='idle'){
-    title=parkLight(s.time)>.4?'Sun on the clearing':'Clouds over the park'
-    hint=isWindow(s.seed)?'Click the peach east of home. Compare the two routes before the light changes.':'Choose the peach east of home. Compare the direct crossing with the green rim.'
-  }
+  const terrain=inside?null:terrainView(s)
+  const local=terrain?.goal?.(s,a)
+  if(local)[title,hint]=local
   const pupa=s.brood.find(b=>b.stage==='pupa')
   const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
-  const danger=s.mode==='park'&&!inside&&Math.hypot(a.x-1350,a.y-1240)<430?'<div class="eta">'+parkWeather(s.time)+(view.orders?' · Edit in Orders':'')+'</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
+  const warning=terrain?.warning?.(s,a,view.orders)
+  const danger=warning?'<div class="eta">'+warning+'</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
   hint=goalText(hint)
   // The nursery already labels this pupa's countdown. Leave space for Visit queen.
   const readout=inside&&eta?'':eta+danger+(view.workers?'<div class="eta">'+cycle()+'</div>':'')
@@ -939,9 +936,9 @@ let inspectId, editing
 function openRoute(id,points,gather=false,draft){
   const food=s.foods.find(f=>f.id===id)
   if(!food?.seen||!food.amount)return
-  editing={food,gather,draft,points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
+  editing={food,gather,draft,alternative:draft?null:terrainView(s)?.route?.(s,food),points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
   cam={x:(s.home.x+food.x)/2,y:(s.home.y+food.y)/2}
-  zoom=s.mode==='park'&&id===0?Math.min(1.4,(w-50)/560,Math.max(.35,(h-235)/440)):Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
+  zoom=editing.alternative?.fit(w,h)??Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
   follow=false;survey=true;keys.clear();htmlToastClear()
   updateRoute()
 }
@@ -949,20 +946,20 @@ function updateRoute(){
   const {food,points}=editing
   const plan=editing.plan=planRoute(s,food,points)
   const details=plan.path.length?'~'+Math.ceil(plan.seconds)+'s round trip'+(plan.hot?' · Hot surface':'')+(plan.mud?' · Slow mud':'')+(plan.risk?' · Rival nearby':'')+(webRisk(s,plan.path)?' · Crosses web':''):'Unreachable waypoint'
-  html('routeTitle','<small>TRAIL PLANNING · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.</span>')
+  const alt=editing.alternative
+  const title=alt?.title??'TRAIL PLANNING'
+  const tip=alt?.tip??'Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.'
+  html('routeTitle','<small>'+title+' · PAUSED</small><b>'+food.name+' · '+details+'</b><span>'+tip+'</span>')
+  const duration=path=>' · '+planRoute(s,food,path).seconds+'s'
   if(editing.draft){
     const d=editing.draft
     html('routeTitle','<small>TEACH A DETOUR · PAUSED</small><b>'+food.name+' · '+details+
       '</b><span>Purple · '+(d.marked?'marked trail':'direct')+' ~'+d.current.seconds+'s. Set trail sends future carriers both ways. Red can move.</span>')
   }
-  if(s.mode==='park'&&food.id===0&&!editing.draft){
-    const duration=path=>planRoute(s,food,path).seconds
-    const rim=patchRoutes(s.seed)
-    html('routeTitle','<small>'+(isWindow(s.seed)?placeName(s.seed).toUpperCase():'FAIR OAKS PARK')+' · '+parkWeather(s.time)+' · PAUSED</small><b>'+food.name+' · '+details+'</b><span>Green cover shelters workers. Carrier times assume the light stays the same.</span>')
-    html('routeTools',button('undo','Undo')+button('resetpath','Direct · '+duration([])+'s')+button('parkWay',rim.label+' · '+duration(rim.way)+'s')+(editing.gather?'':button('release','Let ants choose'))+button('discard','Cancel')+button('apply',editing.gather?'Gather':'Set trail',null,'primary'))
-    return
-  }
-  html('routeTools',button('undo','Undo')+button('resetpath','Direct')+button('release','Let ants choose')+button('discard','Cancel')+button('apply','Set trail',null,'primary'))
+  html('routeTools',button('undo','Undo')+button('resetpath','Direct'+(alt?duration([]):''))+
+    (alt?button(alt.action,alt.label+duration(alt.points)):'')+
+    (editing.gather?'':button('release','Let ants choose'))+button('discard','Cancel')+
+    button('apply',editing.gather?'Gather':'Set trail',null,'primary'))
 }
 function finishRoute(type){
   if(!editing)return
@@ -972,9 +969,9 @@ function finishRoute(type){
     send('trail',{id:editing.food.id,points:type==='release'?null:editing.points})
   }
   ;({zoom,cam,follow,survey}=editing.previous)
-  const gather=editing.gather&&type==='apply'
+  const gather=editing.gather&&type==='apply',id=editing.food.id
   editing=null;keys.clear()
-  if(gather)act('food',{id:0})
+  if(gather)act('food',{id})
 }
 
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
@@ -1098,7 +1095,7 @@ function openPanel(name,interruption=false){
       break
     default:
       title='Ants of Earth'
-      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore',park:'The sunny clearing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+
+      body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+placeDescription(s.mode)+'</p><div class="row">'+btn('close','Resume','play','primary')+
         (view.atlas?btn('campaign','Atlas · B','map'):'')+
         (view.summer?btn('missions','Missions')+btn('lineages','Lineage')+btn('archive','Lineage archives'):'')+
         (view.frontier?btn('frontier','Shared frontier'):'')+btn('journal','Journal','journal')+
@@ -1131,7 +1128,7 @@ function openPanel(name,interruption=false){
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
   if(name==='orders')bindAtlas(s,action)
-  if(name==='chooseLand')bindLand(seed=>start(seed,false,'park'))
+  if(name==='chooseLand')bindLand((seed,mode)=>start(seed,false,mode))
   if(name==='campaign')drawEarth($('earth'),atlasView(realm,view),selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id),(id,journey)=>{selected=id;openPanel('memory',{journey})})
   $('panel').querySelector('button')?.focus({preventScroll:true})
 }
@@ -1221,7 +1218,7 @@ function action(key){
   }
   if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over},arg)}
   if(editing){
-    if(type==='parkWay')editing.points=patchRoutes(s.seed).way.slice()
+    if(type===editing.alternative?.action)editing.points=editing.alternative.points.slice()
     if(type==='undo')editing.points.pop()
     if(type==='resetpath')editing.points=[]
     if(['apply','release','discard'].includes(type))finishRoute(type)

@@ -72,6 +72,6 @@ export function bindLand(begin){
     if(next)choose(next)
   }
   document.getElementById('rollLand').onclick=()=>choose(options[Math.floor(Math.random()*options.length)])
-  document.getElementById('settleLand').onclick=()=>begin(p.seed)
+  document.getElementById('settleLand').onclick=()=>begin(p.seed,'park')
   choose(p)
 }

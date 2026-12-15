@@ -1,4 +1,3 @@
-import {preparePark} from './park.js'
 import {terrainRule} from './mechanics/index.js'
 // Same yard, different falls of fruit and prey. The index is the patch ID
 // from terrain.js. Keep the species, camera landmarks and physics unchanged.
@@ -22,7 +21,6 @@ const crossing = [
 ]
 
 export function configureScenario(s,mode){
-  if(mode==='park')return preparePark(s)
   const terrain=terrainRule(mode)
   if(terrain)return terrain.prepare(s)
   s.mode=mode==='lean'||mode==='crossing'?mode:'oak'
