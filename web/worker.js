@@ -4,7 +4,7 @@ const base=self.registration.scope
 const root=new URL(base)
 const prefix='ants-of-earth:'+root.pathname+':'
 const version=prefix+'__VERSION__'
-const assets=['index.html','app.webmanifest','mark.svg'].map(file=>new URL(file,base).href)
+const assets=['index.html','app.webmanifest','mark.svg','LICENSE'].map(file=>new URL(file,base).href)
 
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version)

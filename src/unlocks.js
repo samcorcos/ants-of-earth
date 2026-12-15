@@ -12,7 +12,7 @@ export function unlocks(s,w){
     atlas:!!w.unlocked,
     network:!!(seen.network||w.nodes.some(n=>n.id!=='home'&&n.owner==='us'&&n.sim?.rooms)),
     summer:!!(seen.summer||frontier||s.history?.won),
-    frontier
+    frontier:frontier&&!globalThis.document?.documentElement?.hasAttribute('data-solo')
   }
   const view={...earned,all,earned}
   if(all)for(const key in earned)if(key!=='frontier')view[key]=true

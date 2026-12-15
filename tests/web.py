@@ -6,6 +6,7 @@ from shutil import which,copytree
 from tempfile import TemporaryDirectory
 from threading import Thread
 from playwright.sync_api import expect,sync_playwright
+from frontier import prepare_yard
 
 root=Path(__file__).resolve().parents[1]
 with TemporaryDirectory() as folder, sync_playwright() as pw:
@@ -50,6 +51,22 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     assert p.evaluate('fetch("/api/state").then(()=>false,()=>true)')
     assert all(x.startswith(url) or x.startswith('data:') for x in requests),requests
     assert not errors,errors
+    # A returning summer winner used to see a flight into a nonexistent
+    # shared world on static hosting, even with the menu hidden by CSS.
+    veteran=b.new_page(viewport={'width':1280,'height':720})
+    veteran.on('request',lambda r:requests.append(r.url))
+    prepare_yard(veteran)
+    veteran.goto(url)
+    veteran.wait_for_function('debugGame().history.won')
+    veteran.keyboard.press('Escape')
+    expect(veteran.locator('#panel [data-act="missions"]')).to_be_visible()
+    expect(veteran.locator('[data-act="frontier"]')).to_have_count(0)
+    veteran.keyboard.press('Escape')
+    veteran.keyboard.press('b')
+    expect(veteran.locator('#earth')).to_be_visible()
+    expect(veteran.locator('[data-act="frontier"],[data-act="sharedFlight"]')).to_have_count(0)
+    assert all(x.startswith(url) or x.startswith('data:') for x in requests),requests
+    assert (game/'LICENSE').read_bytes()==(root/'LICENSE').read_bytes()
     b.close()
     http.shutdown()
     print('PASS solo subpath, no external requests, first delivery, offline reopen, restored save, Atlas and API isolation')

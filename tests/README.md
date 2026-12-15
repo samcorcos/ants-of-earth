@@ -30,7 +30,7 @@ These programs are separate because they measure speed, compare policies, requir
 | `npm run bench` and `node --expose-gc tests/scale.js` | Throughput, memory and command latency |
 | `node tests/campaign-run.js trail --save /tmp/victory.json` | Earn a full campaign save by playing through the simulation |
 | `python3 tests/playthrough.py --speed 1 --screenshots /tmp/ants` | Observe a real-time half hour after building |
-| `python3 scripts/check_package.py` | Check an extracted desktop ZIP after packaging with port 5173 free |
+| `npm run test:browser -- web launcher frontier-restart` | Check solo offline play, the Python launcher and two local players across a cold server restart on free ports |
 
 ## GitHub Actions
 

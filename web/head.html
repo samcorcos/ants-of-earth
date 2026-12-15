@@ -1,0 +1,10 @@
+<meta name="theme-color" content="#162c21">
+<link rel="manifest" href="./app.webmanifest">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./worker.js', {scope: './'})
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => document.documentElement.dataset.offlineReady = 'yes')
+    .catch(() => {}) // Online play still works when storage is disabled.
+}
+</script>

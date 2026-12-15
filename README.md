@@ -4,11 +4,18 @@
 
 ## Play the campaign
 
-**[Download Ants of Earth for desktop browsers](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/Ants-of-Earth.zip)** · [Monterey to Hilo and back in 17 seconds](play/atlas-pacific.mp4) · [Atlas to worker tour](play/atlas-tour.mp4) · [First food run](https://github.com/samcorcos/ants-of-earth/raw/refs/heads/master/play/first-trip.mp4) · [Controls](START-HERE.txt) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
+Play in a desktop browser with a mouse and keyboard. From the project directory, with Node.js 24 or later, run
 
-Extract the ZIP. With Node.js 24 or newer installed, run `node server/index.js` in the extracted folder and open the printed address in Chrome. For solo only, run `python3 play.py` or `py play.py` with Python 3.8+. You can also open **Ants-of-Earth.html** directly in browsers that permit local games. Use the same browser and launch method to keep your local autosave. Press **Space** to continue a restored colony.
+```sh
+npm ci
+npm start
+```
 
-**Browser hosting.** Run `python3 scripts/web.py` to build the static solo game from the verified ZIP. Serve only `dist/web` over HTTPS, at a domain root or a subpath. For a local test, run `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web` and open [the game](http://127.0.0.1:4173/). After the first successful online visit, supported browsers cache the solo game for offline play. Use the same browser profile and address to keep your colony. Clearing site data removes local saves. Multiplayer requires the Node server below. Verify a new deployment bundle with `python3 tests/web.py` before hosting.
+Open the local address printed in the terminal. Use the same browser profile and address to keep your autosave. Press **Space** to continue a restored colony.
+
+[Controls](START-HERE.txt) · [First food run](play/first-trip.mp4) · [Atlas to worker tour](play/atlas-tour.mp4) · [Cross the Pacific](play/atlas-pacific.mp4) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
+
+**Offline solo play.** Run `npm run build`, then `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web`. Visit the [local site](http://127.0.0.1:4173/) online once to cache the game in a supported browser. The site also works under an HTTPS subpath. Serve only `dist/web`. Clearing site data removes local saves. The shared frontier needs the Node server above.
 
 **Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.
 
@@ -88,14 +95,14 @@ Hover over brood in the nest to see [one worker grow up](research/worker-04.jpg)
 
 ## Development
 
-Use Node.js 24 or newer and npm to build from source. The local server uses the built-in SQLite API, including transaction state for rollback. Tested with Node.js 24, npm, Python 3 and Chromium on Linux x64. The downloadable game includes all runtime assets. The browser client and the standalone simulation share the same rules.
+Use Node.js 24 or newer and npm to build from source. The local server uses the built-in SQLite API, including transaction state for rollback. Tested with Node.js 24, npm, Python 3 and Chromium on Linux x64. The browser build includes all runtime assets. The browser client and the standalone simulation share the same rules.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open the address on port 5173 printed by the local server. Alternatively, run `npm run build` followed by `python3 play.py`. Run `npm run package` to regenerate the distributable ZIP after source changes.
+Open the address on port 5173 printed by the local server. Alternatively, run `npm run build` followed by `python3 play.py`. Use `python3 tests/web.py` after building to check offline saves and the static site.
 
 For browser checks, install Python Playwright with `python3 -m pip install 'playwright>=1.50,<2'` in a virtual environment. If Chromium is missing, run `python3 -m playwright install --with-deps chromium`.
 
@@ -106,6 +113,10 @@ For browser checks, install Python Playwright with `python3 -m pip install 'play
 | Simulation and full desktop regression suite | `npm run test:all` |
 
 Browser checks build the game automatically. See [the test guide](tests/README.md) for individual cases, benchmarks, longer playtests and packaging checks. Read [GOAL.md](GOAL.md) and [AGENTS.md](AGENTS.md) before extending the game.
+
+## License
+
+The original work in Ants of Earth is licensed under [PolyForm Noncommercial 1.0.0](LICENSE). Third-party material retains its own terms. The client embeds the [Three.js MIT license](https://github.com/mrdoob/three.js/blob/dev/LICENSE). See [geography sources](research/earth.md) for the maps and imagery.
 
 ## Design brief
 
@@ -175,7 +186,7 @@ After an uncoached session, ask what the player thought would happen when they l
 
 ## Technical direction to evaluate
 
-Prioritize a downloadable desktop game and fast simulation. Start with simplified naturalistic 3D. Browser play is welcome if it preserves simulation quality and desktop performance.
+Prioritize the desktop browser game and a fast simulation. Advance the live 3D view while preserving responsive controls.
 
 Rust for a standalone simulation and Bevy for rendering are candidates. Before committing, run the same colony scenario with and without graphics. Measure simulated time per wall-clock second, memory use and order latency as worker counts rise. Check that moving the camera away leaves the colony's behavior intact. Longer term, run thousands of unattended games to find starvation loops, dominant strategies and implausible outcomes.
 

@@ -27,7 +27,7 @@ frontier fungus groups handoff intercept kitchen living-road mission-tree nurser
 place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
 rose satellite-start satellite server-honeydew server-landings-browser server-return-browser
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
-sunrise ui-ladder web welcome wood-path wood
+sunrise ui-ladder web welcome wood-path wood launcher frontier-restart
 """.split()
 
 
@@ -61,8 +61,6 @@ MANUAL = {
 
 def commands(name, folder):
     args = []
-    if name == 'web':
-        yield [sys.executable, ROOT / 'scripts/web.py', '--from-build']
     if name in GENERATED:
         recipe, fixture = GENERATED[name]
         yield ['node', TESTS / recipe[0], *(arg.format(tmp=folder) for arg in recipe[1:])]

@@ -1,4 +1,5 @@
 import {build} from 'esbuild'
+import {createHash} from 'node:crypto'
 import {globSync, readFileSync, mkdirSync, writeFileSync} from 'node:fs'
 const bundle=await build({loader:{'.gz':'binary'},entryPoints:['src/game.js'], bundle:true,write:false, minify:true, target:'es2020',legalComments:'none'})
 const read=name=>readFileSync('src/'+name,'utf8')
@@ -24,3 +25,21 @@ const html=read('index.html')
 mkdirSync('dist',{recursive:true})
 writeFileSync('dist/Ants-of-Earth.html',html)
 writeFileSync('dist/index.html',html)
+
+// Build the offline solo site and the local multiplayer client from the
+// same source. Only the static site installs a service worker.
+const files = new Map([
+  ['index.html', html.replace('<html ', '<html data-solo ').replace('</head>', () =>
+    readFileSync('web/head.html','utf8') + '</head>')],
+  ['app.webmanifest', readFileSync('web/app.webmanifest')],
+  ['mark.svg', read('mark.svg')],
+  ['LICENSE', readFileSync('LICENSE')]
+])
+const worker = readFileSync('web/worker.js','utf8')
+const digest = createHash('sha256').update(worker)
+for (const data of files.values()) digest.update(data)
+const version = digest.digest('hex').slice(0,20)
+files.set('worker.js', worker.replace('__VERSION__', version))
+mkdirSync('dist/web', {recursive:true})
+for (const [name, data] of files) writeFileSync('dist/web/' + name, data)
+console.log('Offline solo site', version, 'in dist/web')

@@ -1,28 +1,26 @@
 ANTS OF EARTH
 Fair Oaks · Lineage campaign
 
-Extract the entire ZIP, then double-click Ants-of-Earth.html.
-Use a desktop browser with a mouse and keyboard. Everything runs locally.
-No sign-in, account, server or installation is needed for the HTML file.
+Play in a desktop browser with a mouse and keyboard. With Node.js 24 or
+later installed, open a terminal in the project folder. Run npm ci once,
+then npm start. Open the address the terminal prints. Keep the terminal
+open while playing. Press Ctrl+C there to stop the server.
 
 Dig your first chamber to see Orders. At six workers, look for Atlas.
 For the full solo menu at any time, press Esc and choose Show everything.
 
-If your browser blocks local games, you can run the optional launcher with
-Python 3.8 or newer. From the extracted folder, run python3 play.py on
-macOS or Linux, or py play.py on Windows. Keep the terminal open while
-you play. Press Ctrl+C there when you're done.
+For offline solo play, run npm run build and then
+python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web
+Open http://127.0.0.1:4173/ in a browser that supports offline caching.
 
-For local multiplayer, use Node.js 24 or newer to run the frontier.
-In the extracted folder run node server/index.js and open the address
-it prints in two separate browser profiles. Stop play.py first.
+For local multiplayer, open the address from npm start in two profiles.
 In each profile, survive the summer challenge at that address to unlock
 Esc → Shared frontier. This experiment plays at site level. Each player
 starts with a private qualifying yard.
 The shared clock runs independently of solo play.
 
 The colony saves in this browser if local storage is available. Continue
-using the same file path and browser, or the same launcher. A restored
+using the same address and browser profile. A restored
 game starts paused. Press Space to resume. Starting over replaces the
 active colony.
 
