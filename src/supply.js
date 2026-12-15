@@ -11,16 +11,17 @@ export const links=[
 
 // Extra links are freight trails only. Founders and migrants still use links.
 export const freightLinks=w=>w.bypass?[...links,w.bypass]:links
-const open=(w,id)=>w.nodes.some(n=>n.id===id&&n.owner==='us'&&n.sim&&!n.sim.over)
+const open=(w,id,kin)=>w.nodes.some(n=>n.id===id&&(n.owner==='us'||id===kin&&n.owner==='kin')&&n.sim&&!n.sim.over)
 const leg=(a,b)=>a+'>'+b
 const itinerary=t=>t.route??[t.from,t.to] // Saves from before routed convoys.
 
-export function supplyRoute(w,fromId,toId){
-  if(fromId===toId||!open(w,fromId)||!open(w,toId))return null
+export function supplyRoute(w,fromId,toId,kin=null){
+  if(kin!==fromId&&kin!==toId)kin=null
+  if(fromId===toId||!open(w,fromId,kin)||!open(w,toId,kin))return null
   const graph=freightLinks(w)
   const busy=new Set()
   for(const trip of w.trips){
-    if(trip.kind!=='supply')continue
+    if(trip.kind!=='supply'&&!trip.kinEndpoint)continue
     const path=itinerary(trip)
     for(let i=1;i<path.length;i++)busy.add(leg(path[i-1],path[i]))
   }
@@ -32,7 +33,7 @@ export function supplyRoute(w,fromId,toId){
     for(const [a,b] of graph){
       if(here!==a&&here!==b)continue
       const next=here===a?b:a
-      if(seen.has(next)||sealed(w,a,b)||busy.has(leg(here,next))||!open(w,next))continue
+      if(seen.has(next)||sealed(w,a,b)||busy.has(leg(here,next))||!open(w,next,kin))continue
       const route=[...path,next]
       if(next===toId)return route
       seen.add(next)

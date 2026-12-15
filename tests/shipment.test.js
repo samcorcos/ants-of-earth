@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {step,createGame,worker} from '../src/sim.js'
-import {campaign,site,advance,order} from '../src/campaign.js'
+import {campaign,site,advance,order,visit} from '../src/campaign.js'
 import {lineReport,tripList} from '../src/shipment.js'
 import {pledgeOrder} from '../src/pledge.js'
 
@@ -29,7 +29,15 @@ test('reopening a relay before arrival cannot repair a broken trip or feed a rep
     if(mode==='replace')n.sim.seed++
     else{
       order(w,'split',n.id)
-      order(w,'reunite',n.id)
+      // A separate nest can reclaim stewardship before the broken
+      // shipment arrives. A second convoy cannot pass the occupied trail.
+      assert.match(order(w,'reunite',n.id),/No open trail/)
+      const extra=createGame(60)
+      campaign(extra)
+      Object.assign(site(w,'house'),{owner:'us',sim:extra})
+      visit(w,'house')
+      order(w,'steward',n.id)
+      visit(w,'home')
     }
     assert.equal(n.owner,'us')
     run(w,26)

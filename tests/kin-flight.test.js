@@ -75,7 +75,7 @@ test('lost surplus or renewed control cancels a flight before payment',()=>{
     assert.ok(a.intent)
     if(action==='reunite')order(w,'reunite','garden')
     else a.sim.sugar=3
-    run(w,1)
+    run(w,action==='reunite'?25:1)
     assert.equal(a.intent,undefined)
     assert.equal(a.sim.queensSent,undefined)
   }

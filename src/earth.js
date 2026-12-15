@@ -202,7 +202,7 @@ const cargoColor=kind=>kind==='protein'?coral:gold
 const arrival=t=>Math.max(0,Math.ceil((1-t.progress)*t.duration))
 const pathOf=t=>t.route??[t.from,t.to]
 const owned=n=>n?.owner==='us'&&n.sim&&!n.sim.over
-const travelNames={found:'Founding flight',red:'Red queen',theft:'Red raid',raid:'Raiding party',move:'Migrants',return:'Party returning'}
+const travelNames={reunite:'Reunion',exchange:'Kin sugar',kinReturn:'Kin protein',found:'Founding flight',red:'Red queen',theft:'Red raid',raid:'Raiding party',move:'Migrants',return:'Party returning'}
 
 function report(n,w){
   const t=w.trips.filter(t=>t.to===n.id).sort((a,b)=>arrival(a)-arrival(b))
@@ -228,9 +228,9 @@ function report(n,w){
     const tag={full:'Recipient full',reserve:'Holding reserve',busy:'Route busy',transit:'On the move',packing:'Packing '+p.packed+'/'+p.needed}
     return reason(tag[p.state]||'Packing',p.state==='reserve'?'Gather more locally before sending food.':'A standing promise draws on this nest’s foraging trail.',p.state==='busy'?3:1)
   }
-  const inbound=t.find(t=>t.kind==='supply')
+  const inbound=t.find(t=>t.kind==='supply'||t.kinEndpoint)
   if(inbound)return reason((inbound.cargo==='protein'?'Protein':'Sugar')+' · '+arrival(inbound)+'s',n.detail,1)
-  const loads=w.trips.filter(t=>t.kind==='supply'&&pathOf(t).slice(1,-1).includes(n.id)).length
+  const loads=w.trips.filter(t=>(t.kind==='supply'||t.kinEndpoint)&&pathOf(t).slice(1,-1).includes(n.id)).length
   if(loads)return reason('Relay · '+loads+(loads===1?' load':' loads'),'Keep this nest to preserve the supply route.',3)
   const stock=s.sugar+' sugar · '+s.protein+' protein'
   return reason(e?.phase||'Well supplied',stock)
@@ -311,7 +311,7 @@ function drawNetwork(c,ui,action){
   const info=reports.get(current.id)
   const plans=[]
   const active=w.trips.map(t=>({...t,trip:t,path:pathOf(t),
-    broken:t.kind==='supply'&&(t.interrupted||pathOf(t).slice(1).some((id,i)=>!owned(node(id))||t.stops?.[i]!=null&&t.stops[i]!==node(id).sim.seed))}))
+    broken:t.kinEndpoint?t.interrupted:t.kind==='supply'&&(t.interrupted||pathOf(t).slice(1).some((id,i)=>!owned(node(id))||t.stops?.[i]!=null&&t.stops[i]!==node(id).sim.seed))}))
   for(const [a,b] of freightLinks(w)){
     const on=owned(node(a))&&owned(node(b))
     if(sealed(w,a,b)){

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {kinArrival} from '../src/kin-trade.js'
 import {campaign,order,site,visit} from '../src/campaign.js'
 import {createGame,worker} from '../src/sim.js'
 import {lineageOrder,createLineage} from '../src/lineage.js'
@@ -29,6 +30,14 @@ function fork(id='coast'){
   visit(w,id)
   order(w,'split','creek')
   return w
+}
+function reunite(w){
+  order(w,'reunite','creek')
+  // Resolve the booked delivery without aging these synthetic genetics.
+  const trip=w.trips.pop()
+  assert.equal(trip.kind,'reunite')
+  kinArrival(w,trip,site(w,'creek'),()=>{})
+  assert.equal(site(w,'creek').owner,'us')
 }
 const offer=w=>invitations(w,site(w),successors(site(w).sim)[2])[0]
 const reload=w=>JSON.parse(JSON.stringify(w))
@@ -76,7 +85,7 @@ test('an offer follows one recipient and one donor opportunity across reload and
   assert.deepEqual([a.sugar,a.protein,b.sugar,b.protein,b.lastKinBrood],[26,4,31,5,103])
   assert.match(queenOrder(saved,initial.i),/no longer available/)
   visit(saved,'forest')
-  order(saved,'reunite','creek')
+  reunite(saved)
   order(saved,'split','creek')
   b.stats.fed+=4
   assert.equal(offer(saved),undefined)
@@ -111,7 +120,7 @@ test('opening only for succession delays separation, with a smaller delay from a
   const w=fork(),s=site(w).sim
   // Compare three closed dry eras to one in the donor before independence.
   visit(w,'forest')
-  order(w,'reunite','creek')
+  reunite(w)
   for(const id of ['creek','coast']){
     visit(w,id)
     const a=site(w).sim

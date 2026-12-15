@@ -132,18 +132,28 @@ def play(browser,folder):
     change('home')
     assert state()['home']['reserve']==32
     reload()
+    if state()['home']['identity']['sugar']<12:
+        until("w.nodes.find(n=>n.id==='home').sim.sugar>=12")
     press('b')
     click('site:house')
     before=state()
     assert before['home']['identity']['sugar']>=12
     click('reunite:house')
     after=state()
-    assert after['house']['owner']=='us'
+    assert after['house']['owner']=='kin'
     assert before['home']['identity']['sugar']-after['home']['identity']['sugar']==12
-    assert after['house']['identity']['sugar']-before['house']['identity']['sugar']==12
+    assert after['house']['identity']['sugar']==before['house']['identity']['sugar']
+    expect(p.locator('.dispatch')).to_contain_text('Reunion party')
+    press("Escape")
+    reload()
+    until("w.nodes.find(n=>n.id==='house').owner==='us'")
+    assert state()['tick']>=before['tick']+750
+    assert state()['house']['identity']['seed']==before['house']['identity']['seed']
+    press('b')
+    click('site:house')
     snap('reunion')
     assert not errors,errors
-    print('Reunion transferred 12 sugar. Reload and standing reserve passed.')
+    print('Reunion spent 12 sugar and arrived after reload. Reload and standing reserve passed.')
     p.close()
 
 if __name__=='__main__':

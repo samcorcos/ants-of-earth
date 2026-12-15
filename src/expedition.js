@@ -28,6 +28,7 @@ import {seasonHTML,flightWarning} from './seasons-long.js'
 import {muster,partyNames} from './foray.js'
 import {ancestryHTML} from './ancestry.js'
 import {specialHTML} from './budding.js'
+import {kinHTML} from './kin-trade.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
 import {readiness,freeSpaces,available} from './migration.js'
@@ -40,7 +41,7 @@ const button=(key,text,style='',disabled=false)=>'<button data-act="'+key+'" cla
 const desc=text=>'<p class="detail">'+text+'</p>'
 const link=(id,text)=>button('site:'+id,text)
 const names={us:'Our nest',wild:'Open ground',red:'Red territory',kin:'Independent kin'}
-const tripNames={kin:'Independent queen',return:'Return',move:'Migration',found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
+const tripNames={reunite:'Reunion',exchange:'Kin sugar',kinReturn:'Kin protein',kin:'Independent queen',return:'Return',move:'Migration',found:'Mating flight',red:'Red flight',raid:'Contesting',theft:'Red raid',supply:'Provisions'}
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 function stock(s){
   return '<div class="counts"><b>'+workers(s)+(workers(s)===1?' worker':' workers')+'</b><span>'+s.sugar+' sugar</span><span>'+s.protein+' protein</span></div>'
@@ -144,7 +145,7 @@ function choices(w,n,next){
   }
   if(n.owner==='kin')return stock(n.sim)+caretakerHTML(w,n)+
     desc('This branch governs itself. With six workers, five brood meals and enough stores to keep 12 sugar and 2 protein, it can settle neighboring sites.')+relayNotice(w,n)+
-    button('backBranch:'+n.id,'Back this branch instead…','primary')+button('exchange:'+n.id,'Exchange 6 sugar for 2 protein')+button('reunite:'+n.id,'Reunite · send 12 sugar','',s.sugar<12)+queenHTML(w,n)
+    button('backBranch:'+n.id,'Back this branch instead…','primary')+kinHTML(w,a,n,button,cost)+queenHTML(w,n)
   if(n.owner==='red'){
     const {party,power,reason,cap}=muster(a)
     const away=w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id)

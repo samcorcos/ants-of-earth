@@ -516,3 +516,20 @@ To replay the decision, run `node --test tests/server-practice.test.js`. On seed
 In the first case the reserve shift kept a tenth guard home. In the second the repeat arrived at 517, giving the receiving port the ordinary trade recruitment boost. These are deliberately timed examples. A busy or besieged port may never launch.
 
 After building, run `python tests/frontier-practice.py /tmp/relay.json /tmp/roads.json` with completed saves from `node tests/campaign-run.js trail --save /tmp/relay.json` and `node tests/campaign-run.js trail --alternate --save /tmp/roads.json`. This uses two actual campaign saves, four independent local HTTP sessions and a SQLite restart before each attack.
+
+### A harvest watch for three colonies
+
+Try three desktop profiles on Folsom Lake sites 17, 18 and 19. Lead one worker from each nest to its near seed, let it return, then teach that route. At Boulder (18), offer both neighbors access. Once they accept, invite them to a **Harvest watch**. The offer lasts 180 seconds and both pacts must still be active when the last member signs. A recalled trail must resume first. Unsigned offers never spend food or guards.
+
+Each member authorizes up to three teams over the next 24 world hours. When safe, a taught worker commits one unit of a delivered crop and two local guards, leaving at least five at home. The worker can run this errand with a full pantry. Packed fruit, planted seeds, an active reserve shift that holds the entrance and an incoming enemy can all delay the contribution. Losing the trail race can delay the whole watch. The two outer teams travel to the center. Six assembled guards respond automatically to a siege with seven or fewer defenders, taking the normal travel time. Overcrowded guards disperse. A partner whose guards actually join can earn Shared shelter. Rearming takes at least five minutes and three fresh deliveries. Rivals can bait this response with an early attack.
+
+The watch survives the five-minute pacts. It prohibits attacks among members without extending trading or scouting rights. Leaving, losing any stop or reaching the deadline disperses all committed teams, including those en route. The center can instead seize all six assembled guards if it has space. This breaks its remaining access pacts with the wings. One signed watch uses the entire day's eligibility even after a loss. No automatic renewal. Check Lineage charters for active watches and the last eight outcomes at centers in this region. A colony's most recent seizure remains visible after ordinary encounter history turns over.
+
+Run `node --test tests/server-harvest.test.js` with seed 42 to reproduce a defense after a center sortie at 142 seconds.
+
+| Where rivals strike | Share the reserve | Seize for the center |
+| --- | --- | --- |
+| Two claims reach the east wing, then a third 15 seconds later | Relief reaches it at 165 seconds. Three guards hold. | Lost |
+| Two claims reach Boulder together | Lost before help arrives | One guard holds |
+
+The same test fills the 160 original open sites beside 32 AI colonies. A watch at 21–22–23 assembles, responds to AI pressure and reassembles without another player order. It expires after one world day. This is one surviving example. Loss of any member's pledged site can end a watch much earlier. After building, run `python3 tests/frontier-harvest.py` for three independent Chromium profiles, two server restarts, a seizure and the public record.

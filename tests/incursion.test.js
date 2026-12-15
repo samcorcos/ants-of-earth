@@ -64,9 +64,15 @@ test('a released branch can rejoin without losing its own history',()=>{
   order(w,'split','garden')
   assert.equal(n.owner,'kin')
   order(w,'reunite','garden')
+  assert.equal(n.owner,'kin')
+  assert.equal(n.sim.sugar,sugar)
+  const noArrival=structuredClone(w)
+  noArrival.trips=[]
+  run(w,25)
+  run(noArrival,25)
   assert.equal(n.owner,'us')
   assert.equal(n.sim.seed,seed)
-  assert.equal(n.sim.sugar,sugar+12)
+  assert.equal(n.sim.sugar,site(noArrival,'garden').sim.sugar+6)
 })
 
 test('keep the daughter branch, release the parent, return to surviving kin after a collapse',()=>{

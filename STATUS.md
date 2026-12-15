@@ -72,6 +72,8 @@
 
 - **19:26–19:35 UTC.** Worker 02 can learn a first errand. Guarded honeydew must survive the trip to earn credit. New 3D cargo and field explanations distinguish energy points from actual crops. Independent AI reviews cover liquid transport, aphid defense and quorum thresholds. 751 Node checks, both packaged launches, offline web and Garden controls passed. Inviting help early lost four aphids versus six after waiting. Next, test what a move costs, and whether independent nests can frustrate a reunion.
 
+- **19:35–19:41 UTC.** Shared harvest watch and kin trade are playable. Arrival order changes who founds Willow Creek, and sharing six guards or seizing them for the center reverses which attack succeeds. 760 Node checks passed with both packages, offline browser, three-profile watch and restored stewardship, including a reunion in transit. Local SQLite only. A sustained test of the prior game showed a forest surplus above 750 protein at 126 model hours. Investigate the source next.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

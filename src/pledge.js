@@ -18,7 +18,7 @@ function release(s){
   delete s.pledge
 }
 export function severPledges(w,id){
-  for(const t of w.trips)if(t.kind==='supply'&&t.route?.slice(1).includes(id))t.interrupted??=id
+  for(const t of w.trips)if((t.kind==='supply'||t.kinEndpoint)&&t.route?.slice(1).includes(id))t.interrupted??=id
   for(const n of w.nodes)if(n.sim?.pledge&&(n.id===id||n.sim.pledge.to===id))release(n.sim)
 }
 
@@ -61,7 +61,7 @@ function assess(w,a,p){
   if(n.sim[kind]+inFlight.reduce((sum,t)=>sum+(t.barrier?2*p.needed/3:p.needed),0)>=target)return {state:'full'}
   if(s[kind]<floor(kind))return {state:'reserve'}
   const route=supplyRoute(w,a.id,p.to)
-  if(!route)return {state:w.trips.some(t=>t.kind==='supply')&&supplyRoute({...w,trips:[]},a.id,p.to)?'busy':'blocked'}
+  if(!route)return {state:w.trips.some(t=>t.kind==='supply'||t.kinEndpoint)&&supplyRoute({...w,trips:[]},a.id,p.to)?'busy':'blocked'}
   if(p.packed===p.needed)return {state:'packing',route}
   const f=s.foods[p.source]
   if(!f?.seen||!f.amount){

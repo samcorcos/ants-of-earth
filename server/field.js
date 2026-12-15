@@ -1,3 +1,4 @@
+import {needsTeam,fundTeam} from './harvest.js'
 import {ordinary,spot,habitat,outwardPace} from './habitat.js'
 import { capacity } from './corridor.js'
 // Independent shared patches. Movement uses absolute server times so visiting,
@@ -24,6 +25,10 @@ const host=(w,n)=>ordinary(n)?w.grounds?.[spot(w,n).local.id]:n.region===4?w.sho
 const index=n=>n.id===5||n.id===6?n.id-5:port(n)
 export const patchKind=n=>index(n)<0?null:n.region===4?'shore':'fig'
 const worker=(w,n)=>host(w,n)?.workers[ordinary(n)?spot(w,n).i:index(n)]
+export function taught(w,n){
+  const a=worker(w,n)
+  return a?.owner===n.owner&&a.auto&&a.route?.length
+}
 const gate=a=>(a.land?habitat(a.land).gates:gates)[a.i]
 const atCrop=(a,i,t)=>a.land?habitat(a.land).food(i,t):cropAt(i,t,a.coast)
 const ids=(w,coast)=>coast?w.shore?.ids??ports.map(name=>w.nodes.find(n=>n.region===4&&n.name===name).id):[5,6]
@@ -288,7 +293,7 @@ function delegate(w,a) {
     a.report='Holding the entrance until stores fall below 24.'
     return
   }
-  if(p.stock>=capacity(p)&&!planting&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
+  if(p.stock>=capacity(p)&&!planting&&!(needsTeam(w,n)&&!threatened(w,n))&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
   else if(f.ready[source]>w.tick) {
@@ -348,7 +353,9 @@ function arrive(w,f,a,log,remember) {
       }
       const planted=a.scatter && a.load>1 && sow(w,n)
       if(planted)remember(w,p,'seed',n.name+' · A worker left a viable seed. Visit the site to see who benefits at germination.',n)
-      const amount=reserved||packed||spoiled||planted?0:Math.min(food.value-(a.sipped??0),capacity(p)-p.stock)
+      const available=reserved||packed||spoiled||planted?0:food.value-(a.sipped??0)
+      const share=available&&a.auto&&w.harvests?.length&&!threatened(w,n)?fundTeam(w,n,{log,remember}):0
+      const amount=Math.min(available-share,capacity(p)-p.stock)
       delete a.sipped
       p.stock+=amount
       a.trips++
@@ -358,6 +365,7 @@ function arrive(w,f,a,log,remember) {
       delete a.retry
       a.load=null
       a.report=planted?'Viable seed scattered. Waiting for water.':reserved?'Fresh fig packed for 90 seconds. Choose a sponsor or eat it.':spoiled?'The salmonberry spoiled on the way home.':packed?'Ripe salmonberry packed. Ship it before it spoils.':food.name+' delivered · +'+amount+' stock.'
+      if(share)a.report='Harvest watch · One food sent with two guards. '+amount+' stock stored.'
       if(planted || !a.auto || a.trips===2) log(w,p.name+' at '+n.name+' · '+a.report,[p.id],n.region)
     }
     a.steps=[]

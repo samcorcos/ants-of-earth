@@ -1,7 +1,8 @@
+import {endHarvest,harvestOrder,harvestView,arriveTeam,defendWatch,reliefWatch} from './harvest.js'
 import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -294,6 +295,7 @@ function lastLanding(w) {
 }
 const allied=(w,a,b)=>w.deals.some(d=>d.accepted && pair(d,a,b))
 const pair=(d,a,b)=>(d.from===a&&d.to===b)||(d.to===a&&d.from===b)
+const watchApi={log,remember,witness,progress,endPact,taught,fieldLimit}
 const credit=(p,amount)=>{p.stock=Math.min(capacity(p),p.stock+amount)}
 
 // Keep one accessible landing even if all existing sites are contested.
@@ -568,6 +570,7 @@ function clearBed(w,n){
 }
 
 function breakWatch(w,n) {
+  endHarvest(w,watchApi,n)
   delete n.family
   n.occupation=(n.occupation??0)+1
   for(const r of w.routes)if(r.type==='trade' && (r.from===n.id || r.to===n.id))r.broken=true
@@ -710,6 +713,7 @@ export function apply(w,p,c) {
     p.crest=c.mark
     return
   }
+  if(c.type==='harvestWatch')return harvestOrder(w,p,c,requireRule,watchApi)
   if(c.type==='compact') return compactOrder(w,p,c,requireRule,{log,remember,endPact,witness})
   if(c.type==='corridor') return corridorOrder(w,p,c,requireRule,log)
   if (c.type==='outpost') {
@@ -812,6 +816,7 @@ export function apply(w,p,c) {
   }
   else if (c.type==='supply') requireRule(friendly,'Supply your own nest or a treaty partner.')
   else {
+    defendWatch(w,p,target,requireRule)
     requireRule(!friendly,'This route leads to a friendly nest.')
     if (c.type==='raid') requireRule(target.owner,'There are no stores to raid here.')
     if (!target.owner) requireRule(lastLanding(w)>1,'The last landing is reserved for founders.')
@@ -838,7 +843,10 @@ function besiege(w,n) {
   const p=w.players[n.owner-1]
   progress(w,p,'guard',n)
   if(p.policy!=='guard' || !n.mustered || n.readyAt>w.tick || n.guard>=5 ||
-     (p.relief??2)<=0 || p.stock<12 || w.nodes.some(o=>o!==n && o.owner===p.id)) return deliverRelief(w,n)
+     (p.relief??2)<=0 || p.stock<12 || w.nodes.some(o=>o!==n && o.owner===p.id)) {
+    deliverRelief(w,n)
+    return reliefWatch(w,n,watchApi)
+  }
   p.stock-=12
   p.relief=(p.relief??2)-1
   n.siegeUntil=0
@@ -848,6 +856,7 @@ function besiege(w,n) {
 }
 
 function arrive(w,r) {
+  if(r.harvest)return arriveTeam(w,r,watchApi)
   if(r.type==='tend')return receiveWorker(w,r)
   if(r.type==='fig') return receiveFig(w,r,{log,remember,endPact,witness,credit,apply})
   if(r.type==='relay') return arriveCorridor(w,r,{log,witness,fieldLimit,endPact})
@@ -1087,7 +1096,7 @@ function readWatch(w,p) {
     const n=w.nodes[id-1]
     return n.owner===target.owner && n.guard>=6
   })
-  const relief=observed && w.routes.some(r=>r.to===target.id && (r.type==='supply'||r.type==='relay'))
+  const relief=observed && w.routes.some(r=>r.to===target.id && (r.type==='supply'||r.type==='relay'||r.type==='reserve'))
   m.phase=observed && !support && !relief?'press':'avoid'
   m.until=w.tick+120
   const reason=!observed?'lost its scout':support?'spotted a staffed reserve':relief?'saw relief coming':'found no support'
@@ -1196,12 +1205,16 @@ export function advance(w,seconds,aiCount) {
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
     w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    if(w.corridors?.length) for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
+    if(w.harvests?.length) {
+      for(const h of w.harvests)if(h.until<w.tick)w.tick=h.until
+      endHarvest(w,watchApi)
+    }
     while(deadlines.at(-1)?.until===w.tick) {
       const {p}=deadlines.pop()
       if(p.duty) endDuty(w,p,'Shift ended')
     }
     if(w.corridors?.length) {
-      for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
       closeCorridors(w,log)
     }
     if(w.watches?.length) w.watches=w.watches.filter(a=>a.until>w.tick)
@@ -1326,6 +1339,10 @@ export function snapshot(w,p,scope) {
       const {compact,...trip}=r
       return trip
     }
+    if(r.harvest){
+      const {harvest,...trip}=r
+      return trip
+    }
     if(!r.chain || corridor?.id===r.chain) return r
     const {chain,...publicTrip}=r
     return publicTrip
@@ -1368,10 +1385,10 @@ export function snapshot(w,p,scope) {
   })
   for(const n of nodes) people.add(n.owner)
   const players=w.players.filter(v=>v.qualified&&(!scoped||people.has(v.id)))
-    .map(({id,name,ai,records,crest})=>{
+    .map(({id,name,ai,records,crest,seized})=>{
       if(ai) return prefersRaids(w,w.players[id-1],holdings.get(id))?{id,name,ai,raider:true}:{id,name,ai}
       const earned=records && Object.keys(records).filter(k=>records[k].earnedAt!=null)
-      return {id,name,...(earned?.length?{earned}:{}),...(crest?{crest}:{})}
+      return {id,name,...(seized?{seized}:{}),...(earned?.length?{earned}:{}),...(crest?{crest}:{})}
     })
   // Historical free text can contain exact defense counts, shipments,
   // reserves or a scout's instructions. Only publish changes of tenure.
@@ -1397,7 +1414,8 @@ export function snapshot(w,p,scope) {
   me.outpost??=false
   me.outpostReport??=''
   me.charters=charters.map(c=>({...c,count:0,earnedAt:null,site:null,...records?.[c.species]}))
+  const watches=harvestView(w,p,me,region??firstHome?.region??0)
   const honors=w.regions[region??firstHome?.region??0].honors??[]
   const field=[5,6].some(id=>w.nodes[id-1].owner===p.id)?fieldView(w,p):undefined
-  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,field,shore:shoreView(w,p,nodes),grounds:grounds(w,p,nodes,region),evidence}
+  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,watches,field,shore:shoreView(w,p,nodes),grounds:grounds(w,p,nodes,region),evidence}
 }

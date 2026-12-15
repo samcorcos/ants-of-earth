@@ -17,6 +17,7 @@ import {initBorder,challenge,trailPermit} from './border.js'
 import {turnedAway,introductions} from './estrangement.js'
 import {closeRefuge,refugeStep,refugeOrder} from './refuge.js'
 import {reliefStep,dedicatedReady} from './relief.js'
+import {kinOrder,kinArrival} from './kin-trade.js'
 import {caretakerStep,endCaretaking} from './caretaker.js'
 import {scentBarrier} from './scent.js'
 import {successionStep} from './queens.js'
@@ -102,7 +103,7 @@ export function blocked(w,n){
   return ''
 }
 function send(w,a,n,kind,seconds,extra={}){
-  if(kind==='supply'&&extra.route){
+  if((kind==='supply'||extra.kinEndpoint)&&extra.route){
     const barrier=scentBarrier(w,extra.route)
     if(barrier)extra.barrier=barrier
     extra.senderSeed=a.sim.seed
@@ -248,22 +249,12 @@ export function order(w,kind,id,pick){
     independent(w,a)
     return log(w,'Following '+n.name+' · '+a.name+' governs itself',n.id)
   }
-  if(kind==='reunite'&&n.owner==='kin'){
-    if(s.sugar<12)return 'Set aside twelve sugar for a joint pantry'
-    endCaretaking(n)
-    delete n.intent
-    s.sugar-=12;n.sim.sugar+=12;n.owner='us'
-    return log(w,n.name+' rejoined the network · the branch keeps its adaptations',id)
-  }
-  if(kind==='exchange'&&n.owner==='kin'){
-    if(s.sugar<6||n.sim.protein<2)return 'Trade requires six sugar here and two protein there'
-    s.sugar-=6;n.sim.sugar+=6;n.sim.protein-=2;s.protein+=2
-    return log(w,'Kin traded two protein for six sugar',id)
-  }
+  if(kind==='reunite'||kind==='exchange')return kinOrder(w,a,n,kind,send,log,cost)
   return 'That route is unavailable'
 }
 function arrive(w,t){
   const n=site(w,t.to),a=site(w,t.from)
+  if(t.kinEndpoint)return kinArrival(w,t,n,log)
   if(t.kind==='move')return log(w,settle(a,n,t),n.id)
   if(t.kind==='found'||t.kind==='kin'){
     if(n.owner!=='wild')return log(w,'Flight failed · '+n.name+' was occupied. Contest the site or try another.'+arriveSpecial(a,t,null),a.id)

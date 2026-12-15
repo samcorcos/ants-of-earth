@@ -1,3 +1,4 @@
+import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
 import {conditions,invitation,landings,firstTrip} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
@@ -136,13 +137,15 @@ function scoutButton(n){
 // different map never reveals extra workers, supplies or flight paths.
 function record(s,id){
   const events=s.evidence?.find(r=>r.id===id)?.events
-  if(!events?.length)return ''
-  const verb={hoard:'kept a fig and withheld aid from',switch:'changed sponsors and left',diversion:'diverted aid meant for',aid:'reinforced',trade:'traded with',raid:'raided',capture:'took a nest from',
+  const lost=s.players.find(p=>p.id===id)?.seized
+  const legacy=lost&&!events?.some(e=>e.kind==='seizure')?'<div class="f-caution">Seized a harvest watch at '+esc(lost.site)+' · '+stamp(lost.tick)+'</div>':''
+  if(!events?.length)return legacy
+  const verb={seizure:'took the watch pledged to',hoard:'kept a fig and withheld aid from',switch:'changed sponsors and left',diversion:'diverted aid meant for',aid:'reinforced',trade:'traded with',raid:'raided',capture:'took a nest from',
     'repelled raid':'tried to raid','repelled claim':'tried to take a nest from'}
-  return events.map(e=>{
+  return legacy+events.map(e=>{
     const age=s.tick-e.tick
     const when=age<60?age+'s':Math.floor(age/60)+'m'
-    return '<div class="'+(e.recent||['diversion','hoard','switch'].includes(e.kind)?'f-caution':'f-brief')+'">'+when+' ago · '+verb[e.kind]+' '+esc(e.other)+
+    return '<div class="'+(e.recent||['seizure','diversion','hoard','switch'].includes(e.kind)?'f-caution':'f-brief')+'">'+when+' ago · '+verb[e.kind]+' '+esc(e.other)+
       ' at '+esc(e.site)+' · '+esc(s.regions[e.region].name)+(e.recent?' · within 5m of pact expiry':'')+'</div>'
   }).join('')
 }
@@ -286,6 +289,8 @@ function plans(s,from,to){
           '<p>Send 5 guards to scatter seeds. Here, rain restores one layer of forage. The trip fails if access or ownership changes or another party scatters first.</p>'+order('reseed','Send seed party',5)
       }
       orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
+    }else if(s.me.harvest?.signed!=null&&s.me.harvest.people.includes(to.owner)){
+      orders='<p>Stand down from your harvest watch before attacking another member.</p>'
     }else{
       orders='<p>'+claimsPreview(s,from,to)+' Send 5 guards. Outnumber defenders to capture, or remove 5 and halt growth for 75s.</p>'+waveCost(s,from,to)+order('claim','Claim',5)
       if(to.owner)orders+='<p>Send 3 guards. Raid for up to 5 stock against fewer than 4 defenders, or remove 2 guards and pause their growth for 75s.</p>'+order('raid','Raid',3)
@@ -568,6 +573,7 @@ function lineageBook(s,current){
     <div class="f-goals">${cards}</div>
     <div class="f-pages">
       ${card('YOUR NEXT MOVE',counsel(s))}
+      ${watchNews(s,{card,esc,stamp})}
       ${card('HONORS · '+esc(current.name),'<ul>'+(honors||'<li>No titles earned here yet.</li>')+'</ul>')}
     </div>
   </article>`
@@ -586,6 +592,7 @@ function shared(s,from,to,region,global,role) {
   const departure=from && regionOf(from)!==region ?
     button('return','Return to '+esc(from.name)+' · '+guardsLabel(from)) : ''
 
+  const watch=watchCard(s,from,{card,button,node,esc,ally,elapsed,forager})
   const relief=corridorCard(s,from,to,{card,button,node,owner,esc,distance,ally,regionName})
   const own = holdings(s)
   const guards=s.me.policy==='guard'
@@ -604,8 +611,10 @@ function shared(s,from,to,region,global,role) {
     </div>
   </div><div>
     ${!own.length&&s.me.milestones?.defeat?card('SAFE IN THE NURSERY','<p>'+esc(s.me.milestones.defeat.text)+' Your brood survived.</p>'+button('history','Review the loss')):''}
+    ${s.me.harvest?watch:''}
     ${s.me.corridor?relief:''}${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}
     ${compactPanel(s,from,to,{card,button,node,esc,record,distance})}
+    ${s.me.harvest?'':watch}
     ${s.me.corridor?'':relief}
     ${card('STANDING ORDERS',`
       <div class="f-options">${button('policy:guard','Guard',guards,guards)}${button('policy:harvest','Harvest',!guards,!guards||!!s.me.duty)}</div>
@@ -869,6 +878,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
         else if(['scout','teach','recall','orchard','forage','rear'].includes(request?.type))notice.textContent=''
         else if(request?.type==='compact'&&request.action==='keep')notice.textContent='You will keep the fig if it reaches your nest.'
+        else if(request?.type==='harvestWatch')notice.textContent=s.me.harvest?.signed!=null?'Harvest watch active.':s.me.harvest?'Waiting for three signatures.':'Watch closed.'
         else if(request?.type==='corridor'||request?.type==='compact')notice.textContent=s.me.chronicle[0]||''
         else if(request?.type==='outpost')notice.textContent=s.me.outpost?'Automatic outpost trips enabled.':'Automatic outpost trips stopped.'
         else if(request?.type==='charter')notice.textContent='Charter selected · '+activeCharter(s)?.title
@@ -1038,6 +1048,13 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       if(arg==='offer')Object.assign(order,{from:id,to:n,picker:who})
       else if(arg==='send')Object.assign(order,{id,replace:n})
       else order.id=id
+    }
+    if(type==='harvestWatch'){
+      order.action=arg
+      if(arg==='offer'){
+        const [from,via,to,left,right]=extra.split('-').map(Number)
+        Object.assign(order,{from,via,to,left,right})
+      }else order.id=Number(extra)
     }
     if(type==='corridor'){
       order.action=arg

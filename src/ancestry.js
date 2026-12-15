@@ -33,7 +33,7 @@ function comparison(a,n){
   const climate=cost(donor.lineage.genes.climate,n.id)
   const comparison='With traits from '+a.name+', this habitat would mean '+pct(climate)+' upkeep.'
   let exchange
-  if(n.owner==='kin')exchange='Reunite for 12 sugar. Only neighbors can share workers.'
+  if(n.owner==='kin')exchange='Reunite for 12 sugar along an open trail. Only neighbors can share workers.'
   else if(!adjacent(a.id,n.id))exchange='Adoption needs neighboring nests.'
   else{
     const one=readiness(a,n,1),three=readiness(a,n,3)

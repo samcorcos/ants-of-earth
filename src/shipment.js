@@ -28,7 +28,9 @@ export function shipmentStops(w,route){
 export function failedStop(w,t){
   for(const [i,id] of t.route.slice(1).entries()){
     const n=lookup(w,id)
-    if((n?.owner!=='us'&&!(t.route.length===3&&i===0&&transit(w,id,t.from,t.to)))||!n.sim||n.sim.over||t.stops?.[i]!=null&&t.stops[i]!==n.sim.seed)return id
+    if(!n?.sim||n.sim.over||t.stops?.[i]!=null&&t.stops[i]!==n.sim.seed)return id
+    if(n.owner==='us'||n.owner==='kin'&&id===t.kinEndpoint&&id===t.to)continue
+    if(t.route.length!==3||i!==0||!transit(w,id,t.from,t.to))return id
   }
 }
 export function shipmentReport(w,t,arrived){

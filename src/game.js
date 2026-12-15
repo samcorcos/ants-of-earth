@@ -841,13 +841,13 @@ function openPanel(name,interruption=false){
       const from=site(realm),to=site(realm,selected)
       title='Back '+to.name+'?'
       body='<p>Take charge of '+to.name+' and let '+from.name+' govern itself. Its workers continue foraging and choosing local successors. Its relief orders and supply lines close, including active routes through it. Other managed nests stay yours.</p>'+relayNotice(realm,from,true)+
-        '<p>No sugar changes hands. You can later return by exchanging stewardship again or reunite the two nests for 12 sugar.</p>'+
+        '<p>No sugar changes hands. You can later return by exchanging stewardship again or send a reunion party for 12 sugar along an open supply route.</p>'+
         btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
       break
     }
     case 'branch':
       title='Release '+site(realm,selected).name+'?'
-      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Flight settings stay in place. If this branch can fly with neighbors, you may invite one of its sons at succession. Trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
+      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Flight settings stay in place. If this branch can fly with neighbors, you may invite one of its sons at succession. An open supply route lets you trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
       break
     case 'notes':
       title='Field notes'
