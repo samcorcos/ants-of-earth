@@ -1,9 +1,10 @@
 import hopper from '../hopper.js'
 import litter from '../litter.js'
 import kitchen from '../kitchen.js'
+import rose from '../rose.js'
 
 // Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper,litter,kitchen]
+export const rules=[hopper,litter,kitchen,rose]
 
 // A habitat owns a single one-second clock. Resolve that rule once per
 // worker decision, never for each candidate food or for a rival worker.

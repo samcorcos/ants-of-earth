@@ -596,11 +596,9 @@ function auto(s,a,c){
     if(!amount||(a.rival?!clue:!f.seen))continue
     const choice=priority?.(s,f,routes)
     if(choice==='avoid')continue
-    const thinRose=!a.rival&&s.habitat==='garden'&&c.focus<0&&c.ecology?.rose?.thin&&
-      f.id===3&&f.amount>=4&&!routes.get(f.id)&&!(f.alarm>s.time)
     const collect=!a.rival&&f.perennial&&s.mesquite?.thin&&c.focus<0&&f.amount>=4&&
       !routes.get(f.id)&&c.sugar+2*carriers.sugar<60
-    const focus=(!paused&&c.focus===f.id)||thinRose||collect||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
+    const focus=(!paused&&c.focus===f.id)||choice==='focus'||collect||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
     if(!a.rival&&f.alarm>s.time&&!focus)continue
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1

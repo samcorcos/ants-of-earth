@@ -5,7 +5,6 @@ import {watchStep} from './mesquite.js'
 import {pacificWatch} from './pacific-pace.js'
 import {biasOf} from './worker-traits.js'
 import {habitatRule} from './mechanics/index.js'
-import {roseStatus,roseStep,roseCommunity,tendRose} from './rose.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
 import {beach,riverWet,onBridge} from './locality.js'
@@ -150,12 +149,6 @@ export function ecologyOrder(s,action){
   if(!valid(s.habitat)||!e||s.over)return false
   const id=typeof action==='string'?action:action?.id
   if(habitatRule(s)?.order(s,id,report))return true
-  if(s.habitat==='garden'&&id==='thin'){
-    const r=roseCommunity(e)
-    r.thin=!r.thin
-    report(s,r.thin?'Free haulers will collect at four drops unless focused elsewhere':'Honeydew left to ordinary demand')
-    return true
-  }
   if(id==='policy'){
     if(s.habitat==='forest'){
       e.ventChoice=true
@@ -189,58 +182,6 @@ export function ecologyOrder(s,action){
 // and explicit player instructions intact. Never erase a longer rival alarm.
 function warn(s,f){
   f.alarm=Math.max(f.alarm||0,s.time+2)
-}
-
-function garden(s,e,ants,delivered,t){
-  const stem=s.foods[3], fruit=s.foods[0]
-  // Generic fruit falls can reuse a depleted sugar patch after 30 minutes.
-  // A rose stem remains an aphid site, never a 20-load peach.
-  if(stem.max!==6)Object.assign(stem,{amount:2,max:6})
-  staff(s,ants,stem,'Protecting aphids')
-  const r=roseCommunity(e)
-  const guarding=ants.filter(a=>!a.inside&&!a.load&&dist(a,stem)<90).length
-  const contested=s.ants.some(a=>a.rival&&!a.inside&&dist(a,stem)<110)
-  r.guards=contested?0:guarding
-  e.guarded=r.guards>0
-  roseStep(s,t,stem,report)
-  e.phase=phase(s,t)
-  if(t===0){
-    replenish(fruit,7)
-    replenish(stem,Math.min(2,r.aphids))
-    e.harvest=0
-  }
-  // Aphids feed on plant sap, with or without ants. Unattended dew
-  // dries quickly here. A guard keeps more aphids alive and the ants
-  // can gather a larger store. These collection rates are game rules.
-  r.fresh=Math.min(stem.amount,r.fresh||0)
-  if(!e.guarded&&r.aphids&&t<105&&!stem.amount){
-    r.exposed=(r.exposed||0)+r.aphids
-    if(r.exposed>=180){
-      stem.amount=1
-      r.exposed=0
-    }
-  }else r.exposed=0
-  if(e.guarded&&r.aphids&&t<105){
-    const adapted=!['seed','fungus'].includes(s.lineage?.species)
-    if((e.dues+=r.aphids)>=(adapted?60:120)){
-      e.dues=0
-      if(stem.amount<6){
-        e.dew=true
-        r.fresh++
-        stem.amount++
-      }
-    }
-  }
-  r.lastDrops=stem.amount
-  if(r.beetle&&!r.beetle.retreat&&!e.guarded)warn(s,stem)
-  if(t===105){
-    if(s.focus===fruit.id)s.focus=-1
-    report(s,'Rain washed away the peach. Honeydew can last until bloom.','alarm')
-  }
-  if(t>=105){fruit.amount=0;warn(s,fruit)}
-  e.harvest+=delivered.filter(id=>id===fruit.id).length
-  if(r.banked)achieve(s,'Fresh honeydew reached the nest from a guarded rose')
-  if(e.harvest>=4&&t<105) achieve(s,'Four fruit loads secured before the rain')
 }
 
 // Assess the line a worker would follow from the nest. A player can keep
@@ -362,7 +303,7 @@ function coast(s,e,ants,delivered,t){
   }
 }
 
-const effects={warn,report,replenish,achieve}
+const effects={warn,report,replenish,achieve,staff,phase}
 function advance(s){
   const e=s.ecology, t=++e.age%cycle
   const ants=group(s)
@@ -382,7 +323,6 @@ function advance(s){
   const rule=habitatRule(s)
   if(rule)return rule.second(s,e,ants,delivered,t,effects)
   switch(s.habitat){
-    case 'garden':return garden(s,e,ants,delivered,t)
     case 'creek':return creek(s,e,ants,t)
     case 'desert':return desert(s,e,ants,t)
     case 'forest':return forest(s,e,ants,t)
@@ -403,7 +343,7 @@ export function tickHabitat(s,dt=1/30){
     }
     if(a?.errand&&a.reason===a.errand&&a.task==='guard'&&a.auto){
       a.wait=3
-      if(s.habitat==='garden')tendRose(s,a,dt)
+      habitatRule(s)?.tend?.(s,a,dt)
       // Give credit only for time physically at the vent. Interrupted shifts
       // can resume in this bloom. Once cleared, free the worker for other jobs.
       if(s.habitat==='forest'&&e.policy&&e.phase==='Spore bloom'&&dist(a,bank)<18){
@@ -432,20 +372,8 @@ export function ecologyView(s){
   if(!valid(s.habitat)||!s.ecology)return null
   const e=s.ecology,t=e.age%cycle
   const actions=[{id:'policy',label:policies[s.habitat][Number(e.policy)]}]
-  let detail=habitatRule(s)?.orders(s,actions)
+  let detail=habitatRule(s)?.orders(s,actions,t)
   if(detail===undefined)switch(s.habitat){
-    case 'garden':
-      actions.push({id:'thin',label:e.rose?.thin?'Stop extra harvesting':'Collect at 4 drops'})
-      detail=roseStatus(e)+' · '+s.foods[3].amount+'/6 drops. '+
-        (e.success?'':'Bank 4 peach loads before 105s ('+e.harvest+'/4) or deliver fresh honeydew from the guarded stem. '+
-          (s.ants.some(a=>a.roseDrop&&a.load)?'Fresh drop on the way. ':
-            s.satellite?.loads.some(d=>d.roseDrop)?'Fresh drop at relay. ':
-            e.rose?.fresh?'Fresh drop ready. Look for a white ring. ':
-            s.foods[3].amount===6?'Take one to make room for fresh dew. ':
-            t>=105?'Wait for bloom. ':'Guard the stem until a drop gains a ring. '))+
-        (e.rose?.thin?(s.focus>=0?'Food focus overrides extra collecting.':'Free haulers collect at 4 drops.'):
-          e.rose?.beetle?.pair?'An extra hand can save the aphids.':'A full stem attracts more ladybirds.')
-      break
     case 'creek':
       detail=t<100?(e.secured?'High bank ready. ':'Use a porter or dam to save half your sugar. ')+
         'Protect at least 1 sugar at 100s. ':
