@@ -1,3 +1,4 @@
+import {specimen,catchSite,liftingPair} from './carrion.js'
 import {frameScale} from './descent.js'
 import {ledge,drawSunrise} from './sunrise.js'
 // The camera observes the same authoritative worker positions as the plan view.
@@ -438,6 +439,8 @@ function start(canvas,reduced){
   const points=part(new ConeGeometry(1,1,7),chitin,400)
   const leaf=part(leafMesh(),plates,50)
   const peach=part(fruitBite(false),plates,50),plum=part(fruitBite(true),plates,50)
+  const prey=Object.fromEntries(['Beetle','Moth','Cricket'].map(name=>[name,part(specimen(name),plates,20)]))
+  const smallPrey=packed?Object.fromEntries(Object.keys(prey).map(name=>[name,part(specimen(name,true),plates,20)])):prey
   const rock=new DodecahedronGeometry(1,0)
   const contacts=footholds(rock)
   const stone=assemble(scene,rock,mineral(new MeshLambertMaterial(),grit,true),1200)
@@ -451,8 +454,8 @@ function start(canvas,reduced){
   const shadow=assemble(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
   return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,points,
-    far,abdomen,middle,leaf,peach,plum,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
-    groups:packed?[shell,stone,blade,shadow]:[shell,limbs,stone,blade,shadow,far,abdomen,points,middle,leaf,peach,plum],poses:new WeakMap(),track:new Vector3()}
+    far,abdomen,middle,leaf,peach,plum,prey,smallPrey,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
+    groups:packed?[shell,stone,blade,shadow]:[shell,limbs,stone,blade,shadow,far,abdomen,points,middle,leaf,peach,plum,...Object.values(prey)],poses:new WeakMap(),track:new Vector3()}
 }
 
 function shadowAt(r,x,z,w,d,yaw){
@@ -602,9 +605,10 @@ function shelter(r,s){
 // the other side of the path as the inspectors turn back for the queen.
 function poseBearing(old,a,time){
   const dt=time-(old?.time??0)
-  if(!old||dt<0||dt>=.7)return a.angle
+  const facing=a.task==='waiting'?-1.05:a.angle
+  if(!old||dt<0||dt>=.7)return facing
   const cap=(a.inspecting||a.queen?7:18)*dt
-  const delta=a.angle-old.angle
+  const delta=facing-old.angle
   return old.angle+clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-cap,cap)
 }
 
@@ -622,7 +626,10 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const feet=[]
   r.poses.set(a,{x:spot.x,y:spot.y,time:spot.time,angle,gait,effort,feet})
   const lift=Math.cos(gait*turn*2)*effort*.48
-  const h=7.7+lift-(a.load ? .6 : 0)
+  const braced=a.task==='waiting'
+  const pull=braced?Math.max(0,Math.sin(spot.time*4.4))**2:0
+  const scoop=a.pairedAt!=null&&a.load==='protein'?clamp(1-(s.tick-a.pairedAt)/15,0,1)**2:0
+  const h=7.7+lift-(a.load ? .6 : 0)+.45*pull
   const form=fieldMarks(s,a)
   const {shell,thorax,head,leg}=form
   // In leafcutters the larger workers have disproportionately broad heads.
@@ -666,13 +673,13 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     }
   }
   const scan=Math.sin(spot.time*3.3+a.id)
-  const headY=h+.23+scan*.27+(large?.65:0)
+  const headY=h+.23+scan*.27+(large?.65:0)-pull*.99-2.15*scoop
   ball(12.6,headY,0,5.5,4.58*height,4.94*width,head)
   for(const side of [-1,1]){
     if(!distant&&form.lobes)ball(10.96,headY+1.07,side*2.51*width,4.02,3.73*height,2.98*width,head)
     ball(14,headY+.35,side*4.45*width,1.4,1.27,.87,0x090608)
     if(!distant)ball(14.5,headY+.9,side*(4.45*width+.72),.26,.25,.23,0xffe4ac)
-    const jaw=P(18.77,headY-2.5,side*2)
+    const jaw=P(18.77+pull*.47,headY-2.5,side*(2+.41*pull))
     limb(P(16,headY-1.04,side*2.2*width),jaw,large?1.37:.99,form.lobes?0x33170f:head)
     limb(jaw,P(19.7,headY-2.75,side*.4),large?1.06:.71,form.lobes?0x24100c:leg)
     if(!distant&&form.spines){
@@ -720,7 +727,11 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       }
     }
     for(let j=-1;j<=1;j++){
-      const pose=legPose(P,h,j,side,gait,effort,live&&old.feet[feet.length],r.contacts.top,scale)
+      // At a heavy find keep the rear feet planted. Alternate tiny
+      // forefoot adjustments while working the loose portion with the jaws.
+      const reach=braced&&j===1
+      const pose=legPose(P,h,j,side,reach?spot.time*4.4/turn:gait,
+        reach ? .22 : effort,live&&old.feet[feet.length],r.contacts.top,scale)
       feet.push(pose)
       const {hip,coxa,knee,foot,claw}=pose
       limb(hip,coxa,1.13,thorax)
@@ -745,10 +756,12 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     shadowAt(r,p.x,p.z,5,9,yaw)
   }
   if(!a.load)return
-  const bite=P(22,h-1.8,0)
+  const bite=P(22,h-1.8-2.15*scoop,0)
   shadowAt(r,bite.x+1,bite.z,5.4*scale,4.4*scale,yaw)
   if(a.load!=='sugar'){
-    r.stone.add(bite,4.15*scale,3.71*scale,3.8*scale,0xe67146,yaw)
+    r.stone.add(bite,4.25*scale,2.83*scale,3.71*scale,0xd86540,yaw)
+    ball(22,h-.58-2.15*scoop,0,3.67,1.92,3.1,0xf6ae6d)
+    ball(23,h+.84-2.15*scoop,.9,1.85,.83,1.74,0xffce8c)
     ball(22,h+.7,0,2.4,1.32,2.3,0xffdb9e)
     return
   }
@@ -777,7 +790,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   }
 }
 
-function food(r,f,a){
+function food(r,f,a,still){
   const portion=f.amount/f.max
   const x=f.x,z=f.y
   const near=clamp((Math.hypot(a.x-x,a.y-z)-13)/45,.23,1)
@@ -829,6 +842,14 @@ function food(r,f,a){
       const t=i*1.73,drop=.022+.023*Math.sin(t)**2
       lobe(.79*Math.cos(t),.244,.742*Math.sin(t),drop,drop,drop,0xffda8c)
     }
+  }else if(Object.hasOwn(r.prey,f.name)){
+    const p=catchSite(f)
+    const d=Math.hypot(a.x-p.x,a.y-p.z)
+    const height=p.scale*clamp((d-9)/16,.24,1)
+    const models=r.low&&!still?r.smallPrey:r.prey
+    models[f.name].add(v(p.x,0,p.z),p.scale,height,p.scale,0xffffff)
+    shadowAt(r,p.x+2,p.z-1,p.w*1.47*p.scale,p.d*1.53*p.scale)
+    shadowAt(r,p.x,p.z,p.w*p.scale,p.d*.88*p.scale)
   }else{
     const big=f.heavy
     const body=(big?25:16)*scale
@@ -983,6 +1004,11 @@ function landscape(r,s,a){
       if(Math.hypot(X-x,Z-z)<85)r.contacts.add(X,.38,Z,size,h,size)
     }
   }
+  const finds=[]
+  for(const f of s.foods)if(f.amount&&f.seen&&f.kind==='protein'&&Math.hypot(f.x-x,f.y-z)<310){
+    const p=catchSite(f)
+    if(p)finds.push(p)
+  }
   const range=r.low?14:19,span=r.bearing==null?14:range
   const south=r.bearing==null?6:range+1
   for(let i=Math.floor(x/24)-span;i<=Math.floor(x/24)+span;i++){
@@ -1010,6 +1036,7 @@ function landscape(r,s,a){
       const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-(a.inspecting?73:48))/82,0,1)
       if(tall<.07||!visible(r,X,34,Z,67)||
         s.obstacles.some(o=>(X-o.x)**2+(Z-o.y)**2<(o.r+3)**2))continue
+      if(finds.some(p=>(p.x-X)**2+(p.z-Z)**2<41*41))continue
       const arid=s.habitat==='desert'||s.habitat==='coast'
       for(let k=0;k<(r.low?4:6);k++){
         const lean=rand()*turn
@@ -1185,6 +1212,13 @@ export function groundHit(camera,x,y,s,a){
   // Test a raised slice through each visible food model as well.
   for(const f of s.foods){
     if(!f.seen||!f.amount||Math.hypot(a.x-f.x,a.y-f.y)>=460)continue
+    const p=f.kind==='protein'&&catchSite(f)
+    if(p){
+      const slice=Math.hypot((X-dx*p.height-p.x)/p.w,(Z-dz*p.height-p.z)/p.d)
+      const d=Math.min(Math.hypot(X-f.x,Z-f.y)/9,slice/p.scale)
+      if(d<1&&d<best){best=d;aim.food=f}
+      continue
+    }
     const fruit=f.name==='Peach'||f.name==='Plum'
     const radius=fruit?(f.name==='Plum'?21:27)*(.66+.34*f.amount/f.max):f.name==='Honeydew'?9:f.heavy?25:18
     const z=f.y-(fruit?radius*.86:0)
@@ -1248,7 +1282,10 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
   // Make room for the followers when watching the search party.
   const group=!!s.searchNest&&a.inspecting
   const escort=group&&s.searchNest.step==='escort'
-  const widen=escort?1.54:group?1.31:1
+  const partner=liftingPair(s,a)
+  const hold=a.pairedAt!=null&&a.load?clamp((66-s.tick+a.pairedAt)/29,0,1):1
+  const approach=partner&&!partner.inside?hold*clamp((162-Math.hypot(a.x-partner.x,a.y-partner.y))/74,0,1):0
+  const widen=escort?1.54:group?1.31:1+.69*approach
   const pace=still||!old?1:1-Math.exp(-dt*7)
   r.wide=old?r.wide+(widen-r.wide)*pace:widen
   const distance=r.wide*clamp(1/aspect,1,1.85)*(lens?.reach??1)
@@ -1259,10 +1296,11 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
   r.fx=Math.sin(heading)
   r.fz=-Math.cos(heading)
   const offset=r.bearing==null?100:104
-  const focus=group?r.track.clone():r.track
+  const focus=group||approach?r.track.clone():r.track
+  if(approach)focus.lerp(v(partner.x,7,partner.y),.42*approach)
   const facing=group?poseBearing(old,a,at.time):a.angle
   if(group)focus.addScaledVector(v(Math.cos(facing),0,Math.sin(facing)),escort?-25:-11)
-  r.camera.position.copy(focus).add(v(-r.fx*offset*distance,(group?78:trail?59:48)*distance,-r.fz*offset*distance))
+  r.camera.position.copy(focus).add(v(-r.fx*offset*distance,(group?78:(trail?59:48)+approach*19)*distance,-r.fz*offset*distance))
   r.camera.lookAt(focus)
   r.camera.updateMatrixWorld()
   r.frustum.setFromProjectionMatrix(r.projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse))
@@ -1304,7 +1342,7 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
     }
   }
   for(const f of s.foods){
-    if(f.seen&&f.amount&&Math.hypot(f.x-a.x,f.y-a.y)<460&&visible(r,f.x,8,f.y,62))food(r,f,a)
+    if(f.seen&&f.amount&&Math.hypot(f.x-a.x,f.y-a.y)<460&&visible(r,f.x,8,f.y,62))food(r,f,a,still)
   }
   if(s.mode==='natoma')margin(r,s,a)
   for(const g of r.groups)g.finish()

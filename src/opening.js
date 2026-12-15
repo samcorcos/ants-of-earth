@@ -5,7 +5,7 @@ import {borderCard} from './border.js'
 import {contactHTML,contactOrder} from './contact.js'
 import {pantryTime} from './economy.js'
 import {planRoute} from './trail.js'
-import {dist} from './terrain.js'
+import {dist,exposed} from './terrain.js'
 
 const period=120
 const team=s=>s.ants.filter(a=>!a.rival)
@@ -106,26 +106,50 @@ export function shareFind(s,a,f){
   if(o.beetle==null||s.foods[o.beetle].amount<2||dist(f,s.home)<dist(s.foods[o.beetle],s.home))
     o.beetle=f.id
 }
+export const inboundLift=(s,a)=>s.ants.find(b=>b!==a&&b.rival===a.rival&&!b.load&&b.source===a.source&&
+  (b.task==='forage'||b.task==='tunnel'&&b.outbound?.job==='forage'))
+
+// Read only the approach she is already walking. Estimate the moment she
+// gets within lifting distance, using the same 75-unit reach as arrive().
+export function liftHint(s,a){
+  const b=inboundLift(s,a)
+  if(!b)return
+  if(b.inside)return name(b.number)+' is leaving the nest to help. Stay at the beetle.'
+  let last=b,seconds=0
+  for(const p of b.path){
+    const heat=exposed((last.x+p.x)/2,(last.y+p.y)/2)?s.heat:0
+    seconds+=dist(last,p)/((b.auto?70:94)*(1-.65*heat))
+    last=p
+  }
+  return name(b.number)+' · about '+Math.max(1,Math.ceil(seconds-75/(b.auto?70:94)))+'s away. Stay here to lift together.'
+}
+
 export function pairedFind(s){
   const o=s.opening
   if(!o?.active||o.passed||o.role!=='scout'||o.beetle==null||s.over||s.focus>=0)return
   const food=s.foods[o.beetle],scout=lead(s,o)
   const here=s.ants.find(a=>a.id===s.player)
   if(!here||!scout)return
-  const partner=here===scout?s.ants.find(a=>a!==scout&&!a.rival&&a.number===1):here
-  if(!food?.seen||food.amount<2||!food.heavy||food.alarm>s.time||!scout?.auto||scout.role!=='scout')return
-  for(const a of [partner,scout]){
-    if(!a||a.load||a.haul||a.visiting||a.errand||a.afterDrop||s.group?.members.some(m=>m.id===a.id)||
-      !['scout','idle','forage','move','waiting'].includes(a.task))return
-  }
-  if(here===scout&&(!partner.auto||partner.role!=='general'))return
+  if(!food?.seen||food.amount<2||!food.heavy||food.alarm>s.time||!scout.auto||scout.role!=='scout')return
+  // A shift can outlast the founding pair. Keep carriers, specialists and
+  // committed helpers on their jobs while the player follows the scout.
+  const ready=a=>!a.rival&&!a.load&&!a.haul&&!a.visiting&&!a.errand&&!a.afterDrop&&!a.nextJob&&
+    !a.inspecting&&!a.marker&&a.cooldown<=s.time&&a.health>=.8&&
+    !s.group?.members.some(m=>m.id===a.id)&&a.id!==s.satellite?.outer&&a.id!==s.satellite?.inner&&
+    (['scout','idle','forage','move'].includes(a.task)||a.task==='waiting'&&a.source===food.id)
+  if(!ready(scout))return
+  const partner=here===scout?s.ants.find(a=>a!==scout&&a.auto&&a.role==='general'&&ready(a)):here
+  if(!partner||!ready(partner))return
   return {scout,partner,food}
 }
 
 export function pairedReceipt(s,a){
   const o=s.opening,lift=o.lift
   if(a.load!=='protein'||a.source!==lift.source||a.pairedAt!==lift.picked||lift.picked==null||a.id!==o.id&&a.id!==lift.partner)return
-  if(!lift.back.includes(a.id))lift.back.push(a.id)
+  if(!lift.back.includes(a.id)){
+    lift.back.push(a.id)
+    lift.received=s.time
+  }
 }
 
 function summary(o){
@@ -150,26 +174,34 @@ function card(s,panel){
     const a=lead(s,o)
     const remaining=label(Math.max(0,Math.ceil(o.start+period-s.time-1e-6)))
     const pair=pairedFind(s)
-    const offer=pair?'<p>Beetle · two protein. End the search to lift it together?</p><div><button data-act="joinScout:'+pair.food.id+'">Lift together · L</button>'+button('pass','Keep scouting')+'</div>':''
+    const leaving=pair?.partner.task==='forage'&&pair.partner.source!==pair.food.id?' leaves '+s.foods[pair.partner.source].name.toLowerCase():' joins the lift'
+    const offer=pair?'<p>Beetle #'+(pair.food.id+1)+' · 2 protein. End the search? '+name(pair.partner.number)+leaving+'.</p><div><button data-act="joinScout:'+pair.food.id+':'+pair.partner.id+'">Lift together · L</button>'+button('pass','Keep scouting')+'</div>':''
     if(offer)return '<small>'+name(o.number)+' · Found prey</small>'+close+offer
     return '<small>'+name(o.number)+' · '+(o.role==='scout'?'Scout':s.foods[o.fruit].name)+' · <time>'+remaining+'</time></small>'+close+
       '<p>'+summary(o)+' · '+s.sugar+' sugar in store</p><div>'+
       (!panel&&a&&a.id!==s.player?'<button data-act="watch:'+a.id+'">Follow her</button>':'')+button('end','End shift')+'</div>'
   }
   if(o?.ended!=null){
-    if(!panel&&s.time-o.ended>45)return ''
+    const inTransit=o.lift&&o.lift.back.length<2&&s.time<o.lift.until
+    if(!panel&&!inTransit&&s.time-(o.lift?.received??o.ended)>45)return ''
     if(o.lift){
       const k=o.lift.back.length
-      const status=k===2?'Both loads home':s.time<o.lift.until?'Two workers called':'Lift report'
+      const here=s.ants.find(a=>a.id===s.player)
+      const carrying=o.lift.picked!=null&&here?.load==='protein'&&here.source===o.lift.source&&here.pairedAt===o.lift.picked
+      const status=k===2?'Both loads home':s.time>=o.lift.until?'Lift report':
+        k?'One load stored':o.lift.picked!=null?'Lifted together':'Two workers called'
+      const feed=s.larvae&&here&&!here.afterDrop&&(carrying||!here.load&&k&&s.protein&&here.task==='idle')
+        ?'<button data-act="feed">'+(carrying?'Feed after delivery · N':'Feed a larva')+'</button>':''
       return '<small>'+name(o.number)+' · Beetle</small>'+close+
         '<p>'+status+' · '+k+'/2 protein delivered.</p>'+
-        (k&&s.larvae&&s.protein?'<button data-act="feed">Feed a larva</button>':'')
+        feed
     }
     return '<small>'+name(o.number)+' · Field report</small>'+close+
       '<p>'+o.reason+' · '+summary(o)+'.<br>Sugar '+o.sugarBefore+' → '+o.sugarAfter+' · '+count(o.fed,'larva','larvae')+' fed by the colony.</p>'+
       (panel?'':'<small>O · Review trails</small>')
   }
   if(!panel&&(!s.history?.handoff?.dismissed||!s.stats.delivered||team(s).length>5))return ''
+  if(!panel&&s.ants.some(b=>b.id===s.player&&b.task==='waiting'))return ''
   const choice=openingChoice(s)
   if(!choice){
     const waiting=s.ants.find(a=>!a.rival&&a.auto&&a.number===2&&a.task==='waiting')

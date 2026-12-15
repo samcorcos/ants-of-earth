@@ -536,3 +536,7 @@ A 256-profile read-only test on the local server improved p95 from 2.05 s to 0.7
 The first frozen desktop story check timed out in the jam trial under heavy load. Re-running on the same build with timing, screenshots and speed diagnostics verified both meals at +93 and +63 and a clean return to the original save. The separate sponsored return test passed both outcomes across SQLite restarts. Measured actual Chromium stereo samples for the approaching kitchen footsteps in each heading, with silence on mute and pause. This is a player cue, not a model of ant hearing.
 
 [Review #13](https://github.com/samcorcos/ants-of-earth/issues/13) arrived during this cycle. At 19:59, reprioritized the solo sequence. First replication of #2, before changes, found time out of sugar at Oak on four of the five Rose departures. All five daughters still had zero new rooms at the end of the visit.
+
+## Two workers at the beetle · automated desktop and simulation
+
+Worker 01 kept the peach run while 02 scouted. With 03 free to help at +364 s, the first lift split the load and fed 04 at +372.3 s. Continuing to scout took until +394.4 s but found the plum, leaving 16 sugar versus 13. The lift now asks for an available helper. Check whether a new player recognizes the opportunity cost. Chromium in the 3D field passed steering, camera turn, pickup, detour, delivery and exit. Distinct prey cost 25.15 vs 22.95 ms across 24 paired samples. No new human sessions.

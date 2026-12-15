@@ -266,27 +266,30 @@ function delivered(s,l,trip,a) {
   if(s.pathId&&l.species==='seed')grainDelivery(s,l,trip,a)
 }
 
-// Call after worker updates. Count only observed, completed deposits. An
-// escape, canceled harvest, imported supplies or a dead worker cannot count.
+// Older workers and migrants retain their own climate preference. Apply
+// the difference to the family baseline in whole percentage points.
+function adjustment(a,habitat,current){
+  const older=a.career?.inherited
+  return older&&!a.visiting?cost(older.climate,habitat)-current:0
+}
 export function climateLoad(s,count) {
   const current=s.lineage?.generation?cost(s.lineage.genes.climate,s.habitat):0
   let load=count*current
-  for(const a of s.ants||[]){
-    const older=a.career?.inherited
-    if(older&&!a.rival&&!a.visiting)load+=cost(older.climate,s.habitat)-current
-  }
+  for(const a of s.ants||[])if(!a.rival)load+=adjustment(a,s.habitat,current)
   return load/100
 }
 
 export function traits(s,dt) {
   if(!s.lineage||s.over)return
   const l=s.lineage,e=l.economy
-  let workers=0,nurses=0,guarded=false
+  const current=l.generation?cost(l.genes.climate,s.habitat):0
+  let workers=0,nurses=0,guarded=false,delta=0
   for(const a of s.ants){
     if(a.rival)continue
     workers++
-    if((a.auto&&!a.haul&&a.role==='nurse'&&a.inside)||(helping(a)&&!e.deep))nurses++
-    if(a.auto&&a.role==='guard'&&!a.inside&&Math.hypot(a.x-s.home.x,a.y-s.home.y)<110)guarded=true
+    delta+=adjustment(a,s.habitat,current)
+    if(l.species==='fungus'&&((a.auto&&!a.haul&&a.role==='nurse'&&a.inside)||(helping(a)&&!e.deep)))nurses++
+    if(l.species==='guard'&&a.auto&&a.role==='guard'&&!a.inside&&Math.hypot(a.x-s.home.x,a.y-s.home.y)<110)guarded=true
     if(a.load){
       if(!a.tripRecord || a.tripRecord.source!==a.source) {
         const f=s.foods[a.source]
@@ -307,7 +310,7 @@ export function traits(s,dt) {
       delete a.tripRecord
     }
   }
-  const load=climateLoad(s,workers)+woodDues(s)
+  const load=(workers*current+delta)/100+woodDues(s)
   if(load)s.energy=clamp(s.energy+dt*load,0,75)
   if(l.species==='seed'){
     if(e.tray)shelfStep(s,dt)

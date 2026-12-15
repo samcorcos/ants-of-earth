@@ -27,6 +27,11 @@ async function service(path,initial) {
   process.send(server.address().port)
   process.on('message',async command=>{
     const before=clock()
+    if(command==='cpu'){
+      const {user,system}=process.cpuUsage()
+      process.send((user+system)/1000)
+      return
+    }
     if(command==='stop'){
       server.close()
       await once(server,'close')
@@ -112,6 +117,7 @@ async function load(count,seconds,hours) {
     const timings=[]
     async function group(name,turns,select,users=clients,step=15) {
       const times=[]
+      const startCpu=await call('cpu')
       let bytes=0,elapsed=0
       for(let k=0;k<turns;k++) {
         if(step) await call(step)
@@ -126,11 +132,12 @@ async function load(count,seconds,hours) {
         elapsed+=clock()-start
         if(step===60) await sleep(Math.max(0,103-(clock()-start)))
       }
-      timings.push(metrics(name,times,elapsed,bytes))
+      timings.push({...metrics(name,times,elapsed,bytes),serverCpuMs:ms(await call('cpu')-startCpu)})
     }
     const policy=k=>({type:'policy',policy:k%2?'guard':'harvest'})
-    await group('scoped polls',6,()=>[null])
-    await group('policy writes',6,k=>[policy(k)])
+    if(!process.argv.includes('--mixed'))await group('scoped polls',6,()=>[null])
+    if(!process.argv.includes('--mixed'))await group('policy writes',6,k=>[policy(k)])
+    // These are authentic, current keys with no-longer-valid game actions.
     await group('mixed with 1 in 8 stale',4,(k,i)=>i%8===0?[{type:'yard',action:'nurse'},409]:[i%3?null:policy(k)])
     if(hours){
       // One authenticated order per minute per player. Virtual time advances

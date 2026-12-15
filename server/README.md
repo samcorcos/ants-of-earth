@@ -568,3 +568,16 @@ For a paired comparison, keep a trusted local copy of the previous server direct
 | 1,024 | 1,059 | 496 | 202 |
 
 The separate HTTP fixture `node tests/load-crowd.js 256 512 1024` runs bursts of up to 64 at a time. With the driver and server sharing one core, total CPU ms for a read sweep fell from 885 to 814, 976 to 712 and 1,788 to 902 respectively. The largest mixed sweep fell from 1,357 to 1,065 CPU ms. All three saved-world digests matched after backup and two hours of replay. At 1,024 profiles even the faster HTTP read sweep took 2.26 seconds of wall time, longer than a poll interval. These fixtures do not establish support for 1,024 simultaneous players. Use `node --test tests/server-index.test.js` for same-tick privacy, expired access, switching regions and restoring a world.
+
+### Mixed reads, orders and rejected moves
+
+The order planner checks eligibility against the world left by earlier actions in the same transaction. This includes sanctuary actions, occupation races, departure ownership, diplomacy and trip costs. A failed read-only check can return 409 without replaying the rest of the batch. It consumes no key or resources. Success and rejection replies wait for the durable commit. An entirely rejected batch advances no saved time. Exceptions once an action starts still trigger rollback, including errors inside worker commands and nested orders. New checks belong in the planning step only when they cannot mutate the world.
+
+Run `node --test tests/server-batch.test.js tests/load-replay.test.js tests/load-retention.test.js` to check competing founders, partial failures, receipt replay, clock correction, external restores and SQLite write failure. For timing, run `node tests/load-frontier.js 256 --mixed` on Node 24. This admits all 256 profiles through the normal local API, qualifies and settles them, then runs four synchronized waves at 15-second intervals of simulated time. One in eight requests has a valid key but asks to nurse an already-qualified sanctuary. Other requests read the region or change policy. The script backs up the world, restarts two simulated hours later, retries rejected orders and brings everyone back.
+
+| Pair | Server CPU ms for 1,024 requests, prior → updated | p95 ms, prior → updated | Responses/s, prior → updated |
+| --- | --- | --- | --- |
+| Prior build first | 1,776 → 398 | 1,983 → 623 | 171 → 605 |
+| Updated build first | 1,624 → 423 | 2,380 → 1,163 | 136 → 300 |
+
+Both builds used the same regional index, fixture and one shared CPU for the server and driver. Each run retained 2,095 receipts. Timing depends on contention. These measurements cover active play at the current admission limit. A burst of failures deep inside worker or diplomacy actions can still require repeated rollback and replay.

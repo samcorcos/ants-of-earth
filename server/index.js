@@ -5,7 +5,7 @@ import { readFileSync, mkdirSync, chmodSync, renameSync, existsSync } from 'node
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
-import { VERSION, createRegion, migrate, apply, register, advance, snapshot, indexRegion, RuleError } from './region.js'
+import { VERSION, createRegion, migrate, attempt, register, advance, snapshot, indexRegion, RuleError } from './region.js'
 
 const hash = token=>createHash('sha256').update(token).digest('hex')
 const developmentBundle = new URL('../dist/Ants-of-Earth.html',import.meta.url)
@@ -126,8 +126,9 @@ export function createFrontier({
         if(key!==next)return {error:new HTTPError(409,'Order expired. Review the refreshed state before ordering again.','stale_order')}
         // An accepted policy toggle cannot change land, pacts or offers.
         // Invalidate conservatively for all other commands, even in a batch.
+        const rejected=attempt(world,p,cmd)
+        if(rejected)return {error:rejected}
         if(cmd.type!=='policy')cached.index=null
-        apply(world,p,cmd)
         receipt.run(id,key,signature)
         trim.run(id)
         next=issue(id,key)
@@ -172,7 +173,7 @@ export function createFrontier({
           throw error
         }
       })
-      // Stale keys are rejected before any mutation. Keep them in order in
+      // Stale keys and failed preconditions never mutate. Keep them in order in
       // this batch and withhold every reply until its dependencies commit.
       // A wholly rejected batch may not advance the authoritative clock.
       if(responses.every(r=>r.error)){

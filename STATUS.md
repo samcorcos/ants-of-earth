@@ -80,6 +80,8 @@
 
 - **19:53–20:02 UTC.** Scout reports, founder forecasts, positional audio and shared reads, 787 Node checks and packaged clients verified. [Issue index](https://github.com/samcorcos/ants-of-earth/issues/13) now drives the next sequence. Finish solo care, controls, progressive menus, playable founding, paid Red flights and the summer frontier gate before considering any more frontier features. User playtests remain outstanding.
 
+- **20:02–20:07 UTC.** Verified 795 Node tests, both packaged launches, offline web and the desktop 3D pickup route. A free sister can join the first beetle lift. See research/realm-throughput.md for batched receipt timings and restart evidence. The unattended colony in issue #2 remains the next priority. No new frontier mechanics.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

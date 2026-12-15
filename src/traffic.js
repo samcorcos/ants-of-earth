@@ -10,18 +10,20 @@ const entrance=(s,a)=>a.rival?near(a,s.rival,88)?'Red entrance':null:
 export function prepareTraffic(s,dt=1/30){
   let slowed=0,delay=0,worst
   if(s.queue)s.queue.active=0
-  let workers
+  let workers,ours=0,reds=0
   for(const a of s.ants){
     if(a.traffic)delete a.traffic
-    if(hauling(a))(workers??=[]).push(a)
+    if(!hauling(a))continue
+    workers??=[]
+    workers.push(a)
+    if(a.rival)reds++
+    else ours++
   }
-  // A single pair can pass, including sisters carrying a beetle together.
-  if(!workers||workers.length<4)return
+  // Yielding needs three neighbors from the same colony. Two pairs
+  // walking past each other cannot trigger the rule.
+  if(ours<4&&reds<4)return
   for(const a of workers){
-    if(!a.auto||!a.path.length)continue
-    const door=entrance(s,a)
-    const food=s.foods[a.source]
-    const patch=near(a,food,68)
+    if(!a.auto||!a.path.length||(a.rival?reds:ours)<4)continue
     const p=a.path[0],dx=p.x-a.x,dy=p.y-a.y
     let ahead=0,neighbors=0
     for(const b of workers){
@@ -38,6 +40,9 @@ export function prepareTraffic(s,dt=1/30){
       }
     }
     if(neighbors<3||!ahead)continue
+    const door=entrance(s,a)
+    const food=s.foods[a.source]
+    const patch=near(a,food,68)
     const cause=door||(patch?food.name+' harvest':'Narrow trail')
     const pace=Math.max(.35,1-ahead*((door||patch) ? .2 : .14))
     a.traffic={cause,pace,ahead}

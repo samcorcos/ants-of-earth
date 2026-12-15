@@ -19,7 +19,7 @@ import {marshPace} from './natoma.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {stamp,witness,recount} from './border.js'
-import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt} from './opening.js'
+import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt,inboundLift} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {migrationSense,proposeMove} from './exodus.js'
 import {redGoal,redReceipt} from './red-reserve.js'
@@ -276,7 +276,7 @@ export function command(s,c){
   switch(c.type){
     case 'joinScout': {
       const pair=pairedFind(s)
-      if(!pair||pair.food.id!==c.id)return notify(s,'No free pair at this find')
+      if(!pair||pair.food.id!==c.id||c.partner!=null&&c.partner!==pair.partner.id)return notify(s,'No free pair at this find')
       const {scout,food,partner}=pair
       releaseShift(s,scout,'Called to the beetle')
       a.auto=false
@@ -547,8 +547,12 @@ function auto(s,a,c){
   let nurses=0, waitingNurses=0, available=0
   for(const b of team){
     if(b.auto&&!b.haul&&hauler(b)) available++
-    if(b.load) carriers[b.load]++
-    else if(onFoodRoute(b)){
+    if(b.load){
+      carriers[b.load]++
+      // The player has reached the pantry and will feed after unloading.
+      // Check the live order each time so cancelling frees the meal.
+      if(b.id===s.player&&!b.auto&&b.task==='deposit'&&b.afterDrop?.type==='feed')nurses++
+    }else if(onFoodRoute(b)){
       const source=s.foods[b.source]
       if(!source) continue
       carriers[source.kind]++
@@ -694,7 +698,9 @@ function arrive(s,a){
         if(!b){
           if(a.task!=='waiting'){
             const alone=!a.rival&&!s.ants.some(b=>b!==a&&!b.rival)
-            reset(a,'waiting',alone?'Too heavy alone · backtrack for another scent':'Heavy prey · call a second worker')
+            const incoming=!a.rival&&inboundLift(s,a)
+            reset(a,'waiting',alone?'Too heavy alone · backtrack for another scent':
+              incoming?'Waiting for Worker '+incoming.number:'Heavy prey · call a second worker')
             a.wait=60
             if(!a.rival) notify(s,a.reason)
           }
@@ -821,6 +827,7 @@ function grow(s,c,dt,workers,last,size=0){
 }
 
 function perceive(s){
+  let anyRival=false
   for(const a of s.ants) if(a.rival) a.visible=false
   for(const a of s.ants){
     if(a.inside) continue
@@ -833,7 +840,9 @@ function perceive(s){
         s.rival.seen=true
         notify(s,s.rival.moved?'Red settled a new entrance by the fruit':'A rival nest under the slab','alarm')
       }
-      for(const b of s.ants) if(b.rival&&!b.inside&&dist(a,b)<380){
+      for(const b of s.ants) if(b.rival&&!b.inside&&!b.visible&&
+          Math.abs(a.x-b.x)<380&&Math.abs(a.y-b.y)<380&&dist(a,b)<380){
+        anyRival=true
         b.visible=true
         if(!s.contact){
           s.contact=true
@@ -858,6 +867,7 @@ function perceive(s){
       s.trails.push({...point(a),strength:1})
     }
   }
+  return anyRival
 }
 
 
@@ -906,7 +916,7 @@ function encounters(s){
   const outside=s.ants.filter(a=>!a.inside&&(!a.rival||a.visible))
   for(const a of outside){
     if(a.rival||a.cooldown>s.time) continue
-    const b=outside.find(v=>v.rival&&v.cooldown<=s.time&&dist(a,v)<45)
+    const b=outside.find(v=>v.rival&&v.cooldown<=s.time&&Math.abs(a.x-v.x)<45&&Math.abs(a.y-v.y)<45&&dist(a,v)<45)
     if(!b) continue
     const group=outside.filter(v=>v.cooldown<=s.time&&dist(a,v)<110)
     const defenders=p=>dist(a,p)<180?2:0
@@ -964,13 +974,13 @@ export function step(s,dt=1/30){
   grow(s,s,dt,ours,last,size)
   grow(s,s.rival,dt,reds,lastRed)
   if(s.tick%6===0){
-    perceive(s)
+    const anyRival=perceive(s)
     rivalObserve(s)
     migrationSense(s,surface,notify)
     if(s.border)witness(s)
     sampleTrails(s)
     if(s.habitat==='garden')stepWeb(s)
-    encounters(s)
+    if(anyRival)encounters(s)
     advanceContact(s,command)
   }
   if(s.tick%30===0){

@@ -460,10 +460,11 @@ export function advance(w,dt){
 }
 function advanceTick(w,dt){
   w.tick++;w.time+=dt
-  for(const n of w.nodes){
+  for(let i=0;i<w.nodes.length;i++){
+    const n=w.nodes[i]
     if(n.owner==='red'){redRegionStep(w,n,dt,log);continue}
     const s=n.sim
-    if(!s||s.over||!['us','kin'].includes(n.owner))continue
+    if(!s||s.over||n.owner!=='us'&&n.owner!=='kin')continue
     // The foreground records immediately after step(), before food bonuses,
     // habitat changes or defenses. Use the same heat and pantry sample here.
     if(n.id!==w.active){
@@ -492,7 +493,7 @@ function advanceTick(w,dt){
     }
     if(t.progress===1)arrive(w,t)
   }
-  w.trips=w.trips.filter(t=>t.progress<1)
+  if(w.trips.length)w.trips=w.trips.filter(t=>t.progress<1)
   for(const n of w.nodes){
     if(n.sim?.over&&['us','kin'].includes(n.owner)){
       severPledges(w,n.id)

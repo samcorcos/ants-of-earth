@@ -46,7 +46,7 @@ export const point = ({x,y}) => ({x,y})
 export function passable(s, p){
   const x=Math.max(15,Math.min(3185,p.x)), y=Math.max(15,Math.min(2185,p.y))
   for(const o of s.obstacles) {
-    if(dist({x,y},o)<o.r+8) {
+    if(Math.abs(x-o.x)<o.r+8&&Math.abs(y-o.y)<o.r+8&&dist({x,y},o)<o.r+8) {
       const angle=Math.atan2(y-o.y,x-o.x)
       return {x:o.x+Math.cos(angle)*(o.r+8),y:o.y+Math.sin(angle)*(o.r+8)}
     }

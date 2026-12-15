@@ -22,7 +22,7 @@ const title=r=>'Model Gen '+r.generation+' · '+clock(r.start)+' · Worker '+r.w
 function addPoint(r,p){
   const path=r.path
   const last=path.at(-1)
-  if(last&&dist(last,p)<.05)return
+  if(last&&Math.abs(last.x-p.x)<.05&&Math.abs(last.y-p.y)<.05&&dist(last,p)<.05)return
   // Straight walking produces many nearly collinear samples. Keep turns.
   if(path.length>1){
     const prev=path.at(-2)

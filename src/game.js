@@ -24,7 +24,7 @@ import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
 import {markRing,passText,inboundSugar,openingFork,farSweet} from './border.js'
 import {daughterAction} from './daughter.js'
-import {drawOpening,openingOrder,openingHTML} from './opening.js'
+import {drawOpening,openingOrder,openingHTML,liftHint} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
 import {pledgeOrder} from './pledge.js'
@@ -660,7 +660,13 @@ function objective(a){
   const f=realm.finale
   if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Menu → Missions for the next challenge and your progress.']
   if(realm.qualified&&!realm.won)return ['Your final chapter','Menu → Missions to choose a challenge for your lineage.']
-  if(a.task==='waiting'&&sisters().some(b=>b!==a&&b.source===a.source&&(b.task==='forage'||b.outbound?.job==='forage')))return ['A sister is coming','Stay here to lift the beetle together, or choose a different job.']
+  if(a.task==='waiting'){
+    const hint=liftHint(s,a)
+    if(hint)return ['A sister is coming',hint]
+    const crew=sisters()
+    const helper=crew.length===2&&crew.find(b=>b!==a&&b.auto&&!b.haul&&b.load)
+    if(helper)return ['A heavy find',statusName(helper)+' is carrying '+helper.load+'. Try C after she unloads or leave the beetle for later.']
+  }
   if(soloLift(a))return ['It takes two','Backtrack (C) to the entrance for another scent. Come back with a sister.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
   if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
@@ -1048,7 +1054,7 @@ function action(key){
   }
   if(type==='joinScout'){
     if(modal)closePanel()
-    act(type,{id})
+    act(type,{id,partner:Number(key.split(':')[2])})
     save()
     return
   }
@@ -1383,6 +1389,7 @@ document.addEventListener('keydown',e=>{
     else keys.add(k)
     return
   }
+  if(lens&&k==='l')return
   if(lens&&(k==='escape'||k==='m')){toggleLens();return}
   if(modal&&k==='tab'){trapKeys(e);return}
   if(k==='escape'){modal?closePanel():openPanel('menu');return}

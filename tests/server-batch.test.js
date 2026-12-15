@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { createFrontier } from '../server/index.js'
+import { attempt, apply, createRegion, register, RuleError } from '../server/region.js'
 
 // Feed complete requests to the same listener in one turn. The loopback tests
 // in server.test.js exercise actual sockets, whose delivery grouping can vary.
@@ -28,7 +29,8 @@ async function group(t,now=()=>100) {
     const session=clients[client]
     const key=session.key
     return new Promise(resolve=>{
-      const req=Readable.from([JSON.stringify(action?{type:'yard',action,key}:{})])
+      const cmd=typeof action==='string'?{type:'yard',action}:action
+      const req=Readable.from([JSON.stringify(cmd?{...cmd,key}:{})])
       req.url=action?'/api/order':session.cookie?'/api/state':'/api/join'
       req.method=req.url==='/api/state'?'GET':'POST'
       req.headers={host:'localhost',cookie:session.cookie,'content-type':'application/json'}
@@ -80,6 +82,7 @@ test('a rejected command between valid commands cannot spend twice or cancel its
   const {turn,guards,sugar}=replies.at(-1).data.me.home
   assert.deepEqual({turn,guards,sugar},{turn:1,guards:1,sugar:4})
   assert.equal(db.prepare('SELECT count(*) AS n FROM receipts').get().n,2)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM writes').get().n,1)
 })
 
 test('storage failure rolls back the whole batch before sending any success',async t=>{
@@ -142,4 +145,85 @@ test('a conflict dependent on an uncommitted order is never returned after a wri
   db.exec('DROP TRIGGER veto')
   await refresh()
   assert.equal((await post('defend','a')).data.me.home.guards,1)
+})
+
+async function readyGroup(t){
+  const groupState=await group(t)
+  for(const action of ['forage','defend','defend','nurse','nurse','nurse']){
+    await Promise.all(['a','b','c'].map(c=>groupState.post(action,c)))
+    await groupState.refresh()
+  }
+  groupState.db.exec('DELETE FROM writes')
+  await groupState.refresh()
+  return groupState
+}
+
+const found=to=>({type:'found',to})
+
+test('competing founders see earlier arrivals only, and rejected orders leave the key free',async t=>{
+  const {post,db}=await readyGroup(t)
+  const replies=await Promise.all([
+    post(found(5),'a'),post(found(5),'b'),post(found(6),'b'),post(found(7),'c')
+  ])
+  assert.deepEqual(replies.map(r=>r.status),[200,409,200,200])
+  assert.match(replies[1].data.error,/occupied/)
+  assert.equal(replies[0].data.nodes[5].owner,0)
+  assert.equal(replies[2].data.me.stock,12)
+  assert.equal(replies[2].data.nodes[4].owner,replies[0].data.me.id)
+  assert.equal(replies[2].data.nodes[6].owner,0)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM writes').get().n,1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM receipts').get().n,21)
+})
+
+test('a landing rejected because of an earlier founder is withheld if storage rejects the winner',async t=>{
+  const {post,db,refresh}=await readyGroup(t)
+  db.exec("CREATE TRIGGER veto BEFORE INSERT ON region BEGIN SELECT RAISE(ABORT,'write blocked'); END;")
+  await refresh()
+  const log=t.mock.method(console,'error',()=>{})
+  const replies=await Promise.all([post(found(5),'a'),post(found(5),'b')])
+  log.mock.restore()
+  assert.deepEqual(replies.map(r=>r.status),[500,500])
+  assert.equal(db.prepare('SELECT count(*) AS n FROM receipts').get().n,18)
+  db.exec('DROP TRIGGER veto')
+  await refresh()
+  assert.equal((await post(found(5),'b')).status,200)
+})
+
+test('an error inside a worker action still rolls back before replaying independent neighbors',async t=>{
+  const {post,db,refresh}=await readyGroup(t)
+  await post(found(5),'b')
+  await refresh()
+  db.exec('DELETE FROM writes')
+  await refresh()
+  const replies=await Promise.all([post(found(6),'a'),post({type:'forage',action:'teach',to:5},'b'),post(found(7),'c')])
+  assert.deepEqual(replies.map(r=>r.status),[200,409,200])
+  assert.equal(db.prepare('SELECT count(*) AS n FROM writes').get().n,2)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM receipts').get().n,21)
+  const w=JSON.parse(db.prepare('SELECT data FROM region').get().data)
+  assert.equal(w.field,undefined)
+})
+
+test('eligibility checks for obsolete orders can run against a fully frozen world',()=>{
+  const w=createRegion(42)
+  const p=register(w)
+  for(const action of ['forage','defend','defend','nurse','nurse','nurse'])apply(w,p,{type:'yard',action})
+  apply(w,p,{type:'found',to:5})
+  const freeze=o=>{
+    if(!o||typeof o!=='object'||Object.isFrozen(o))return
+    Object.freeze(o)
+    for(const value of Object.values(o))freeze(value)
+  }
+  freeze(w)
+  for(const cmd of [
+    {type:'yard',action:'nurse'},
+    {type:'found',to:6},
+    {type:'claim',from:5,to:6},
+    {type:'raid',from:6,to:5},
+    {type:'supply',from:5,to:6},
+    {type:'forage',to:6,action:'teach'},
+    {type:'offer',to:p.id},
+    {type:'policy',policy:'unknown'}
+  ]){
+    assert.ok(attempt(w,p,cmd) instanceof RuleError,cmd.type)
+  }
 })

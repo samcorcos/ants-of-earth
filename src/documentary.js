@@ -1,3 +1,4 @@
+import {liftingPair} from './carrion.js'
 import {repeatBlock} from './haul.js'
 import {strong} from './descent.js'
 import {ledge} from './sunrise.js'
@@ -114,15 +115,20 @@ function caption(s,a,lens,paused,action){
   const detour=field&&a.task==='home'&&!a.errand&&s.satellite?.outer!==a.id
   const status=a.load?'Carrying '+a.load+(detour?' · Right-click to bend':''):
     a.task==='idle'&&!a.auto?(field?'Click to walk · Wheel to zoom':'Choose a scent or release to Auto'):a.reason
-  write(ui.status,status||a.task)
   const lifting=a.task==='waiting'
+  const partner=liftingPair(s,a)
+  const shared=partner&&(lifting?'Worker '+partner.number+(partner.inside||dist(partner,a)>150?' is coming':' is close'):
+    'Carrying protein · one portion each')
+  write(ui.status,shared||status||a.task)
   const choose=!a.inspecting&&!a.load&&!lifting&&!['feed','dig','deposit','tunnel','forage','flee','home','drive'].includes(a.task)
   for(const kind of ['sugar','protein']){
     const f=choose&&cue(s,a,kind)
     const title=f?.seen?f.name+(f.heavy?strong(a)?' · Solo':' · Pair':''):kind==='sugar'?'Sweet scent':'Savory scent'
     write(ui[kind],f?title:'',f?'go:'+f.id:'')
   }
-  write(ui.help,lifting?'Call sister':'','help')
+  const solo=lifting&&team.length===1
+  write(ui.help,lifting&&!partner?(solo?'Backtrack':'Call sister'):'','help')
+  if(lifting)ui.help.title=solo?'Leave the heavy beetle and return to the entrance':'Call a sister for this beetle'
   write(ui.auto,a.haul?'End repeat':a.auto?'Take over':'Auto',a.haul?'releaseHaul:'+a.id:'auto')
   ui.auto.title=a.haul?'Release after this trip':'Change control of this worker'
   write(ui.next,next!==a?'Follow '+String(next.number).padStart(2,'0'):'','watch:'+next.id)

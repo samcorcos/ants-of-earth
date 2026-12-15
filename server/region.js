@@ -253,19 +253,27 @@ function season(region,tick) {
   return (Math.floor(tick/300)+(region.lat<0?1:0))%2 ? 'Dry' : 'Bloom'
 }
 
-function train(p,action) {
+function prepareTraining(w,p,action){
   requireRule(!p.qualified,'The sanctuary is already secure.')
+  if(action==='nurse')requireRule(p.home.sugar>=2,'Collect two sugar first.')
+  else if(action==='defend')requireRule(p.home.sugar>=1,'A guard needs one sugar.')
+  else requireRule(action==='forage','Choose a yard action.')
+  return ()=>{
+    train(p,action)
+    if(p.qualified) openRoom(w)
+  }
+}
+
+function train(p,action) {
   const h=p.home
   if (action==='forage') h.sugar+=3
   else if(action==='nurse') {
-    requireRule(h.sugar>=2,'Collect two sugar first.')
     h.sugar-=2
     h.brood++
   } else if(action==='defend') {
-    requireRule(h.sugar>=1,'A guard needs one sugar.')
     h.sugar--
     h.guards++
-  } else throw new RuleError('Choose a yard action.')
+  }
   h.turn++
   p.report = ''
   if (h.turn%3===0) {
@@ -787,42 +795,55 @@ function scoutLanding(w,p,region){
   return w.nodes.filter(n=>n.region===region&&!n.owner).sort((a,b)=>score(b)-score(a)||a.id-b.id)[0]
 }
 
-export function apply(w,p,c) {
-  if (c.type==='yard') {
-    train(p,c.action)
-    if(p.qualified) openRoom(w)
-    return
+// Orders always plan against the state left by earlier accepted actions.
+// Only a failure in the read-only planning phase is safe to return in-place.
+// A later exception, including a nested order, must roll back the batch.
+export function attempt(w,p,c){
+  let perform
+  try {perform=planOrder(w,p,c)}
+  catch(error){
+    if(error instanceof RuleError)return error
+    throw error
   }
+  perform()
+}
+
+export function apply(w,p,c){
+  return planOrder(w,p,c)()
+}
+
+function planOrder(w,p,c){
+  if(c.type==='yard')return prepareTraining(w,p,c.action)
   requireRule(p.qualified,'Secure the sanctuary first.')
   if(p.duty) requireRule(c.type!=='claim' && c.type!=='raid' &&
     !(c.type==='policy' && c.policy==='harvest'),'Stand down the nurse shift before expanding, raiding or harvesting.')
   if(c.type==='crest') {
     requireRule(!p.crest && ['sugar','protein','eye','scent'].includes(c.mark),'Choose one permanent colony mark.')
-    p.crest=c.mark
-    return
+    return ()=>{p.crest=c.mark}
   }
-  if(c.type==='harvestWatch')return harvestOrder(w,p,c,requireRule,watchApi)
-  if(c.type==='compact') return compactOrder(w,p,c,requireRule,{log,remember,endPact,witness})
-  if(c.type==='corridor') return corridorOrder(w,p,c,requireRule,log)
+  if(c.type==='harvestWatch')return ()=>harvestOrder(w,p,c,requireRule,watchApi)
+  if(c.type==='compact') return ()=>compactOrder(w,p,c,requireRule,{log,remember,endPact,witness})
+  if(c.type==='corridor') return ()=>corridorOrder(w,p,c,requireRule,log)
   if (c.type==='outpost') {
     requireRule(typeof c.enabled==='boolean','Choose whether to maintain a satellite.')
-    p.outpost=c.enabled
-    p.outpostReport=c.enabled?'Checking your nests at the next harvest.':''
-    return
+    return ()=>{
+      p.outpost=c.enabled
+      p.outpostReport=c.enabled?'Checking your nests at the next harvest.':''
+    }
   }
-  if (c.type==='practice')return practice(w,p,c)
+  if (c.type==='practice')return ()=>practice(w,p,c)
   if (c.type==='charter') {
     requireRule(charters.some(k=>k.species===c.species),'Choose a lineage charter.')
-    p.charter=c.species
-    return
+    return ()=>{p.charter=c.species}
   }
   if (c.type==='policy') {
     requireRule(['harvest','guard'].includes(c.policy),'Choose guard or harvest.')
-    p.policy=c.policy
-    if(c.policy==='guard' && (w.field||w.shore||w.grounds)) for(const n of w.nodes) {
-      if(n.owner===p.id) fieldWarning(w,n)
+    return ()=>{
+      p.policy=c.policy
+      if(c.policy==='guard' && (w.field||w.shore||w.grounds)) for(const n of w.nodes) {
+        if(n.owner===p.id) fieldWarning(w,n)
+      }
     }
-    return
   }
   if (c.type==='offer' || c.type==='accept') {
     const other=w.players.find(q=>q.id===c.to)
@@ -832,33 +853,34 @@ export function apply(w,p,c) {
       requireRule(!d,'These colonies already have a pact or proposal.')
       requireRule(w.deals.filter(d=>d.from===p.id||d.to===p.id).length<12 &&
         w.deals.filter(d=>d.from===c.to||d.to===c.to).length<12,'Too many current proposals or pacts.')
-      w.deals.push({from:p.id,to:c.to,expires:w.tick+90,accepted:false})
+      return ()=>{w.deals.push({from:p.id,to:c.to,expires:w.tick+90,accepted:false})}
     } else {
       requireRule(d && !d.accepted && d.to===p.id,'No offer from this colony.')
-      d.accepted=true
-      d.expires=w.tick+300
-      remember(w,p,'pact',other.name+' · Pact signed.')
-      remember(w,other,'pact',p.name+' · Pact signed.')
-      log(w,other.name+' and '+p.name+' opened their supply lines for five minutes.',[p.id,other.id])
+      return ()=>{
+        d.accepted=true
+        d.expires=w.tick+300
+        remember(w,p,'pact',other.name+' · Pact signed.')
+        remember(w,other,'pact',p.name+' · Pact signed.')
+        log(w,other.name+' and '+p.name+' opened their supply lines for five minutes.',[p.id,other.id])
+      }
     }
-    return
   }
 
   let target=Number.isInteger(c.to) && w.nodes[c.to-1]
   requireRule(target,'Choose a destination.')
-  if(c.type==='resettle')return resettle(w,p,c,target)
-  if(c.type==='rear')return rear(w,p,target,c)
-  if(c.type==='duty') return changeDuty(w,p,target,c.action)
-  if(c.type==='sweep') return sweep(w,p,target)
+  if(c.type==='resettle')return ()=>resettle(w,p,c,target)
+  if(c.type==='rear')return ()=>rear(w,p,target,c)
+  if(c.type==='duty') return ()=>changeDuty(w,p,target,c.action)
+  if(c.type==='sweep') return ()=>sweep(w,p,target)
   if(c.type==='forage') {
     requireRule(target.owner===p.id,'Choose a nest you own.')
-    return fieldOrder(w,target,c,requireRule)
+    return ()=>fieldOrder(w,target,c,requireRule)
   }
   if(c.type==='orchard') {
     requireRule(target.owner===p.id,'Choose an orchard you own.')
-    return orchardOrder(w,target,c.mode,requireRule)
+    return ()=>orchardOrder(w,target,c.mode,requireRule)
   }
-  if (['scout','teach','recall'].includes(c.type)) return scout(w,p,target,c)
+  if (['scout','teach','recall'].includes(c.type)) return ()=>scout(w,p,target,c)
   if (c.type==='found') {
     requireRule(!w.nodes.some(n=>n.owner===p.id),'Expand from your existing nest.')
     requireRule(!target.owner,'That landing is occupied.')
@@ -869,27 +891,28 @@ export function apply(w,p,c) {
     requireRule(!rally || (p.relief!=null && p.policy==='guard' && p.stock>=20),
       'Advance relief needs a lost foothold, Guard and 20 stock.')
     requireRule(!rally||!c.scouted,'Choose a scouted flight or advance relief.')
-    p.stock-=rally?20:8
-    if(c.scouted===true)target=scoutLanding(w,p,target.region)
-    p.relief=rally?1:2
-    delete p.recovering
-    target.owner=p.id
-    target.mustered=rally
-    target.readyAt=w.tick+(rally?0:120)
-    target.guard=rally?12:5
-    remember(w,p,'found',target.name+(rally?' · Arrived with relief for 20 stock.':' · Founded for 8 stock.'),target)
-    target.siegeUntil=0
-    if(!p.ai) openRoom(w)
-    if (!lastLanding(w)) nursery(w)
-    log(w,p.name+' founded at '+target.name+'.',[p.id],target.region)
-    return
+    return ()=>{
+      p.stock-=rally?20:8
+      if(c.scouted===true)target=scoutLanding(w,p,target.region)
+      p.relief=rally?1:2
+      delete p.recovering
+      target.owner=p.id
+      target.mustered=rally
+      target.readyAt=w.tick+(rally?0:120)
+      target.guard=rally?12:5
+      remember(w,p,'found',target.name+(rally?' · Arrived with relief for 20 stock.':' · Founded for 8 stock.'),target)
+      target.siegeUntil=0
+      if(!p.ai) openRoom(w)
+      if (!lastLanding(w)) nursery(w)
+      log(w,p.name+' founded at '+target.name+'.',[p.id],target.region)
+    }
   }
 
   requireRule(['supply','claim','raid','trade','watch','reseed','tend'].includes(c.type),'Unknown order.')
   const origin=Number.isInteger(c.from) && w.nodes[c.from-1]
   requireRule(origin?.owner===p.id,'Choose one of your occupied sites.')
   requireRule(origin.links.includes(c.to),'Send workers along a connecting trail.')
-  if(c.type==='tend')return tend(w,p,origin,target,c)
+  if(c.type==='tend')return ()=>tend(w,p,origin,target,c)
   const friendly=target.owner===p.id || allied(w,p.id,target.owner)
   const crossing=origin.region!==target.region
   if(c.type==='watch') {
@@ -918,8 +941,12 @@ export function apply(w,p,c) {
   const trip={from:c.from,to:c.to,owner:p.id,type:c.type,arrival,partner:target.owner}
   if(c.cargo!==undefined) {
     requireRule(c.type==='trade' && c.cargo==='berry','Choose an overseas fruit trade.')
-    trip.berryUntil=shipFruit(w,origin,arrival,requireRule)
   }
+  return ()=>launch(w,p,c,origin,target,trip,cost)
+}
+
+function launch(w,p,c,origin,target,trip,cost){
+  if(c.cargo!==undefined)trip.berryUntil=shipFruit(w,origin,trip.arrival,requireRule)
   origin.guard-=cost
   p.stock-=cost
   w.routes.push(trip)

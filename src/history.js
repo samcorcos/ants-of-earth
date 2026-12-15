@@ -41,8 +41,11 @@ export function returnSummary(s) {
 export function recordHistory(s) {
   initHistory(s)
   const h = s.history
-  const a = s.ants.find(a => a.id === s.player)
-  const n = workers(s)
+  let a,n=0
+  for(const b of s.ants){
+    if(!b.rival)n++
+    if(!a&&b.id===s.player)a=b
+  }
   h.series??=[sample(s)]
   if(s.tick%900===0&&s.time>h.series.at(-1).time){
     h.series.push(sample(s))
@@ -81,8 +84,8 @@ export function recordHistory(s) {
       const f = s.foods[b.source]
       if (!f) continue
       if (b.auto && !m.carry) remember('carry','An independent carrier collected '+f.name.toLowerCase()+' '+place(s,f))
-      if (f.heavy && b.pairedAt!=null) remember('pair','Two workers lifted a beetle '+place(s,f))
-      if (f.heavy && b.pairedAt==null && b.career?.frame?.size===1)
+      if (!m.pair && f.heavy && b.pairedAt!=null) remember('pair','Two workers lifted a beetle '+place(s,f))
+      if (!m.soloLift && f.heavy && b.pairedAt==null && b.career?.frame?.size===1)
         remember('soloLift','Worker '+b.number+' lifted a beetle alone '+place(s,f))
     }
   }
@@ -90,8 +93,8 @@ export function recordHistory(s) {
     const rival = s.ants.find(b => b.rival && b.visible)
     remember('neighbor','First rival spotted'+(rival ? ' '+place(s,rival) : ''))
   }
-  if (a?.task==='shadow') remember('shadow','Followed a rival '+place(s,a))
-  if (s.rival.seen) remember('rival','Rival nest located '+place(s,s.rival))
+  if (a?.task==='shadow' && !m.shadow) remember('shadow','Followed a rival '+place(s,a))
+  if (s.rival.seen && !m.rival) remember('rival','Rival nest located '+place(s,s.rival))
   if (s.stats.lost) remember('loss','The colony lost its first worker')
   if (n>=8) remember('eight','The colony grew to eight workers')
 
