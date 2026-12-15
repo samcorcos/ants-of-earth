@@ -1,4 +1,5 @@
 """Switch to perspective midway through a real haul south on the lake margin."""
+from earned_tools import show_all
 import argparse
 from pathlib import Path
 from shutil import which
@@ -37,6 +38,7 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route(origin+'/',lambda r:r.fulfill(body=(args.dist/'Ants-of-Earth.html').read_bytes(),content_type='text/html'))
     page.goto(origin+'/')
+    show_all(page)
     def snap(name):
         if args.screenshots:
             page.screenshot(path=args.screenshots/(name+'.jpg'))

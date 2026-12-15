@@ -79,3 +79,23 @@ test('avoid dig prompts at full build or without sugar',()=>{
   s.sugar=1
   assert.match(eggWindow(s).tip,/Bring more sugar/)
 })
+
+test('spare room and a short pantry warn before an optional dig, never during a committed job',()=>{
+  const s=createGame(42,'lean')
+  const label=()=>nestTargets(s,1280,720).find(t=>t.type==='dig').detail
+  s.sugar=3
+  assert.equal(label(),'+3 spaces  ·  30 sec')
+  Object.assign(s,{rooms:2,capacity:10,energy:65})
+  s.brood.push({stage:'egg',progress:0})
+  assert.equal(label(),'6 free · save sugar')
+  assert.match(eggWindow(s).detail,/about 85s/)
+  s.sugar=12
+  assert.equal(label(),'+3 spaces  ·  30 sec')
+  s.sugar=3
+  s.incoming=5
+  assert.equal(label(),'+3 spaces  ·  30 sec')
+  delete s.incoming
+  command(s,{type:'dig'})
+  assert.equal(eggWindow(s).caution,'')
+  assert.match(label(),/On the way|left/)
+})

@@ -1,4 +1,5 @@
 """Scout after Worker 02 returns. Join her or let her finish exploring."""
+from earned_tools import show_all
 from pathlib import Path
 from shutil import which
 from sys import argv
@@ -18,6 +19,7 @@ with sync_playwright() as pw:
         p.route(url+'/',lambda r:r.fulfill(path=Path('dist/Ants-of-Earth.html').resolve()))
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.goto(url)
+        show_all(p)
         def snap(name):
             if screens:p.screenshot(path=screens/(name+'-'+str(w)+'.png'))
         def click(selector):

@@ -2,6 +2,7 @@ import {atlasView} from './unlocks.js'
 import {recoveryHTML} from './recovery.js'
 import {missionTree,trainingAction,adaptationResult} from './mission-tree.js'
 import {adaptationAdvice} from './adaptation.js'
+import {needsShipment} from './pantry.js'
 import {chamberStatus,roseDuty} from './staffing.js'
 import {rushAvailable} from './trail-path.js'
 import {studySite} from './fieldnotes.js'
@@ -127,8 +128,10 @@ function choices(w,n,next,view){
     if(!view.network){
       const chamber=n.id!=='home'&&!n.sim.rooms
       return (at?'':stock(n.sim)+button('visit:'+n.id,'Visit '+n.name,'primary'))+
-        (first?openingAtlas(w,n,next):'')+(at?ecologyHTML(s):'')+
-        (chamber?firstRoomHTML(n)||desc('Dig a chamber here to open supply routes and move workers between nests.'):'')+
+        (first?openingAtlas(w,n,next):'')+
+        (needsShipment(w,n)?button('pantries::'+n.id,'Review sugar aid for '+n.name,'primary'):'')+
+        (chamber?firstRoomHTML(n,desc((at?'In nest view, press K':'Visit '+n.name)+' to dig for 1 sugar. A chamber opens worker migration.')):'')+
+        (at?ecologyHTML(s):'')+
         (at&&w.unlocked?'<details><summary>Sugar reserve</summary>'+reserveControls(a)+'</details>':'')+
         (at&&s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar'):'')+
         (at&&w.unlocked?button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4):'')

@@ -645,3 +645,9 @@ gzip -dc src/turns/heat.json.gz | cmp - "$tmp/earned.json"
 ```
 
 In a separate Oak 42 campaign replay (`tests/fork-run.js`), the old generalist flight runs with Near and Far first meals spent 81 and 33 seconds empty and both missed heat. They now spend 22 and 8 seconds empty and both hold. Fixed 32 from second 180 still prevents all empty seconds in these two runs. It finishes at 14 and 5 sugar against 1 and 7 for Auto. The earlier reserve can buy a safer launch without guaranteeing higher stores at minute 30.
+
+### Checkpoint 43 · desktop saves, earned controls and room risk (automated)
+
+- 825 Node tests. Replayed fresh, established, two-nest and incubating saves. Ran both packaged launch checks, the offline subdirectory/reload check, and Chromium save/recovery, shortcut, unlock ladder, orders and repeat tests. Verified first delivery through Brood, Follow, remote Release and two loads at 1024×720 and 1440×900. Tests that previously invoked hidden keys now earn tools or use the explicit veteran option. Direct rescue still works before the first new chamber.
+- With two guard posts and zero sugar at Garden, Oak could send six of its 24, arriving 25 seconds later. A local sister still has to be available. For a costly early room on Lean 42 the preview showed about 85 seconds of fuel remaining. That is a forecast at current consumption, with no guaranteed next delivery.
+- Save v2 keeps the existing browser key, accepts earlier unversioned data, and offers recovery of the original bytes if validation fails. A seven-site serialization sample took 3.494 ms median and 4.898 ms p95 on this host. Storage restrictions and corrupted nested state get a separate follow-up.

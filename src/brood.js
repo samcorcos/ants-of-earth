@@ -1,3 +1,4 @@
+import {pantryTime} from './economy.js'
 import {nurseryProvision,fungalMeals} from './tips.js'
 // One commitment on a particular egg or larva. A second meal comes out of
 // ordinary stores only when a nurse reaches her. No persistent breeding order.
@@ -77,9 +78,15 @@ export function eggWindow(s){
   else if(expandable)tip=clock+' · no space. '+plan+(s.sugar===1?' Bring more sugar.':'')
   else if(full)tip='All chambers full. The queen waits for a free place.'
   else tip=(ready?'Egg ready':'Next egg in '+due+'s')+'. Workers and brood share this space.'
-  const detail=tip+(held?' Places reserved · '+held+'.':'')+
+  // Only warn about discretionary expansion. Count reserved beds, and
+  // project from current staffing without assuming a successful delivery.
+  const free=s.capacity-used
+  const afterDig=s.rooms>0&&s.rooms<4&&free>=2&&!working&&s.sugar>0?
+    pantryTime({...s,sugar:s.sugar-1},crew.length):Infinity
+  const caution=afterDig<120?free+' free · save sugar':''
+  const detail=tip+(caution?' You have '+free+' free spaces. After digging, current stores cover about '+afterDig+'s at this size.':'')+(held?' Places reserved · '+held+'.':'')+
     (expandable?' Allow about five minutes from egg to worker with prompt feeding.':'')
-  return {label,tip,dig,detail,full,working}
+  return {label,tip,dig,detail,full,working,caution}
 }
 
 // Count emergence events, not today's roster. Migration, losses and a

@@ -1,4 +1,5 @@
 """Desktop controls from an earned hidden-peach checkpoint through delivery."""
+from earned_tools import show_all
 import argparse
 from pathlib import Path
 from shutil import which
@@ -27,6 +28,7 @@ with TemporaryDirectory() as d,sync_playwright() as pw:
     p.set_default_timeout(90000)
     expect.set_options(timeout=90000)
     p.goto(origin+'/')
+    show_all(p)
     goal=p.locator('#goal')
     atlas=p.locator('#earth')
     def shot(label):

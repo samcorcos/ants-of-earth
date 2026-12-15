@@ -44,10 +44,9 @@ with sync_playwright() as pw:
     expect(atlas).to_be_hidden()
     assert p.locator('#dock [data-act=auto],#dock [data-act=orders]').count()==0
     print('Fresh HUD',p.locator('button:visible').count(),flush=True)
-    before=goal.locator('span').inner_text()
     press('Tab')
     expect(goal).to_have_class('glass underground')
-    expect(goal.locator('span')).to_have_text(before)
+    expect(goal.locator('span')).to_contain_text('Tab')
     press('Escape')
     assert panel.locator('button:visible').count()<=6
     assert not panel.locator('[data-act=campaign],[data-act=frontier]').count()

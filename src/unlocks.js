@@ -1,4 +1,4 @@
-// Visibility only. Keep familiar shortcuts and contextual actions available.
+// Share the same milestones between controls and shortcuts.
 // Record milestones on the campaign so a death or a visit can't take tools away.
 export function unlocks(s,w){
   const home=w.nodes.find(n=>n.id==='home')?.sim
@@ -8,7 +8,7 @@ export function unlocks(s,w){
   const earned={
     workers:!!(seen.workers||home?.history?.firsts.sister||s.issued>=2),
     orders:!!(seen.orders||home?.rooms||s.rooms),
-    rival:!!(seen.rival||home?.contact||s.contact||s.sighting),
+    rival:!!(seen.rival||home?.contact||s.contact||s.sighting||s.rival?.seen||s.clash||s.incursion),
     atlas:!!w.unlocked,
     network:!!(seen.network||w.nodes.some(n=>n.id!=='home'&&n.owner==='us'&&n.sim?.rooms)),
     summer:!!(seen.summer||frontier||s.history?.won),
@@ -16,6 +16,9 @@ export function unlocks(s,w){
   }
   const view={...earned,all,earned}
   if(all)for(const key in earned)if(key!=='frontier')view[key]=true
+  // Border scent can buy one early departure. Do not strand a daughter
+  // away from home or withhold control while her queen is flying.
+  if(w.achieved?.flight||w.trips.some(t=>t.kind==='found'))view.atlas=true
   return view
 }
 
@@ -74,4 +77,29 @@ export function goalText(text){
   const first=plain.slice(0,140)
   const stop=first.lastIndexOf('. ')
   return stop>30?first.slice(0,stop+1):first.slice(0,first.lastIndexOf(' ')).trimEnd()+'…'
+}
+
+// Camera recovery, retreat from a beetle, and release from a job must
+// remain possible even before the matching controls have been introduced.
+export function lockedHint(s,w,type,a,{returning=false,backtrack=false}={}){
+  const view=unlocks(s,w)
+  switch(type){
+    case 'campaign':
+      if(!view.atlas)return 'Raise six workers to open the Atlas.'
+      break
+    case 'orders':case 'repeat':case 'plan':
+      if(!view.orders&&!s.searchNest&&!s.web&&s.mode!=='natoma')
+        return 'Dig a chamber to unlock Orders.'
+      break
+    case 'lens':case 'workers':case 'inspect':case 'help':case 'auto':case 'follow':
+      if(type==='follow'&&returning||type==='help'&&backtrack||type==='auto'&&(a.auto||a.inspecting))break
+      if(!view.workers)return 'The second worker unlocks '+({lens:'Macro view',workers:'worker duties',inspect:'Inspect',help:'Call',auto:'Auto',follow:'Follow'})[type]+'.'
+      break
+    case 'retreat':case 'groupPanel':
+      if(!view.rival&&!s.group&&!w.trips.some(t=>t.kind==='theft'&&t.to===w.active))return 'Spot a rival to unlock Retreat and Field party.'
+      break
+    case 'missions':case 'lineages':case 'turns':
+      if(!view.summer)return 'Survive the summer challenge to unlock '+({missions:'Missions',lineages:'Lineage',turns:'Turning points'})[type]+'.'
+      break
+  }
 }

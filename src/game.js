@@ -1,7 +1,7 @@
 import {leadFlight} from './campaign.js'
 import {leaveJourney,clutchHint} from './founding.js'
 import {journeyView} from './founder-view.js'
-import {unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
+import {lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
 import {drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
@@ -43,6 +43,7 @@ import {chooseTrip,canTeachTrip,tripNotice,firstTripHTML} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName} from './place.js'
+import {activeKey,dump,readActive,recoveryDialog} from './save.js'
 import {archiveRun,archiveHTML,restoreRun} from './archive.js'
 import {traceHTML,mountTrace,replayList} from './tracememory.js'
 import {endingOrder} from './endings.js'
@@ -95,7 +96,7 @@ const cream='#fff5dd', gold='#ffd581', coral='#ffa58d'
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 const cap=str=>str.charAt(0).toUpperCase()+str.slice(1)
-const storeKey='ants-of-earth.1'
+let recovering=false
 let realm,selected,meetingIndex,notice='',chosen='trail',atlasRead=0
 let s, paused=false, speed=1, modal='', follow=true, survey=false, scents=true, muted=false
 let w,h,dpr,zoom,cam,view,hover={x:-1,y:-1},toastEnd=0,lastEvent,inside,mark,labels=[],pendingFood=null
@@ -220,17 +221,26 @@ function returnHome(){
 }
 function save(){
   if(trial)return false
-  if(!s) return false
-  try{localStorage.setItem(storeKey,JSON.stringify(snapshot()));return true}catch{return false}
+  if(!s||recovering)return false
+  try{localStorage.setItem(activeKey,dump(snapshot()));return true}catch{return false}
 }
 function start(seed=42,restore=false,mode='oak',established=false,incoming){
   if(lens)toggleLens()
   if(s&&!restore&&!s.over&&!trial)archiveRun(snapshot())
   let loaded=incoming
-  if(restore&&!incoming)try{
-    const data=JSON.parse(localStorage.getItem(storeKey))
-    if(data?.s?.ants?.some(a=>a.id===data.s.player)||data?.s?.over)loaded=data
-  }catch{}
+  if(restore&&!incoming){
+    const {data,problem}=readActive()
+    loaded=data
+    if(problem){
+      recovering=true
+      recoveryDialog(problem,()=>{
+        recovering=false
+        paused=false
+        sound('resume')
+        if(!save())toast('Storage unavailable · Continue without saving')
+      })
+    }
+  }
   s=loaded?.s||(established?mature().s:createGame(seed,mode))
   const preference=realm?.showEverything
   realm=loaded?.realm||campaign(s,chosen)
@@ -250,6 +260,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   zoom=clamp(Math.min(w/940,h/570),.65,2)
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
   if(s.over){openPanel('end');return}
+  if(recovering){paused=true;return}
   if(loaded) {paused=true;sound('pause');toast('Colony restored · Space to continue')}
   else {sound('resume');toast('');save()}
   if(mode==='natoma'&&!loaded)descendNatoma(s,screen,()=>zoom)
@@ -620,7 +631,7 @@ function fieldOrder(e){
     if(!canBend(s,a))return toast('Right-click with a load to guide the return')
     bendHome({x:q.x,y:q.y})
   }else if(q.food){
-    if(e.shiftKey)act('repeat',{id:q.food.id})
+    if(e.shiftKey)shortcut('repeat',{id:q.food.id})
     else selectFood(q.food.id)
     return
   }else if(q.gate)return act('home',{east:q.gate==='shaft'})
@@ -670,8 +681,8 @@ canvas.onpointerdown=e=>{
   if(!e.button&&['orders','stores'].includes(c?.type))return openPanel(c.type)
   if(c?.type==='pass')return action('pass')
   if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
-  if(c?.type==='inspect'&&!e.button){inspectId=c.id;openPanel('inspect');return}
-  if(c?.type==='food'&&e.button===0&&e.shiftKey&&s.foods[c.id].seen)return act('repeat',{id:c.id})
+  if(c?.type==='inspect'&&!e.button)return shortcut('inspect',c)
+  if(c?.type==='food'&&e.button===0&&e.shiftKey&&s.foods[c.id].seen)return shortcut('repeat',{id:c.id})
   if(c?.type==='food')selectFood(c.id)
   else if(c&&c.type!=='inspect')act(c.type,c)
   else if(!inside){
@@ -871,6 +882,8 @@ function hud(){
   $('trip').hidden=!inside||w<=900||performance.now()>tripUntil
   $('birth').hidden=performance.now()>birthUntil
   let [title,hint]=objective(a)
+  if(inside&&title==='Find the first meal'&&a.task==='idle'&&!a.load)
+    hint=a.inside?'Press E to surface and search for sugar.':'Press Tab to see the yard again. '+(scents?'Click a gold scent for sugar.':'Press Q to show food scents.')
   if(s.mode==='park'&&!inside&&!s.stats.delivered&&!a.load&&a.task==='idle'){
     title=parkLight(s.time)>.4?'Sun on the clearing':'Clouds over the park'
     hint=isWindow(s.seed)?'Click the peach east of home. Compare the two routes before the light changes.':'Choose the peach east of home. Compare the direct crossing with the green rim.'
@@ -894,7 +907,7 @@ function hud(){
   const visibleActions=actions.filter(([action])=>{
     if(action==='orders')return view.orders
     if(action==='auto')return view.workers||a.auto||a.inspecting
-    if(action==='help')return view.workers||soloLift(a)
+    if(action==='help')return soloLift(a)||view.workers&&sisters().length>1
     return true
   })
   html('dock',visibleActions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
@@ -1060,7 +1073,7 @@ function openPanel(name,interruption=false){
         (view.frontier?btn('frontier','Shared frontier'):'')+btn('journal','Journal','journal')+
         (view.workers?btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye'):'')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<footer>'+btn('showAll',view.all?'Show earned tools only':'Show everything')+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'+
-        '<details><summary>Controls and field guide</summary><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+        '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Open Brood to teach a route before the first sister emerges.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
@@ -1127,6 +1140,15 @@ function followAt(place,id,draft){
     toast('Following Worker '+player().number+' · T for control')
     save()
   }
+}
+function shortcut(key,args){
+  const a=player()
+  if(!a)return
+  const hint=lockedHint(s,realm,key,a,{returning:!follow||survey,backtrack:soloLift(a)})
+  if(hint)return toast(hint)
+  if(key==='repeat')return act(key,args)
+  if(key==='inspect'&&args)return action('inspect:'+args.id)
+  action(key)
 }
 function action(key){
   if(key==='showAll'){
@@ -1552,7 +1574,7 @@ document.addEventListener('keydown',e=>{
   if(k==='b'&&modal==='campaign'){closePanel();return}
   if(modal)return
   if(k==='u'&&!lens&&atSunrise(player()))return action('sunrise')
-  if(k==='b'){action('campaign');return}
+  if(k==='b')return shortcut('campaign')
   if(k===' '||k==='tab')e.preventDefault()
   if(k==='tab'){if(lens)toggleLens();action('scene');return}
   if(lens&&!['w','a','s','d','x',' ','z','t','e','h','r','c','shift'].includes(k))toggleLens()
@@ -1581,7 +1603,7 @@ document.addEventListener('keydown',e=>{
   if(k==='l'&&hopperPrompt(s,player()))return act('flush')
   if(k==='l'&&litterPrompt(s,player()))return act('litter')
   const key={p:'groupPanel',m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
-  if(key)action(key)
+  if(key)shortcut(key)
   if(inside&&k==='k'&&!lens)action('dig')
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
@@ -1598,7 +1620,13 @@ function frame(now){
     acc+=dt*speed
     while(acc>=1/30&&!s.over){tick();acc-=1/30}
   }
-  if(now-autosave>10000){save();autosave=now}
+  if(now-autosave>10000){
+    // Save the whole economy at one tick. A stale remote nest could duplicate
+    // a shipment. Explicit saves and pagehide still write synchronously.
+    autosave=now
+    if(window.requestIdleCallback)window.requestIdleCallback(save,{timeout:1500})
+    else save()
+  }
   if($('pacific')){requestAnimationFrame(frame);return}
   if(realm.journey)ctx.setTransform(dpr,0,0,dpr,0,0)
   if(journeyView(ctx,w,h,realm,paused,speed)){requestAnimationFrame(frame);return}

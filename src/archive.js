@@ -1,9 +1,8 @@
+import {activeKey,archiveKey,version,dump,load,playable,loadArchive} from './save.js'
 import { species } from './lineage.js'
 
 // Keep one small, atomically replaced collection, separate from the active
 // game. Local storage budgets vary, so retire continuations before stories.
-const archiveKey = 'ants-of-earth.archive.1'
-const activeKey = 'ants-of-earth.1'
 const maxLength = 1500000, maxStories = 24, maxSaves = 6
 const zero = n => Math.max(0, Math.floor(Number(n)||0))
 const clock = t => Math.floor(zero(t)/60)+':'+String(zero(t)%60).padStart(2,'0')
@@ -12,29 +11,21 @@ const name = id => species.find(k=>k.id===id)?.name || 'Pavement ant'
 const elapsed = d => d.realm?.time ?? d.s.time
 const kind = d => d.realm?.species ?? d.s.lineage?.species ?? 'trail'
 const seed = d => d.realm?.seed ?? d.s.seed
-function playable(d){
-  const s=d?.s, w=d?.realm
-  return !!(s && !s.over && s.ants?.some(a=>a.id===s.player&&!a.rival) &&
-    s.home && Array.isArray(s.events) && Array.isArray(s.foods) && s.stats &&
-    (!w || (w.nodes?.some(n=>n.id===w.active) && Array.isArray(w.log) && Array.isArray(w.trips))))
-}
 function read(){
-  const value=JSON.parse(localStorage.getItem(archiveKey)??'[]')
-  if(!Array.isArray(value) || value.some(r=>!r||!/^[a-z0-9-]+$/.test(r.id)))throw Error('Invalid archive')
-  return value
+  return loadArchive(localStorage.getItem(archiveKey)??'[]')
 }
 
 // Content IDs let a restart from the extinction screen keep the viable
 // checkpoint recorded before the final autosave, even across a page reload.
 function identity(data){
-  const text=JSON.stringify(data)
+  const text=dump(data)
   let hash=2166136261
   for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619)
   return (hash>>>0).toString(36)+'-'+text.length.toString(36)
 }
 function previous(data){
   try{
-    const old=JSON.parse(localStorage.getItem(activeKey))
+    const old=load(localStorage.getItem(activeKey))
     if(playable(old) && kind(old)===kind(data) && seed(old)===seed(data) &&
        elapsed(old)<=elapsed(data))return old
   }catch{}
@@ -56,7 +47,7 @@ function story(data,id){
       w?.log.at(-1)?.text??s.events.at(-1)?.text
   ].filter(Boolean)
   return {
-    id, date:Date.now(), time:elapsed(data), kind:kind(data), seed:seed(data),
+    version,id, date:Date.now(), time:elapsed(data), kind:kind(data), seed:seed(data),
     place:place.name, mode:nests[0]?.mode, lost:!!s.over, won:!!w?.won,
     peak:Math.max(...nests.map(n=>n.history?.peak??n.ants.filter(a=>!a.rival).length)),
     loads:nests.reduce((v,n)=>v+zero(n.stats?.delivered),0),
@@ -70,6 +61,7 @@ function persist(data,requireSave=false){
   const id=identity(data)
   const current=records.find(r=>r.id===id)??story(data,id)
   if(!current.save&&playable(data))current.save=data
+  if(current.save)current.save={...current.save,version}
   if(requireSave&&!current.save)return false
   if(JSON.stringify(current).length>maxLength){
     if(requireSave)return false
@@ -104,7 +96,7 @@ export function restoreRun(id,current){
     if(!playable(save) || !current?.s)return false
     if(!current.s.over&&!playable(current))return false
     if(!persist(current,!current.s.over))return false
-    localStorage.setItem(activeKey,JSON.stringify(save))
+    localStorage.setItem(activeKey,dump(save))
     return true
   }catch{return false}
 }

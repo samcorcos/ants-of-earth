@@ -90,6 +90,8 @@
 
 - **20:32–20:36 UTC.** Accompany the queen and earn a larger brood by hand, or delegate. Intercept Red’s supply cache to delay a real settlement. 815 Node tests, both packages, offline restore, both founder paths, field raid and the two feeding choices passed. The #14 sweep in PLAYTESTS covers 54 matching runs. First-worker teaching, shortcuts and save recovery still need further integration.
 
+- **20:36–20:40 UTC.** Versioned local saves and archives, kept old colonies loadable and protected unreadable saves. Reduced early shortcut clutter and warned about risky digs. Verified 825 tests, desktop recovery and both packages. Next check route teaching and whether bad nested data can still strand a colony.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

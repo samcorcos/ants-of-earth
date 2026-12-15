@@ -19,3 +19,7 @@ Choose the smallest change that improves a player's experience. Start building i
 Build and launch the client. Exercise real controls, inspect gameplay captures and test the affected simulation rules with reproducible scenarios. Include failures, recovery and alternate strategies. Record actual results and separate automated observations from human feedback. After each cycle, identify the weakest moment, change it and replay it.
 
 Keep launch and test commands current. At meaningful playable checkpoints, update STATUS.md with what works, evidence, limitations and the next highest-value task. Keep commits focused and push verified checkpoints to master when authorized. Verify the remote commit. If blocked, preserve local progress, report the precise blocker and continue independent work. Finish with how to play, what changed, what was tested and what still needs a human playtest.
+
+## Save compatibility
+
+Every change to saved state needs a versioned migration in `src/save.js` and a new pre-change fixture in `tests/fixtures/saves/`. Keep earlier fixtures unchanged. Load each fixture, simulate a minute and round-trip it in `tests/save.test.js`. Check archive restore and failed-save recovery before shipping.

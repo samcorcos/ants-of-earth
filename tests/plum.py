@@ -1,4 +1,5 @@
 """After a build, compare Go and Focus + Auto from the same fresh desktop start."""
+from earned_tools import show_all
 from pathlib import Path
 from shutil import which
 from sys import argv
@@ -15,6 +16,7 @@ def trial(browser, plan):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_default_timeout(90000)
     page.goto(url)
+    show_all(page)
     page.wait_for_function('debugGame().tick>0')
     def snap(name):
         if len(argv)>1:

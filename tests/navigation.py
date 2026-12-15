@@ -2,6 +2,8 @@
 
 Run npm run build, then python tests/navigation.py with Playwright and Chromium.
 """
+from earned_tools import show_all
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -38,6 +40,7 @@ def play(page, url):
     page.goto(url)
     wait("s.tick > 0 && !a.inside")
     initial = page.evaluate("debugGame()")
+    show_all(page)
     peach = initial["foods"][0]
     assert not peach["seen"]
     # Tab cycles between inspector actions without changing layers or running time.
@@ -76,8 +79,8 @@ def play(page, url):
     site = page.locator('[data-site="0"].lit')
     expect(site).to_contain_text("Peach")
     expect(site.locator("b").first).to_have_text("1")
-    expect(site).to_contain_text("s trip")
-    expect(page.locator('[data-act="plan:0"]')).to_have_text("Trail")
+    expect(site).to_contain_text(re.compile(r"[0-9]+s\b"))
+    expect(page.locator('[data-act="plan:0"]')).to_have_accessible_name("Plan trail for Peach")
     click("plan:0")
     title = page.locator("#routeTitle")
     expect(title).to_contain_text("Peach")
@@ -101,7 +104,7 @@ def play(page, url):
     click("apply")
     wait("s.foods[0].planned?.points.length === 1")
     page.keyboard.press("o")
-    expect(page.locator('[data-act="plan:0"]')).to_have_text("Edit trail")
+    expect(page.locator('[data-act="plan:0"]')).to_have_accessible_name("Edit trail for Peach")
     click("go:0")
     wait("!a.inside && a.task === 'forage'")
     # Inspect the nest remotely. The worker keeps traveling via the marked bend.

@@ -46,7 +46,10 @@ def measure(browser,folder):
         p.locator('#clock [data-act=menu]').tap()
         p.locator('[data-act=showAll]').tap()
         p.locator('[data-act=lens]').tap()
-    else:p.keyboard.press('m')
+    else:
+        from earned_tools import show_all
+        show_all(p)
+        p.keyboard.press('m')
     canvas=p.locator('#field3d')
     if not canvas.is_visible():
         toggle=p.locator('[data-film=mode]')

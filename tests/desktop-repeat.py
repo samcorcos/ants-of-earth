@@ -3,6 +3,7 @@
 Only keyboard and mouse input affect the simulation. The fresh journey starts
 from the page itself. The late-game fixture is earned by src/mature.js.
 """
+from earned_tools import show_all
 from pathlib import Path
 from shutil import which
 from subprocess import check_output
@@ -40,6 +41,7 @@ def run(browser,w,h):
         p.route(origin+'/',lambda r:r.fulfill(path=(args.dist/'index.html').resolve()))
         p.goto(origin+'/')
         p.evaluate('frame()')
+        if not mature:show_all(p)
         return p
 
     def shot(label):

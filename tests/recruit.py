@@ -2,6 +2,7 @@
 seed-42 save one second before the second worker emerges. One fixture
 simulates loss of the patch while the first forager is away. Gameplay after
 loading uses only the packaged controls, including changing jobs at 4×."""
+from earned_tools import show_all
 from pathlib import Path
 from shutil import which
 from subprocess import check_output
@@ -21,6 +22,7 @@ def play(browser, mode, dry, intervene=False):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.route('http://127.0.0.1/yard',lambda route:route.fulfill(path=BUILD))
     page.goto('http://127.0.0.1/yard')
+    show_all(page)
     press = page.keyboard.press
 
     def click(action):

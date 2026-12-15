@@ -1,4 +1,5 @@
 """Play both short shifts from the same earned worker handoff at 4×."""
+from earned_tools import show_all
 import argparse
 from pathlib import Path
 from shutil import which
@@ -32,6 +33,7 @@ def play(browser, role, folder):
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route(ORIGIN+'/',lambda r:r.fulfill(body=build,content_type='text/html'))
     page.goto(ORIGIN+'/')
+    show_all(page)
     def snap(label):
         if folder:
             page.screenshot(path=folder/(role+'-'+label+'.png'))

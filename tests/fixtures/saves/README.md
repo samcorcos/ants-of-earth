@@ -1,0 +1,12 @@
+# Solo saves
+
+These snapshots predate the version field and must load as version 1. They are synthetic gameplay, with no profile cookies or user data. Keep the original bytes when adding later fixtures.
+
+- `fresh.json` contains a seed 42 worker in the initial campaign, before the first tick.
+- `established.json` is the result of `node tests/campaign-run.js trail --at 0 --save established.json`.
+- `two-nests.json` uses the same run with `--at 42`, seven seconds after the daughter at Pantry Lane appears.
+- `incubating.json` follows the established save through a guided flight to Rose Garden. Choose scout 3 and advance 1,100 ticks at 30 Hz. The first worker is still in her pupa.
+
+Run `node --test tests/save.test.js tests/archive.test.js` and, after a browser build, `python3 tests/save.py` and `python3 tests/archive.py`.
+
+For a late-game timing sample, run `node tests/campaign-run.js trail --save /tmp/late.json` followed by `node tests/save-cost.js /tmp/late.json`. The benchmark times serialization only. Browser storage, rendering and the operating system can add latency.

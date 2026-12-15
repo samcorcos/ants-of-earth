@@ -7,3 +7,10 @@
 .archives details{margin-bottom:12px}
 #panel .archives button{background:#37503c;color:var(--leaf);font-weight:600}
 #panel .archives button:hover{background:#53674c;color:white}
+
+#recover{max-width:min(420px,85vw);background:#162c21;color:#fff5dd;border:1px solid var(--line);padding:28px;border-radius:18px}
+#recover::backdrop{background:#071713bb}
+#recover h2{font:26px Georgia,serif;margin:0}
+#recover p{line-height:1.5}
+#recover button{padding:12px;width:100%;border-radius:10px}
+#recover button:first-of-type{background:var(--gold);color:#162c21;font-weight:bold}

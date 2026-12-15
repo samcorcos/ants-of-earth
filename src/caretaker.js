@@ -1,6 +1,7 @@
 // Independent branches have their own pantry and natural worker AI. A keeper
 // occasionally sends one free generalist on a specific job, or pays for local
 // protection. It never controls kin through the player's active nest.
+import {chamberStatus} from './staffing.js'
 import {command} from './sim.js'
 import {searchTarget} from './search.js'
 import {ecologyOrder} from './ecology.js'
@@ -194,9 +195,14 @@ export function caretakerHTML(w,n){
     (items?'<ul>'+items+'</ul>':'<p>Workers kept their existing duties.</p>')+'</details></section>'
 }
 
-export function firstRoomHTML(n){
-  return n.firstRoom&&!n.sim.rooms?'<p class="detail">First chamber on Auto · one idle General can dig for 1 sugar once all spaces fill, with 2 workers and 8 sugar. Focus or a severe weather warning pauses the order.</p>'+
-    '<button data-act="manualRoom:'+n.id+'">Leave the first chamber to me</button>':''
+export function firstRoomHTML(n,manual=''){
+  const s=n.sim
+  if(s.rooms)return ''
+  if((n.firstRoom||manual)&&(s.buildTo||residents(s).some(a=>doing(a,'dig'))))
+    return '<p class="detail">'+chamberStatus(s)+'</p>'
+  if(!n.firstRoom)return manual
+  return '<p class="detail">First chamber on Auto · an idle General digs for 1 sugar at full capacity with 2 workers and 8 sugar. Send colony or severe weather pauses this.</p>'+
+    '<button data-act="manualRoom:'+n.id+'">Leave the first chamber to me</button>'
 }
 
 export function delegateHTML(w,n){

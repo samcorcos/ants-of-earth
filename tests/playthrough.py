@@ -4,6 +4,7 @@ npm run build
 python tests/playthrough.py --speed 4 --screenshots /tmp/season
 Use --speed 1 for a real-time run. The heat challenge outcome depends on timing.
 """
+from earned_tools import show_all
 import argparse
 import hashlib
 import time
@@ -66,6 +67,7 @@ def play(page, url, speed, screenshots):
         press('x')
     expect(page.locator('#speed')).to_have_text(f'{speed}×')
     snap('start')
+    show_all(page)
 
     for i, kind in enumerate(('sugar','protein')):
         if i:

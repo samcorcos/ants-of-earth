@@ -1,3 +1,4 @@
+from earned_tools import show_all
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright,expect
@@ -26,6 +27,7 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route(origin+'/',lambda r:r.fulfill(body=(m/'dist/Ants-of-Earth.html').read_bytes(),content_type='text/html'))
     page.goto(origin+'/')
+    show_all(page)
     def snap(name):
         if len(sys.argv)>1:page.screenshot(path=Path(sys.argv[1])/(name+'.jpg'))
     bar=page.locator('#documentary')

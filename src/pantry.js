@@ -27,6 +27,12 @@ function rank(w){
   return rows.sort((a,b)=>Number(b.needs)-Number(a.needs)||a.left+a.loss-b.left-b.loss)
 }
 
+// Early Atlas hides standing routes, but a hungry nest can still request aid.
+export function needsShipment(w,n){
+  const rows=rank(w)
+  return rows.length>1&&rows.some(r=>r.n===n&&r.needs&&!r.due)
+}
+
 let stamp,world
 export function drawPantry(w,modal){
   const el=document.getElementById('stockWatch')

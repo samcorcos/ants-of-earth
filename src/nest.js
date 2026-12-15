@@ -244,7 +244,7 @@ export function nestTargets(s,w,h) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
     add('dig',pos,pos.x,pos.y+(occupied?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
-        compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar',egg.dig||'+3 spaces  ·  30 sec',70)
+        compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar',egg.dig||egg.caution||'+3 spaces  ·  30 sec',70)
   }
   if(s.rooms){
     const builder=workers.find(a=>a.task==='shaft')

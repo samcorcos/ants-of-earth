@@ -1,3 +1,4 @@
+import {load,version} from '../src/save.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {archiveRun,archiveHTML,restoreRun} from '../src/archive.js'
@@ -41,7 +42,9 @@ test('switching campaigns preserves both saves and settings',()=>{
   assert.match(html,/Oak Hollow → Rose Garden/)
   assert.match(html,/&lt;img/)
   assert.ok(restoreRun(JSON.parse(d.get(key))[0].id,second))
-  assert.equal(d.get(active),raw)
+  assert.equal(JSON.parse(d.get(active)).version,version)
+  assert.ok(JSON.parse(d.get(key)).every(r=>r.version===version&&(!r.save||r.save.version===version)))
+  assert.deepEqual(load(d.get(active)),load(raw))
   assert.equal(JSON.parse(d.get(key))[0].save.realm.species,'seed')
 })
 
@@ -58,7 +61,7 @@ test('extinction story resumes at previous living checkpoint even after a restar
   assert.equal(records.length,1)
   assert.match(archiveHTML(),/sugar exhausted/)
   assert.ok(restoreRun(records[0].id,game(13)))
-  assert.equal(d.get(active),before)
+  assert.deepEqual(load(d.get(active)),load(before))
   data.realm.seed=222
   assert.ok(archiveRun(data))
   assert.equal(JSON.parse(d.get(key))[0].save,undefined)

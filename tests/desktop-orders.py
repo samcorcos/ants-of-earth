@@ -13,6 +13,7 @@ initHistory(s)
 for(let i=0;i<=60*30;i++){
  if(!i)command(s,{type:'move',x:1460,y:1060})
  if(i===8*30)command(s,{type:'food',id:0})
+ if(i===20*30)command(s,{type:'dig'})
  step(s,1/30)
  recordHistory(s)
 }
@@ -37,7 +38,7 @@ with sync_playwright() as pw:
         for row in rows.all():
             assert row.locator('button:not(.editTrail)').count()<=2
         if save==young:
-            assert p.evaluate('Math.floor(debugGame().time)===60&&debugGame().issued===1')
+            assert p.evaluate('Math.floor(debugGame().time)===60&&debugGame().issued===1&&debugGame().rooms===1')
             assert not panel.locator('.first-trip,[data-act^=errand]').count()
             assert 'Worker 02' not in panel.text_content()
             assert 'Recruitment' not in panel.text_content()

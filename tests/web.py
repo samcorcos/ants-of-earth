@@ -33,6 +33,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.keyboard.press('Space')
     p.keyboard.press('Escape')
     expect(p.locator('#panel [data-act=frontier]')).to_be_hidden()
+    p.locator('#panel [data-act=showAll]').click()
     p.get_by_role('button',name='Save here').click()
     context.set_offline(True)
     p.close()
