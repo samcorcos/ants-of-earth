@@ -106,3 +106,25 @@ An early **1×** run on seed 42 stayed on a single chamber. It lasted 1,803 wall
 On the forecast build (`6c76aa4b` HTML hash prefix), a two-chamber **4×** run took 458 wall seconds, made 120 deliveries and ended with 10 workers, 48 sugar and no losses. A capture at 22:03 showed the reserve estimate and cooling countdown correctly on the surface. The summer milestone appeared at 26:57.
 
 [First trip](play/first-trip.mp4) is silent footage of the bundled client at 1280 × 720, captured at a controlled 24 frames per second. The scripted player switches to 2×, returns a peach load and a moth load, then feeds a larva. It illustrates controls and animation. The independent real-time runs test pacing.
+
+#### Completed half-hour comparison · scripted client
+
+Run `python3 tests/playthrough.py --speed 1` or choose `--speed 4`. Both runs used seed 42 in the oak opening, dug two rooms and assigned a scout. The client samples the game clock between actions, so different input times can lead to different outcomes. These runs compare observed paths and do not isolate the effect of speed.
+
+| Milestone | Normal speed · HTML 2399c55d | 4× · HTML ddd9dd2d |
+| --- | ---: | ---: |
+| Wall time for 30 minutes | 1,810 s | 459 s |
+| First delivery | 00:17 | 00:21 |
+| Sister emerged | 03:00 | 03:00 |
+| Two carriers lifted prey | 03:51 | 04:00 |
+| Rival first spotted | 12:39 | 12:07 |
+| Rival nest discovered | Unseen | 12:28 |
+| Eight workers | 13:25 | 13:25 |
+| Summer challenge won | 26:57 | 26:57 |
+| Final workers / losses | 10 / 0 | 10 / 0 |
+| Loads stored / larvae fed | 114 / 8 | 120 / 8 |
+| Sugar at minute 30 | 36 | 48 |
+
+The normal-speed colony kept working through the entire session. Sighting a rival did not automatically reveal her nest. On the next uncoached playtest, watch whether the player notices the sighting, investigates or deliberately stays home. Ask what would change that decision.
+
+The normal-speed build predates the atlas, worker histories, additional openings and forecast. The only client change after the 4× run was the underground macro control hint. On the shipped HTML (`eec9289e`), focused Chromium checks passed for both macro views, inspection, manual steering, Auto, discovery, reload in transit, digging, planning a detour, observing the other layer, voluntary retreat and recovery after forced withdrawal. A clean install from Git reproduced the published ZIP byte for byte. All 60 Node tests passed.
