@@ -123,9 +123,12 @@ export function sampleMotion(s) {
     // Up to 36 degrees per tick. Let the head probe into the turn first.
     const turn = Math.sign(arc) * Math.min(Math.abs(arc) * .73, 19 * dt);
     const travel = Math.hypot(x - prev.x, y - prev.y);
+    // Keep the two most recent adjacent samples, separate from the save.
+    prev.before = travel < 16 ? {x:prev.x, y:prev.y, phase:prev.phase, angle:prev.angle,
+      effort:prev.effort, turn:prev.turn} : null;
     const activity = a.task === 'dig' ? .74 : Math.min(1, travel / (dt * 18));
     prev.effort += (activity - prev.effort) * (activity > prev.effort ? .92 : .43);
-    prev.phase += tau * (a.task === 'dig' ? 44 * dt : travel) / stride;
+    prev.phase += tau * (a.task === 'dig' ? 44 * dt : travel / frameScale(a)) / stride;
     prev.angle += turn;
     prev.turn = turn;
     prev.time = s.time;
@@ -138,20 +141,32 @@ export function sampleMotion(s) {
   }
 }
 
-export function drawAnt(c, a, time = 0) {
+// A frame between ticks needs the same fraction of stride, yaw and ground
+// displacement. Never blend across a nest change, teleport or different world.
+export function surfacePose(s, a, fraction) {
+  const pose = poses.get(a.id);
+  const old = pose?.before;
+  if (previousWorld !== s || !old || pose.time !== s.time || a.inside ||
+      pose.x !== a.x || pose.y !== a.y || fraction >= 1) return a;
+  const mix = key => old[key] + (pose[key] - old[key]) * fraction;
+  return {x:mix('x'), y:mix('y'), angle:mix('angle'), phase:mix('phase'),
+    effort:mix('effort'), turn:mix('turn')};
+}
+
+export function drawAnt(c, a, time = 0, spot = a) {
   c.save();
-  c.translate(a.x, a.y);
+  c.translate(spot.x, spot.y);
   if (a.career?.frame) c.scale(frameScale(a), frameScale(a));
   const seed = seedAngle(a);
   const pose = poses.get(a.id);
-  const sample = pose?.time === time ? pose : null;
+  const sample = spot !== a ? spot : pose?.time === time ? pose : null;
   const phase = sample?.phase ?? (time * tau * 70 / stride + seed);
   const active = sample?.effort ?? (a.moving ? 1 : 0);
   const angle = sample?.angle ?? (a.angle || 0);
   const scan = Math.sin(2.7 * time + seed) * Math.sin(1.29 * time + seed);
   if (a.queen) c.scale(1.43, 1.43);
   oval(c, 1.2, 2.8, a.queen ? 25 : 20, a.queen ? 9 : 6, '#1a0b0366', angle);
-  c.rotate(angle + .012 * active * Math.sin(phase) + .043 * (1-active) * scan);
+  c.rotate(angle);
   c.lineCap = c.lineJoin = 'round';
 
   // Alternating tripods. During the long stance phase the foot slides
@@ -175,6 +190,8 @@ export function drawAnt(c, a, time = 0) {
       line(c, a.rival ? '#d47941' : '#a15f34', .56, hip, sign, kneeX, kneeY - .4, foot, footY - .4);
     }
   }
+  // Rock the body above the planted tripod, not the tips on the ground.
+  c.rotate(.012 * active * Math.sin(phase) + .043 * (1-active) * scan);
   stamp(c, 'ant-' + !!a.queen + '-' + !!a.rival, 58, 4, g => antShell(g, a.queen, a.rival));
   c.translate(8, 0);
   c.rotate(.38 * (sample?.turn ?? 0) + (a.load ? .025 : .17 - active*.12) * scan);

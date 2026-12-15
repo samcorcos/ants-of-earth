@@ -52,6 +52,8 @@
 
 - **18:15–18:20 UTC.** [First field assignment](PLAYTESTS.md#first-field-assignment) connects the scout’s discovery to a real paired lift, explains the border plum shortcut and clarifies the summer challenge. 609 automated tests, both launchers, offline reopening, keyboard, mouse, fresh and resumed decisions passed. Nearly 201 minutes into the active run. Six parallel assignments continue, including independent AI biology review. No human expert review has occurred. Priority now is an early commitment with later consequences in each species’ campaign.
 
+- **18:20–18:26 UTC.** [An order that survives a held key](PLAYTESTS.md#an-order-that-survives-a-held-key) covers pickups, one-trip detours, backtracking, camera movement and cooperation after a late arrival. Full suite 614 tests, both launchers, offline desktop, shared restart and in-game detours passed. In a separate live normal-speed run, six workers and a marked plum trail supported a Canopy flight to the Garden at 10:54. Next integrate each species’ earlier commitments and review what the game teaches.
+
 ## Evidence still needed
 
 | Horizon | Best current evidence | Weakness and experiment |

@@ -6,7 +6,7 @@ import {mentorHTML,nextLesson} from './founding-plan.js'
 import {corridorCard} from './frontier-corridor.js'
 import {sharedField,sharedKey,workerField,forager,soilReport} from './shared-field.js'
 import {orchardView} from './orchard.js'
-import {fieldKey,fieldView} from './frontier-field.js'
+import {fieldKey,fieldView,neighbors,bedReport} from './frontier-field.js'
 import { icon } from './icons.js'
 
 const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -236,7 +236,7 @@ function plans(s,from,to){
     (picked.owner&&picked.owner!==s.me.id?record(s,picked.owner):'')+
     (s.players.find(p=>p.id===picked.owner)?.raider?
       '<p class="f-brief">This rival raids isolated nests. Linking a second nest can draw a takeover attempt.</p>':'')+
-    siege+(picked.owner===s.me.id && workerField(s,picked.id)?
+    bedReport(s,picked,esc)+(picked===from?aphidAdvice(s,from):'')+siege+(picked.owner===s.me.id && workerField(s,picked.id)?
       button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+planScout(s,picked)+orchard+gates
   if(!own.length){
     const canFound = !picked.owner && labor>=8
@@ -415,6 +415,17 @@ export function crowdTarget(s,from){
   return from.links.map(id=>node(s,id)).filter(n=>n && n.region===from.region &&
     n.guard!=null && ai(s,n.owner) && !ally(s,n.owner))
     .sort((a,b)=>b.yield-a.yield || a.guard-b.guard)[0]
+}
+function aphidAdvice(s,from){
+  const option=neighbors(s,from)[0]
+  if(!option || threats(s).length)return ''
+  const {peer,pact,bid}=option
+  const partner=esc(peer.name)
+  const mission=bid?.from===from.id||bid?.to===from.id && bid.back?'Worker sent. Check progress in the worker view.':
+    bid?.to===from.id?partner+' sent '+bid.material+'. Guide a worker via '+(bid.material==='Root'?'Moss':'Root')+' to Stores to help.':
+    pact?.accepted?'Lead a worker to Stores. Bring Moss for shelter or follow Root to sap.':
+    'Find '+owner(s,peer.owner)+' under Shared trails. A five-minute pact lets you both send workers.'
+  return '<p><strong>Share aphids with '+partner+'</strong> · '+mission+'</p>'
 }
 function crowdAdvice(s,from){
   const target=crowdTarget(s,from)
@@ -741,7 +752,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           content.querySelector('.ff-goal').textContent=firstTrip(forager(s,fieldId),field.f.coast)
         }
       }
-      else if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc)
+      else if(global==='field')field=fieldView(content,s,node(s,fieldId),field,esc,distance)
       else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
       else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global)
     }
@@ -828,6 +839,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         else if(request?.type==='yard'||join)notice.textContent=s.me.report||''
         else if(request?.type==='duty')notice.textContent=request.action==='start'?'Nurses mobilized.':'Nurses stood down.'
         else if(request?.type==='found'&&request.rally)notice.textContent='Landed with 12 guards. One relief team remains.'
+        else if(request?.type==='tend')notice.textContent='Worker sent. Spent 1 guard and 5 stock.'
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
         else if(['scout','teach','recall','orchard','forage'].includes(request?.type))notice.textContent=''
         else if(request?.type==='compact'&&request.action==='keep')notice.textContent='You will keep the fig if it reaches your nest.'
@@ -978,6 +990,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       order.to=fieldId
       if(type==='scout')order.step=Number(arg)
     }
+    if(type==='tend')Object.assign(order,{from:fieldId,to:Number(arg),partner:Number(extra)})
     if(type==='crest')order.mark=arg
     if(type==='compact'){
       const [id,n,who]=extra.split('-').map(Number)

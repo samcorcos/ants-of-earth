@@ -493,6 +493,7 @@ function witness(w,p,n,kind,r) {
 }
 
 function endPact(w,d) {
+  if(d.tending)log(w,'The pact closed before both workers arrived. The aphid patch failed.',[d.from,d.to],w.nodes[d.tending.from-1].region)
   closeCompact(w,d)
   for(const [id,other] of [[d.from,d.to],[d.to,d.from]]) {
     const p=w.players[id-1]
@@ -501,7 +502,70 @@ function endPact(w,d) {
   }
 }
 
+// Complementary workers can tend a shared aphid patch on a worn local
+// margin. It feeds one guard pair directly, and never mints pantry stock.
+function tend(w,p,from,to,c) {
+  requireRule(c.partner===to.owner,'Your partner changed. Check the trail again.')
+  const d=w.deals.find(d=>d.accepted && pair(d,p.id,to.owner))
+  requireRule(d && to.owner!==p.id,'Sign a pact with your neighbor first.')
+  requireRule(from.region===to.region && bare(from) && bare(to),'Choose two trampled neighbors in this region.')
+  requireRule(!from.bed && !to.bed,'These workers already tend a shared patch.')
+  const path=from.detour?.path
+  requireRule(path?.at(-1)===6,'Lead a worker through Moss or Root to the stores first.')
+  const material=path[2]===2?'Moss':'Root'
+  const arrival=w.tick+journey(from,to)
+  requireRule(arrival<d.expires,'Your pact would expire before arrival.')
+  requireRule(p.stock>=5 && from.guard>=2,'Spend five stock and one guard. Leave a guard behind.')
+  const bid=d.tending
+  if(bid){
+    requireRule(bid.to===from.id && bid.from===to.id && !bid.back,'A patch is already proposed for this pact.')
+    requireRule(bid.material!==material,'Send a worker by the other trail.')
+  }
+  requireRule(!w.deals.some(v=>v.tending?.from===from.id || v.tending?.to===from.id && v.tending.back),
+    'This site has already committed its worker.')
+  if(bid)bid.back=arrival
+  else d.tending={from:from.id,to:to.id,arrival,material}
+  w.routes.push({type:'tend',owner:p.id,partner:to.owner,from:from.id,to:to.id,arrival})
+  p.stock-=5
+  from.guard--
+}
+
+function receiveWorker(w,r){
+  const d=w.deals.find(d=>d.tending && pair(d,r.owner,r.partner))
+  if(!d)return
+  const bid=d.tending
+  const a=w.nodes[bid.from-1], b=w.nodes[bid.to-1]
+  if(r.from===a.id && r.arrival===bid.arrival){
+    bid.ready=true
+    return
+  }
+  if(r.from!==b.id || !bid.ready || r.arrival!==bid.back)return
+  delete d.tending
+  if(a.bed || b.bed || !pair(d,a.owner,b.owner))return
+  const until=w.tick+regrowth
+  a.bed={peer:b.id,until}
+  b.bed={peer:a.id,until}
+  for(const n of [a,b]){
+    const other=n===a?b:a
+    remember(w,w.players[n.owner-1],'honeydew',n.name+' and '+other.name+' · Tending aphids together for 12 hours.',n)
+  }
+  log(w,a.name+' and '+b.name+' · Moss sheltered aphids on the roots. Honeydew feeds a guard pair at each nest.',[a.owner,b.owner],a.region)
+}
+function clearBed(w,n){
+  if(n.bed){
+    const peer=w.nodes[n.bed.peer-1]
+    log(w,n.name+' and '+peer.name+' · The aphid patch no longer feeds the guards.',[n.owner,peer.owner],n.region)
+    delete peer.bed
+    delete n.bed
+  }
+  for(const d of w.deals)if(d.tending?.from===n.id || d.tending?.to===n.id){
+    log(w,n.name+' changed hands before both workers arrived. The aphid patch failed.',[d.from,d.to],n.region)
+    delete d.tending
+  }
+}
+
 function breakWatch(w,n) {
+  clearBed(w,n)
   if(w.compactId) compactLost(w,n,{log,remember})
   if(w.watches?.length) w.watches=w.watches.filter(a=>a.from!==n.id)
   for(const r of w.routes) if(r.type==='watch' && r.from===n.id) r.cut=true
@@ -612,10 +676,11 @@ export function apply(w,p,c) {
     return
   }
 
-  requireRule(['supply','claim','raid','trade','watch','reseed'].includes(c.type),'Unknown order.')
+  requireRule(['supply','claim','raid','trade','watch','reseed','tend'].includes(c.type),'Unknown order.')
   const origin=Number.isInteger(c.from) && w.nodes[c.from-1]
   requireRule(origin?.owner===p.id,'Choose one of your occupied sites.')
   requireRule(origin.links.includes(c.to),'Send workers along a connecting trail.')
+  if(c.type==='tend')return tend(w,p,origin,target,c)
   const friendly=target.owner===p.id || allied(w,p.id,target.owner)
   const crossing=origin.region!==target.region
   if(c.type==='watch') {
@@ -667,6 +732,7 @@ function besiege(w,n) {
 }
 
 function arrive(w,r) {
+  if(r.type==='tend')return receiveWorker(w,r)
   if(r.type==='fig') return receiveFig(w,r,{log,remember,endPact,witness,credit,apply})
   if(r.type==='relay') return arriveCorridor(w,r,{log,witness,fieldLimit,endPact})
   if(r.type==='orchard') return deliverCrop(w,r,log)
@@ -780,8 +846,8 @@ function arrive(w,r) {
 // A new nest carries founding provisions for two minutes. Then one unit
 // feeds each complete pair of guards beyond its first five. Settle income
 // and food across the entire colony before any site withdraws a worker.
-function foodCost(n,tick) {
-  return n.readyAt>tick?0:Math.max(0,Math.floor((n.guard-5)/2))
+function foodCost(n,tick,stock) {
+  return n.readyAt>tick?0:Math.max(0,Math.floor((n.guard-5)/2)-Number(n.bed?.until>tick && stock<24))
 }
 function siteIncome(n,p,bloom) {
   return n.yield*(p.policy==='guard'?1:2)+Number(bloom)
@@ -800,11 +866,12 @@ function income(w) {
   const demand=w.players.map(()=>0)
   const bloom=w.regions.map(r=>season(r,w.tick)==='Bloom')
   for(const n of w.nodes) {
+    if(n.bed?.until<=w.tick)clearBed(w,n)
     if(n.ground)recover(n,w)
     if(!n.owner)continue
     const i=n.owner-1
     gross[i]+=siteIncome(n,w.players[i],bloom[n.region])
-    demand[i]+=foodCost(n,w.tick)
+    demand[i]+=foodCost(n,w.tick,w.players[i].stock)
   }
   const shortages=w.players.map((p,i)=>{
     const food=settlement(p,gross[i],demand[i])
@@ -1149,6 +1216,7 @@ export function snapshot(w,p,scope) {
       // Allow-list geography. Never spread future private site fields.
       const {id,name,x,y,owner,links,region}=n
       const site={id,name,x,y,owner,links,region,yield:n.yield}
+      if(n.bed)site.bed=n.bed
       if(n.ground)site.ground={base:n.ground.base,until:n.ground.until,sown:!!n.ground.sown,pending:!!n.ground.pending}
       if(n.disturbed>w.tick)site.disturbed=n.disturbed
       const patch=patchKind(n)
@@ -1170,7 +1238,7 @@ export function snapshot(w,p,scope) {
     site.detour={...detour,...terms(detour),points:checkpoints}
     const growing=n.ground?.until<=nextHarvest?
       {...n,yield:yieldAt(n,nextHarvest),readyAt:n.ground.pending&&!n.ground.sown?nextHarvest:n.readyAt}:n
-    site.food={gross:siteIncome(growing,p,season(w.regions[n.region],nextHarvest)==='Bloom'),demand:foodCost(growing,nextHarvest)}
+    site.food={gross:siteIncome(growing,p,season(w.regions[n.region],nextHarvest)==='Bloom'),demand:foodCost(growing,nextHarvest,p.stock)}
     gross+=site.food.gross
     demand+=site.food.demand
     return site

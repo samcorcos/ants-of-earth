@@ -842,6 +842,19 @@ function sunView(ui){
   const tx=-196,ty=-144,k=.29
   return {image:z.ground,left:tx,top:ty,tx,ty,k,w:3200*k,h:2200*k,x:tx+spanPoint.x*k,y:ty+spanPoint.y*k,level:-4}
 }
+// Start the route planner on a worker who has actually found the fruit.
+// This only changes the paused map. The order still needs an explicit choice.
+export function returnSunrise(canvas,worker){
+  const ui=cache.get(canvas)
+  if(!ui||!ui.onVisit)return
+  const n=siteTarget(ui)
+  if(!owned(n)||!n.sim.sunrise||!validWorkers(n.sim).includes(worker))return
+  tracked.set(n.sim,worker)
+  ui.sun={p:1,ground:groundLayer(n.sim)}
+  draw(ui)
+  canvas.focus({preventScroll:true})
+}
+
 function sunTravel(ui,to){
   const from=viewAnchor(ui)
   if(to<0){
@@ -1002,6 +1015,27 @@ function globePoint(id){
   return [310+178*Math.cos(lat)*Math.sin(lon),236-178*Math.sin(lat)]
 }
 
+// The smaller map grows around the current site. Dissolve its outer
+// margin into the wider landscape to hide the tile boundary.
+function softenMap(image){
+  const canvas=document.createElement('canvas')
+  const ratio=Math.min(1,1300/image.width,920/image.height)
+  const w=canvas.width=Math.round(image.width*ratio)
+  const h=canvas.height=Math.round(image.height*ratio)
+  const c=canvas.getContext('2d')
+  c.drawImage(image,0,0,w,h)
+  c.globalCompositeOperation='destination-in'
+  for(const [u,v] of [[w,0],[0,h]]){
+    const g=c.createLinearGradient(0,0,u,v)
+    for(const t of [0,.035,.09,.17,.22,.78,.83,.91,.965,1]){
+      const a=Math.min(t,1-t)/.22
+      g.addColorStop(t,'rgba(0,0,0,'+a*a*(3-2*a)+')')
+    }
+    c.fillStyle=g
+    c.fillRect(0,0,w,h)
+  }
+  return canvas
+}
 function fly(ui,from){
   cancelAnimationFrame(ui.flight)
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return draw(ui)
@@ -1017,8 +1051,10 @@ function fly(ui,from){
   if(from.step&&to.level===2)Object.assign(to,oceanPin(from))
   if(from.level===to.level)return
   const last=snap(),c=ui.canvas.getContext('2d')
-  const start=performance.now()
   const factor=from.k&&to.k?to.k/from.k:from.level>to.level?4:.25
+  const closer=factor>=1?to:from
+  const soft=softenMap(closer.image)
+  const start=performance.now()
   const duration=420+Math.min(200,Math.abs(Math.log(factor))*40)
   function frameAt(now){
     if(!ui.canvas.isConnected)return
@@ -1030,7 +1066,7 @@ function fly(ui,from){
     c.fillStyle=ink;c.fillRect(0,0,650,460)
     function terrain(view,scale,opacity){
       c.globalAlpha=opacity
-      c.drawImage(view.image,x+scale*(view.left-view.x),y+scale*(view.top-view.y),view.w*scale,view.h*scale)
+      c.drawImage(view===closer?soft:view.image,x+scale*(view.left-view.x),y+scale*(view.top-view.y),view.w*scale,view.h*scale)
     }
     if(factor>=1){
       terrain(from,factor**t,1)

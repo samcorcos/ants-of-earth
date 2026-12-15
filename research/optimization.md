@@ -73,3 +73,21 @@ These trials used two frozen copies of 21a92de differing only in the census and 
 At the measured seven-site load, 10 simulated hours correspond to 163 → 151 CPU seconds and 50 hours project to 13.6 → 12.6 CPU minutes on a single core. This extrapolation holds the workload constant. Actual campaigns can lose nests, acquire new ones or change their mix of work. A separate 30-minute one-site trial regressed from 2.517 to 2.863 CPU seconds even though its hash matched. Expect noisy short trials, especially around JIT warm-up.
 
 All timed windows and the initial warm-up matched the full campaign and knowledge digests. Another 600-second test cycled the active site every ten seconds and included steering, returning, digging, delegating and JSON reloads every minute. The two versions matched at 241 full-world checkpoints 75 ticks apart, ending with digest prefix 2f6ecc6bf859.
+
+## Desktop dialogs
+
+```sh
+python3 tests/perf-dialog.py /tmp/guard.json
+python3 tests/perf-dialog.py /tmp/guard.json --before /tmp/previous-build.html
+```
+
+Opening Orders or the Colony atlas pauses the local simulation. The 2D landscape was still repainting each frame under the translucent dialog. The renderer now refreshes that backdrop at most four times per second while the same panel stays open. Opening a panel or resizing the viewport requests a fresh paint. The foreground game, camera, panel controls, Atlas animations and autosave retain their update rates.
+
+Headless Chromium on the shared Linux host, 1440 × 900 desktop, seven-site save df355d41. Two three-second samples per dialog in before, after, after, before order. CPU sums Chromium processes present at both endpoints. It includes the renderer, browser and software graphics work and excludes the Playwright driver. The paint counter observes canvas transform resets. It does not measure display latency.
+
+| Dialog | Previous backdrop paints/s | Revised paints/s | Previous CPU ms/s | Revised CPU ms/s |
+| --- | --- | --- | --- | --- |
+| Foraging orders | 34.8, 16.9 | 3.9, 3.9 | 523, 392 | 109, 108 |
+| Colony atlas | 32.8, 18.6 | 4.0, 3.9 | 679, 492 | 129, 137 |
+
+The integrated build also passed the [desktop check](../tests/perf-dialog.py) at 3.9 paints per second in each dialog. It verifies that the colony clock stays still, the first animation frame following Escape repaints the exposed game, and resuming advances the clock.

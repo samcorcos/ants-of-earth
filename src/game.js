@@ -45,7 +45,8 @@ import {drawBiome} from './biomes.js'
 import {campaign,site,advance,visit,order,launch,blocked,adjacent} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
 import {parkLight,parkWay,parkWeather} from './park.js'
-import {drawEarth,descendNatoma} from './earth.js'
+import {sunriseBerry} from './sunrise.js'
+import {drawEarth,descendNatoma,returnSunrise} from './earth.js'
 import {ecologyOrder,ecologyView,drawHabitat} from './ecology.js'
 import {nurseryHTML,eggWindow} from './brood.js'
 import {lineageOrder} from './lineage.js'
@@ -61,10 +62,10 @@ import {planRoute,drawPlan} from './trail.js'
 import {initHistory,recordHistory,journalHTML,lateObjective,returnSummary} from './history.js'
 import {notesHTML,noteCount} from './fieldnotes.js'
 import {drawTactics} from './tactical.js'
-import { createGame, command, step } from './sim.js'
+import { createGame, command, canBend, step } from './sim.js'
 import { drawYard } from './yard.js'
 import { drawMap } from './map.js'
-import { drawFood, drawAnt, sampleMotion } from './art.js'
+import { drawFood, drawAnt, sampleMotion, surfacePose } from './art.js'
 import { drawAir, drawScents } from './atmosphere.js'
 import { drawNest, nestClick } from './nest.js'
 import { sound } from './sound.js'
@@ -135,6 +136,7 @@ const player=()=>s.ants.find(a=>a.id===s.player)
 const sisters=()=>s.ants.filter(a=>!a.rival)
 const visible=f=>f.seen||(!player()?.inside&&player()&&(dist(f,player())<530||farSweet(s,f,player())))
 function size(){
+  nextBackdropPaint=0
   w=innerWidth; h=innerHeight; dpr=Math.min(devicePixelRatio,2)
   canvas.width=w*dpr;canvas.height=h*dpr
 }
@@ -223,9 +225,12 @@ function send(type,opts={}){
   command(s,{type,...opts})
 }
 function act(type,opts={}){
+  // A deliberate pickup or move takes priority over still-held direction
+  // keys. A fresh WASD press always restores direct control.
+  if(type!=='drive'&&type!=='help'&&type!=='assign')keys.clear()
   if(type==='cancel')toast('Order canceled')
   if(type==='move'||type==='drive')htmlToastClear()
-  if(type==='switch'||type==='follow'){keys.clear();mark=null;birthUntil=0}
+  if(type==='switch'||type==='follow'){mark=null;birthUntil=0}
   if(!['help','assign'].includes(type))pendingFood=null
   send(type,opts)
   if(!['help','assign'].includes(type)){
@@ -327,8 +332,24 @@ function tick(){
   if(s.over){if(!trial)archiveRun(snapshot());openPanel('end');save();return}
   if(follow)changeScene(!!player()?.inside)
 }
+let wheel,grab
+const atFrame=a=>surfacePose(s,a,acc*30)
 function camera(dt){
-  const p=player()||s.home
+  const p=player()?atFrame(player()):s.home
+  if(wheel){
+    // The point beneath the pointer stays put as the scale changes. In
+    // Follow, zoom around center so a moving worker never slips off screen.
+    if(wheel.cam!==cam||modal||lens||inside&&!editing)wheel=null
+    else{
+      const before=zoom, ratio=wheel.target/zoom
+      zoom=Math.abs(1-ratio)<.001?wheel.target:zoom*ratio**(1-Math.exp(-dt*24))
+      if(survey){
+        cam.x+=(wheel.x-w/2)*(1/before-1/zoom)
+        cam.y+=(wheel.y-h/2)*(1/before-1/zoom)
+      }
+      if(zoom===wheel.target)wheel=null
+    }
+  }
   if(survey){
     cam.x+=(Number(keys.has('d'))-Number(keys.has('a')))*dt*500/zoom
     cam.y+=(Number(keys.has('s'))-Number(keys.has('w')))*dt*500/zoom
@@ -410,16 +431,17 @@ function surface(){
   if(!lens&&mark&&time-mark.t<1)circle(mark,10+(time-mark.t)*22,gold,1.5/zoom)
   for(const ant of s.ants){
     if(ant.inside||(ant.rival&&!ant.visible))continue
+    const spot=atFrame(ant)
     if(!lens&&ant===a){
       if(ant.health<1){
-        ctx.beginPath();ctx.arc(ant.x,ant.y,32,-Math.PI/2,(ant.health*2-.5)*Math.PI)
+        ctx.beginPath();ctx.arc(spot.x,spot.y,32,-Math.PI/2,(ant.health*2-.5)*Math.PI)
         ctx.strokeStyle='#ff8264';ctx.lineWidth=3/zoom;ctx.stroke()
       }
-      circle(ant,28,'#29190dab',3/zoom)
-      circle(ant,28,gold,1.6/zoom)
-    }else if(!lens)circle(ant,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
+      circle(spot,28,'#29190dab',3/zoom)
+      circle(spot,28,gold,1.6/zoom)
+    }else if(!lens)circle(spot,24,ant.rival?'#ff7254':'#e5f5c2ad',1.5/zoom)
     if(ant.emigrating)drawExodus(ctx,s,ant,drawAnt)
-    drawAnt(ctx,ant,time)
+    drawAnt(ctx,ant,time,spot)
   }
   if(!lens&&!editing){drawReclaim(ctx,s,zoom);drawRivals(ctx,s,zoom);drawLocalWatch(ctx,s,zoom);drawTraffic(ctx,s,zoom);drawSatellite(ctx,s,zoom);drawGroup(ctx,s,zoom);drawIncursion(ctx,s,zoom)}
   if(scents&&!lens&&!editing)drawContact(ctx,s,zoom)
@@ -502,11 +524,30 @@ function hit(p){
   }
   return null
 }
-canvas.onpointermove=e=>{hover={x:e.clientX,y:e.clientY}}
+function bendHome(p){
+  act('bend',p)
+  mark={...p,t:s.time}
+}
+canvas.onpointermove=e=>{
+  hover={x:e.clientX,y:e.clientY}
+  if(grab?.id!==e.pointerId||grab.cam!==cam||modal||lens||!survey)return
+  cam.x-=(hover.x-grab.x)/zoom
+  cam.y-=(hover.y-grab.y)/zoom
+  grab.x=hover.x;grab.y=hover.y
+}
+canvas.onlostpointercapture=e=>{if(grab?.id===e.pointerId)grab=null}
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(modal)return
   hover={x:e.clientX,y:e.clientY}
+  if(e.button===1){
+    e.preventDefault()
+    if(lens||inside&&!editing)return
+    canvas.setPointerCapture(e.pointerId)
+    grab={...hover,id:e.pointerId,cam}
+    wheel=null;survey=true;follow=false
+    return
+  }
   if(lens){toggleLens();return}
   if(editing){
     if(e.button===2)editing.points.pop()
@@ -514,6 +555,7 @@ canvas.onpointerdown=e=>{
     updateRoute()
     return
   }
+  if(e.button===2&&!inside&&canBend(s,player()))return bendHome(world(hover))
   const c=hit(hover)
   if(c?.type==='move'&&s.web&&player().load){toast('Deliver your load before pulling silk');act('home');return}
   if(c?.type==='pass')return action('pass')
@@ -526,8 +568,15 @@ canvas.onpointerdown=e=>{
     act('move',q);mark={...q,t:s.time}
   }
 }
-function magnify(factor){zoom=clamp(zoom*factor,Math.max(w/3200,h/2200),lens?6:3.5)}
-canvas.onwheel=e=>{if(!inside||editing)magnify(Math.exp(-e.deltaY*.0012))}
+function magnify(factor){wheel=null;zoom=clamp(zoom*factor,Math.max(w/3200,h/2200),lens?6:3.5)}
+canvas.onwheel=e=>{
+  if(modal||inside&&!editing||grab||e.ctrlKey)return
+  e.preventDefault()
+  const factor=Math.exp(-e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?h:1)*.0012)
+  if(lens)return magnify(factor)
+  const base=wheel?.cam===cam?wheel.target:zoom
+  wheel={cam,target:clamp(base*factor,Math.max(w/3200,h/2200),3.5),x:e.clientX,y:e.clientY}
+}
 attachTouch(canvas,(dx,dy,factor)=>{
   if(modal||lens||inside&&!editing)return
   if(dx||dy){
@@ -548,6 +597,7 @@ const html=(id,val)=>{
 }
 const button=(action,label,glyph,cls='',key='')=>`<button class="${cls}" data-act="${action}">${glyph?icon(glyph):''}${label}${key?'<kbd>'+key+'</kbd>':''}</button>`
 const statusName=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
+const soloLift=a=>a?.task==='waiting'&&sisters().length===1
 function objective(a){
   if(s.incursion){
     const raid=realm.trips.find(t=>t.kind==='theft'&&t.to===realm.active)
@@ -562,7 +612,7 @@ function objective(a){
   if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Menu → Missions for the next challenge and your progress.']
   if(realm.qualified&&!realm.won)return ['Your final chapter','Menu → Missions to choose a challenge for your lineage.']
   if(a.task==='waiting'&&sisters().some(b=>b!==a&&b.source===a.source&&(b.task==='forage'||b.outbound?.job==='forage')))return ['A sister is coming','Stay here to lift the beetle together, or choose a different job.']
-  if(a.task==='waiting'&&sisters().length===1)return ['It takes two','You need a sister to move this beetle. Try the savory scent northwest of the nest.']
+  if(soloLift(a))return ['It takes two','Backtrack (C) to the entrance for another scent. Come back with a sister.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
   if(a.task==='shadow')return ['On her heels','Watch where she goes. Your worker keeps her distance. Press R to retreat or Z to stop.']
   if(a.task==='flee')return ['Retreating','A nearby ally can tip the odds. Rest at the nest to recover.']
@@ -598,10 +648,11 @@ function objective(a){
     if(a.source===s.border.food)return ['Your first plum','Your sisters learn this trail when you return. Three marks can open an early queen flight.']
     if(a.source===0)return ['A quick meal','Return to teach this trail. A savory scent northwest of home leads to food for the brood.']
   }
-  if(a.load&&(!a.auto||!s.stats.delivered))return ['Carry it home','Follow your load to the pantry. Use Nest to return if you get sidetracked.']
+  if(!a.auto&&canBend(s,a))return ['Carry it home','Right-click a detour or press Shift + WASD to skirt Red. H goes straight home.']
   if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. A successful trip teaches your sisters the route.']
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
   if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
+  if(scents&&!s.stats.delivered&&a.task==='idle'&&dist(a,s.home)<50&&s.foods[a.source]?.heavy)return ['Back at the entrance','Choose another savory scent for protein or a gold one for sugar.']
   if(scents&&openingFork(s,a))return ['Find the first meal',
     (matchMedia('(pointer:coarse)').matches?'Tap':'Click')+' gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.']
   if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
@@ -616,7 +667,7 @@ function objective(a){
       'Feed one protein per larva, or open Brood to raise a large sister who lifts beetles alone.']
   }
   if(!s.stats.fed&&s.protein)return ['Tend the brood','Feed a larva in the nursery. The older pupa needs time alone.']
-  if(!s.stats.fed)return ['A different appetite','Follow a savory scent for protein. Look northwest for a small meal one ant can carry.']
+  if(!s.stats.fed)return ['A different appetite',s.mode==='oak'&&realm.active==='home'?'Follow a savory scent for protein. Look northwest for a small meal one ant can carry.':'Follow a savory scent for protein. Leave heavy prey until you have help.']
   const goal=lateObjective(s)
   if(goal)return goal
   if(s.rooms<4){const room=eggWindow(s);if(room.full)return [room.working?'Making room':'Make room',room.tip]}
@@ -624,6 +675,11 @@ function objective(a){
   if(!s.contact)return ['Beyond the stones','Your sisters can keep a trail working. Explore the eastern slab or call help at a beetle.']
   if(s.rooms<4)return ['A foothold','Expand the nursery and defend access to food. Try a different trail if a rival interferes.']
   return ['Under the oak','Can this colony feed itself? Give your workers autonomy and watch the trails change.']
+}
+function atSunrise(a){
+  if(!s.sunrise||inside||!a||a.inside||a.load||a.auto||s.incursion||s.hungry)return false
+  const f=s.foods[12]
+  return f?.seen&&f.amount&&!f.planned&&f.x===sunriseBerry.x&&f.y===sunriseBerry.y&&dist(f,a)<220
 }
 function hud(){
   const a=player()
@@ -643,7 +699,8 @@ function hud(){
   $('radar').hidden=inside
   $('goal').hidden=inside&&!realm.unlocked
   $('goal').classList.toggle('underground',inside)
-  $('goal').dataset.act=inside?'campaign':'journal'
+  const crossing=atSunrise(a)
+  $('goal').dataset.act=crossing?'sunrise':inside?'campaign':'journal'
   html('scene',icon(inside?'map':'eye')+'<span>'+(inside?'View yard':'View nest')+'</span>')
   $('status').title=a.reason+' · Click to inspect'
   $('mapTools').children[1].classList.toggle('active',follow)
@@ -662,10 +719,12 @@ function hud(){
   const danger=s.mode==='park'&&!inside&&Math.hypot(a.x-1350,a.y-1240)<430?'<div class="eta">'+parkWeather(s.time)+' · Edit in Orders</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
   const firstFlight=realm.active==='home'&&realm.unlocked&&!s.history.won&&!realm.achieved.flight&&!realm.trips.some(t=>t.kind==='found')
   const next=firstFlight&&!s.hungry&&!s.incursion?'Choose a daughter nest':title
-  html('goal',inside?'<small>ATLAS '+icon('map')+'</small><b>'+next+'</b><span>'+cycle()+'</span>':'<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
+  if(crossing){
+    html('goal','<small>SOUTH BANK · PEACH FOUND '+icon('map')+'</small><b>Return to Sunrise</b><span>Choose a trail home. The ledge protects your load when the river floods.</span><div class="eta">Plan crossing · U</div>')
+  }else html('goal',inside?'<small>ATLAS '+icon('map')+'</small><b>'+next+'</b><span>'+cycle()+'</span>':'<small>FIELD JOURNAL '+icon('journal')+'</small><b>'+title+'</b><span>'+hint+'</span>'+eta+danger+(sisters().length>=2?'<div class="eta">'+cycle()+'</div>':''))
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+'</b><span class="detail">'+cap(a.task)+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','D']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   html('dock',actions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
   if(performance.now()>toastEnd)htmlToastClear()
 }
@@ -711,6 +770,7 @@ function openPanel(name,interruption=false){
   if(!modal)previousFocus=document.activeElement
   keys.clear()
   modal=name
+  nextBackdropPaint=0
   const a=s.ants.find(a=>a.id===inspectId)||player()
   let title,body
   const btn=button
@@ -808,7 +868,7 @@ function openPanel(name,interruption=false){
       title='Ants of Earth'
       body='<p>'+(placeName(realm.seed)||'Fair Oaks, California')+' · '+({lean:'A lean summer',crossing:'At the crossing',natoma:'The receding shore',park:'The sunny clearing'}[s.mode]||'Beneath the oak')+'</p><div class="row">'+btn('close','Resume','play','primary')+btn('campaign',matchMedia('(pointer:coarse)').matches?'Atlas':'Atlas · B','map')+btn('missions','Missions')+btn('lineages','Lineage')+btn('frontier','Shared frontier')+btn('archive','Lineage archives')+btn('journal','Journal','journal')+btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<footer>'+btn('save','Save here')+btn('restart','Restart…')+'</footer><p class="detail">Auto-saves locally when browser storage is available. Seed '+s.seed+'</p>'+
-        '<details><summary>Controls and field guide</summary><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. In Survey mode WASD pans the map. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+        '<details><summary>Controls and field guide</summary><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Drag with the middle mouse button to survey. In Survey mode WASD pans the map and the wheel zooms under the pointer. Press F to follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
         '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Watch the nursery for new workers. Use Orders to prioritize a trail.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
@@ -876,6 +936,11 @@ function followAt(place,id,draft){
   }
 }
 function action(key){
+  if(key==='sunrise'&&atSunrise(player())){
+    selected=realm.active
+    openPanel('campaign')
+    return returnSunrise($('earth'),player())
+  }
   if(key==='returnHome')return returnHome()
   if(key==='turns'&&supported())return openPanel('turns')
   if(key.startsWith('tryTurn:'))return tryTurn(key.split(':')[1])
@@ -1124,6 +1189,11 @@ function action(key){
     case 'save':toast(save()?'Saved on this device':'Browser storage unavailable · keep this tab open');return
     case 'plus':return magnify(1.25)
     case 'minus':return magnify(.8)
+    case 'help':
+      if(!soloLift(player()))return act('help')
+      scents=true
+      act('move',{x:s.home.x,y:s.home.y})
+      return toast('Back to the entrance · look for another savory scent')
     case 'scents':scents=!scents;return
     case 'scene':
       changeScene(!inside)
@@ -1180,10 +1250,15 @@ document.addEventListener('keydown',e=>{
   if(k==='escape'){modal?closePanel():openPanel('menu');return}
   if(k==='b'&&modal==='campaign'){closePanel();return}
   if(modal)return
+  if(k==='u'&&!lens&&atSunrise(player()))return action('sunrise')
   if(k==='b'){action('campaign');return}
   if(k===' '||k==='tab')e.preventDefault()
   if(k==='tab'){if(lens)toggleLens();action('scene');return}
   if(lens&&!['w','a','s','d','x',' ','z','t'].includes(k))toggleLens()
+  if(e.shiftKey&&!inside&&!survey&&!lens&&['w','a','s','d'].includes(k)&&canBend(s,player())){
+    const a=player()
+    return bendHome({x:a.x+(k==='d'?280:k==='a'?-280:0),y:a.y+(k==='s'?280:k==='w'?-280:0)})
+  }
   keys.add(k)
   if(k==='e'&&!inside){
     const f=s.foods.find(f=>f.amount&&f.seen&&dist(f,player())<80)
@@ -1207,7 +1282,7 @@ window.addEventListener('blur',()=>keys.clear())
 window.addEventListener('resize',size)
 window.addEventListener('pagehide',save)
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();paused=true;sound('pause');keys.clear()}})
-let prev,acc=0,autosave=0
+let prev,acc=0,autosave=0,nextBackdropPaint=0
 function frame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
   if($('frontier')){requestAnimationFrame(frame);return}
@@ -1223,6 +1298,10 @@ function frame(now){
   drawOpening(s,realm,!!(modal||editing||lens||s.over||hideInset&&!(s.track?.offer||s.track?.mission||s.track?.report)))
   drawWelcome(realm,hideInset||!$('opening').hidden&&s.habitat==='house')
   camera(dt)
+  // Only the paused backdrop behind a dialog can wait. Foreground panels
+  // animate independently. Closing a panel restores painting this frame.
+  if(modal&&now<nextBackdropPaint){requestAnimationFrame(frame);return}
+  nextBackdropPaint=modal?now+250:0
   ctx.setTransform(dpr,0,0,dpr,0,0)
   const macro=$('field3d')
   if(s.over){macro.hidden=true;requestAnimationFrame(frame);return}
@@ -1230,7 +1309,7 @@ function frame(now){
   if(lens)macro.hidden=!documentary(macro,s,dt,keys,lens,paused,action)
   if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover,!!lens)
   else if(macro.hidden)surface()
-  canvas.style.cursor=lens?'zoom-out':!editing&&hit(hover)?'pointer':'crosshair'
+  canvas.style.cursor=grab?'grabbing':lens?'zoom-out':!editing&&hit(hover)?'pointer':'crosshair'
   hud()
   requestAnimationFrame(frame)
 }

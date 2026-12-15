@@ -474,4 +474,25 @@ To reproduce the comparison, run `node tests/frontier-crowd.js`. In each world 1
 
 These are matched opening strategies in four fixed worlds. Seed 62 shows why an attractive target is an option, never an automatic attack. The script separately replays two openings lost after 41 seconds. Teaching Moss extended ownership to 521 and 941 seconds, Root to 1,001 and 2,201 seconds. Both still fell without follow-up.
 
-After `npm run build`, run `python tests/frontier-crowd.py` with Chromium and Playwright. Twelve independent HTTP sessions enter seed 72. On a phone-sized viewport the player teaches Root before the paired attack and keeps Rift Pool with four guards. A second player inspects Okinawa Verge, leaves one guard at home to send two waves, then captures it with a third.
+After `npm run build`, run `python tests/frontier-crowd.py` with Chromium and Playwright. Twelve independent HTTP sessions enter seed 72. The first player teaches Root before the paired attack and keeps Rift Pool with four guards. A second player inspects Okinawa Verge, leaves one guard at home to send two waves, then captures it with a third.
+
+### Cooperation on trampled ground
+
+Two newcomers on depleted sites can protect their food supply without taking a richer nest. Ordinary seed parties require healthy ground at departure, and ordinary trade needs a border. If a connected neighbor in the same region also has trampled soil, look for **Share aphids** at your nest.
+
+1. Offer access under **Shared trails**. After the other player accepts, choose **Lead a worker** at your nest.
+2. Reach Stores by way of Fern, Moss and Bark to gather shelter, or cross Pebbles and Root to find sap. A taught route also works. Sending the first worker costs one guard and five stock. It spends nothing from your neighbor.
+3. Check the incoming request. The second player can take the complementary route and pay the same cost or simply let the offer lapse. Both trips must finish before the pact ends. Losing either site cuts the project. There are no refunds.
+4. Once both workers arrive, the patch lasts 12 hours even if the pact expires. When your colony has fewer than 24 stock before a harvest, honeydew feeds one guard pair at that nest, saving up to one stock from the meal. Your partner's pantry is evaluated separately. If either nest falls, both lose the patch. You can still turn on a former partner after the pact ends.
+
+Ants often collect honeydew from sap-feeding aphids and may protect them in exchange. The two routes, cooperation across colonies, costs and timing are game abstractions.
+
+Run `node --test tests/server-honeydew.test.js` for matched outcomes. On seed 52, Buckeye and Cottonwood guide scouts along complementary routes after a day of AI play. Sycamore sends two claims at 600 seconds after settlement, then one each at 645, 675 and 720 seconds. All three nests begin on trampled ground.
+
+| Opening | Cottonwood stock at 600 s | After fourth claim at 687 s | After fifth at 732 s |
+| --- | --- | --- | --- |
+| Taught trails alone | 12 | Lost | Already lost |
+| Both workers sent | 21 | Held with 4 guards | Lost |
+| Both workers sent, then renew the pact and send supply at 687 s | 21 | Held with 4 guards | Held with 9 guards |
+
+After building, `python tests/server-honeydew.py` plays the middle row in three desktop Chromium sessions and restarts the SQLite server while the second worker is still traveling. `node tests/honeydew-pairs.js` compares four strategies on seeds 52, 62, 72 and 82. It pairs eligible late arrivals by visible links, checks the pantry after five minutes and counts intact pairs at eight and 24 hours. Treat this as a small set of openings. Better reserves give the players time to intervene, with no guarantee of overnight survival.

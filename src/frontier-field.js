@@ -202,7 +202,54 @@ function startField(content,n,esc){
   return {c,stage,points,from:last(d),to:last(d),walk:[points[last(d)]],started:0,duration:1,facing:0}
 }
 
-export function fieldView(content,s,n,view,esc){
+// Show only local, damaged links in the snapshot. The pact lets a worker
+// cross. Committing the worker is always a separate, paid decision.
+export function neighbors(s,n){
+  if(!n?.ground || n.ground.pending || n.bed || n.owner!==s.me.id)return []
+  return n.links.map(id=>s.nodes.find(o=>o.id===id)).filter(o=>o?.ground &&
+    o.region===n.region && !o.ground.pending && !o.bed && o.owner && o.owner!==n.owner &&
+    s.players.some(p=>p.id===o.owner && !p.ai)).map(peer=>{
+      const pact=s.deals.find(d=>d.from===peer.owner||d.to===peer.owner)
+      const bid=pact?.tending
+      if(bid && !(bid.to===n.id && bid.from===peer.id || bid.from===n.id && bid.to===peer.id))return null
+      const rank=bid?.to===n.id?3:bid?.from===n.id?2:pact?.accepted?1:0
+      return {peer,pact,bid,rank}
+    }).filter(Boolean).sort((a,b)=>b.rank-a.rank)
+}
+
+export function bedReport(s,n,esc){
+  if(!n?.bed)return ''
+  const other=s.nodes.find(o=>o.id===n.bed.peer)
+  const time=Math.ceil((n.bed.until-s.tick)/60)
+  return '<p>Shared aphids'+(other?' · '+esc(other.name):'')+' · '+time+' min left. Honeydew feeds one guard pair per nest below 24 stock. Both must hold.</p>'
+}
+function tendOptions(s,n,esc,travel){
+  if(n.bed)return bedReport(s,n,esc)
+  const path=n.detour.path
+  const options=neighbors(s,n).filter(o=>o.pact?.accepted)
+  const active=options.find(o=>o.bid?.from===n.id || o.bid?.to===n.id && o.bid.back)
+  if(active){
+    const {peer,bid,pact}=active
+    return '<p>'+esc(peer.name)+' · '+(bid.back?'Both workers sent. Last arrival in '+(bid.back-s.tick)+'s.':
+      bid.material+' sent. Waiting for a partner. Pact ends in '+(pact.expires-s.tick)+'s.')+'</p>'
+  }
+  const menu=options.map(({peer,bid,pact})=>{
+    const via=path.at(-1)===6?(path[2]===2?'Moss':'Root'):null
+    const want=bid?.material==='Moss'?'Root':'Moss'
+    const eta=travel(n,peer)
+    const time=pact.expires-s.tick-eta
+    const label=time<=0?'Pact too short':!via?'Reach Stores':bid&&via!==want?'Retrace via '+want:'Send '+via+' worker'
+    const blocked=time<=0||!via||bid&&via!==want||n.guard<2||s.me.stock<5
+    return '<p>'+esc(peer.name)+(bid?' sent '+bid.material+'. Bring '+want+'.':'')+
+      ' · '+eta+'s walk · send in under '+Math.max(0,time)+'s</p>'+
+      '<button class="f-primary" data-front="tend:'+peer.id+':'+peer.owner+'" '+(blocked?'disabled':'')+'>'+label+' · 1 guard + 5 stock</button>'
+  }).join('')
+  if(!menu)return ''
+  return '<p><b>Tend aphids together</b> · Bring shelter via Moss or find sap via Root. Your partner must send the other. Both must arrive before the pact ends or the trip is lost.</p>'+
+    '<p>Below 24 stock, honeydew feeds one guard pair per nest for 12 hours or until either site falls.</p>'+menu
+}
+
+export function fieldView(content,s,n,view,esc,travel){
   if(!n?.detour||n.owner!==s.me.id){
     content.innerHTML='<article class="f-intro"><small>SUPPLY TRAIL</small><h2>Trail cut</h2><p>This nest is no longer yours. Your sanctuary is safe.</p><button data-front="fieldBack">Return to region</button></article>'
     return null
@@ -262,6 +309,7 @@ export function fieldView(content,s,n,view,esc){
     ${d.path.length>1?'<p class="ff-path">'+trail+'</p>':''}
     ${d.uses?'<p class="ff-saved">Relief trips · '+d.uses+'</p>':''}`
   content.querySelector('.ff-body').innerHTML='<p>Scouting is free. During a siege, a taught trail spends stock to bring help when fewer than five guards remain. Relief needs 75s to recover.</p><p>Five guards can repel one claim. A full Guard rally takes priority over a detour.</p>'
+  content.querySelector('.ff-body').insertAdjacentHTML('afterbegin',tendOptions(s,n,esc,travel))
   const now=performance.now()
   if(view.to!==dest){
     view.from=view.to

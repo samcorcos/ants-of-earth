@@ -212,6 +212,10 @@ function escort(s,a){
   a.refresh=s.time+.4
 }
 
+export function canBend(s,a){
+  return a?.load&&!a.inside&&a.task!=='flee'&&!a.errand&&s.satellite?.outer!==a.id
+}
+
 export function command(s,c){
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
@@ -302,6 +306,20 @@ export function command(s,c){
       reset(a,'drive','Under direct control')
       a.drive={x:c.dx,y:c.dy}
       return
+    case 'bend': {
+      if(!canBend(s,a)||!Number.isFinite(c.x)||!Number.isFinite(c.y))return
+      // Detour for this load only. Keep the chosen entrance, any standing
+      // trail and work queued after unloading.
+      const door=a.task==='home'&&a.target?a.target:gate(s,a)
+      const out=route(s,a,c)
+      if(!out.length)return
+      const back=route(s,out.at(-1),door)
+      if(!back.length)return
+      a.auto=false
+      surface(s,a,door,'home','Carrying '+a.load+' via your marker',out.concat(back))
+      a.job='deposit'
+      return
+    }
     case 'move':
       if(!Number.isFinite(c.x)||!Number.isFinite(c.y)) return
       a.auto=false
@@ -598,7 +616,8 @@ function arrive(s,a){
           ((onFoodRoute(b)&&b.source===f.id)||b.task==='guard'||b.task==='assist'))
         if(!b){
           if(a.task!=='waiting'){
-            reset(a,'waiting','Heavy prey · call a second worker')
+            const alone=!a.rival&&!s.ants.some(b=>b!==a&&!b.rival)
+            reset(a,'waiting',alone?'Too heavy alone · backtrack for another scent':'Heavy prey · call a second worker')
             a.wait=60
             if(!a.rival) notify(s,a.reason)
           }
