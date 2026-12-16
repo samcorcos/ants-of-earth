@@ -8,6 +8,8 @@ import {carriedReport,recruitOrder,recruitSense} from '../src/recruit.js'
 import {hatchHint,hatchOrders,huntOrder,huntHTML} from '../src/prey.js'
 import {point,dist} from '../src/terrain.js'
 import {dump,load} from '../src/save.js'
+import {notesHTML,noteCount} from '../src/fieldnotes.js'
+import windfall from '../src/mechanics/windfall.view.js'
 
 const wait=(s,condition)=>{
   for(let i=0;i<1800&&!condition();i++)step(s)
@@ -209,7 +211,8 @@ function offered(){
   command(s,{type:'auto'})
   return s
 }
-const orderKey=(s,a)=>inbox(s,a).match(/data-act="([^"]+)"/)?.[1]
+const orderKey=(s,a)=>inbox(s,a).match(/data-act="(checkPrey:[^"]+)"/)?.[1]
+const inspect=(s,a)=>inbox(s,a).match(/data-act="(inspectFruit:[^"]+)"/)?.[1]
 
 test('the same dated report offers one inspection after a hidden loss or a hatch',()=>{
   const start=offered()
@@ -302,7 +305,7 @@ test('keep urgent tasks ahead of a report and resurface the estimate near its du
   s.incursion={}
   assert.equal(hatchHint(s,a),undefined)
   delete s.incursion
-  s.focus=10
+  s.focus=s.foods.find(f=>f.kind==='sugar'&&dist(f,s.foods[id])>800).id
   assert.equal(hatchHint(s,a),undefined)
   s.focus=-1
   s.time=s.recruit.reports[id].time+60
@@ -310,4 +313,124 @@ test('keep urgent tasks ahead of a report and resurface the estimate near its du
   assert.match(inbox(s,a),/Check once/)
   s.time=s.recruit.reports[id].restUntil-10
   assert.match(hatchHint(s,a)[0],/0:10/)
+})
+
+// Geometry controls. Keep the climber's route to the real Peach, moving
+// the reported insect far enough away that she cannot inspect both at once.
+function twoFruits(){
+  const s=offered(),peach=s.foods[10],moth=s.foods[id]
+  for(const f of s.foods)if(f.kind==='sugar')f.seen=false
+  peach.seen=true
+  Object.assign(moth,{x:peach.x+540,y:peach.y})
+  Object.assign(s.foods[3],{x:moth.x-310,y:moth.y,seen:true,amount:8})
+  return s
+}
+
+test('map distance flags candidates without reading the actual host, a new fall or a hidden depletion',()=>{
+  const s=twoFruits(),a=s.ants[0],peach=s.foods[10],plum=s.foods[3],moth=s.foods[id]
+  const both=inbox(s,a)
+  assert.match(both,/Possible host · Plum #4 or #11/)
+  assert.match(both,/Inspect #4/)
+  // A closer plum can have arrived later. A fruit that was never
+  // discovered must not be named just because it is the true host.
+  assert.equal(moth.clutch.host,peach.id)
+  plum.fell=s.time
+  plum.amount=0
+  peach.amount=0
+  assert.equal(inbox(s,a),both)
+  moth.clutch.host=plum.id
+  assert.equal(inbox(s,a),both)
+  moth.clutch.host=peach.id
+  peach.seen=false
+  assert.match(inbox(s,a),/Possible host · Plum #4\./)
+  assert.doesNotMatch(inbox(s,a),/#11/)
+  plum.x=moth.x-800
+  assert.equal(inspect(s,a),undefined)
+  plum.x=moth.x-799
+  assert.match(inbox(s,a),/Inspect #4/)
+  delete moth.clutch
+  assert.match(inbox(s,a),/Inspect #4/)
+})
+
+test('a rush selects that plausible fruit and never recalls another worker to count it',()=>{
+  const start=twoFruits()
+  const a=start.ants[0],plum=start.foods[3]
+  const old=inspect(start,a)
+  command(start,{type:'assign',id:10})
+  assert.match(hatchHint(start,a)[0],/Possible host · Peach #11/)
+  assert.match(inbox(start,a),/Inspect #11/)
+  const key=inspect(start,a)
+  for(const change of ['order','alarm','worker','load','hold','expired']){
+    const s=structuredClone(start),b=s.ants[0]
+    if(change==='alarm')s.foods[10].alarm=s.time+60
+    if(change==='worker')s.player=s.ants.find(v=>!v.rival&&v!==b).id
+    if(change==='load')b.load='sugar'
+    if(change==='hold')b.haul={source:plum.id,loads:0}
+    if(change==='expired')s.time=s.recruit.reports[id].restUntil
+    const before=structuredClone(s.ants)
+    command(s,{type:'checkPrey',key:change==='order'?old:key})
+    assert.deepEqual(s.ants,before,change)
+    assert.equal(s.focus,10)
+  }
+})
+
+test('walk to the possible host without a pickup and count only from the fruit',()=>{
+  const start=twoFruits()
+  start.foods[3].seen=false
+  for(const b of start.ants)if(b!==start.ants[0])b.auto=false
+  const report=inbox(start,start.ants[0])
+  let original
+  for(const stock of [8,1,0]){
+    const s=structuredClone(start),a=s.ants[0],peach=s.foods[10]
+    peach.amount=stock
+    assert.equal(inbox(s,a),report)
+    const others=structuredClone(s.ants.slice(1))
+    command(s,{type:'checkPrey',key:inspect(s,a)})
+    assert.deepEqual(s.ants.slice(1),others)
+    assert.equal(a.auto,false)
+    assert.equal(a.task,'move')
+    assert.deepEqual(a.path,original??a.path)
+    original=a.path.map(point)
+    assert.ok(dist(a,peach)>180)
+    assert.doesNotMatch(inbox(s,a),/left here/)
+    wait(s,()=>a.task==='idle')
+    assert.ok(dist(a,peach)<5)
+    assert.equal(a.load,null)
+    assert.equal(peach.amount,stock)
+    assert.match(hatchHint(s,a)[0],new RegExp('Peach #11 · '+stock+' left'))
+    assert.match(inbox(s,a),new RegExp(stock+' left here'))
+  }
+})
+
+test('the supplemental field note explains the model without giving away the real host',()=>{
+  const s=twoFruits(),n=noteCount(s),before=notesHTML(s)
+  assert.match(before,/What drew the moths/)
+  assert.match(before,/timer and exact counts are game rules/)
+  delete s.foods[id].clutch
+  s.foods[10].amount=0
+  assert.equal(notesHTML(s),before)
+  delete s.hunt
+  assert.equal(noteCount(s),n)
+  assert.doesNotMatch(notesHTML(s),/What drew the moths/)
+})
+
+test('a live incoming raid takes priority while the hatch would draw the defenders away',()=>{
+  const s=twoFruits(),a=s.ants[0]
+  const home={id:'home',owner:'us',defense:0,sim:s},away={id:'house',owner:'red'}
+  const w={active:'home',nodes:[home,away],trips:[]}
+  const hint=()=>windfall.hint(s,a,w)
+  const normal=hatchHint(s,a)
+  assert.deepEqual(hint(),normal)
+  w.trips.push({kind:'theft',field:true,duration:45,progress:0,from:'house',to:'home'})
+  assert.equal(hint()[0],'Raid · Red in 25s')
+  assert.equal(hint()[2],'groupPanel')
+  home.defense=1
+  assert.deepEqual(hint(),normal)
+  s.shaft={x:100,y:100}
+  assert.equal(hint()[2],'groupPanel')
+  away.owner='wild'
+  assert.deepEqual(hint(),normal)
+  away.owner='red'
+  s.incursion={}
+  assert.equal(hint(),undefined)
 })

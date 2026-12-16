@@ -24,12 +24,13 @@ def main():
     if save['s']['over'] or save['realm']['active'] != 'home':
         args.error('Choose a live opening or midgame case')
     html = (ROOT / 'dist' / play.GAME).read_text(encoding='utf-8')
-    if '<script>' not in html or 'ants-of-earth.1' not in html:
+    script = '<script type="module">'
+    if script not in html or 'ants-of-earth.1' not in html:
         args.error('Build the solo client with npm run build first')
     tag = 'ants-of-earth.trial.' + sha256(raw.encode()).hexdigest()[:16]
     html = html.replace('ants-of-earth.1', tag).replace('ants-of-earth.archive.1', tag + '.archive')
     code = 'localStorage.setItem(' + json.dumps(tag) + ',' + json.dumps(raw).replace('<', r'\u003c') + ');'
-    html = html.replace('<script>', '<script>' + code + '</script><script>', 1)
+    html = html.replace(script, '<script>' + code + '</script>' + script, 1)
     with play.GameServer((play.HOST, 0), play.GamePage) as server:
         play.PORT = server.server_port
         server.html = html.encode('utf-8')

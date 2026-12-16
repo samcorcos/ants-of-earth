@@ -12,8 +12,8 @@ import {journeyView} from './founder-view.js'
 import {firstWorkerGoal,lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
 import {activeMarker,markerGoal,drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
-import {fungalMeals,leafNeeded} from './tips.js'
-import {activeViews,mechanicKey,mechanicHint,terrainView,habitatView,atlasLink} from './mechanics/view.js'
+import {mealPortions,feedCrop} from './mechanics/index.js'
+import {activeViews,mechanicScreen,mechanicKey,mechanicHint,terrainView,habitatView,atlasLink} from './mechanics/view.js'
 import {clashHint,clashTitle} from './clash.js'
 import {retrace,rememberBend,firstReturn,taughtReturn,forgetBend,drawComparison} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
@@ -21,7 +21,6 @@ import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {releaseAdvice} from './caretaker.js'
-import {openPacific} from './pacific-view.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
 import {searchOrder as resettleOrder,drawShelter,drawEscort} from './resettle.js'
@@ -946,7 +945,7 @@ function objective(a){
     const view=ecologyView(s)
     if(view)return [view.title.split(' · ')[0]+' · '+s.ecology.phase,habitatGoal(s)]
   }
-  const routeHint=mechanicHint(s,a,'route')
+  const routeHint=mechanicHint(s,a,'route',realm)
   if(routeHint)return routeHint
   const movement=moveHint(s)
   if(movement)return movement
@@ -986,7 +985,7 @@ function objective(a){
   if(chamber)return chamber
   if(a.haul&&(a.task==='feed'||a.task==='tunnel'&&a.job==='feed'))
     return ['Feeding one larva','She’ll go back to the trail if food remains and the way is safe.']
-  if(a.haul&&a.load==='protein'&&s.larvae&&fungalMeals(s))
+  if(a.haul&&a.load==='protein'&&s.larvae&&mealPortions(s))
     return a.haul.feedOnce?['Nursery stop queued',!s.rooms&&s.habitat==='home'&&s.sugar>1&&!s.searchNest?
       'Unload and feed, then repeat. Press N to skip feeding. K adds a dig for one sugar.':
       'Unload, feed one larva, then return to the trail. Press N again to skip feeding.','feed']:
@@ -1009,7 +1008,7 @@ function objective(a){
   const scentHint=scents&&habitatView(s)?.scentHint?.(s,a)
   if(scentHint)return scentHint
   if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click gold for sugar or coral for protein. Walk with WASD and press E near food to bring back one load.']
-  if(s.larvae&&!fungalMeals(s))return ['Grow the next meal',leafNeeded(s)?'Collect fruit to bring leaves for the fungus.':'Assign a Nurse in Workers, or leave a General on Auto. Open Lineage to see the garden.']
+  if(s.larvae&&!mealPortions(s))return ['Grow the next meal',feedCrop(s)?'Collect fruit to bring leaves for the fungus.':'Assign a Nurse in Workers, or leave a General on Auto. Open Lineage to see the garden.']
   if(s.history.won&&s.sugar>1)return ['Beyond the oak','Use Atlas to visit a daughter nest, send settlers or guard the gates. Menu → Missions tracks your campaign.']
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30&&sisters().length===2&&s.habitat==='home'&&s.sugar>1)
     return ['Two workers',a.auto?'Both workers can forage on Auto. Press T to take over and explore.':
@@ -1147,6 +1146,7 @@ function hud(){
       goalAction?.startsWith('mealScent:')?'FOLLOW NORTHWEST '+icon('scent'):
       goalAction?.startsWith('pickupOnce:')?'TAKE ONE · E '+icon('ant'):
       goalAction?.startsWith('teachFirst:')?'TEACH ROUTE '+icon('order'):
+      goalAction==='groupPanel'?'FIELD PARTY · P '+icon('workers'):
       goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
@@ -1154,7 +1154,7 @@ function hud(){
   const patch=a.haul&&s.foods[a.haul.source]
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+(patch?.seen?patch.name+' · ':'')+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const mealLabel=a.haul?.feedOnce?'Skip feed':a.haul&&a.load==='protein'&&s.larvae&&fungalMeals(s)?'Feed once':'Feed'
+  const mealLabel=a.haul?.feedOnce?'Skip feed':a.haul&&a.load==='protein'&&s.larvae&&mealPortions(s)?'Feed once':'Feed'
   const actions=[pick,...(inside?[['feed',mealLabel,'feed','N'],['dig',a.haul?.digOnce?'Skip dig':'Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.haul?'End repeat':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   if(!inside&&(goalAction==='feed'||a.haul?.digOnce&&a.load==='protein')&&s.issued<=2)actions.splice(1,0,['feed',mealLabel,'feed','N'])
   const visibleActions=actions.filter(([action])=>{
@@ -1467,7 +1467,8 @@ function action(key){
     speed=1;paused=false;save()
     return
   }
-  if(type==='pacific'){closePanel();keys.clear();return openPacific(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over},arg)}
+  const screen=mechanicScreen(type)
+  if(screen){closePanel();keys.clear();return screen(realm,{save,paused:()=>paused,speed:()=>speed,action,interrupted:()=>!!modal||!!s.over},arg)}
   if(editing){
     if(type===editing.alternative?.action)editing.points=editing.alternative.points.slice()
     if(type==='undo')editing.points.pop()
@@ -1895,6 +1896,7 @@ function action(key){
       }
       return
     }
+    case 'inspectFruit':return act('checkPrey',{key})
     case 'checkPrey':return act(type,{key})
     case 'go':return selectFood(id)
     case 'balance':return act('assign',{id:-1})

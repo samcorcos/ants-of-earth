@@ -3,17 +3,19 @@ import {dist,point} from './terrain.js'
 import {autoForager} from './staffing.js'
 // After the opening, a small group of insects colonizes fallen fruit. If
 // at least one remains with the same fermenting host a second group emerges.
-// Game clocks and yields stand in for many insect lifecycles.
+// Game clocks and yields stand in for many insect lifecycles. Use the
+// age of this yard even when the only colony here belongs to Red.
+const mature=now=>now>=4500
 export function aphidHost(s,f){
-  return !!(s.hunt&&s.habitat==='garden'&&f?.id===3&&s.ecology?.rose?.aphids>=4)
+  return !!(mature(Math.round(s.time))&&s.habitat==='garden'&&f?.id===3&&s.ecology?.rose?.aphids>=4)
 }
 const protectedSite=(s,f)=>s.ants.some(a=>a.source===f.id&&
   (a.load||a.task==='forage'||a.task==='waiting'||a.outbound?.job==='forage'))
 const clock=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
+const hostRange=800
 
 export function preyStep(s,now){
-  if(s.player===-1||now<4500||now%30)return
-  const p=s.hunt??={strategy:'circuit',reports:{},visits:0}
+  if(!mature(now)||now%30)return
   for(const f of s.foods){
     if(f.kind!=='protein'||f.hopper||s.habitat==='coast'&&f.id===2)continue
     // Stagger the departure of the original insects on old maps and saves.
@@ -32,6 +34,9 @@ export function preyStep(s,now){
       if(s.focus===f.id)s.focus=-1
     }
   }
+  // Wild prey can breed and disperse without a player's hunting policy.
+  if(s.player===-1)return
+  const p=s.hunt??={strategy:'circuit',reports:{},visits:0}
   for(const key in p.reports)if(s.time-p.reports[key].time>3600)delete p.reports[key]
   if(p.last&&s.time-p.last.time>3600)delete p.last
 }
@@ -39,8 +44,8 @@ export function preyStep(s,now){
 export function settlePrey(s,f,ripe,now){
   const d=host=>Math.hypot(host.x-f.x,host.y-f.y)
   const host=ripe.reduce((best,item)=>!best||d(item)<d(best)?item:best,undefined)
-  const fertile=host&&d(host)<800
-  if(!s.hunt)return fertile?3:1
+  const fertile=host&&d(host)<hostRange
+  if(!mature(now))return fertile?3:1
   f.disperse=now+1200
   if(!fertile)return 1
   f.clutch={host:host.id,at:now+210,fell:host.fell||0,rose:aphidHost(s,host)}
@@ -131,11 +136,28 @@ function breedingReport(s){
     '. Check the site before counting on it.</p>'
 }
 
-function unavailable(s,a,r){
+// A nearby fruit is a lead, not proof. The map knows the positions the
+// player has seen. Only the selected worker can count fruit on arrival.
+function fruitClue(s,a,r){
+  if(!a||a.rival||a.visiting||a.id!==s.player||!r||r.left<=0)return
+  const candidates=s.foods.filter(f=>f.seen&&f.kind==='sugar'&&f.name!=='Honeydew'&&dist(f,r.f)<hostRange)
+    .sort((f,g)=>dist(f,r.f)-dist(g,r.f))
+  if(!candidates.length)return
+  const close=f=>!a.inside&&dist(a,f)<180
+  const active=candidates.find(f=>f.id===s.focus)
+  const fruit=active||candidates.find(close)||candidates[0]
+  const other=candidates.find(f=>f!==fruit)
+  const name=fruit.name==='Peach'||fruit.name==='Plum'?fruit.name:'Fruit'
+  const label=name+' #'+(Number(fruit.id)+1)
+  const possible=label+(other?(candidates.length===2?' or #'+(Number(other.id)+1):' or another fruit'):'')
+  return {fruit,label,possible,here:close(fruit),focused:!!active}
+}
+
+function unavailable(s,a,r,target=r.f){
   if(!a||a.rival||a.visiting||a.id!==s.player)return 'Select your worker first.'
   if(a.load)return 'Unload before checking the report.'
   if(a.health<1||a.task==='flee'||a.cooldown>s.time)return 'Let your worker recover first.'
-  if(r.f.alarm>s.time)return 'Trail alarm. Wait to check this site.'
+  if(target.alarm>s.time)return 'Trail alarm. Wait to check this site.'
   if(a.haul||a.resumeWork||a.grip||a.inspecting||a.errand||a.nextJob||a.afterDrop||
      s.satellite?.inner===a.id||s.satellite?.outer===a.id||
      s.group?.members?.some(m=>m.id===a.id)||s.group?.mode==='follow'&&s.group.lead===a.id||
@@ -146,30 +168,58 @@ function unavailable(s,a,r){
 }
 
 export function hatchHint(s,a){
-  if(!s.hunt||!s.recruit||!a?.auto||s.focus>=0||s.incursion||s.searchNest||s.group||
+  if(!s.hunt||!s.recruit||!a||s.incursion||s.searchNest||s.group||
      s.pledge?.state==='packing'||s.protein<2||s.hungry)return
   const r=hatchNotice(s)
-  if(!r||unavailable(s,a,r)||s.time-r.note.time>45&&r.left>25||pantryTime(s,s.ants.filter(b=>!b.rival).length)<90)return
+  if(!r||pantryTime(s,s.ants.filter(b=>!b.rival).length)<90)return
+  if(!a.auto||s.focus>=0){
+    const clue=fruitClue(s,a,r)
+    if(!clue||unavailable(s,a,r,clue.fruit))return
+    if(clue.here&&!a.auto&&a.task==='idle')
+      return [clue.label+' · '+Number(clue.fruit.amount)+' left',clue.focused?
+        'A hatch may need 2 loads. Restore balance in Orders to stop the rush.':
+        'A hatch may need 2 loads. T returns you to Auto.','orders']
+    if(clue.focused&&a.auto)
+      return ['Possible host · '+clue.label,'The rush could cost a hatch. Leave 2 loads. Open Orders to inspect.','orders']
+    return
+  }
+  if(unavailable(s,a,r)||s.time-r.note.time>45&&r.left>25)return
   return [r.estimate,r.label+' · one reported '+r.age+' ago. Open Orders to check once.','orders']
 }
 
 const tripKey=(s,a,r)=>['checkPrey',s.seed,a.id,r.f.id,r.note.time].join(':')
+const inspectKey=(s,a,r,f)=>['inspectFruit',s.seed,a.id,r.f.id,r.note.time,f.id,s.focus+1].join(':')
 
 export function hatchOrders(s,a,button){
   const r=hatchNotice(s)
   if(!r)return ''
   const block=unavailable(s,a,r)
   const warning=(r.near?'Red’s entrance is closer. ':'')+(s.protein>=6?'Auto has enough protein. ':'')
+  const clue=fruitClue(s,a,r)
+  const inspect=clue&&!clue.here&&!unavailable(s,a,r,clue.fruit)?
+    button(inspectKey(s,a,r,clue.fruit),'Inspect #'+(Number(clue.fruit.id)+1),'map'):''
+  const warningFruit=clue?'<span class="detail">'+(clue.here?
+    clue.label+' · '+Number(clue.fruit.amount)+' left here. A hatch may need 2 loads.':
+    'Possible host · '+clue.possible+'. Leave 2 loads.'+
+    (inspect?' Inspect without picking up.':clue.fruit.alarm>s.time?' Fruit alarm.':''))+'</span>':''
   return '<div class="orderReport" data-hatch="'+Number(r.f.id)+'"><div><b>'+r.label+' · '+r.estimate+
     '</b><span class="detail">One insect reported '+r.age+' ago. '+warning+
-    '</span><span class="detail">'+(block||'Takes one if found. New alarms won’t stop her. R retreats.')+'</span></div>'+
+    '</span><span class="detail">'+(block||'Takes one if found. New alarms won’t stop her. R retreats.')+'</span>'+warningFruit+'</div>'+inspect+
     (block?'':button(tripKey(s,a,r),'Check once','ant','primary'))+'</div>'
 }
 
 // Preserve an explicit trip even if the distant insect has gone. An
 // ordinary click on an empty patch still has its original behavior.
-export function checkPrey(s,a,key,harvest,notify){
+export function checkPrey(s,a,key,harvest,notify,surface){
   const r=hatchNotice(s)
+  const clue=fruitClue(s,a,r)
+  if(clue&&!clue.here&&key===inspectKey(s,a,r,clue.fruit)){
+    const block=unavailable(s,a,r,clue.fruit)
+    if(block)return notify(s,block)
+    a.auto=false
+    a.source=-1
+    return surface(s,a,clue.fruit,'move','Checking '+clue.label+' · no pickup')
+  }
   if(!r||key!==tripKey(s,a,r))return notify(s,'Report or worker changed. Check Orders.')
   const block=unavailable(s,a,r)
   if(block)return notify(s,block)

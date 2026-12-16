@@ -46,3 +46,8 @@ export function nurseryProvision(s){
     leafNeeded(s)?'Bring fruit to collect leaf fragments.':tips<=1?'Assign a Nurse or leave a General on Auto.':''
   return '<p><strong>'+tips+'/8 fungal servings.</strong> Each meal uses one serving plus one protein from stores. '+advice+'</p>'
 }
+
+export default {
+  id:'cultivar',species:'fungus',applies:active,
+  portions:fungalMeals,consume:useTip,feedCrop:leafNeeded,relief
+}

@@ -91,3 +91,11 @@ export function harvesterHTML(s){
     '<button data-act="lineage:grain-pace" aria-pressed="'+!!h?.enabled+'">'+(h?.enabled?'Release waiting workers':'Pace departures')+'</button>'+note+
     '<details><summary>Why count returns?</summary><p>Returning red harvesters stimulate departures through encounters near the entrance. Waiting can limit water loss in dry air. The game represents that saving as reduced sugar use while resting. Each family’s daily shift in seed gathering is a game rule. All have the same total gathering time.</p></details></section>'
 }
+
+// Even a disabled pulse forgets a worker's old hold at the gate.
+export default {
+  id:'harvester',species:'seed',applies:s=>s.lineage?.species==='seed',
+  deposit(s,a){if(s.pulse)homecoming(s,a)},
+  waitForReturns:(s,a,best,count)=>s.pulse&&holdAtGate(s,a,best,count),
+  conserve(s,dt){if(s.pulse)restSavings(s,dt)}
+}

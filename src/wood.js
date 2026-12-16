@@ -171,3 +171,7 @@ export function woodHTML(s){
       (p.calls?' Calls answered · '+p.calls+'. Latest · '+safe(p.last):'')+'</p>':
       !sites.length?'<p>Deliver a fruit load to teach the trail'+(stem?' or find the aphid stem':'')+'.</p>':'')
 }
+
+export default {
+  id:'wood',species:'guard',applies:wood,escort:woodEscort,alert:patrolAlert
+}

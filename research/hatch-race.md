@@ -93,3 +93,44 @@ python3 tests/hatch-report.py /tmp/hatch.json --evidence /tmp/hatch-client
 ```
 
 At 1024 × 768, **O** opened the report at 4894.2s without scrolling. Standing orders stayed closed. After pressing **Escape**, setting 4× and resuming, clicking the field reminder held the clock at 4899.93s. **Check once** sent Worker 06 to Moth #15. By 4912.97s she was bringing protein home. By 4943.5s her lifetime count had risen from 36 to 37 deliveries. Frame timing can shift departure. This check exercises one keyboard and pointer sequence, so it cannot establish whether a new player would find the report unaided.
+
+## The fruit under the forecast
+
+The summer report also poses an earlier decision. Moth #15 lies 503 units from Peach #11 and 763 from Plum #18. Both are close enough to be candidates. In this run Peach #11 attracted the insects. That last fact comes from the observer log. The workers' report never names a confirmed host.
+
+If a fruit is within 800 units on the discovered map, Orders can name it as a possibility. A rush to one of those fruits brings that candidate forward. **Inspect #11** takes your selected worker there without picking anything up. The fruit rush continues. Look for her count on arrival, then open Orders and choose **Restore balance** to stop the rush. **T** returns her to Auto. Other foragers, personal orders and Red can still claim the fruit.
+
+The distance rule is a clue with real errors. In the controlled comparisons a plum closer to the insects could have fallen later. It remained a candidate even when the original peach was the host. With the peach undiscovered the report missed it entirely. Changing unseen quantities, swapping the real host and removing the clutch left the candidate list alone. At exactly 800 units an otherwise plausible fruit drops out. Walking to the same site with zero, one and eight loads left gave the same route and three different counts on arrival.
+
+In **Field notes → What drew the moths?**, the second wave represents prey gathering at fruit. The insect clock and thresholds are game abstractions. When a group settles near fruit the game picks the closest ripe source with at least four loads. That same source needs two loads at the forecast time, with at least one insect left. A sufficiently large aphid group can also support a wave in the garden.
+
+### A race at two entrances
+
+Use the same 4894.2s starting save and 5100s endpoint as above. Both Peach #11 and Plum #4 have 18 loads, and neither has a trail alarm. Send the colony to one fruit, then to Moth #15 at the original 5010s estimate. The rival party warns at 4988s, approaches from the northeast at 5013s and leaves at 5033s. Peak counts outward moth trips. Final stores include every delivery, raid cost and ordinary expense.
+
+| Choice before switching to the moth | Peak | Moths stored | Total loads | Sugar | Protein | Result at the entrance |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Finish Peach #11 | 6 | 1 | 19 | 42 | 7 | Red lost 3 workers |
+| Finish Plum #4 | 8 | 3 | 21 | 34 | 9 | Red took 8 sugar |
+| Restore balance with 2 left at Peach #11 | 8 | 3 | 20 | 32 | 9 | Red took 8 sugar |
+| Walk to Peach #11 and stop the rush at 4 | 8 | 3 | 20 | 32 | 9 | Red took 8 sugar |
+| Same walk and stop, call 2 guards | 5 | 3 | 17 | 34 | 9 | Red lost 3 workers |
+| Same walk and stop, pay 4 sugar for a post | 8 | 3 | 18 | 32 | 9 | Red lost 1 worker |
+
+The first two rows collected all 18 loads from different fruits before the estimate. Picking the more distant Peach #13 instead left the breeder alive too, for three moth deliveries and 34 sugar with 9 protein from 17 total loads. More moths need not mean safer stores.
+
+In the walk, Worker 06 saw 18 loads on arrival at 4908s. By 4977s her sisters had taken 14. Restore balance and return her to Auto. Red's warning takes priority over the countdown. **P → Hold threatened entrance** deploys two free workers. This changed who collected the moths. Workers 10 and 14 each delivered at 5045.2s, then Worker 11 at 5055.3s. Without a field party Worker 06 delivered first at 5043.6s. A paid post protected the pantry but tied up sugar. Red's losses came from Pantry Lane in this campaign. The comparison ends without a further death or brood meal in our own nest. It cannot settle the longer-term value of the defense.
+
+```sh
+node tests/hatch-summer.js --from /tmp/hatch.json fruit-11 fruit-4 fruit-13 fruit-11-leave-2
+node tests/hatch-summer.js --from /tmp/hatch.json fruit-11-leave-4-walk
+node tests/hatch-summer.js --from /tmp/hatch.json fruit-11-leave-4-walk-gate fruit-11-leave-4-walk-post
+```
+
+The runner samples fruit on whole seconds with a worker in sight. The walk requires the selected worker herself. The other stop uses any nearby sister. The defense comparison responds to the first announced raid. The fruit, release threshold and estimated switch time are selected before the walk.
+
+### A second worker in Chromium
+
+Run `python3 tests/hatch-report.py /tmp/hatch.json --fruit --evidence /tmp/fruit-walk` after the build. In the 1024 × 768 replay Worker 06 opened Orders with the report. Switching to Worker 10 kept both on Auto. At 4×, a rush to Peach #11 offered **Inspect #11**. Saving and reopening at 4903.57s kept that order and the colony's focus. The inspector stood beside the peach at 4965s and saw seven loads with 45 seconds until the possible hatch. She took none.
+
+**Restore balance** left enough fruit for the second wave. The announcement replaced the hatch suggestion. Opening Field party at 4993.4s and guarding the entrance scattered the raiders at 5033s. After returning Worker 10 to Auto and focusing Moth #15, stores reached 33 sugar and 9 protein at 5065.13s. This run used UI timing and stopped earlier than the fixed-tick table. It establishes one viable response in the client. It cannot establish whether a new player will notice the opportunity in time.

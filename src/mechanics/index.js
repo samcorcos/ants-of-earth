@@ -1,18 +1,29 @@
-import hopper from '../hopper.js'
-import litter from '../litter.js'
-import kitchen from '../kitchen.js'
-import rose from '../rose.js'
-import natoma from '../natoma.js'
-import park from '../park.js'
-import sunrise from '../sunrise.js'
-import shoreline from '../shoreline.js'
-import mesquite from '../mesquite.js'
-import windfall from '../windfall.js'
-import border from '../border.js'
-import tide from '../tide.js'
-
-// Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper,litter,kitchen,rose,natoma,park,sunrise,shoreline,mesquite,windfall,border,tide]
+// One line per mechanic. Register the pure rule in replay order. Only
+// the client calls a view loader. Both halves ship in the offline page.
+export const rules=[]
+export const presentations=new Map()
+function add(rule,load){
+  if(!rule.id||rules.some(r=>r.id===rule.id))throw Error('Invalid mechanic id '+rule.id)
+  rules.push(rule)
+  if(load)presentations.set(rule,load)
+}
+import hopper from '../hopper.js'; add(hopper,()=>import('./hopper.view.js'))
+import litter from '../litter.js'; add(litter,()=>import('./litter.view.js'))
+import kitchen from '../kitchen.js'; add(kitchen,()=>import('./kitchen.view.js'))
+import rose from '../rose.js'; add(rose,()=>import('./webs.view.js'))
+import natoma from '../natoma.js'; add(natoma,()=>import('./natoma-landing.view.js'))
+import park from '../park.js'; add(park,()=>import('./park.view.js'))
+import sunrise from '../sunrise.js'; add(sunrise,()=>import('./sunrise.view.js'))
+import shoreline from '../shoreline.js'; add(shoreline,()=>import('./shoreline.view.js'))
+import mesquite from '../mesquite.js'; add(mesquite)
+import windfall from '../windfall.js'; add(windfall,()=>import('./windfall.view.js'))
+import border from '../border.js'; add(border,()=>import('./border.view.js'))
+import tide from '../tide.js'; add(tide)
+import wood from '../wood.js'; add(wood)
+import harvester from '../harvester.js'; add(harvester)
+import storeroom from '../storeroom.js'; add(storeroom)
+import cultivar from '../tips.js'; add(cultivar)
+import pacific from '../pacific-pace.js'; add(pacific,()=>import('../pacific-view.js'))
 
 // A habitat owns a single one-second clock. Resolve that rule once per
 // worker decision, never for each candidate food or for a rival worker.
@@ -34,9 +45,29 @@ export function returnCarrier(s,a,f){
   }
 }
 
+// Each lineage can override worker decisions. A ready tray can outlast
+// an order, so upkeep depends on its actual stock at the moment of eating.
+const species=new Map()
+export const speciesRule=s=>species.get(s.lineage?.species)
+export const mealPortions=s=>speciesRule(s)?.portions?.(s)??Infinity
+export const feedCrop=s=>speciesRule(s)?.feedCrop?.(s)
+const stores=rules.filter(r=>r.upkeep)
+export const upkeepRule=s=>stores.find(r=>r.applies(s))
+
+// A crossing supersedes the terrain on its own patch.
+const overlays=rules.filter(r=>r.overlayPace)
+export function groundPace(s,a){
+  for(const rule of overlays)if(rule.applies(s))return rule.overlayPace(s,a)
+  return terrainRule(s.mode)?.pace(s,a)
+}
+
 const commands=new Map()
 const steps=[],afterAge=[]
 for(const rule of rules){
+  if(rule.species){
+    if(species.has(rule.species))throw Error('Duplicate worker species '+rule.species)
+    species.set(rule.species,rule)
+  }
   if(rule.mode){
     if(terrains.has(rule.mode))throw Error('Duplicate terrain '+rule.mode)
     terrains.set(rule.mode,rule)

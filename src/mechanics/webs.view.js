@@ -173,6 +173,7 @@ function spiderAt(s,p){
 }
 
 export default {
+  hideFood:f=>f.id===3,
   phase:'hazard',hint:webHint,draw:drawWeb,
   orders:webHTML,
   // Keep the clickable food label off the spider and returning carriers.

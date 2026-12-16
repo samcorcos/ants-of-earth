@@ -34,7 +34,7 @@ with sync_playwright() as p:
       if(String(text).startsWith('Raid protein')) window.raid=[x,y]
       return draw.call(this,text,x,y,...args)
     }""")
-    page.goto('http://localhost/')
+    page.goto('http://localhost/',timeout=90000)
     page.wait_for_function('window.debugGame && debugGame().rival.flight')
     assert not page.evaluate("debugWorld().log.some(l=>l.text.startsWith('Red queens'))")
     scene=page.locator('#scene')

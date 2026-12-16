@@ -1,9 +1,20 @@
-# Site mechanics
+# Site and worker mechanics
 
-The registry is being adopted one mechanic at a time. The sandhopper and litter share command dispatch and client input. The forest still measures pull distance during the spore phase in tickHabitat, immediately before checking vent clearance. Its leaf layer stays below the spores on the main map, globe and macro view.
+The simulation and the browser share the ordered rules in [index.js](index.js). The server can load them without a DOM. Only the client entry point loads presentation modules. Both halves are bundled into the single offline page.
 
-- Import pure rules in `index.js` and append to `rules`. Give the rule a stable id, a cheap `applies(s)` predicate, and optional `commands` and `step`. Keep state in the save, never in the registry. The command handler receives `(s,worker,order,notify,command)`. A step receives `(s,dt,notify,command)`. Use the provided functions to avoid importing the dispatcher.
-- For a visible mechanic, import its presentation in `view.js` and add it to `visuals` under that same id. These two static registrations keep drawing code out of headless imports and make input available before the first frame in a single offline HTML file. The original `src/hopper.js` now contains only simulation code and read-only queries shared by both sides. `hopper.view.js` handles canvas drawing, hints, positioning and the shortcut.
+## Register a rule
+
+Implement the rule in its own file with a stable `id` and a cheap `applies(s)`. Give its optional view a default export. Add one line alongside the other registrations. Pick the position deliberately. It determines priority on simultaneous events and therefore affects replay.
+
+```js
+import hopper from '../hopper.js'; add(hopper,()=>import('./hopper.view.js'))
+```
+
+For a rule with no visual behavior, omit the second argument. Preserve registration order when changing files. The client waits for all views before the first frame and resolves conflicts in the order of the rules. No view is imported during a headless replay. A view may supply an action, key, prompt, drawing or contextual hint. A route hint can consult the active campaign to decide whether an announced raid is more urgent than a local harvest.
+
+- Keep state in the save. The command handler receives `(s,worker,order,notify,command)` and a step receives `(s,dt,notify,command)`. Use those functions to avoid importing the dispatcher.
+- A worker rule may claim a unique `species`. See `wood.js` for escorts, `harvester.js` for keeping grain carriers together and `tips.js` for the meal limit in the fungus garden. Storage upkeep checks the actual tray at the time of eating. Opening a view must never change an ant’s decision.
+- Compare the direct-wiring reference outcomes with `node --test tests/mechanics.test.js tests/worker-mechanics.test.js`. Exercise the build with `python3 tests/web.py` after `npm run build`.
 - Command dispatch follows the ordinary worker and cargo checks. The optional `afterAging(s)` runs once per second after aging and before trail decay on every applicable board, including home. The step runs after trail decay and before opening updates. List order controls the step order and which key and hint wins. Preserve that order and phase when migrating another site. A mechanic that must run elsewhere needs a separate review.
 - A site with its own habitat clock declares a unique `habitat`, `order(s,id,report)`, `orders(s,actions,t)` and `second(s,e,ants,delivered,t,effects)`. An optional `receipts(s,delivered,report)` runs after carrier receipts and before phase selection. The one-second callback runs after phase selection. A ground illustration can register by rule id in `habitat-view.js` to draw below ants with `(ctx,s,line,t)`. The optional `foodPriority(s,food,routes,carriers)` runs for visible candidate food during automatic worker decisions. Return `'avoid'` to skip the candidate, `'focus'` to prioritize a harvest or leave it undefined for normal scoring. Explicit worker orders and rivals keep their original handling.
 - To move a clock's setup out of `ecology.js`, supply its `title`, pair of `policies`, `phase(s,t)` and optional `prepare(s,e)`. The opening phase is evaluated before setup. A matching save keeps its current phase and skips setup. See `tide.js` for the shoreline rule and `tide.view.js` for the sea and shell wall shared by the map and ground camera. Run `node --test tests/tide-replay.test.js` to compare protected and exposed trips against the pre-migration saves and drawing commands.

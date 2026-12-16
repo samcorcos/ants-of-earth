@@ -27,3 +27,7 @@ export function pacificWatch(s,e,t){
   watch.paid+=paid
   s.sugar-=paid
 }
+
+export default {
+  id:'pacific',applies:s=>!!s.pacific,overlayPace:(s,a)=>pacificPace(s.pacific,a)
+}

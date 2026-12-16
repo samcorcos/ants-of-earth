@@ -1,23 +1,19 @@
-import {hatchHint} from '../prey.js'
-import {rules,terrainRule,habitatRule} from './index.js'
-import {descendNatoma,returnSunrise} from '../earth.js'
-import hopper from './hopper.view.js'
-import web from './webs.view.js'
-import kitchen from './kitchen.view.js'
-import border from './border.view.js'
-import litter from './litter.view.js'
-import park from './park.view.js'
-import sunrise from './sunrise.view.js'
-import shoreline from './shoreline.view.js'
+import {presentations,terrainRule,habitatRule} from './index.js'
 
-// Only the browser loads this list. Reuse the simulation's applicability
-// predicate so stale prompts can never activate a different habitat's keys.
-const visuals={hopper,litter,kitchen,windfall:{phase:'route',hint:hatchHint},rose:{...web,hideFood:f=>f.id===3},natoma:{arrive:descendNatoma},park,sunrise:{...sunrise,enter:returnSunrise},shoreline,border}
-export const habitatView=s=>visuals[habitatRule(s)?.id]
-export const terrainView=s=>visuals[terrainRule(s.mode)?.id]
-const views=rules.filter(rule=>visuals[rule.id]).map(rule=>({rule,...visuals[rule.id]}))
+// Load views together before the first frame. Promise.all preserves the
+// registry order, even if a later file is ready first.
+const views=await Promise.all(Array.from(presentations,async ([rule,load])=>{
+  const module=await load()
+  return {...module.default,rule}
+}))
+const visuals=new Map(views.map(view=>[view.rule,view]))
+export const habitatView=s=>visuals.get(habitatRule(s))
+export const terrainView=s=>visuals.get(terrainRule(s.mode))
+
 // A ground-to-Atlas action changes camera context. Keep these keys ahead
 // of walking input and out of the worker's simulation command queue.
+const screens=new Map(views.filter(v=>v.screen).map(v=>[v.rule.id,v.screen]))
+export const mechanicScreen=id=>screens.get(id)
 const links=views.filter(v=>v.enter)
 export function atlasLink(s,a,inside){
   if(!inside&&a)return links.find(v=>v.rule.applies(s)&&v.ready(s,a))
@@ -31,10 +27,10 @@ export function mechanicKey(s,a,key){
   }
 }
 // A site goal takes precedence over a long-term migration opportunity.
-export function mechanicHint(s,a,phase='field'){
+export function mechanicHint(s,a,phase='field',realm){
   for(const view of views){
     if(!view.hint||(view.phase??'field')!==phase||!view.rule.applies(s))continue
-    const hint=view.hint(s,a)
+    const hint=view.hint(s,a,realm)
     if(hint)return hint
   }
 }

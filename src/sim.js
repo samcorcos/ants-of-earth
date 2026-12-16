@@ -8,15 +8,12 @@ import {searchStep,interruptSearch} from './resettle.js'
 import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
-import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
 import {nurseryDig,queuePatch,releaseRoute,startRoute,followScent,haulStep,soloCarrier,repeatBlock} from './haul.js'
-import {handler,stepMechanics,habitatRule,terrainRule,returnCarrier,afterAging} from './mechanics/index.js'
+import {handler,stepMechanics,habitatRule,terrainRule,returnCarrier,afterAging,
+  speciesRule,mealPortions,feedCrop,upkeepRule,groundPace} from './mechanics/index.js'
 import {recordClash,survivorStatus} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {huntReceipt,huntTarget,restPrey,spareBreeder,scouting,checkPrey} from './prey.js'
-import {eatSprout} from './storeroom.js'
-import {pacificPace} from './pacific-pace.js'
-import {homecoming,holdAtGate,restSavings} from './harvester.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
 import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt,inboundLift} from './opening.js'
@@ -24,7 +21,6 @@ import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} 
 import {migrationSense,proposeMove} from './exodus.js'
 import {redGoal,redReceipt} from './red-reserve.js'
 import {packDeposit} from './pledge.js'
-import {woodEscort,patrolAlert} from './wood.js'
 import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {nutrition,meal,rememberMeal} from './brood.js'
 import {hatchFrame,strong,frameLoad,carryPace} from './descent.js'
@@ -209,7 +205,7 @@ function scout(s,a){
 }
 
 function escort(s,a){
-  if(woodEscort(s,a,surface,harvest))return
+  if(speciesRule(s)?.escort?.(s,a,surface,harvest))return
   const team=s.ants.filter(b=>!b.rival&&b!==a)
   let best=-Infinity, ward
   for(const b of team){
@@ -265,7 +261,7 @@ export function command(s,c,continuing=false){
     return !!s.drag||result.startsWith('Workers ')
   }
   const a=s.ants.find(v=>v.id===s.player)
-  if(c.type==='checkPrey'&&a&&!s.over)return checkPrey(s,a,c.key,harvest,notify)
+  if(c.type==='checkPrey'&&a&&!s.over)return checkPrey(s,a,c.key,harvest,notify,surface)
   // A dig that cannot start must not cost the worker her repeat route,
   // shared carry, shelter search or any other assignment.
   if(c.type==='dig'&&a&&!s.over){
@@ -320,7 +316,7 @@ export function command(s,c,continuing=false){
       return notify(s,a.haul.digOnce?'Unload, dig, then repeat':'Skipping the nursery · Repeat stays on')
     }
     if(!s.larvae)return notify(s,'No hungry larvae')
-    if(!fungalMeals(s))return notify(s,'Need fungal food · keep a Nurse underground')
+    if(!mealPortions(s))return notify(s,'Need fungal food · keep a Nurse underground')
     a.haul.feedOnce=true
     return notify(s,a.haul.digOnce?'Unload, feed, dig, then repeat':'Unload, feed once, then repeat')
   }
@@ -497,7 +493,7 @@ export function command(s,c,continuing=false){
     case 'feed':
       if(!s.protein) return notify(s,'Bring protein to the nest first')
       if(!s.larvae) return notify(s,'No hungry larvae')
-      if(!fungalMeals(s))return notify(s,'Need fungal food · bring fruit and keep a Nurse underground')
+      if(!mealPortions(s))return notify(s,'Need fungal food · bring fruit and keep a Nurse underground')
       break
     case 'drop':
       if(!a.load) return notify(s,'No load to deliver')
@@ -543,7 +539,7 @@ function work(s,a,c,dt){
     if(a.rival){redReceipt(s,a);proposeMove(s,a)}
     if(!a.rival){
       if(s.crop)cropReceipt(s,a)
-      if(s.pulse)homecoming(s,a)
+      speciesRule(s)?.deposit?.(s,a)
       recordSearch(s,a)
       if(a.sharedPick)weighFruit(s,a,units)
       const packed=packDeposit(s,a,units)
@@ -565,7 +561,7 @@ function work(s,a,c,dt){
       // A sister may already be feeding this larva. Count only real
       // meals in the pantry and workers committed to the nursery.
       const serving=s.ants.filter(b=>!b.rival&&feeding(b)).length
-      if(s.searchNest?.step!=='escort'&&Math.min(s.larvae,s.protein,fungalMeals(s))>serving)
+      if(s.searchNest?.step!=='escort'&&Math.min(s.larvae,s.protein,mealPortions(s))>serving)
         return nest(s,a,'feed')
       notify(s,'No meal needed or available · returning to the trail')
     }
@@ -591,10 +587,10 @@ function work(s,a,c,dt){
     if(c.buildTo<=c.rooms)c.buildTo=0
     c.capacity+=3
     if(!a.rival) notify(s,'Chamber opened · room for three more','dig')
-  }else if(job==='feed'&&(a.rival||s.searchNest?.step!=='escort')&&c.protein&&fungalMeals(c)){
+  }else if(job==='feed'&&(a.rival||s.searchNest?.step!=='escort')&&c.protein&&mealPortions(c)){
     const larva=c.brood.find(b=>b.stage==='larva')
     if(larva){
-      useTip(c)
+      speciesRule(c)?.consume?.(c)
       c.protein--
       credit(a,'fed')
       const note=meal(c,a,larva)
@@ -692,22 +688,22 @@ function auto(s,a,c){
     }else if(feeding(b)) nurses++
     else if(b.role==='nurse'&&b.auto&&!b.haul) waitingNurses++
   }
-  const meals=!a.rival&&s.searchNest?.step==='escort'?0:Math.min(c.larvae,c.protein,fungalMeals(c))-nurses
+  const meals=!a.rival&&s.searchNest?.step==='escort'?0:Math.min(c.larvae,c.protein,mealPortions(c))-nurses
   if(a.role==='nurse'){
     if(meals>0) return nest(s,a,'feed')
     if(!a.inside) return nest(s,a,'attend')
     if(dist({x:a.ux,y:a.uy},nursePath.at(-1))>1) return nest(s,a,'attend')
     a.wait=.5
-    a.reason=c.larvae&&!fungalMeals(c)?'Waiting for a fungal crop':c.larvae&&!c.protein?'Tending brood · waiting for protein':'In the nursery · watching for hungry larvae'
+    a.reason=c.larvae&&!mealPortions(c)?'Waiting for a fungal crop':c.larvae&&!c.protein?'Tending brood · waiting for protein':'In the nursery · watching for hungry larvae'
     return
   }
   if(a.role!=='carrier'&&meals>waitingNurses) return nest(s,a,'feed')
-  if(!a.rival&&s.lineage?.species==='fungus'&&relief(s,a,nest))return
+  if(!a.rival&&speciesRule(s)?.relief?.(s,a,nest))return
   const base=a.rival?c:s.home
   // A reserve target is a floor for autonomous demand. Higher targets commit
   // more workers to foraging and deplete the nearest sweet sources earlier.
   const goal=a.rival?redGoal(s):reserveTarget(c,team.length)
-  const sugarNeed=(leafNeeded(c)?Math.max(goal-c.sugar,1):goal-c.sugar)-2*carriers.sugar
+  const sugarNeed=(feedCrop(c)?Math.max(goal-c.sugar,1):goal-c.sugar)-2*carriers.sugar
   if(!a.rival&&c.buildTo>c.rooms&&team.length>=2&&c.sugar>=5&&
     team.length+c.brood.length>=c.capacity-1&&a.role==='general'&&
     !team.some(b=>b.task==='dig'||(['home','tunnel'].includes(b.task)&&b.job==='dig'))){
@@ -753,7 +749,7 @@ function auto(s,a,c){
       +(partner?22:0)-crew*2
     if(value>score){score=value;best=f;packing=exporting}
   }
-  if(s.pulse&&holdAtGate(s,a,best,carriers.sugar+carriers.protein))return
+  if(speciesRule(s)?.waitForReturns?.(s,a,best,carriers.sugar+carriers.protein))return
   if(a.rival&&best){
     const helper=rivalPartner(s,a,best,signals.get(best.id))
     if(helper)harvest(s,helper,best,'Racing a lone forager in a pair')
@@ -941,8 +937,7 @@ function travel(s,a,dt){
   if(!p) return arrive(s,a)
   const speed=(s.ecology?.hauling&&s.ecology.pull===a.id&&a.task==='move'?18:driving?100*(a.load?carryPace(a):1):a.task==='flee'?145:a.task==='escort'?110:a.load?53*carryPace(a):a.auto?70:94)*(a.traffic?.pace??1)*(a.rival?rivalPace(s,a):1)
   const dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy)
-  const surfaceSpeed=s.pacific?pacificPace(s.pacific,a):
-    terrainRule(s.mode)?.pace(s,a)??(exposed(x,y)?1-.65*s.heat:1)
+  const surfaceSpeed=groundPace(s,a)??(exposed(x,y)?1-.65*s.heat:1)
   const t=d===0?1:Math.min(1,dt*speed*surfaceSpeed*meshPace(s,a)/d)
   a.angle=Math.atan2(dy,dx)
   a.moving=true
@@ -959,9 +954,9 @@ function travel(s,a,dt){
 function grow(s,c,dt,workers,last,size=0){
   const rival=c!==s
   c.energy+=dt*(workers+frameLoad(size))
-  const sprouts=!rival&&s.lineage?.economy?.tray?.ripe
-  if(c.energy>=workerSeconds&&(c.sugar||sprouts)){
-    if(sprouts)eatSprout(s)
+  const reserve=!rival&&upkeepRule(s)
+  if(c.energy>=workerSeconds&&(c.sugar||reserve)){
+    if(reserve)reserve.upkeep(s)
     else {
       c.sugar--
       if(!rival)spentSugar(s,'upkeep')
@@ -969,7 +964,7 @@ function grow(s,c,dt,workers,last,size=0){
     c.energy-=workerSeconds
   }
   c.energy=Math.min(workerSeconds,c.energy)
-  c.hungry=sprouts||c.sugar?0:c.hungry+dt
+  c.hungry=reserve||c.sugar?0:c.hungry+dt
   if(c.hungry===dt&&!rival) notify(s,'Out of sugar · workers weaken after two minutes','alarm')
   if(c.hungry>=starvationTime&&workers){
     lose(s,last,c,'sugar exhausted')
@@ -1107,7 +1102,7 @@ function repel(s,a,tie=false){
   if(a.health<=0) return lose(s,a,a.rival?s.rival:s,'overwhelmed by rivals')
   if(!a.rival){
     const shelter=s.incursion&&a.id===s.player&&a.health<=.35?' · H to shelter underground':''
-    notify(s,(tie?'Tie · both sides scattered':'Outnumbered · retreating')+(a.load?' · '+a.load+' dropped':'')+shelter+patrolAlert(s,a),'alarm')
+    notify(s,(tie?'Tie · both sides scattered':'Outnumbered · retreating')+(a.load?' · '+a.load+' dropped':'')+shelter+(speciesRule(s)?.alert?.(s,a)??''),'alarm')
     if(a.id===s.player)s.events.at(-1).clash=true
   }
   if(a.rival)rivalRepelled(s,a)
@@ -1201,7 +1196,7 @@ export function step(s,dt=1/30){
     }else travel(s,a,dt)
     if(a.resumeWork)finishHandOff(a)
   }
-  if(s.pulse)restSavings(s,dt)
+  speciesRule(s)?.conserve?.(s,dt)
   grow(s,s,dt,ours,last,size)
   grow(s,s.rival,dt,reds,lastRed)
   if(s.tick%6===0){

@@ -9,6 +9,7 @@ from browser_server import fixture_origin
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('save', type=Path)
+parser.add_argument('--fruit', action='store_true', help='Follow a second worker to fruit and answer the raid')
 parser.add_argument('--build', type=Path, default=Path(__file__).resolve().parents[1] / 'dist' / 'Ants-of-Earth.html')
 parser.add_argument('--evidence', type=Path)
 args = parser.parse_args()
@@ -59,6 +60,82 @@ with sync_playwright() as pw:
             button.contains(document.elementFromPoint(r.x+r.width/2,y)))
         }""")
 
+    def inspect_fruit(initial):
+        # Watch another free worker. Following her must not end her Auto shift.
+        panel.locator('[data-act="workers"]').click()
+        panel.locator('[data-act="watch:16"]').click()
+        assert read()['worker'] == 10 and read()['automatic']
+        press('x')
+        press('x')
+        expect(page.locator('#speed')).to_have_text('4×')
+        press('o')
+        panel.locator('[data-act="focus:10"]').click()
+        expect(goal).to_contain_text('Possible host')
+        press('Space')
+        page.wait_for_function(f'debugGame().tick>{initial["tick"]}')
+        goal.click()
+        available()
+        walk = report.locator('[data-act^="inspectFruit:"]')
+        expect(walk).to_have_text('Inspect #11')
+        expect(walk).to_be_in_viewport(ratio=1)
+        snap('fruit-orders')
+        walk.click()
+        press('Space')
+        expect(page.locator('#pauseLabel')).to_be_visible()
+        before = read()
+        assert before['worker'] == 10 and before['job'] == 'move' and not before['automatic']
+        assert page.evaluate('debugGame().focus===10&&debugGame().ants.find(a=>a.number===6&&!a.rival).auto')
+        press('Escape')
+        panel.locator('[data-act="save"]').click()
+        page.reload()
+        expect(page.locator('#pauseLabel')).to_be_visible()
+        assert read() == before and page.evaluate('debugGame().focus===10')
+        snap('resumed-walk')
+
+        press('x')
+        press('x')
+        expect(page.locator('#speed')).to_have_text('4×')
+        press('Space')
+        # Wait for the visible count, never read remote stock to time an order.
+        page.wait_for_function(r"""()=>{
+          const title=document.querySelector('#goal b')?.innerText||''
+          const count=title.match(/Peach #11.*?(\d+) left/)
+          return (count&&Number(count[1])<=8)||debugGame().time>4990
+        }""")
+        expect(goal).to_contain_text('Restore balance')
+        goal.click()
+        expect(report).to_contain_text('left here')
+        assert read()['worker'] == 10 and read()['load'] is None
+        assert page.evaluate(f"""()=>{{
+            const a={actor},f=debugGame().foods[10]
+            return Math.hypot(a.x-f.x,a.y-f.y)<180&&f.amount>=2&&f.amount<=8
+        }}""")
+        print('At the fruit', report.inner_text(), flush=True)
+        snap('fruit-count')
+        panel.locator('[data-act="focus:-1"]').click()
+        assert page.evaluate('debugGame().focus===-1')
+        page.wait_for_function("document.querySelector('#goal').dataset.act==='groupPanel'||debugGame().time>5011")
+        expect(goal).to_contain_text('Raid')
+        goal.click()
+        gate = panel.locator('[data-act="group:gate"]')
+        expect(gate).to_be_enabled()
+        snap('gate-cost')
+        gate.click()
+        assert page.evaluate("debugGame().group?.mode==='gate'")
+        press('t')
+        page.wait_for_function('debugGame().time>=5010.2')
+        press('o')
+        moth = panel.locator('[data-act="focus:14"]')
+        expect(moth).to_be_visible()
+        moth.click()
+        page.wait_for_function('debugGame().time>=5065||debugGame().over')
+        press('Space')
+        expect(page.locator('#pauseLabel')).to_be_visible()
+        snap('fruit-result')
+        print('Raid', page.evaluate("debugWorld().log.filter(e=>e.time>4980&&e.id==='home')"), flush=True)
+        print('Stores', page.evaluate('[debugGame().sugar,debugGame().protein]'), flush=True)
+        assert page.evaluate('!debugGame().over&&debugGame().protein>6')
+
     try:
         page.goto(fixture_origin)
         expect(page.locator('#pauseLabel')).to_be_visible()
@@ -71,29 +148,32 @@ with sync_playwright() as pw:
         press('o')
         available()
         snap('paused-orders')
-        press('Escape')
-        assert read() == initial
-        press('x')
-        press('x')
-        expect(page.locator('#speed')).to_have_text('4×')
-        press('Space')
-        page.wait_for_function(f'debugGame().tick>{initial["tick"]}')
-        goal.click()
-        available()
-        held = read()
-        snap('running-orders')
-        assert held == read() and held['tick'] > initial['tick']
-        once.click()
-        current = read()
-        assert current['worker'] == 6 and not current['automatic'] and current['source'] == 14
-        page.wait_for_function(f"{actor}?.load==='protein'||debugGame().time>4990")
-        snap('carrying')
-        assert read()['load'] == 'protein'
-        page.wait_for_function(f"{actor}?.career.delivered>{initial['stored']}||debugGame().time>4990")
-        press('Space')
-        expect(page.locator('#pauseLabel')).to_be_visible()
-        snap('stored')
-        assert read()['stored'] == initial['stored']+1
+        if args.fruit:
+            inspect_fruit(initial)
+        else:
+            press('Escape')
+            assert read() == initial
+            press('x')
+            press('x')
+            expect(page.locator('#speed')).to_have_text('4×')
+            press('Space')
+            page.wait_for_function(f'debugGame().tick>{initial["tick"]}')
+            goal.click()
+            available()
+            held = read()
+            snap('running-orders')
+            assert held == read() and held['tick'] > initial['tick']
+            once.click()
+            current = read()
+            assert current['worker'] == 6 and not current['automatic'] and current['source'] == 14
+            page.wait_for_function(f"{actor}?.load==='protein'||debugGame().time>4990")
+            snap('carrying')
+            assert read()['load'] == 'protein'
+            page.wait_for_function(f"{actor}?.career.delivered>{initial['stored']}||debugGame().time>4990")
+            press('Space')
+            expect(page.locator('#pauseLabel')).to_be_visible()
+            snap('stored')
+            assert read()['stored'] == initial['stored']+1
         assert not errors, errors
     except Exception:
         print('page errors', errors, flush=True)

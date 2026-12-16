@@ -273,3 +273,5 @@ export function openPacific(w,api,chosen){
   ready().then(()=>{loaded=true;paint=true;if(!w.pacific&&Object.hasOwn(habitats,chosen))issue(chosen)}).catch(()=>{panel.textContent='Map unavailable. Use Back to continue.'})
   requestAnimationFrame(frame)
 }
+
+export default {screen:openPacific}

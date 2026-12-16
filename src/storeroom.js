@@ -159,3 +159,7 @@ export function rationBoard(w){
       return '<div><span>'+n.name+'<small>'+info+'</small>'+(status?'<small>'+status+'</small>':'')+'</span>'+act+'</div>'
     }).join('')+'</div>'+advice
 }
+
+export default {
+  id:'storeroom',applies:s=>!!s.lineage?.economy?.tray?.ripe,upkeep:eatSprout
+}

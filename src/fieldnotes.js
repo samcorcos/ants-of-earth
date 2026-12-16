@@ -76,6 +76,27 @@ function frontier() {
   return plate('Two workers meeting antenna to antenna',ant(95,50,1.89,0)+ant(245,50,1.89,180,rust))
 }
 
+// A reading beside the existing yard plates. An old observation can
+// explain a rule without identifying today's host or proving a hatch.
+function hatchNote(s){
+  if(!s.hunt)return ''
+  const art=plate('A split peach, a moth with open wings and a worker ant',
+    sketch('M41 32Q14 24 13 53T52 89Q87 94 93 60Q101 20 63 28L53 32L45 55L58 71L50 84',rust,1.8,'#e5aa60')+
+    sketch('M53 32Q52 20 39 10M52 25Q71 3 96 16Q85 29 52 25M53 32Q66 58 58 71',fern,1.7)+
+    repeat(5,i=>sketch('M'+(23+i*3)+' 64l5 -14',rust,.9))+
+    '<g transform="translate(178 50) rotate(-12)">'+
+    repeat(2,i=>'<g transform="scale('+(i?-1:1)+' 1)">'+
+      sketch('M3 2Q67 -22 46 18Q35 51 5 17Z',ink,1.5,'#c88953')+
+      sketch('M2 -10Q44 -44 62 -23L53 6Q31 16 5 5Z',ink,1.7,'#aa7954')+
+      sketch('M30 -25Q20 -7 33 9M42 -30Q33 -8 44 7M4 -13Q8 -33 21 -33',ink,1.4)+
+      sketch('M7 11L29 22M9 10L38 16M46 -22Q57 -24 52 -10Q44 -12 46 -22',ink,1,'#f7dfa2')+'</g>')+
+    sketch('M-4 -11Q0 -25 4 -11Q9 9 0 26Q-9 9 -4 -11Z',ink,1.3,ink)+'</g>'+
+    ant(292,59,1.06,-164))
+  return '<details><summary>What drew the moths?</summary>'+art+
+    '<p>Some adult moths drink at split, fermenting fruit. Foraging ants also use those sugars. Emptying the fruit can take away a reason for other insects to gather.</p>'+
+    '<p class="detail">Here a hatch represents a second wave of prey. The game chooses the nearest ripe fruit when the insects arrive. Leave one insect and two loads on that same fruit until the estimate. Another fruit can be closer by the time you look. A rose with four aphids can also support a wave. The 3:30 timer and exact counts are game rules.</p></details>'
+}
+
 // Use cumulative colony evidence so a spent patch or lost worker keeps its plate.
 function observations(s) {
   const born = s.ants.filter(a=>!a.rival).length + s.stats.lost > 1
@@ -145,7 +166,7 @@ export function notesHTML(s,w) {
       ${art()}<p>${bio}</p><p class="detail"><strong>In this yard</strong> · ${rule}</p>
     </details>`
   })
-  return fieldGuide(s.lineage?.species??w?.species)+fieldBook(w)+`<p><strong>${unlocked.length} of ${all.length} plates</strong> · ${unlocked.length===all.length ? 'Yard plates complete. New encounters can add notes across your colonies.' : 'Explore, feed the brood and watch the colony to fill this notebook.'}</p>
+  return fieldGuide(s.lineage?.species??w?.species)+hatchNote(s)+fieldBook(w)+`<p><strong>${unlocked.length} of ${all.length} plates</strong> · ${unlocked.length===all.length ? 'Yard plates complete. New encounters can add notes across your colonies.' : 'Explore, feed the brood and watch the colony to fill this notebook.'}</p>
     ${entries.join('')}`
 }
 

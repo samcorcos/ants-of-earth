@@ -1,8 +1,10 @@
+import {returnSunrise} from '../earth.js'
 import {crossingPreview} from '../flood-walk.js'
 import {deck,sunriseBerry} from '../sunrise.js'
 import {dist} from '../terrain.js'
 
 export default {
+  enter:returnSunrise,
   action:'sunrise',key:'u',
   name:'SUNRISE',plan:(s,f)=>f.id===12,forecast:crossingPreview,
   center(s,food,points){

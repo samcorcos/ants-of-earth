@@ -1,7 +1,7 @@
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
 import {globSync, readFileSync, mkdirSync, writeFileSync} from 'node:fs'
-const bundle=await build({loader:{'.gz':'binary'},entryPoints:['src/game.js'], bundle:true,write:false, minify:true, target:'es2020',legalComments:'none'})
+const bundle=await build({loader:{'.gz':'binary'},entryPoints:['src/game.js'], bundle:true,write:false, minify:true, target:'es2022',format:'esm',legalComments:'none'})
 const read=name=>readFileSync('src/'+name,'utf8')
 const license=readFileSync('node_modules/three/LICENSE','utf8')
 // Preserve cascade precedence. New stylesheets join in filename order,
