@@ -73,9 +73,10 @@ test('terrain reverses the quickest real delivery. The best return survives slow
 
 test('the dry crossing buys the first honeydew before the rain washes the peach away',()=>{
   for(const east of [true,false]){
-    const w=prepare(east)
+    const w=prepare(east,'meals')
     dig(w)
     const outcome=aid(w)
+    assert.equal(outcome.sent,37)
     assert.equal(outcome.lost,east?1:3)
     assert.equal(outcome.landed-outcome.sent,east?26:39)
     assert.equal(!!outcome.secured,east)
@@ -83,8 +84,21 @@ test('the dry crossing buys the first honeydew before the rain washes the peach 
   }
 })
 
+test('even the east tip can miss the first garden harvest when every sister is busy',()=>{
+  const w=prepare(true,'north')
+  dig(w)
+  assert.equal(site(w,'home').sim.shoreCrossing.seconds,25)
+  assert.equal(available(site(w,'home').sim).length,0)
+  assert.match(welcomeHTML(w),/healthy free sisters/)
+  const outcome=aid(w)
+  assert.ok(outcome.sent>37)
+  assert.equal(outcome.landed-outcome.sent,26)
+  assert.equal(outcome.lost,2)
+  assert.equal(outcome.secured,undefined)
+})
+
 test('a named migrant uses the same ETA, pays one sugar and retains the same age after reload',()=>{
-  const w=prepare()
+  const w=prepare(true,'meals')
   dig(w)
   const a=site(w,'home'),n=site(w)
   assert.match(welcomeHTML(w),/25s away/)

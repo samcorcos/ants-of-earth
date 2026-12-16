@@ -78,7 +78,9 @@ export function aid(w){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.argv.includes('--fixture')){
-    const w=prepare(),s=site(w).sim
+    // Both routes have a free donor at the same garden age after
+    // the opening meals. North first leaves all the donors busy.
+    const w=prepare(true,'meals'),s=site(w).sim
     const nodes=w.nodes.map(n=>n.id==='home'?{...n,sim:undefined}:n)
     process.stdout.write(JSON.stringify({s,realm:{...w,nodes},muted:true,scents:true}))
   }else for(const profile of ['north','meals','near'])for(const east of [true,false]){

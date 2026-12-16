@@ -21,17 +21,19 @@ On wet ground the longer route saved over ten seconds. On dry ground it cost twe
 
 ## The first garden
 
-Five scripted openings on the same Lake Natoma seed used normal movement, digging, Auto and a standing plan for a second chamber once stores reached ten after minute five. Each launched a Valley foragers queen as soon as eligible, visited after 36 seconds and invited one sister at garden age 37. The first two rows scouted north first. The next two brought home local peach and moth before heading north. The last skipped the scouting trip.
+Five scripted openings on the same Lake Natoma seed used normal movement, digging, Auto and a standing plan for a second chamber once stores reached ten after minute five. Each launched a Valley foragers queen as soon as eligible, visited after 36 seconds and tried to invite one sister at garden age 37. An invitation needs a free worker. The first two rows scouted north first. The next two brought home local peach and moth before heading north. The last skipped the scouting trip.
 
 | Opening | Queen launch (world s) | Walk (s) | Stem guarded (garden s) | First renewal (garden s) | First renewed load home by age 146 | Aphids eaten |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| North, east tip | 755 | 25 | 69 | 80 | 113s | 1 |
-| North, direct | 788 | 38 | 83 | 99 | None | 3 |
-| Local meals then east tip | 624 | 25 | 69 | 80 | 113s | 1 |
-| Local meals then direct | 759 | 38 | 83 | 99 | None | 3 |
-| Local meals only | 610 | 40 | 85 | 101 | None | 3 |
+| North, east tip | 850 | 25 | 78 | 91 | None | 2 |
+| North, direct | 996 | 38 | 83 | 99 | None | 3 |
+| Local meals then east tip | 803 | 25 | 69 | 80 | 113s | 1 |
+| Local meals then direct | 782 | 38 | 83 | 99 | None | 3 |
+| Local meals only | 616 | 40 | 85 | 101 | None | 3 |
 
-Skipping the crossing launched the earliest queen. The east tip after local meals delayed the flight by fourteen seconds but brought a second worker to the young garden fifteen seconds earlier in its life. The staffed stem renewed earlier, giving the forager time to pick up honeydew before rain at age 105. These are deterministic outcomes under one staffing policy. A player who chooses another job or arrives late may see different results.
+On 16 December the faster opening dig changed when the parent could spare a worker. North first via the east tip used to launch at 755s and secure a load. On `b2df22b` the donor had **no free sister** at the first opportunity. The invitation had to wait eight seconds, until garden age 45. The sister arrived at 71, and missed the earlier defense despite her short route. Bringing home two local meals before scouting gave both routes a free donor at 37. With that common start, the east tip still saved two aphids and a first harvest. The test keeps the counterexample as well as the matched comparison.
+
+Skipping the crossing launched the earliest queen. The east tip after local meals delayed the flight by 187 seconds but brought a second worker to the young garden fifteen seconds earlier in its life. The staffed stem renewed earlier, giving the forager time to pick up honeydew before rain at age 105. These are deterministic outcomes under one staffing policy. A player who chooses another job or arrives late may see different results.
 
 ## What the game models
 
