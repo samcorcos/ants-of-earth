@@ -24,7 +24,7 @@ import {cost as climateCost} from './lineage.js'
 import {biasOf} from './worker-traits.js'
 import {grainClock} from './grain-window.js'
 import {relayNote,linkName,crossingDeadline} from './relay.js'
-import {borderHTML} from "./border.js"
+import {borderHTML,trailPermit} from "./border.js"
 import {crossingLinks} from './estrangement.js'
 import {refugeHTML} from './refuge.js'
 import {reliefHTML} from './relief.js'
@@ -146,13 +146,28 @@ function openingAtlas(w,n,next){
 // The older journey resolves first on ties. A counterattack can clear
 // the source before entry, between entry and theft, or after both.
 const contestTime=22
-function counterAdvice(w,n,power){
-  if(power<n.defense)return ''
+const partyAway=(w,id)=>w.trips.some(t=>t.kind==='raid'&&t.from===id||t.kind==='return'&&t.to===id)
+function counterAdvice(w,n,power,view){
   const raid=w.trips.find(t=>t.from===n.id&&t.kind==='theft'&&t.field&&t.progress<1&&
     site(w,t.to)?.owner==='us'&&raiding(w,t))
   if(!raid)return ''
-  const target=site(w,raid.to).name
+  const outpost=site(w,raid.to),target=outpost.name
   const window=launchWindow(raid,contestTime+raidFieldTime)
+  if(power<n.defense){
+    const latest=launchWindow(raid,contestTime),here=outpost===site(w)
+    if(!view.network||!latest||!adjacent(raid.to,n.id)||!outpost.sim||outpost.sim.incubation||
+        partyAway(w,raid.to)||here&&!power)return ''
+    // At a sister nest Atlas shows population, posts and stores. Only
+    // visiting reveals which individuals can actually leave on a raid.
+    const count=workers(outpost.sim),posts=outpost.defense
+    const best=here?power:posts+Math.floor(count/3)
+    const add=Math.max(0,n.defense-best),price=5+4*add
+    if(count<4||posts+add>3||outpost.sim.sugar<price)return ''
+    const need=Math.max(1,n.defense-posts-add)
+    const check=here?'':'Check '+target+' for '+need+' free worker'+(need===1?'':'s')+' on Auto. '
+    const cost=add?add+' new post'+(add===1?'':'s')+' and a party cost '+price+' sugar. ':'A party costs 5 sugar. '
+    return desc(check+cost+'Launch in under '+(window||latest)+'s to '+(window?'keep Red out.':'prevent theft.'))
+  }
   if(window)return desc('A win can keep Red out of '+target+'. At most '+window+'s to launch.')
   if(launchWindow(raid,contestTime))
     return desc('Red reaches '+target+' first. A win can prevent theft. Your workers still need cover.')
@@ -204,7 +219,7 @@ function choices(w,n,next,view){
     button('backBranch:'+n.id,'Back this branch instead…','primary')+kinHTML(w,a,n,button,cost)+queenHTML(w,n)
   if(n.owner==='red'){
     const {party,power,reason,cap}=muster(a)
-    const away=w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id)
+    const away=partyAway(w,a.id)
     const block=away?'Party still away':reason
     const left=workers(s)-party.length
     const low=!away&&(s.sugar<5||s.sugar===5&&!reason)
@@ -212,27 +227,33 @@ function choices(w,n,next,view){
       'Bring fruit home to '+a.name+' before committing workers.')+
       (view.orders&&s.foods.some(f=>f.seen&&f.kind==='sugar'&&f.amount)?
         button('orders','Fruit trails at '+a.name):''):''
+    const near=adjacent(a.id,n.id)
+    const timing=counterAdvice(w,n,near&&!block?power:0,view)
     return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+redRegionHTML(n)+
-      (adjacent(a.id,n.id)?button('raid:'+n.id,block||'Contest · '+power+' strength · 5 sugar','primary',!!block)+
-        (block?'':counterAdvice(w,n,power)+
+      (near?button('raid:'+n.id,block||'Contest · '+power+' strength · 5 sugar','primary',!!block)+timing+
+        (block?'':
         desc(partyNames(party)+' away for '+(2*contestTime)+'s · '+left+' stay'+(left<6?' · flights stop':'')+'. Arrive in '+contestTime+'s. A win brings back up to two sugar.')+
         desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
-          (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.'))+refuel
+          (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.')+timing)+refuel
   }
-  const locked=blocked(w,n)
+  // The live route above already reports the queen's remaining time.
+  // A plum departure can take less time than the standard launch.
+  const flying=w.trips.some(t=>t.to===n.id&&t.kind==='found')
+  const locked=n.id==='house'&&workers(s)<6&&trailPermit(w)?
+    'Regular flights need six workers. The plum shortcut is open.':blocked(w,n)
   const weather=view.network&&s.lineage.species==='fungus'?landingWeather(w,n.id,locked?0:duration(n)):undefined
   const context=introduction(s.lineage.species,n.name)
   const c=cost(n)
   const race=redRaceNote(w,n,duration(n))||kinWarning(w,n)?.status
   const recovery=recoveryHTML(w,n)
-  const plan=locked&&n.owner==='wild'&&adjacent(a.id,n.id)&&
-    !w.trips.some(t=>t.to===n.id&&(t.kind==='found'||t.kind==='kin'))?cuttingHTML(s,n.id,false,weather):''
+  const plan=locked&&n.owner==='wild'&&adjacent(a.id,n.id)&&!flying&&
+    !w.trips.some(t=>t.to===n.id&&t.kind==='kin')?cuttingHTML(s,n.id,false,weather):''
   if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')+plan
-  return recovery+'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
+  return recovery+(flying?'':'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>')+
     (race?'<p class="alarm">'+race+'</p>':'')+
-    desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. 3/4 places filled. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
+    (flying?'':desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. 3/4 places filled. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
     (context?desc(context):'')+
-    (flightWarning(w,n)?desc(flightWarning(w,n)):'')+
+    (flightWarning(w,n)?desc(flightWarning(w,n)):''))+
     (locked?'<strong>'+locked+'</strong>'+plan+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+

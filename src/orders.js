@@ -1,3 +1,4 @@
+import {hatchOrders} from './prey.js'
 import {terrainView,habitatView} from './mechanics/view.js'
 import {pullHTML} from './drag.js'
 import {icon} from './icons.js'
@@ -116,7 +117,7 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
     (plum.flight?button('site:house','Review flight'):'')+'</div>':''
   const balance=focused?button('focus:-1','Restore balance','auto'):
     '<button disabled class="balanced">Balance on</button>'
-  return '<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
+  return hatchOrders(s,current,button)+'<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
     (sites.length?'<span class="detail">Repeat until the patch runs out or a trip becomes unsafe. Draw trails with the map icon.</span>':'')+
     '<div class="row">'+(view.workers?button('workers','Worker duties','workers'):'')+(view.rival?button('retreat','Retreat','retreat'):'')+'</div></div>'+
     '<div><div class="pantryLine"><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+'m '+Math.max(0,fuel)%60+'s left<span class="detail">'+pantry+'</span></strong>'+balance+'</div>'+

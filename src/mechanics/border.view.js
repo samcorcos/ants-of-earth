@@ -40,7 +40,7 @@ export default {
   scentHint(s,a){
     if(openingFork(s,a))return ['Find the first meal',
       matchMedia('(pointer:coarse)').matches?'Tap gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.':
-        'Walk with WASD and press E near food for one load. Click gold to repeat. Near is quick. Far can open a shortcut.']
+        'WASD to walk, E at food for one load. Click gold to repeat. Near is quick. Far can open a shortcut.']
   },
   label(s,badge,zoom){
     const text=passText(s)

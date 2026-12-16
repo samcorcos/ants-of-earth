@@ -1,3 +1,4 @@
+import {pantryTime} from './economy.js'
 import {dist,point} from './terrain.js'
 import {autoForager} from './staffing.js'
 // After the opening, a small group of insects colonizes fallen fruit. If
@@ -105,22 +106,75 @@ export function huntOrder(s,choice){
   return choice==='harvest'?'Collect prey as soon as possible':'Recheck productive ground and let insects breed'
 }
 
-function breedingReport(s){
-  if(!s.recruit||s.protein<2||s.hunt.strategy!=='circuit')return ''
-  // The projected hatch can outlast the count. Keep a short reminder
-  // to check the site. Neither a hatch nor the fate of the host is known.
+// A possible hatch is dated news. Even if Red already took the last
+// insect, only a fresh observation can correct the news at an entrance.
+function hatchNotice(s){
+  if(!s.recruit||!s.hunt)return
   for(const f of s.foods){
     const note=s.recruit.reports[f.id]
     if(!(note?.restUntil>s.time-45)||!f.seen||note.time<(f.fell||0)||
        s.ants.some(a=>!a.rival&&!a.inside&&dist(a,f)<180))continue
-    const left=Math.ceil(note.restUntil-s.time)
+    const left=Math.ceil(note.restUntil-s.time),age=clock(Math.floor(s.time-note.time))
     const near=s.rival.seen&&dist(f,s.rival)<Math.min(dist(f,s.home),s.shaft?dist(f,s.shaft):Infinity)
-    return '<p>One insect reported at #'+(f.id+1)+' · '+clock(Math.floor(s.time-note.time))+' ago. '+
-      (near?'Red’s entrance is closer on the map. ':'')+
-      (left>0?'Possible hatch in '+clock(left)+'. Check then or harvest immediately to race Red.':
-        'A hatch may be due. Check the site before counting on it.')+'</p>'
+    const name=f.name==='Moth'||f.name==='Cricket'?f.name:'Prey'
+    const label=name+' #'+(Number(f.id)+1)
+    const estimate=left>0?'Possible hatch in '+clock(left):'A hatch may be due'
+    return {f,note,left,age,near,label,estimate}
   }
+}
+
+function breedingReport(s){
+  const r=hatchNotice(s)
+  if(!r)return ''
+  return '<p>One insect reported at #'+(Number(r.f.id)+1)+' · '+r.age+' ago. '+
+    (r.near?'Red’s entrance is closer on the map. ':'')+r.estimate+
+    '. Check the site before counting on it.</p>'
+}
+
+function unavailable(s,a,r){
+  if(!a||a.rival||a.visiting||a.id!==s.player)return 'Select your worker first.'
+  if(a.load)return 'Unload before checking the report.'
+  if(a.health<1||a.task==='flee'||a.cooldown>s.time)return 'Let your worker recover first.'
+  if(r.f.alarm>s.time)return 'Trail alarm. Wait to check this site.'
+  if(a.haul||a.resumeWork||a.grip||a.inspecting||a.errand||a.nextJob||a.afterDrop||
+     s.satellite?.inner===a.id||s.satellite?.outer===a.id||
+     s.group?.members?.some(m=>m.id===a.id)||s.group?.mode==='follow'&&s.group.lead===a.id||
+     s.opening?.active&&s.opening.id===a.id||s.pledge?.state==='packing'&&s.pledge.emigrant===a.id||
+     !['idle','scout','forage'].includes(a.task)||a.task==='forage'&&(!a.auto||a.source===r.f.id))
+    return 'Finish the current trip or select a free worker.'
   return ''
+}
+
+export function hatchHint(s,a){
+  if(!s.hunt||!s.recruit||!a?.auto||s.focus>=0||s.incursion||s.searchNest||s.group||
+     s.pledge?.state==='packing'||s.protein<2||s.hungry)return
+  const r=hatchNotice(s)
+  if(!r||unavailable(s,a,r)||s.time-r.note.time>45&&r.left>25||pantryTime(s,s.ants.filter(b=>!b.rival).length)<90)return
+  return [r.estimate,r.label+' · one reported '+r.age+' ago. Open Orders to check once.','orders']
+}
+
+const tripKey=(s,a,r)=>['checkPrey',s.seed,a.id,r.f.id,r.note.time].join(':')
+
+export function hatchOrders(s,a,button){
+  const r=hatchNotice(s)
+  if(!r)return ''
+  const block=unavailable(s,a,r)
+  const warning=(r.near?'Red’s entrance is closer. ':'')+(s.protein>=6?'Auto has enough protein. ':'')
+  return '<div class="orderReport" data-hatch="'+Number(r.f.id)+'"><div><b>'+r.label+' · '+r.estimate+
+    '</b><span class="detail">One insect reported '+r.age+' ago. '+warning+
+    '</span><span class="detail">'+(block||'Takes one if found. New alarms won’t stop her. R retreats.')+'</span></div>'+
+    (block?'':button(tripKey(s,a,r),'Check once','ant','primary'))+'</div>'
+}
+
+// Preserve an explicit trip even if the distant insect has gone. An
+// ordinary click on an empty patch still has its original behavior.
+export function checkPrey(s,a,key,harvest,notify){
+  const r=hatchNotice(s)
+  if(!r||key!==tripKey(s,a,r))return notify(s,'Report or worker changed. Check Orders.')
+  const block=unavailable(s,a,r)
+  if(block)return notify(s,block)
+  a.auto=false
+  harvest(s,a,r.f,'Checking the insect report')
 }
 
 export function huntHTML(s){

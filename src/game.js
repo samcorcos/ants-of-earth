@@ -20,6 +20,7 @@ import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
 import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
+import {releaseAdvice} from './caretaker.js'
 import {openPacific} from './pacific-view.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
@@ -48,6 +49,8 @@ import {chamberGoal,earlyMealGoal,nurseryReadout} from './early-nursery.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
 import {queuedPatch,patchLabel} from './haul.js'
+import {lessonGoal,lessonPanel,compareLesson,changeLesson} from './first-shortcut.js'
+import {nurseryRuns,swapRuns} from './nursery-runs.js'
 import {chooseTrip,canTeachTrip,handoffGoal,firstTripGoal,firstTripHTML} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
@@ -92,6 +95,7 @@ import { drawYard } from './yard.js'
 import { drawMap } from './map.js'
 import { drawFood, drawAnt, sampleMotion, surfacePose } from './art.js'
 import { drawAir, drawScents } from './atmosphere.js'
+import {watchCards,covered,surveyLabel} from './clearance.js'
 import { drawNest, nestClick } from './nest.js'
 import { sound,listen } from './sound.js'
 import { icon } from './icons.js'
@@ -161,6 +165,8 @@ function teach(view){
   if(trial||s.over)return
   if(view.earned.rival)realm.lessons.rival=true
   if(view.earned.summer)realm.lessons.summer=true
+  // A plum flight can open Atlas before the sixth worker emerges.
+  if(realm.achieved.flight||realm.trips.some(t=>t.kind==='found'))realm.lessons.atlas=true
   if(modal||lens||editing||s.incursion||performance.now()<birthUntil)return
   for(const [id,lesson] of Object.entries(lessons)){
     if(!view.earned[id]||realm.lessons[id])continue
@@ -597,7 +603,7 @@ function badge(p,offset,text,color,cmd,pull=0){
   if(follow&&(cmd.type==='food'&&(farther||dist(p,player())<550)||pull)){
     const origin=screen(player())
     const off=(x,y)=>x<width/2+6||x>w-width/2-6||y<100||y>h-(h<=520?92:120)||
-      (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)
+      (x<(w<=900?235:304)+width/2&&y<255)||(x>w-265&&y>h-203)||covered(x,y,width/2+4,18)
     let k=1
     while(off(x,Y)&&k>(pull||.22)){
       k-=.04
@@ -614,6 +620,10 @@ function badge(p,offset,text,color,cmd,pull=0){
   for(const l of labels)if(Math.abs(l.x-x)<(width+l.width)*.5&&Math.abs(l.y-Y)<(farther?46:32))Y=l.y+(farther?46:-33)
   if(cmd.type==='food'&&!player().inside)
     Y=clearWorkerLabel(screen(player()),x,Y,width,zoom,h)
+  if(!follow&&cmd.type==='food'&&p.seen&&Y===y+offset){
+    const other=surveyLabel(x,y,offset,width,w,h,labels)
+    if(player().inside||clearWorkerLabel(screen(player()),x,other,width,zoom,h)===other)Y=other
+  }
   const isOver=Math.abs(hover.x-x)<width/2&&Math.abs(hover.y-Y)<16
   ctx.fillStyle=isOver?'#253525':'#141d17eb';ctx.strokeStyle=color+(isOver?'ff':'85')
   ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x-width/2,Y-14,width,28,14);ctx.fill();ctx.stroke()
@@ -970,6 +980,8 @@ function objective(a){
   if(pickup)return pickup
   const carried=habitatView(s)?.carried?.(s,a)
   if(carried)return carried
+  const jobs=nurseryRuns(s,a)
+  if(jobs)return jobs
   const chamber=chamberGoal(s,a)
   if(chamber)return chamber
   if(a.haul&&(a.task==='feed'||a.task==='tunnel'&&a.job==='feed'))
@@ -981,6 +993,8 @@ function objective(a){
       ['A meal for the larva','Press N to feed once after unloading, then resume Repeat. Skip the stop to reach the next load sooner.','feed']
   const scout=scoutGoal(s,a)
   if(scout)return scout
+  const comparison=lessonGoal(s,a)
+  if(comparison)return comparison
   const meal=earlyMealGoal(s,a)
   if(meal)return meal
   if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
@@ -1107,9 +1121,9 @@ function hud(){
   const local=terrain?.goal?.(s,a)
   if(local)[title,hint,goalAction]=local
   const pupa=s.brood.find(b=>b.stage==='pupa')
-  const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
+  const eta=pupa&&sisters().length===1?'<div class="eta">First sister in '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
   const warning=terrain?.warning?.(s,a,view.orders)
-  const danger=warning?'<div class="eta">'+warning+'</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
+  const danger=warning?'<div class="eta">'+warning+'</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement. Seek the crack.</div>':''
   hint=goalText(hint)
   // The nursery already labels this pupa's countdown. Leave space for Visit queen.
   const nursery=nurseryReadout(s,clock,inside)
@@ -1125,6 +1139,8 @@ function hud(){
     if(goalAction)$('goal').dataset.act=goalAction
     const label=goalAction==='feed'?(a.haul?.feedOnce?'SKIP MEAL':'FEED · N')+icon('feed'):
       goalAction==='dig'?(a.haul?.digOnce?'SKIP DIG · K':'DIG · K')+icon('dig'):
+      goalAction?.startsWith('compareLesson:')?'COMPARE TRAILS '+icon('map'):
+      goalAction?.startsWith('swapRuns:')?(goalAction.endsWith(':undo')?'UNDO SWAP ':'SWAP RUNS ')+icon('order'):
       goalAction?.startsWith('opening:bring-')?'REPEAT HERE '+icon('order'):
       goalAction?.startsWith('opening:early-')?'SCOUT · 2 MIN '+icon('map'):
       goalAction==='opening:end'?'END SHIFT '+icon('close'):
@@ -1262,12 +1278,13 @@ function openPanel(name,interruption=false){
       title='Back '+to.name+'?'
       body='<p>Take charge of '+to.name+' and let '+from.name+' govern itself. Its workers continue foraging and choosing local successors. Its relief orders and supply lines close, including active routes through it. Other managed nests stay yours.</p>'+relayNotice(realm,from,true)+
         '<p>No sugar changes hands. You can later return by exchanging stewardship again or send a reunion party for 12 sugar along an open supply route.</p>'+
-        btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
+        releaseAdvice(realm,from)+btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
       break
     }
     case 'branch':
       title='Release '+site(realm,selected).name+'?'
-      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Flight settings stay in place. If this branch can fly with neighbors, you may invite one of its sons at succession. An open supply route lets you trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
+      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Flight settings stay in place. If this branch can fly with neighbors, you may invite one of its sons at succession. An open supply route lets you trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+
+        releaseAdvice(realm,site(realm,selected))+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
       break
     case 'notes':
       title='Field notes'
@@ -1293,6 +1310,10 @@ function openPanel(name,interruption=false){
         (habitatView(s)?.orders?.(s)||'')+trafficHTML(s)+standing
       break
     }
+    case 'compareLesson':
+      title='Which way for Worker 02?'
+      body=lessonPanel(s)
+      break
     case 'stores':
       title='Inside the nest'
       body=row('Sugar · worker energy and excavation',s.sugar)+row('Protein · larval food',s.protein)+row('Loads in transit',sisters().filter(a=>a.load).length)+row('Workers and brood',sisters().length+s.brood.length+' / '+s.capacity)+
@@ -1766,6 +1787,24 @@ function action(key){
     openPanel('stores')
     return
   }
+  if(type==='compareLesson'){
+    if(compareLesson(s)?.f.id!==id)return toast('Her trail changed. Check Brood.')
+    return openPanel('compareLesson')
+  }
+  if(type==='changeLesson'&&modal==='compareLesson'){
+    const result=changeLesson(s,key,send)
+    if(!result)return openPanel('stores')
+    closePanel()
+    save()
+    toast(result)
+    return
+  }
+  if(type==='swapRuns'){
+    const result=swapRuns(s,player(),key)
+    save()
+    toast(result)
+    return
+  }
   if(type==='errand'||type==='teachFirst'){
     const result=chooseTrip(s,id,type==='teachFirst'||key.split(':')[2]==='repeat')
     save()
@@ -1856,6 +1895,7 @@ function action(key){
       }
       return
     }
+    case 'checkPrey':return act(type,{key})
     case 'go':return selectFood(id)
     case 'balance':return act('assign',{id:-1})
     case 'focus':return act('assign',{id})
@@ -1889,6 +1929,8 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]')
   if(b?.id==='goal'&&e.detail&&(!pressingGoal||pressingGoal!==goalControl()))return
+  // Don't let the second half of a double click reverse a trail swap.
+  if(b?.id==='goal'&&e.detail>1&&b.dataset.act.startsWith('swapRuns:'))return
   if(b){
     if(!$('frontier'))study?.click(s,b.dataset.act)
     action(b.dataset.act)
@@ -1994,6 +2036,7 @@ function drawFrame(now){
   drawHandoff(s,hideInset)
   drawOpening(s,realm,!!(modal||editing||lens||s.over||hideInset&&!(s.track?.offer||s.track?.mission||s.track?.report)))
   drawWelcome(realm,hideInset||!$('opening').hidden&&habitatView(s)?.reserveOpening)
+  watchCards()
   camera(dt)
   // Only the paused backdrop behind a dialog can wait. Foreground panels
   // animate independently. Closing a panel restores painting this frame.

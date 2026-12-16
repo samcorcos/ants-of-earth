@@ -141,3 +141,42 @@ test('each reserve change describes its cost relative to the active order',()=>{
   sim.reserve=32
   assert.match(view(),/Resume Auto \(22\) · Less buffer/)
 })
+
+import {nurseryReadout} from '../src/early-nursery.js'
+import park from '../src/mechanics/park.view.js'
+
+test('the clocks beneath the instruction do not restore a list of counters',()=>{
+  const s=createGame(42)
+  campaign(s)
+  const clocks=nurseryReadout(s,()=>'03:00')
+  assert.match(clocks,/Pupa 02.*03:00.*Larva 03.*Needs protein/)
+  assert.equal(goalText('Move ·soon· before dusk.'),'Move, soon, before dusk.')
+  for(const time of [0,60]){
+    const forecast=park.warning({time},{x:1350,y:1240},true)
+    assert.match(forecast,/in \d+s\. Edit in Orders/)
+    assert.ok((clocks+forecast).split('·').length<=2)
+  }
+})
+
+import {nestClick,nestTargets} from '../src/nest.js'
+import {covered} from '../src/clearance.js'
+
+test('compact view keeps the entrance and nursery reachable beside active cards',()=>{
+  const s=createGame(42)
+  campaign(s)
+  s.rooms=1
+  // Rectangles from a 1024 × 768 browser at 125% and 150% scale.
+  for(const [w,h,rects] of [
+    [819,614,[[6,68,358,159],[14,220,218,420]]],
+    [683,512,[[6,68,300,153],[498,56,676,168]]],
+    [683,512,[[6,68,184,199],[448,56,676,179],[171,342,512,412]]],
+    [640,420,[[6,55,172,186],[453,56,633,262]]]
+  ]){
+    const areas=rects.map(([left,top,right,bottom])=>({left,top,right,bottom}))
+    const labels=nestTargets(s,w,h,areas)
+    for(const p of labels){
+      assert.equal(covered(p.x,p.y,56,18,areas),false,w+' '+p.title)
+      assert.equal(nestClick(s,p.x,p.y,w,h,areas)?.type,p.labelAction||p.type,w+' '+p.title)
+    }
+  }
+})

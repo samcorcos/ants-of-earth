@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {createGame,step,command,worker} from '../src/sim.js'
 import {preyFall} from '../src/windfall.js'
 import {carriedReport,recruitOrder,recruitSense} from '../src/recruit.js'
-import {huntOrder,huntHTML} from '../src/prey.js'
+import {hatchHint,hatchOrders,huntOrder,huntHTML} from '../src/prey.js'
 import {point,dist} from '../src/terrain.js'
 import {dump,load} from '../src/save.js'
 
@@ -83,6 +83,8 @@ function returning(){
   return s
 }
 
+const inbox=(s,a)=>hatchOrders(s,a,(key,label)=>'<button data-act="'+key+'">'+label+'</button>')
+
 test('a reserve warning travels in an empty worker and survives a reload or policy change',()=>{
   const start=returning()
   for(const s of [start,load(dump({s:start})).s]){
@@ -122,14 +124,17 @@ test('a reserve warning travels in an empty worker and survives a reload or poli
 test('only a discovered, closer entrance can qualify the hatch reminder',()=>{
   const s=returning(),f=s.foods[id]
   wait(s,()=>s.recruit.reports[id].restUntil)
-  const before=huntHTML(s)
+  const before=huntHTML(s),notice=inbox(s,s.ants[0])
   assert.doesNotMatch(before,/entrance is closer/)
   Object.assign(s.rival,{x:f.x+200,y:f.y,sugar:0,protein:0})
   assert.equal(huntHTML(s),before)
+  assert.equal(inbox(s,s.ants[0]),notice)
   s.rival.seen=true
   assert.match(huntHTML(s),/entrance is closer/)
+  assert.match(inbox(s,s.ants[0]),/entrance is closer/)
   s.shaft={x:f.x+120,y:f.y}
   assert.equal(huntHTML(s),before)
+  assert.equal(inbox(s,s.ants[0]),notice)
 })
 
 test('simultaneous claims on two moths leave one breeder and never grant a second load',()=>{
@@ -196,4 +201,113 @@ test('v6 moth witnesses retain both a rough report and the private exact observa
   assert.deepEqual(load(JSON.stringify(d)).s.recruit,migrated.s.recruit)
   for(let i=0;i<1800;i++)step(migrated.s)
   assert.deepEqual(load(dump(migrated)).s.recruit,migrated.s.recruit)
+})
+
+function offered(){
+  const s=returning()
+  wait(s,()=>s.recruit.reports[id].restUntil)
+  command(s,{type:'auto'})
+  return s
+}
+const orderKey=(s,a)=>inbox(s,a).match(/data-act="([^"]+)"/)?.[1]
+
+test('the same dated report offers one inspection after a hidden loss or a hatch',()=>{
+  const start=offered()
+  const hint=hatchHint(start,start.ants[0]),html=inbox(start,start.ants[0])
+  assert.equal(hint[2],'orders')
+  assert.match(html,/Check once/)
+  const key=orderKey(start,start.ants[0])
+  let path
+  for(const left of [1,0,3]){
+    const s=structuredClone(start),a=s.ants[0],f=s.foods[id]
+    f.amount=left
+    if(left!==1)delete f.clutch
+    assert.deepEqual(hatchHint(s,a),hint)
+    assert.equal(inbox(s,a),html)
+    const others=structuredClone(s.ants.slice(1))
+    command(s,{type:'checkPrey',key})
+    assert.deepEqual(s.ants.slice(1),others)
+    assert.equal(a.auto,false)
+    assert.equal(a.task,'forage')
+    assert.equal(a.source,id)
+    assert.deepEqual(a.path,path??a.path)
+    path=a.path.map(point)
+    wait(s,()=>a.task!=='forage')
+    assert.ok(dist(a,f)<5)
+    assert.equal(a.load,left?'protein':null)
+    assert.equal(f.amount,Math.max(0,left-1))
+    if(!left)assert.equal(s.message,'This patch is empty')
+  }
+  const a=start.ants[0]
+  start.foods[id].amount=0
+  command(start,{type:'food',id})
+  assert.equal(start.message,'No food available here')
+  assert.notEqual(a.task,'forage')
+})
+
+test('a stale order never replaces an unrelated obligation or another selected worker',()=>{
+  const start=offered(),key=orderKey(start,start.ants[0])
+  for(const change of ['load','repeat','alarm','recover','selection','expiry','report','brood',
+      'inner','outer','party','escort','packing','cooldown']){
+    const s=structuredClone(start),a=s.ants[0]
+    if(change==='load')a.load='sugar'
+    if(change==='repeat')a.haul={source:10,loads:1}
+    if(change==='alarm')s.foods[id].alarm=s.time+30
+    if(change==='recover')a.health=.65
+    if(change==='selection')s.player=s.ants.find(b=>!b.rival&&b!==a).id
+    if(change==='expiry')s.time=s.recruit.reports[id].restUntil+45
+    if(change==='report')s.recruit.reports[id].time+=1
+    if(change==='brood')a.task='feed'
+    if(change==='inner'||change==='outer')s.satellite={[change]:a.id}
+    if(change==='party')s.group={members:[{id:a.id}]}
+    if(change==='escort')s.group={mode:'follow',lead:a.id,members:[],retry:{id:3}}
+    if(change==='packing')s.pledge={state:'packing',emigrant:a.id}
+    if(change==='cooldown')a.cooldown=s.time+2
+    const before=structuredClone(s.ants)
+    command(s,{type:'checkPrey',key})
+    assert.deepEqual(s.ants,before,change)
+    if(change==='escort')assert.deepEqual(s.group.retry,{id:3})
+    if(change!=='report')assert.equal(hatchHint(s,a),undefined,change)
+  }
+})
+
+test('the one-trip order stays personal through a later alarm and allows Retreat',()=>{
+  const start=offered(),key=orderKey(start,start.ants[0])
+  for(const retreat of [false,true]){
+    const s=structuredClone(start),a=s.ants[0]
+    command(s,{type:'checkPrey',key})
+    for(let i=0;i<45;i++)step(s)
+    s.foods[id].alarm=s.time+30
+    if(retreat)command(s,{type:'retreat'})
+    const {s:restored}=load(dump({s})),b=restored.ants[0]
+    assert.equal(b.auto,false)
+    if(retreat){
+      assert.equal(b.task,'flee')
+      wait(restored,()=>b.task==='idle')
+      assert.equal(restored.foods[id].amount,1)
+    }else{
+      wait(restored,()=>b.load)
+      assert.equal(restored.foods[id].amount,0)
+    }
+  }
+})
+
+test('keep urgent tasks ahead of a report and resurface the estimate near its due time',()=>{
+  const s=offered(),a=s.ants[0]
+  s.protein=6
+  assert.match(inbox(s,a),/Auto has enough protein/)
+  s.sugar=1
+  assert.equal(hatchHint(s,a),undefined)
+  s.sugar=32
+  s.incursion={}
+  assert.equal(hatchHint(s,a),undefined)
+  delete s.incursion
+  s.focus=10
+  assert.equal(hatchHint(s,a),undefined)
+  s.focus=-1
+  s.time=s.recruit.reports[id].time+60
+  assert.equal(hatchHint(s,a),undefined)
+  assert.match(inbox(s,a),/Check once/)
+  s.time=s.recruit.reports[id].restUntil-10
+  assert.match(hatchHint(s,a)[0],/0:10/)
 })

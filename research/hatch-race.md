@@ -2,7 +2,7 @@
 
 **Foraging orders → Hunting** opens after 75 minutes at a nest. With two protein in store, Rest and revisit can leave one insect alive. That buys a chance at two more. Red can take the breeder first. Harvest immediately, Focus on the insect or make a personal pickup to race them. A packing order can also claim it. Workers can stop waiting below two protein.
 
-In Scout reports, inspect a returning worker. She can report a possible hatch even if she is carrying nothing. Reach an entrance to share the news. In Hunting, look for the report's age and the projected hatch. If you have seen the Red entrance, the map can tell you when Red's entrance is closer than either of yours. That comparison says nothing about their current stores or which nest will get there first.
+In Scout reports, inspect a returning worker. She can report a possible hatch even if she is carrying nothing. Reach an entrance to share the news. Look for the report's age and the projected hatch at the top of Orders. If you have seen the Red entrance, the map can tell you when Red's entrance is closer than either of yours. That comparison says nothing about their current stores or which nest will get there first.
 
 **Old trail**, **Discovery** and **Scout reports** now use a worker's own recent observations or news brought to an entrance. A worker who finds only the last breeder on arrival can return empty. A report can discourage another trip for 120 seconds from inspection, even if Red has already taken the insect. A dated reminder can last until 45 seconds after the expected hatch. Once the count expires, a worker can check the site again. Colony map retains its live count.
 
@@ -46,3 +46,50 @@ Without the extra walk, delaying the Carrier assignment ten seconds preserves bo
 One trial stopped at +330s. To include returns from the delayed assignment, the replay extends the same accounting window to +360s for every choice. Early instrumentation read a worker's source after depositing and missed stored loads. The runner now records the source before the tick and checks the increase in her career deliveries.
 
 The competing nests' opening positions, food supply and protein reserves here are controls. They do not show how often a campaign reaches this situation or whether people enjoy it. The clocks and group sizes are game rules. See [the longer hunting study](hunting.md) for biological limits.
+
+## A summer earned from Oak Hollow
+
+The late clock, workers and food positions in this comparison all come from ongoing play. Start with the historical Oak summer at 1800.33s. Leave the nest on Auto until Hunting opens. At 4500s switch to **Scout reports** and **Adapt** and give the youngest available General, Worker 13, the Scout role. Observe without further orders.
+
+Moth #15 appears at 4800s. Generalist 12 finds it at 4882.4s. While heading toward Plum #18 she scatters in a tie with Red at 4888.8s. Retreat brings her within range of the entrance at 4894.2s, still at 65% health. Her report reaches the nest even though she carries no food. Worker 06 is selected. The colony has nine live workers, seven earlier losses, 31 sugar and six protein.
+
+From the field, open **Foraging orders** on the hatch reminder. Orders also shows the dated report while paused, above the map and outside Standing orders. **Check once** sends your selected worker to inspect the old site and take one insect if present. If the site is empty she learns that on arrival. A current alarm blocks this shortcut. A new alarm during the walk leaves you in control. Use **R** to retreat. An already loaded worker keeps her cargo and no other worker substitutes for her.
+
+The dated report and the trip use the last observation even if the insect has gone or two more have hatched. The ordinary food list and player map still show live stocks for discovered sites. A click on a visible empty patch keeps its usual behavior. The reminder gives way to immediate dangers, a low pantry or a standing focus. Orders stays available.
+
+The estimate is 5010s. The pantry already meets Auto's six-protein target. Switching to Harvest immediately allows a future pickup but sends nobody here. Compare the same starting report through 5100s. Peak counts simultaneous outward trips to this moth site. Total loads cover every food source.
+
+| Choice | Peak | Moths stored | Total loads | Sugar left | Protein left | Red loads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rest and revisit | 0 | 0 | 13 | 32 | 6 | 13 |
+| Harvest immediately | 0 | 0 | 13 | 32 | 6 | 13 |
+| Check once | 1 | 1 | 13 | 30 | 7 | 13 |
+| Repeat | 1 | 1 | 11 | 26 | 7 | 12 |
+| Send colony | 8 | 1 | 14 | 32 | 7 | 11 |
+| Check once at 5010s | 1 | 1 | 12 | 28 | 7 | 13 |
+| Send colony at 5010s | 7 | 3 | 19 | 30 | 9 | 13 |
+
+Check once matched the ordinary Once command in both cases. Worker 06 stored one at 4939.1s with none left, or at 5049.5s with two left if she waited. Immediate Focus put eight workers on the route to collect one insect. Worker 16 stored it at 4942s. Waiting before sending the colony let Workers 11, 12 and 10 bring three insects home. Earlier Focus left two more sugar and two fewer deliveries for Red. There were no additional worker deaths or meals in this short comparison. The results give no basis for a general survival claim.
+
+On the earlier, local observation, take over Worker 12 instead. **Once** picks up the insect at 4884.2s and stores it at 4913.7s. An immediate retreat leaves the site alone. That comparison starts 11.8s earlier and should be kept separate from the table.
+
+### Reproduce the summer
+
+```sh
+node tests/hatch-summer.js --save /tmp/hatch.json --seen /tmp/seen.json
+node tests/hatch-summer.js --from /tmp/hatch.json rest harvest once check repeat focus due-once due-check due-focus
+node tests/hatch-summer.js --from /tmp/seen.json once retreat
+```
+
+The runner stops on the first delivered estimate. The check at 5010s uses the original forecast, without consulting a later stock count to decide when to act. The count of insects and the comparison with Red are observer measurements.
+
+### Play the report in Chromium
+
+With Playwright and Chromium available, use the saved report from the previous commands.
+
+```sh
+node build.js
+python3 tests/hatch-report.py /tmp/hatch.json --evidence /tmp/hatch-client
+```
+
+At 1024 × 768, **O** opened the report at 4894.2s without scrolling. Standing orders stayed closed. After pressing **Escape**, setting 4× and resuming, clicking the field reminder held the clock at 4899.93s. **Check once** sent Worker 06 to Moth #15. By 4912.97s she was bringing protein home. By 4943.5s her lifetime count had risen from 36 to 37 deliveries. Frame timing can shift departure. This check exercises one keyboard and pointer sequence, so it cannot establish whether a new player would find the report unaided.

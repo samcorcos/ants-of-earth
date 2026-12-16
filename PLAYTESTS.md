@@ -1038,3 +1038,24 @@ Auto ended with less sugar than at least one equally viable choice in 9 pairings
 Only the static ground is reusable. Switching between two sites used to repaint seven million pixels plus detail on every change. Keep two backgrounds keyed by terrain, habitat, entrance and obstacle geometry. Relocation or a new passage must invalidate the old view. Two additional rendering regressions passed. The tradeoff is up to about 27 MiB of extra bitmap storage. The revised first-receipt check still fails if the simulation takes over 80 seconds. It allows 240 wall seconds here. Keep measuring actual performance separately.
 
 A return from the archive timed out on the first build too. On web build `177916e0a9b31fbb9a62`, `python3 tests/archive.py` exercised extinction, restart, reload and both directions of restore successfully. `tests/save.py` passed storage errors and competing tabs on the earlier build. `tests/encounter.py` passed through recovery after allowing more time for navigation. The first `tests/frontier-crowd.py` timed out joining after a simulated day. A retry measured **13.69 s** on the first join, then Rift Pool held with four guards and Okinawa Verge fell after three claims. Longer wall allowances on startup say nothing about acceptable service latency. The longer run is still open.
+
+## Who gets the moth?
+
+**Agent play, 16 December, approximately 05:12–06:08 UTC.** From the first delivery, teach Peach, follow the northwest scent, press N and K on the way home with protein. While 01 is underground, trade her future assignment with the pupa’s, undo, or let her finish the moth. Neither a swap nor a shortcut earns any food. The sisters must still reach the patch, take the load and get home.
+
+`node tests/nursery-runs.js` tries four continuations of each of three starts. The following seed 42 comparison starts at t=43.6, serves the first larva at 53.2, opens a room at 61 and produces Worker 03 at 293.1 in all four. Times in seconds. At t=180 the columns count only sugar and protein already in storage.
+
+| Plan | Sugar / protein at 180 | 02’s first load home | Second meal | Sugar / protein / deliveries at 300 |
+| --- | --- | --- | ---: | --- |
+| Keep 01 on Moth | 9 / 1 | Peach 196.4 | 175.6 | 20 / 2 / 16 |
+| Swap, 01 to Peach | 15 / 0 | Moth 201.2 | 233.5 | 20 / 1 / 15 |
+| Undo the swap | 9 / 1 | Peach 196.4 | 175.6 | 20 / 2 / 16 |
+| Swap then free 01 at 201.2 | 15 / 0 | Moth 201.2 | 219.3 | 16 / 2 / 14 |
+
+There was a hidden cost. In a fresh 1366×768 Chromium game 01 had already taken several steps east to the peach before I turned northwest for the moth. 02 copied this false start all the way past x=1375. Her first two loads came home at 208.0 and 237.2. Meals at 59.9, 246.8 and 283.8. Worker 03 emerged at 299.7. 310.07 game seconds took 653.4 wall seconds on the busy host. Use `python3 tests/earned-opening.py swap /tmp/walked --seconds 310` after building.
+
+On the next run (`python3 tests/earned-opening.py swap /tmp/cut --shorten --seconds 305`), I compared both walks, marked the shorter path, restored my walk and marked the shortcut again. The pupil went straight northwest, her first two loads arriving at 201.17 and 223.60. Meals at 60.53, 233.1 and 284.43. Worker 03 at 300.43. At 305.1 there were 20 sugar, one protein, 15 deliveries, all three workers moving. 967.9 wall seconds, both clients at 1× simulation speed. These live inputs vary slightly. Use the paired simulation for equal starts. The map uses actual boulders and tells you when the change will affect other carriers.
+
+The first route graphic was almost invisible because the icon rule squeezed it to 21 pixels. After the fix, Chromium on web build `0a36a2a7d60c86436df4` loaded the paid route at 71.03 from the same experiment. The map measured 426×187 at 1366 and 1024 wide, 454×199 at 683×512. I marked the shortcut, reloaded, restored the original walk from Brood and reloaded again. Both stuck. In a detached 1024×768 Rose view the raid warning ended at y=219.5. The Peach label moved from behind it at y≈167 to y=297.85. A canvas trace on four real site visits counted two full ground rasters total. The first visit to Oak took 17.85 wall seconds on this busy host and the next visits took 2.04, 2.70 and 2.56 seconds. Initial loading remains expensive.
+
+The separate expansion replay from [first receipt](#first-receipt-after-expansion) finished at 06:08. At t=2078 Oak launched a raid and Rose had lost the peach to rain. I visited Rose, called the worker home, selected another food from Orders, watched her bring back a load and checked both nests after saving and reloading at t=2110. The first three wall timeouts now have passing individual replays. The full clean run continues. These are agent results. The interval after choosing a trail can still leave a player without a decision for too long.

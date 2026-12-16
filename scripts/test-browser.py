@@ -37,6 +37,7 @@ shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss floo
 # These cases need a campaign in a particular state. Their own controllers
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
+    'hatch-report': (['hatch-summer.js', '--save', '{tmp}/moth.json'], 'moth.json'),
     'branch-harvest': (['branch-harvest-run.js', '{tmp}'], '.'),
     'grain-window': (['grain-window-run.js', '{tmp}'], '.'),
     'scouting-sire': (['scouting-sire-run.js', '{tmp}'], '.'),

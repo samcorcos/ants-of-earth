@@ -29,7 +29,7 @@ export default {
   },
   warning(s,a,orders){
     if(Math.hypot(a.x-1350,a.y-1240)<430)
-      return parkWeather(s.time)+(orders?' · Edit in Orders':'')
+      return parkWeather(s.time)+(orders?'. Edit in Orders':'')
   },
   route(s,food){
     if(!originalPeach(s,food))return

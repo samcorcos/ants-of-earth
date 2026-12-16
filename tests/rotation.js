@@ -6,12 +6,15 @@
 // [--choices=staffed,care,crop,ahead] [--until=331].
 // --trip=watch follows Worker 01 in Oak Hollow. --trip=once reorders her walk.
 // --trip=retry regroups after a clash. --trip=send leaves the escorts to work.
+// --response=pantry|reserve|oak|supply|late continues --pantry --trip=send.
+// Add --divert=first|repeat to --response=supply for Oak's second warning.
 // --prepare assigns the unladen General to the nursery before leaving.
 // --raid replays Three plums before the raid for 120 seconds.
 // [--choices=auto,rotate,watch,late,forecast].
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {raidResponse} from './raid-response.js'
 import {raidFor} from '../src/raids.js'
 import {heatPlan,sugarCarriers} from '../src/economy.js'
 import {groupOrder} from '../src/groups.js'
@@ -130,12 +133,17 @@ function branch(s,policy,controller,until,grow,w){
     assert.equal(s.focus,-1)
     r.actions.push([0,'release'])
   }
+  const mode=flag('response',''),divert=flag('divert','')
+  assert.ok(!mode||trip==='send')
+  assert.ok(!divert||mode)
+  const response=mode?raidResponse(w,r,mode,divert):null
   let nurse,watching
   for(let t=start;t<until&&!s.over;t++){
     decide?.(t)
-    const team=ours(s)
     if(watching?.(t))watching=null
     const review=(!w||w.active===place)&&(t-start)%look===0
+    if(review)response?.review(t)
+    const team=ours(s)
     const gate=policy==='watch'||policy==='late'&&s.foods[s.focus]?.alarm>s.time
     if(review&&gate&&r.gate==null&&raidFor(w)){
       groupOrder(s,'gate',raidFor(w))
@@ -172,6 +180,7 @@ function branch(s,policy,controller,until,grow,w){
       r.risk??=[t,id+1,heatPlan(s,team.length).loads,sugarCarriers(s).length]
     }
     if(id!=null&&id!==s.focus){
+      response?.focus(t,s.foods[id])
       command(s,{type:'assign',id})
       assert.equal(s.focus,id)
       r.actions.push([t,id<0?'release':'focus',id+1])
@@ -207,6 +216,7 @@ function branch(s,policy,controller,until,grow,w){
   if(place==='home'){
     r.raid=w.log.filter(e=>e.id==='home'&&e.time>w.time-(s.tick/30-origin)).map(e=>e.text)
   }
+  response?.finish()
   if(r.trip)r.trip.endSugar=site(w,'home').sim.sugar
   return {...r,end:start+(s.tick/30-origin),adults:ours(s).length,rooms:s.rooms,sugar:s.sugar,protein:s.protein,
     delivered:s.stats.delivered,heat:s.history.won,contacts:s.crop?.contacts}

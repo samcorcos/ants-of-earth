@@ -1,0 +1,105 @@
+"""Play the reported Moth from the earned summer. Use keys and clicks for every order."""
+from argparse import ArgumentParser
+from hashlib import sha256
+from pathlib import Path
+from shutil import which
+
+from playwright.sync_api import expect, sync_playwright
+from browser_server import fixture_origin
+
+parser = ArgumentParser(description=__doc__)
+parser.add_argument('save', type=Path)
+parser.add_argument('--build', type=Path, default=Path(__file__).resolve().parents[1] / 'dist' / 'Ants-of-Earth.html')
+parser.add_argument('--evidence', type=Path)
+args = parser.parse_args()
+if args.evidence:
+    args.evidence.mkdir(parents=True, exist_ok=True)
+storage = {'cookies': [], 'origins': [{'origin': fixture_origin, 'localStorage': [
+    {'name': 'ants-of-earth.1', 'value': args.save.read_text()}]}]}
+print('Build', sha256(args.build.read_bytes()).hexdigest(), flush=True)
+print('Save', sha256(args.save.read_bytes()).hexdigest(), flush=True)
+
+with sync_playwright() as pw:
+    expect.set_options(timeout=120000)
+    browser = pw.chromium.launch(executable_path=which('chromium'), timeout=180000)
+    page = browser.new_page(viewport={'width': 1024, 'height': 768}, storage_state=storage, reduced_motion='reduce')
+    page.set_default_timeout(240000)
+    page.route(fixture_origin + '/', lambda route: route.fulfill(path=args.build))
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    press = page.keyboard.press
+    goal = page.locator('#goal')
+    panel = page.locator('#panel')
+    report = panel.locator('[data-hatch="14"]')
+    once = report.locator('[data-act^="checkPrey:"]')
+    actor = 'debugGame().ants.find(a=>a.id===debugGame().player)'
+
+    def read():
+        return page.evaluate(f"""()=>{{
+          const a={actor}
+          return {{tick:debugGame().tick,time:debugGame().time,worker:a?.number,job:a?.task,
+            automatic:a?.auto,source:a?.source,load:a?.load,stored:a?.career.delivered}}
+        }}""")
+
+    def snap(name):
+        print(name, read(), flush=True)
+        if args.evidence:
+            page.screenshot(path=args.evidence / (name+'.png'))
+
+    def available():
+        expect(report).to_contain_text('Possible hatch')
+        expect(report).to_contain_text('Red’s entrance is closer')
+        expect(report).to_contain_text('Auto has enough protein')
+        expect(once).to_be_visible()
+        assert panel.evaluate('p=>!p.scrollTop && p.scrollWidth<=p.clientWidth+1')
+        assert not panel.locator('#standing').evaluate('e=>e.open')
+        assert once.evaluate("""button=>{
+          const r=button.getBoundingClientRect()
+          return [r.top+5,r.bottom-5].every(y=>
+            button.contains(document.elementFromPoint(r.x+r.width/2,y)))
+        }""")
+
+    try:
+        page.goto(fixture_origin)
+        expect(page.locator('#pauseLabel')).to_be_visible()
+        initial = read()
+        snap('field')
+        print('Goal', goal.inner_text(), flush=True)
+        assert initial['worker'] == 6
+        assert 'Moth #15' in goal.inner_text()
+        assert goal.get_attribute('data-act') == 'orders'
+        press('o')
+        available()
+        snap('paused-orders')
+        press('Escape')
+        assert read() == initial
+        press('x')
+        press('x')
+        expect(page.locator('#speed')).to_have_text('4×')
+        press('Space')
+        page.wait_for_function(f'debugGame().tick>{initial["tick"]}')
+        goal.click()
+        available()
+        held = read()
+        snap('running-orders')
+        assert held == read() and held['tick'] > initial['tick']
+        once.click()
+        current = read()
+        assert current['worker'] == 6 and not current['automatic'] and current['source'] == 14
+        page.wait_for_function(f"{actor}?.load==='protein'||debugGame().time>4990")
+        snap('carrying')
+        assert read()['load'] == 'protein'
+        page.wait_for_function(f"{actor}?.career.delivered>{initial['stored']}||debugGame().time>4990")
+        press('Space')
+        expect(page.locator('#pauseLabel')).to_be_visible()
+        snap('stored')
+        assert read()['stored'] == initial['stored']+1
+        assert not errors, errors
+    except Exception:
+        print('page errors', errors, flush=True)
+        print('goal text', goal.inner_text(timeout=5000), flush=True)
+        print('panel text', panel.inner_text(timeout=5000)[:550], flush=True)
+        snap('failure')
+        raise
+    finally:
+        browser.close()

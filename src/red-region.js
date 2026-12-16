@@ -256,12 +256,19 @@ function raidRoute(s){
   return alerts.find(o=>s.time-o.at>=lead&&alerts.some(b=>o.key!==b.key&&close(o,b)))
 }
 
-export function localRaidNote(s){
+export function localRaidNote(s,record=false){
   const mark=s.redWatch
   if(!mark||!recent(s,mark))return ''
   const origin='Red saw Worker '+mark.number+' on a fruit run. '
   if(mark.repeat)return 'Two fruit runs exposed. Post a guard in Atlas or rally at the entrance (P).'
-  if(mark.patch)return 'Red spotted Worker '+mark.number+' at '+mark.patch+'. Focus another source in Orders (O) to avoid a raid.'
+  if(mark.patch){
+    // Atlas and notifications retain the original text. Only the live
+    // objective can show a countdown to the visible ring's expiry.
+    const clock=record?'Sightings last '+retention+'s.':
+      'Sighting fades in '+Math.ceil(retention-(s.time-mark.at))+'s.'
+    return 'Red spotted Worker '+mark.number+' at '+mark.patch+
+      '. Focus another source (O) for free haulers. '+clock
+  }
   return origin+'Detour around the red ring. A second load could draw a raid.'
 }
 
@@ -273,7 +280,7 @@ export function localRaidStep(w,send,log){
   for(const n of sites){
     const s=n.sim,team=residents(s),r=s.rival
     if(team.length<4||r.outgoing)continue
-    if(scoutTraffic(s,team))log(w,n.name+' · '+localRaidNote(s),n.id)
+    if(scoutTraffic(s,team))log(w,n.name+' · '+localRaidNote(s,true),n.id)
     if(w.nextLocal>w.time||r.sugar<8||w.trips.some(t=>t.kind==='theft'))continue
     const signal=raidRoute(s)
     if(!signal)continue

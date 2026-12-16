@@ -25,6 +25,8 @@ Recordings stay in browser storage, separate from your saves. No camera, desktop
 
 **Put the next meal to work.** Click the coral scent northwest of home. A worker already carrying sugar will finish that delivery before turning. With a moth load on the way, press **N** to feed a larva, then **K** to dig the first chamber on the way back. Repeat continues. Each queued stop can be skipped with the same key before it starts. Watch the two clocks. Worker 02 was already a pupa. Feeding the larva starts Worker 03’s development.
 
+**Swap runs.** Once 02 has the Peach job and 01 is feeding and digging, choose **Swap runs** to leave the moth for 02. More sugar now can mean a longer wait for the next meal. If 01 walked a long detour, **Compare trails** shows the walk and a possible shortcut. You can restore your walk in **Brood** before 02 emerges.
+
 **Scout or finish the moth.** With Worker 02 set to repeat the fruit run, feed a larva and dig the first chamber. The goal offers Worker 01 a two-minute scouting shift. She leaves the moth and stops feeding. If she finds food close by, **Repeat here** puts her on that new route. Leave the goal alone to finish the moth instead.
 
 **Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.

@@ -46,3 +46,20 @@ test('Visit queen clears the underground Brood card on common desktop screens',(
     assert.equal(nestClick(s,visit.x,visit.y,w,h).type,'visit')
   }
 })
+
+import {surveyLabel} from '../src/clearance.js'
+
+test('a detached camera can label visible fruit below a remote raid alert',()=>{
+  // Oak 42, Rose Garden at world 1970s. Observing the surface via Tab.
+  const alert={left:742,top:94,right:1002,bottom:219}
+  const label=(x=850,y=232,others=[],cards=[alert],h=768)=>
+    surveyLabel(x,y,-65,83,1024,h,others,cards)
+  assert.equal(label(),297)
+  assert.equal(label(850,232,[],[]),167)
+  assert.equal(label(850,208),143,'covered food does not gain a remote label')
+  assert.equal(label(1008),167,'the new label would run off the right edge')
+  assert.equal(label(850,232,[{x:834,y:295,width:99}]),167)
+  assert.equal(label(850,232,[],[alert,{left:750,right:990,top:300,bottom:500}]),167)
+  assert.equal(label(850,232,[],[alert],310),167)
+  assert.equal(surveyLabel(850,232,65,83,1024,768,[],[alert]),297)
+})

@@ -40,4 +40,12 @@ The comparison uses simulation ticks. A sister who finishes unloading on the hun
 
 **One second left.** Try delaying independence in the Worker 8 history. After 22.9 seconds the first check is two ticks away. Kin mill in time. After 23.3 seconds the first check is 20 ticks away. Both forecasts still show one second until a loss, but in the second case the player must act sooner. Releasing immediately costs a worker. Mill first and all ten survive to the 25.5 second comparison.
 
+The same choice comes up when you change which family you follow. From Creek, select Mojave and **Grant independence**. Or visit Mojave and select **Back this branch instead** at an independent Rose. Both decisions leave Mojave to its workers. Check the warning for the nest you are leaving. You can keep control and mill before trying again.
+
+```sh
+node tests/grain-handoff.js /tmp/creek
+```
+
+Both paths gave the same three outcomes from the earlier Worker 8 save. At 25.5 seconds, either an early handoff or milling before a late handoff left ten workers and eleven sugar. A late handoff alone left nine workers, zero sugar and sixteen dry seeds.
+
 These costs and timings are game rules. The intervention uses the existing mill policy, local hunger, heat and visible workers. It does not predict which unseen food patches will survive the drought.

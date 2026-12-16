@@ -2,6 +2,7 @@
 // emerges. Her first run uses the ordinary outbound and return path.
 import {pantryTime,sugarPerLoad} from './economy.js'
 import {fungalMeals} from './tips.js'
+import {lessonButton} from './first-shortcut.js'
 import {firstDuration,rimLesson} from './first-duration.js'
 import {firstReturn} from './old-trail.js'
 import {planRoute} from './trail.js'
@@ -180,7 +181,7 @@ export function firstTripHTML(s,n){
     offer.kind==='protein'?'Feed the larva when protein arrives.':'Find protein for the hungry larva.')
   return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · EMERGES IN '+emerge+'s</small>'+
     '<span class="detail">'+rule+' '+advice+'</span>'+
-    '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div>'+firstTurns(n,options,emerge)+'</div>'
+    '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+lessonButton(s)+'</div>'+firstTurns(n,options,emerge)+'</div>'
 }
 
 export function firstDeparture(s,a,harvest,notify){

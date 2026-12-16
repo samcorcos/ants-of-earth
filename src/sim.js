@@ -13,7 +13,7 @@ import {nurseryDig,queuePatch,releaseRoute,startRoute,followScent,haulStep,soloC
 import {handler,stepMechanics,habitatRule,terrainRule,returnCarrier,afterAging} from './mechanics/index.js'
 import {recordClash,survivorStatus} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
-import {huntReceipt,huntTarget,restPrey,spareBreeder,scouting} from './prey.js'
+import {huntReceipt,huntTarget,restPrey,spareBreeder,scouting,checkPrey} from './prey.js'
 import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
@@ -265,6 +265,7 @@ export function command(s,c,continuing=false){
     return !!s.drag||result.startsWith('Workers ')
   }
   const a=s.ants.find(v=>v.id===s.player)
+  if(c.type==='checkPrey'&&a&&!s.over)return checkPrey(s,a,c.key,harvest,notify)
   // A dig that cannot start must not cost the worker her repeat route,
   // shared carry, shelter search or any other assignment.
   if(c.type==='dig'&&a&&!s.over){
@@ -373,7 +374,8 @@ export function command(s,c,continuing=false){
       if(c.points===null){
         // Only undoing a first Brood lesson can restore the distinct
         // outbound walk. A normal Orders release still clears both.
-        const resume=c.resumeWalk===true&&s.habitat==='home'&&!s.rooms&&s.issued===1&&
+        const shortcut=s.mode==='oak'&&s.firstTrip?.source===f.id&&s.firstTrip.repeat&&f.planned?.points?.length===0
+        const resume=c.resumeWalk===true&&s.habitat==='home'&&(!s.rooms||shortcut)&&s.issued===1&&
           f.taught&&f.line?.length&&f.planned?.placed>=(f.fell||0)
         f.planned=null
         if(!resume)f.line=null

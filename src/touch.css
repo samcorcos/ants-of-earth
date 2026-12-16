@@ -138,3 +138,15 @@
   #goal.underground small{display:none}
 }
 @media(max-height:430px){#goal.underground{top:55px}}
+
+/* Make room beside the instruction for both entrance labels. The short
+   landscape layout also needs a separate row for an active pause notice. */
+@media(min-width:621px) and (max-width:900px){
+  #goal.underground{max-width:26vw}
+}
+@media(min-width:621px) and (max-height:520px){
+  #birth:not([hidden]):has(~#pauseLabel:not([hidden])){bottom:100px}
+  #welcome{bottom:101px}
+  #pauseLabel{padding:1px 6px;letter-spacing:1px}
+  @media(pointer:fine){#pauseLabel{font-size:12px}}
+}

@@ -1,3 +1,4 @@
+import {clearNestCards} from './clearance.js'
 import {diggingChamber} from './unlocks.js'
 import {canTeachTrip,tripNotice} from './first-trip.js'
 import {fungalMeals} from './tips.js'
@@ -212,7 +213,7 @@ function granary(c,s) {
   }
 }
 
-export function nestTargets(s,w,h) {
+export function nestTargets(s,w,h,areas) {
   const {k,x,y}=view(w,h)
   const targets=[]
   function add(type,point,tx,ty,title,detail,r=95) {
@@ -330,6 +331,7 @@ export function nestTargets(s,w,h) {
       if(p.type==='dig'){p.x=Math.max(68,Math.min(w-68,p.cx));p.y=y+470*k+19}
     }
   }
+  clearNestCards(targets,w,h,labelScale(w,h),areas)
   return targets
 }
 function near(point,pointer,k) {
@@ -341,12 +343,12 @@ function near(point,pointer,k) {
 function labelScale(w,h) {
   return Math.max(.78,Math.min(1.25,.6+.4*view(w,h).k))
 }
-export function nestClick(s,x,y,width,height) {
+export function nestClick(s,x,y,width,height,areas) {
   const scale=labelScale(width,height)
   const layout=view(width,height)
   const ant=s.ants.find(a=>a.inside&&!a.rival&&Math.hypot(x-(layout.x+a.ux*layout.k),y-(layout.y+a.uy*layout.k))<17*layout.k)
   if(ant)return {type:'inspect',id:ant.id}
-  const target=nestTargets(s,width,height).find(p=>near(p,{x,y},scale))
+  const target=nestTargets(s,width,height,areas).find(p=>near(p,{x,y},scale))
   if(!target)return null
   if(target.labelAction&&Math.abs(x-target.x)<94*scale&&Math.abs(y-target.y)<28*scale)
     return {type:target.labelAction}

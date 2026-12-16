@@ -188,6 +188,18 @@ test('visible encounters name the patch and keep the second sighting after the f
   observe(0,0)
   // Two scouts seeing the same trip is still just one exposed run.
   assert.ok(localRaidNote(s).includes(s.foods[0].name+' #1. Focus another source'))
+  assert.match(w.log.at(-1)[1],/Sightings last 90s/)
+  assert.match(localRaidNote(s),/free haulers\. Sighting fades in 90s/)
+  // A change of Focus cannot erase an exposed trip. The visible ring
+  // ages even if no scout returns and the pantry empties.
+  const low=structuredClone(s)
+  low.sugar=0
+  command(low,{type:'assign',id:0})
+  assert.equal(low.focus,0)
+  low.time+=89.2
+  assert.match(localRaidNote(low),/Sighting fades in 1s/)
+  low.time=90
+  assert.equal(localRaidNote(low),'')
   observe(85,1)
   assert.match(localRaidNote(s),/Two fruit runs/)
   w=JSON.parse(JSON.stringify(w))

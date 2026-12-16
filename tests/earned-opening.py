@@ -14,10 +14,11 @@ from browser_server import game_origin
 
 root=Path(__file__).resolve().parents[1]
 parser=ArgumentParser()
-parser.add_argument('route',choices=['sweet','walk','moth','teach','chamber','scout'])
+parser.add_argument('route',choices=['sweet','walk','moth','teach','chamber','scout','swap'])
 parser.add_argument('out',type=Path)
 parser.add_argument('--dist',type=Path,default=root/'dist')
 parser.add_argument('--seconds',type=int,default=300)
+parser.add_argument('--shorten',action='store_true',help='During swap, redirect on the other side of the rock and compare the two trails')
 parser.add_argument('--log-only',action='store_true',help='Record every change without waiting on screenshots during timed choices')
 args=parser.parse_args()
 
@@ -82,19 +83,20 @@ def play(p,origin):
 
     try:
         note('01-start',False)
-        if args.route in ['sweet','teach','chamber','scout']:
+        if args.route in ['sweet','teach','chamber','scout','swap']:
             until('s.time>=5')
             scent(0)
             until('a.haul?.source===0')
             note('02-sweet',False)
             until('s.stats.delivered>=1')
             note('03-first-delivery',args.route=='sweet')
-        if args.route in ['teach','chamber','scout']:
+        if args.route in ['teach','chamber','scout','swap']:
             expect(goal).to_contain_text('Give her the peach run',timeout=30000)
             goal.click()
             p.locator('#panel [data-act="errand:0:repeat"]').click()
             expect(goal).to_have_attribute('data-act','mealScent:1',timeout=30000)
-            note('03-next-scent')
+            note('03-next-scent',not args.shorten)
+            if args.shorten:until('!a.inside&&a.x>1335')
             goal.click()
         if args.route!='sweet':
             if args.route=='walk':
@@ -112,19 +114,27 @@ def play(p,origin):
                 assert p.evaluate('debugGame().firstTrip.repeat')
                 key('e')
                 until('!a.inside')
-            if args.route not in ['teach','chamber','scout']:scent(1,True)
+            if args.route not in ['teach','chamber','scout','swap']:scent(1,True)
             until('a.load==="protein"')
             note('04-moth')
             expect(goal).to_have_attribute('data-act','feed')
             goal.click()
             until('a.haul?.feedOnce')
-            if args.route in ['chamber','scout']:
+            if args.route in ['chamber','scout','swap']:
                 key('k')
                 expect(goal).to_contain_text('Chamber queued',timeout=30000)
                 assert p.evaluate('debugGame().ants[0].haul.digOnce')
-            note('05-queued')
+            note('05-queued',args.route!='swap')
+            if args.route=='swap':
+                expect(goal).to_have_attribute('data-act','swapRuns:1:0',timeout=90000)
+                note('05-swap',False)
+                goal.dblclick()
+                until("s.firstTrip.source===1 && a.haul?.source===0")
+                expect(goal).to_have_attribute('data-act','swapRuns:0:1:undo')
+                expect(goal).to_contain_text('UNDO SWAP')
+                note('05-swapped')
             until('s.stats.fed===1')
-            if args.route in ['chamber','scout']:
+            if args.route in ['chamber','scout','swap']:
                 assert goal.evaluate("el=>el.classList.contains('underground')")
             note('06-served',args.route!='scout')
             if args.route=='scout':
@@ -140,6 +150,27 @@ def play(p,origin):
                 until('a.haul?.source===17')
                 note('07-second-route')
                 assert p.evaluate('debugGame().firstTrip.source===0')
+            if args.route=='swap':
+                until('s.rooms===1')
+                assert p.evaluate('debugGame().ants[0].haul?.source===0')
+                note('07-after-swap')
+                if args.shorten:
+                    expect(goal).to_have_attribute('data-act','compareLesson:1',timeout=30000)
+                    goal.click()
+                    expect(p.locator('#panel .lesson-map')).to_be_visible()
+                    size=p.locator('#panel .lesson-map').bounding_box()
+                    assert size['height']>=130 and 2.2<size['width']/size['height']<2.4,size
+                    note('07-paths')
+                    p.locator('[data-act="changeLesson:1:mark"]').click()
+                    until('s.foods[1].planned?.points.length===0')
+                    p.locator('[data-act="stores"]').first.click()
+                    p.locator('#panel [data-act="compareLesson:1"]').click()
+                    p.locator('[data-act="changeLesson:1:restore"]').click()
+                    until('!s.foods[1].planned&&s.foods[1].line?.length')
+                    p.locator('[data-act="stores"]').first.click()
+                    p.locator('#panel [data-act="compareLesson:1"]').click()
+                    p.locator('[data-act="changeLesson:1:mark"]').click()
+                    until('s.foods[1].planned?.points.length===0')
             if args.route=='chamber':
                 until('s.rooms===1')
                 note('07-dig')
@@ -166,10 +197,23 @@ def play(p,origin):
                 until('a.haul?.source===0')
         if args.seconds>=120:
             until('s.time>=120')
-            note('08-two-minutes')
+            # In slower openings a third store can land after minute two.
+            # Report that moment from the buffered sample, not a late screenshot.
+            marker=p.evaluate('samples.find(o=>o.t>=120) || readOpening()')
+            print(round(monotonic()-began,1),'08-two-minutes',marker,flush=True)
+            if not args.log_only and p.evaluate('debugGame().time')<122:
+                p.screenshot(path=pic/'08-two-minutes.png')
         if args.seconds>=180:
             until('s.issued>=2')
             note('09-joined')
+        if args.route=='swap' and args.seconds>=225:
+            expect(p.locator('#handoff')).to_contain_text('moth run')
+            until('b.career.delivered')
+            note('10-pupil')
+            assert p.evaluate('debugGame().ants.find(a=>!a.rival&&a.number===2).career.firstTrip.source===1')
+            if args.shorten:
+                assert p.evaluate('samples.filter(o=>o.t>=180&&o.t<=189).every(o=>!o.ants[1]||o.ants[1][3]<=1151)')
+            until('b.career.delivered>=2')
         if args.route=='walk' and args.seconds>=205:
             expect(p.locator('#handoff')).to_contain_text('peach run')
             until('b.career.delivered')

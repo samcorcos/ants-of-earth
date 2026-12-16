@@ -66,7 +66,7 @@ export function habitatGoal(s){
       if(e.policy&&t>=47&&t<115)return 'Auto jam trips pause for breakfast. Give a worker a direct order to risk a run.'
       if(lidRisk(s)&&!e.policy&&!e.kitchen.singleFile)return 'Two ants at the rim can alert the diner. Try Single file in Habitat Orders and steer clear of the watched edge.'
       if(e.harvest>=3||e.breakfast)return 'Keep workers off exposed tiles until breakfast ends. Cleaning would wipe away the jam.'
-      return 'Bring home three jam loads before breakfast ends. Stick to the edges to avoid a cleanup.'
+      return 'Bring home three jam loads or one during breakfast (65–115s). Stick to the edges to avoid a cleanup.'
     case 'creek':
       if(e.secured)return 'Keep sugar on the high bank through the flood. Even one unit will save the pantry.'
       if(t>=100)return 'Mark both ends of the log and deliver northward before the flood recedes. The log keeps your load dry.'
@@ -95,7 +95,7 @@ export function firstWorkerGoal(s,a,scents,pendingFood){
 }
 
 export function goalText(text){
-  const plain=text.replace(/ · /g,', ').trim()
+  const plain=text.replace(/\s*·\s*/g,', ').trim()
   if(plain.length<=140)return plain
   const first=plain.slice(0,140)
   const stop=first.lastIndexOf('. ')

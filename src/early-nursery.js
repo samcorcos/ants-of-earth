@@ -11,17 +11,17 @@ export function nurseryReadout(s,clock,inside=false){
   const b=openingBrood(s)
   if(!b||b.next==='emerged')return
   // The nest already labels the pupa in its chamber.
-  const first=inside||b.firstSeconds==null?'':line('02 · Pupa',clock(b.firstSeconds))
+  const first=inside||b.firstSeconds==null?'':line('Pupa 02',clock(b.firstSeconds))
   if(b.seconds!=null){
-    const meal=b.feeder?'Fed by '+number(b.feeder):'Developing'
-    return first+line('03 · '+meal,clock(b.seconds))
+    const meal=b.feeder?'03 fed by '+number(b.feeder):'03 developing'
+    return first+line(meal,clock(b.seconds))
   }
   if(b.next==='growing')return first+line('Large larva','Growing')
   if(b.next==='feeding'||b.next==='queued')
-    return first+line('03 · Larva',b.next==='feeding'?'Feeding · '+number(b.actor):'Meal queued')
-  if(b.next==='fungus')return first+line('03 · Larva','Needs fungus')
+    return first+line('Larva 03',b.next==='feeding'?number(b.actor)+' feeding':'Meal queued')
+  if(b.next==='fungus')return first+line('Larva 03','Needs fungus')
   const word=b.next==='stored'?'Meal ready':b.next==='carrying'?'On the way':b.remaining>1?'Two meals':'Needs protein'
-  return first+line('03 · Larva',word)
+  return first+line('Larva 03',word)
 }
 
 // Keep the original meal on the carrier and make the time cost real.

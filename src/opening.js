@@ -353,7 +353,7 @@ function card(s,panel){
   return '<small>'+name(a.number)+' · Two minutes</small>'+close+
     '<p>'+fruit.name+(witness?' #'+(fruit.id+1):'')+' · '+count(fruit.amount,'load')+' · ~'+roundTrip(s,fruit)+'s trip. Stores last '+label(fuel)+' at this size.</p>'+
     '<p>'+risk+choiceText+' She’ll skip nursing either way.</p><div>'+
-    (s.sugar?button('scout'+ids,'Scout'):'')+button('carrier'+ids,'Haul '+fruit.name.toLowerCase())+'</div>'
+    (s.sugar?button('scout'+ids,'Scout · '+number(a.number)):'')+button('carrier'+ids,'Haul '+fruit.name.toLowerCase()+' · '+number(a.number))+'</div>'
 }
 
 export function openingHTML(s){
@@ -383,9 +383,17 @@ export function fieldCard(s){
 
 export function drawOpening(s,w,hidden){
   const root=document.getElementById('opening')
-  const html=hidden||document.getElementById('handoff')?'':
+  const blocked=hidden||document.getElementById('handoff')
+  const html=blocked?'':
     s.habitat==='home'?fieldCard(s):daughterCard(w,s)
   if(root._html===html)return
+  // A nurse can become unavailable while the player aims at a shift.
+  // Keep that offer's worker and patch until the pointer or focus moves.
+  // openingOrder checks both IDs on activation. Never delay another alert.
+  if(!blocked&&s.habitat==='home'&&(!html||html.includes('data-act="opening:carrier-'))){
+    const held=root.querySelector('button:is(:hover,:focus)[data-act^="opening:scout-"],button:is(:hover,:focus)[data-act^="opening:carrier-"]')
+    if(held&&!html.includes('data-act="'+held.dataset.act+'"'))return
+  }
   const time=/<time>([0-9:]+)<\/time>/
   if(root._html&&html.includes('<time>')&&root._html.replace(time,'')===html.replace(time,'')){
     root.querySelector('time').textContent=html.match(time)[1]
