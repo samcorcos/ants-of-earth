@@ -1438,3 +1438,48 @@ The reviewer and I earned identical Mesh starts on the old and new rules. SHA-25
 Real loads still pay. Replacing a loaded path now removes the marked trip, practice and speed bonuses for that load. Changing the next standing route while a worker carries the previous one leaves her alone. The first repair still gave the 25% speed boost. The next disqualified an honest H just 1.70 units from the correct entrance after taking the bend at 98.90. After repairing the last segment all five arrival timings qualified, including that H with a receipt at 113.37. H near the same entrance while a full loop is still due fails. Controls also cover a retreat, one-load detour, collinear stops, Trunk and Mesh training.
 
 One browser replay started an empty Oak instead of the pickup and hit its 120s timeout. The test now installs its earned slot before game startup and verifies the initial world. All four Chromium arms above passed on `b1b4509dd61c46459df3`, including both shortcut results after save and reload. The export passed 105 overlapping checks and the nine separate practice regressions passed. A second valid seven-nest win via 03 and 06 at Rose also passed on the preceding candidate. The Atlas can still forget the decisive trips in favor of newer deliveries. A victory record does not yet let the player revisit every winning trail.
+
+## Would you always pick the same order?
+
+16 December, 10:26–10:43 UTC. Agent experiments for [issue 14](https://github.com/samcorcos/ants-of-earth/issues/14), starting with `8f53a91`. In an isolated yard with local rivals, take the nearest sweet scent, let the colony work and use the same rule to dig up to two chambers. At six adults with known sweet food, copy the yard. Leave Auto alone, Focus once on each known stocked source in turn, or set a fixed reserve. Selecting 12 takes two clicks while paused. No worker acts on the intermediate 32. Each branch ends at minute 30 from founding. No regional attacks, replacement orders or special treatment of depleted patches.
+
+Run `node tests/policies.js --standing --all-sources --reserves --details`. The original 88 branches matched the earlier run with `--reserves` omitted. The [106 outcomes](research/standing-30.csv) include 18 extra trials at 12. Read the middle columns as **deliveries / sugar remaining**. All survived. ! means the summer objective was missed. The last column includes every single Focus, even on prey. A is Auto, N is nearest sweet Focus, F is another source by its displayed number (one above the CSV index). Ties share a cell.
+
+| Opening and seed | Split at second | Auto | Nearest | Fixed 32 | Fixed 12 | Most deliveries |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Oak 42 | 606 | 111/31 | 110/29 | 108/25 | 96/3 | 111 A |
+| Lean 42 | 609 | 110/25 | 105/15 | 110/25 | 99/4 ! | 115 F10/F16 |
+| Crossing 42 | 606 | 99/8 | 98/6 | 99/8 | 92/0 ! | 107 F12 |
+| Oak 73 | 653 | 110/29 | 110/30 | 109/28 | 98/5 | 110 A/N/F3 |
+| Lean 73 | 646 | 101/7 | 104/16 | 103/11 | 96/0 ! | 112 F10 |
+| Crossing 73 | 606 | 98/4 | 99/6 | 98/5 | 95/0 | 103 F10/F15 |
+| Oak 1234 | 628 | 107/23 | 109/27 | 108/25 | 96/3 | 110 F5 |
+| Lean 1234 | 608 | 101/9 | 104/15 | 102/11 | 99/7 ! | 111 F10 |
+| Crossing 1234 | 607 | 103/13 | 99/5 | 96/0 | 93/0 ! | 107 F10 |
+| Oak 12 | 606 | 109/27 | 104/18 | 105/20 | 98/5 ! | 109 A |
+| Lean 12 | 606 | 103/10 | 104/13 | 104/12 | 97/4 ! | 112 F10 |
+| Crossing 12 | 618 | 101/13 | 101/13 | 100/11 | 94/0 ! | 106 F5 |
+| Oak 20 | 606 | 111/31 | 110/30 | 109/28 | 99/7 | 117 F5 |
+| Lean 20 | 839 | 98/24 | 96/20 | 92/12 | 87/2 ! | 112 F6 |
+| Crossing 20 | 608 | 98/4 | 99/6 | 100/8 | 93/0 ! | 109 F12 |
+| Oak 77 | 621 | 106/21 | 109/27 | 106/21 | 94/0 | 109 N |
+| Lean 77 | 659 | 101/12 | 102/13 | 103/16 | 98/6 ! | 116 F6 |
+| Crossing 77 | 608 | 109/26 | 94/0 | 100/8 | 94/0 ! | 109 A |
+
+Auto delivered at least 87.1% of the best on every start, even letting hindsight choose the other player's food. Its worst share after removing common deliveries was 82.5% on Lean 20. Short bursts tell a different story. Auto fell below 75% in ten first-three-minute windows after the order and managed just 16 against 32 on Lean 77. The CSV tracks prior deliveries in `before`, deliveries over that window in `first180` and its final sugar in `soon`. Empty pantry and Focus time are one-second samples since the split. Scouting and exposure count worker-seconds. Nearby counts all known sugar portions, regardless of distance.
+
+Among the four common choices, there was another living colony with more final sugar in 9, 10, 14 and 18 starts respectively. Even requiring no worse results in heat, protein, adults, losses, deliveries, empty seconds, meals and sugar at three minutes gave 7, 4, 5 and 18 counterexamples. See Auto against Fixed 32 on Lean 73, then reverse the same comparison on Crossing 1234. Nearest won outright on Oak 77 and ran out of sugar on Crossing 77. Holding 12 left more fruit in the field than Auto in seven yards, yet missed heat in twelve.
+
+### Is the fruit still there when we need it?
+
+Run `node tests/policies.js --standing --reserve-late`. The [54 continuations](research/reserve-45.csv) start at minute 30. The two starting states per opening matched the corresponding earlier outcomes for every shared measurement. One Fixed 12 copy resumed Auto then. All survived. Totals below count new deliveries, empty seconds and outdoor worker-seconds over the **next** 15 minutes. The other columns measure the colonies by minute 45.
+
+| Plan | New deliveries | Empty seconds | Outdoor worker-seconds | Sugar left | Workers | Cumulative losses | Summer wins |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Auto | 1,175 | 191 | 139,012 | 537 | 180 | 3 | 18 |
+| Keep 12 | 1,088 | 671 | 129,458 | 133 | 180 | 4 | 12 |
+| Resume Auto | 1,302 | 533 | 140,389 | 551 | 179 | 4 | 18 |
+
+The switch beat Auto on final sugar in nine yards. It also left pantries empty for 342 more seconds in total. On Crossing 20 it avoided two losses. A permanent 12 never beat Auto on that measure of sugar. Neither the thirty-minute comparison nor this later switch covers real campaign raids, repeated Focus, every possible moment to change policy or what interests a person.
+
+At 10:26:41, Chromium `python3 tests/desktop-orders.py` checked the visible costs before committing. Focus ignores alarms and pulls workers off scouting and escorting. The panel named eight available workers, Red 16s away and the open gate risk. The reserve button showed less buffer going down to 32 and 12, then more trips going up to 32 or resuming Auto at 36. It passed again in the clean combined run. On the newer Living Road build the Lean 77 comparison and Crossing 20 continuation matched these rows exactly.

@@ -5,6 +5,10 @@
 // separately to challenge Auto with a player who immediately picks a new
 // fruit after depletion. These repeated orders are not one standing order.
 // --all-sources tries each visible food as a single Focus, including prey.
+// --reserves adds Fixed 12. Its two clicks are on the same stopped
+// tick, so 32 never influences a worker in that branch.
+// --reserve-late compares 45 minutes on Auto or Fixed 12 with a switch
+// from Fixed 12 back to Auto at minute 30.
 // Add --seed=42 --yard=oak to inspect one pair of seed and opening.
 // --lift compares calling off a pair with waiting and marking a route.
 // --lift-save writes this same opening as JSON for tests/focus-pair.py.
@@ -17,12 +21,14 @@ import {dump} from '../src/save.js'
 import {initHistory,recordHistory} from '../src/history.js'
 import {dist} from '../src/terrain.js'
 import {forageRace} from './forage-race.js'
+import {reserveLate} from './reserve-late.js'
 import {rotation} from './rotation.js'
 
 const renew=process.argv.includes('--renew')
 const lift=process.argv.includes('--lift')
 const all=lift||process.argv.includes('--all-sources')
 const choices=renew?['auto','refocus']:['auto','focus','fixed32']
+if(process.argv.includes('--reserves')&&!renew&&!lift)choices.push('fixed12')
 const fruit=s=>s.foods.filter(f=>f.kind==='sugar'&&f.seen&&f.amount)
 const nearest=s=>fruit(s).sort((a,b)=>dist(s.home,a)-dist(s.home,b))[0]
 
@@ -79,12 +85,18 @@ function run(seed,mode,controller){
       const beetle=a.source
       lifted=()=>a.source===beetle&&b.source===beetle&&a.load==='protein'&&b.load==='protein'
     }
-    if(policy==='fixed32'){
+    if(policy==='fixed32'||policy==='fixed12'){
       // The reserve order uses just the active home. Keep these local
       // benchmarks free of Habitat, border and lineage side effects.
-      order({active:'home',nodes:[{id:'home',sim:s}]},'reserve')
+      const w={active:'home',nodes:[{id:'home',sim:s}]}
+      order(w,'reserve')
       assert.equal(s.reserve,32)
       orders++
+      if(policy==='fixed12'){
+        order(w,'reserve')
+        assert.equal(s.reserve,12)
+        orders++
+      }
     }
     const branch=controller(s,'auto')
     let empty=0,focus=0,soon=0,scouting=0,exposed=0,first180
@@ -123,7 +135,7 @@ function run(seed,mode,controller){
 }
 
 // Check the other outcomes alongside final sugar.
-// Keep this comparison within the three common policies, one row per yard.
+// Keep this comparison within the common policies, one row per yard.
 function tradeoffs(rows){
   const better=(a,b)=>a.seed===b.seed&&a.mode===b.mode&&a.sugar>b.sugar&&
     a.lived>=b.lived&&a.heat>=b.heat&&a.protein>=b.protein&&a.adults>=b.adults&&
@@ -165,10 +177,17 @@ export function standing(modes,seeds,controller){
   modes=selected(modes,'yard')
   seeds=selected(seeds,'seed')
   assert.ok(modes.length&&seeds.length,'Unknown opening or seed')
+  if(process.argv.includes('--reserve-late')){
+    for(const seed of seeds)for(const mode of modes){
+      const {start}=opening(seed,mode,controller)
+      console.log(JSON.stringify(reserveLate(start,controller)))
+    }
+    return
+  }
   const rows=[],ratios=[]
   for(const seed of seeds)for(const mode of modes){
     const group=run(seed,mode,controller)
-    // Keep the three standard means paired. Extra assignments enter
+    // Keep the standard means paired. Extra assignments enter
     // the best-order comparison without overweighting well-scouted yards.
     rows.push(...group.slice(0,choices.length))
     const best=Math.max(...group.map(r=>r.delivered))
