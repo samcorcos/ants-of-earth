@@ -166,8 +166,18 @@ test('a full initial continent with 32 AI founders defends and expires unattende
   assert.equal(alone.harvests.length,0)
   assert.match(view(alone,22).watches.news[0].text,/Lost Ridge/)
 
-  // Teach the lower-cost Moss detour at Ridge before logging out.
-  for(const step of [1,2,3,6])issue(w,23,'scout',{to:23,step})
+  // The former Moss defense still reassembles after the first call.
+  // With more field competition Cedar eventually takes Dam on that branch.
+  const moss=resume(w)
+  for(const step of [1,2,3,6])issue(moss,23,'scout',{to:23,step})
+  issue(moss,23,'teach',{to:23})
+  until(moss,3500)
+  assert.ok(at(moss,23).detour.uses>0)
+  assert.equal(moss.harvests[0].calls,1)
+  assert.deepEqual(moss.harvests[0].teams,[2,2,2])
+
+  // Teach Root instead. No further orders for a full day.
+  for(const step of [4,5,6])issue(w,23,'scout',{to:23,step})
   issue(w,23,'teach',{to:23})
   until(w,3500)
   assert.ok(at(w,23).detour.uses>0)
@@ -180,4 +190,7 @@ test('a full initial continent with 32 AI founders defends and expires unattende
   assert.ok(view(later,22).watches.news.some(e=>e.text.startsWith('Day ended.')))
   assert.ok(player(later,22).milestones.watchResult.tick>12)
   assert.ok(!later.routes.some(r=>r.harvest))
+  for(const id of [21,23])assert.equal(at(later,id).owner,at(w,id).owner)
+  assert.ok(at(later,23).detour.uses>at(w,23).detour.uses)
+  assert.equal(view(later,22).watches.news.filter(e=>e.text.startsWith('Relief reached')).length,3)
 })

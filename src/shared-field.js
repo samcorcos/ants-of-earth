@@ -1,3 +1,4 @@
+import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn} from './frontier-sunrise.js'
 import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
 import {outwardPace} from '../server/habitat.js'
 // The server sends positions, targets and arrival times. Interpolation here
@@ -126,6 +127,7 @@ function terrain(f) {
     c.restore()
   }
   if(atLake(f))drawLake(c,rnd,f)
+  if(atRiver(f))drawSunrise(c,f)
   for(const p of f.gates) {
     for(let i=0;i<140;i++){
       const t=rnd()*6.28, r=18+rnd()*24
@@ -310,6 +312,7 @@ function paint(v,now) {
     label(c,name,p.x,p.y+37)
   }
   if(!f.cover)for(const j of [0,1])meadow(c,f.gates[j],v.plots[j])
+  if(atRiver(f))drawBend(c,f,i)
   if(atLake(f)){
     if(i===0)trail(c,[f.gates[0],turn,f.crops[1]],'#ffdfa4',2,[3,6])
     oval(c,turn.x,turn.y,16,16,'#422917')
@@ -345,7 +348,7 @@ function paint(v,now) {
     const gate=f.gates[j],a=f.workers[j]
     if(f.cover){
       const name=f.names[j].split(' ').at(-1)
-      label(c,name,gate.x,gate.y+48,i===j)
+      label(c,name,gate.x,gate.y+(atRiver(f)&&j===1?-40:48),i===j)
       if(v.occupied[j]&&j!==i){
         oval(c,gate.x+23,gate.y-13,9,9,'#27170d')
         oval(c,gate.x+23,gate.y-13,6,6,v.occupied[j]==='kin'?'#ffe680':'#ff9872')
@@ -424,7 +427,7 @@ function familyPanel(content,s,n,v,worker) {
   const choice=assignment(n,worker,s.tick,pair)
   if(choice){
     duty.hidden=false
-    duty.querySelector('p').textContent=choice.text
+    duty.querySelector('p').textContent=choice.text+(choice.order?seedHandoff(field,i,worker,brood):'')
     const button=duty.querySelector('button')
     button.hidden=!choice.order
     button.textContent=choice.button??''
@@ -469,7 +472,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   const title={marsh:'Flooded meadow',roots:'Forest floor',scrub:'Exposed scrub'}[f.cover]
   if(!v?.canvas?.isConnected){
     content.innerHTML=`<article class="ff-field">
-      <div class="f-split"><div><small>${atLake(f)?'FOLSOM DISTRICT · LAKE NATOMA · MAPPED SHORE, SIMULATED MUD':title?esc(f.region+' · '+title+' · Simulated terrain').toUpperCase():f.coast?'VANCOUVER ISLAND · SALMONBERRY SHORE':'FAIR OAKS · SHARED FORAGING GROUND'}</small><h2>${esc(n.name)}</h2></div>
+      <div class="f-split"><div><small>${atRiver(f)?'AMERICAN RIVER · SUNRISE · MAPPED BEND, SIMULATED FLOOD':atLake(f)?'FOLSOM DISTRICT · LAKE NATOMA · MAPPED SHORE, SIMULATED MUD':title?esc(f.region+' · '+title+' · Simulated terrain').toUpperCase():f.coast?'VANCOUVER ISLAND · SALMONBERRY SHORE':'FAIR OAKS · SHARED FORAGING GROUND'}</small><h2>${esc(n.name)}</h2></div>
       <button data-front="fieldBack">Back to region</button></div>
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
@@ -489,6 +492,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">${f.cover?esc(f.crops[0].name):f.coast?"Berry":"Fig"}</button><button data-food="${i%2+1}">Seed</button><button data-home>Home</button></div>
       ${atLake(f)&&!i?'<div data-tip class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
+      ${atRiver(f)&&i===1?'<div data-river class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
       <p class="sf-visitor ff-instructions" hidden></p>
       <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
       <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, forgo 1 stock to protect a crop or restore one layer at rain. Taught trails repeat this as needed.</p></div>
@@ -515,7 +519,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     canvas.onclick=e=>{
       const box=canvas.getBoundingClientRect()
       const x=Math.round((e.clientX-box.left)*width/box.width),y=Math.round((e.clientY-box.top)*height/box.height)
-      const item=tipAt(v.f,x,y)||v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
+      const item=tipAt(v.f,x,y)||ledgeAt(v.f,x,y)||v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
       send({action:'move',x:item?.x??x,y:item?.y??y})
     }
     for(const b of content.querySelectorAll('[data-food]')) b.onclick=()=>{
@@ -558,6 +562,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   familyPanel(content,s,n,v,worker)
   content.querySelector('.sf-band').textContent=band(worker)
   if(atLake(f))pointAdvice(content,v,n,worker)
+  const riverReport=atRiver(f)&&riverAdvice(content,v,n,worker,s.me)
   const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
   garden.hidden=!n.ground&&!worker?.scatter
   garden.querySelector('p').textContent=soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'
@@ -571,12 +576,13 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     r.owner!==s.me.id && !s.deals.some(d=>d.accepted && (d.from===r.owner||d.to===r.owner)))
   const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]
   const waves=attacks.filter(a=>a.arrival===incoming.arrival).length
+  const choice=fordReturn(s,n,f,worker,incoming)
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
   const tide=f.coast?(f.wet?'Wet (Bloom) · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Wet · Water recedes in ':'Dry · Pools flood in ')
   content.querySelector('.sf-tide').textContent=tide+f.changeIn+'s'
   if(f.cover){
     const count=occupied.filter(o=>o&&o!=='kin').length
-    const note={roots:'Stumps block the trail in every season.',marsh:'Flooded hollows turn back workers, even on the way home.',scrub:'Bare ground gets too hot to cross in the dry season.'}[f.cover]
+    const note=atRiver(f)?'High water strips loads outside the gold ledge. Stumps always block the trail.':{roots:'Stumps block the trail in every season.',marsh:'Flooded hollows turn back workers, even on the way home.',scrub:'Bare ground gets too hot to cross in the dry season.'}[f.cover]
     content.querySelector('.sf-tide').textContent=(f.wet?'Wet':'Dry')+' for '+f.changeIn+'s · '+count+' other '+(count===1?'nest':'nests')
     content.querySelector('[data-pack]').textContent=v.trace?'Hide path':'Preview a clear path'
     const guide=v.trace?'Follow the white dots one turn at a time.':f.visitor?'':'Food goes to the first arrival. Both seed caches are shared.'
@@ -601,7 +607,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
     (incoming||worker?.recalled?returnClock(worker,f.gates[i],s.tick):'')+
-    (worker?.report||raidCue(s,n,attacks)||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
+    (choice||riverReport||worker?.report||raidCue(s,n,attacks)||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
   const spill=f.crops.find(p=>p.until>s.tick)
   const race=content.querySelector('.sf-spill')
   race.hidden=!spill

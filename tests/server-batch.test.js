@@ -27,7 +27,7 @@ async function group(t,now=()=>100) {
   })
   const clients={a:{},b:{},c:{}}
   function post(action,client) {
-    const session=clients[client]
+    const session=clients[client]??={}
     const key=session.key
     return new Promise(resolve=>{
       const cmd=typeof action==='string'?{type:'yard',action}:action
@@ -42,7 +42,7 @@ async function group(t,now=()=>100) {
         writeHead(status) { this.status=status },
         end(text) {
           const data=JSON.parse(text)
-          if(!action) session.key=data.me.orderKey
+          if(!action&&data.me) session.key=data.me.orderKey
           resolve({status:this.status,data})
         }
       })
@@ -307,4 +307,44 @@ test('a claim landing before steering retires the old worker before either playe
   assert.equal(worker.owner,newcomer.data.me.id)
   assert.equal(worker.leg.start,30)
   assert.equal(worker.trips,0)
+})
+
+test('two yard orders and the final admission commit together despite later refused arrivals',async t=>{
+  let time=100
+  const {db,post,refresh}=await group(t,()=>time)
+  const state=()=>db.prepare('SELECT data,stamp FROM region').get()
+  const w=JSON.parse(state().data)
+  for(let i=3;i<255;i++)register(w)
+  db.prepare('UPDATE region SET data=?').run(JSON.stringify(w))
+  await refresh()
+  const wave=()=>Promise.all([
+    post('defend','a'),post(null,'d'),post(null,'e'),post('forage','b'),post(null,'f')
+  ])
+  const sessions=()=>db.prepare('SELECT count(*) n FROM sessions').get().n
+  const writes=()=>db.prepare('SELECT count(*) n FROM writes').get().n
+  const before=state()
+  db.exec("CREATE TRIGGER failed BEFORE INSERT ON region BEGIN SELECT RAISE(ABORT,'test write failure'); END;")
+  await refresh()
+  const log=t.mock.method(console,'error',()=>{})
+  const failed=await wave()
+  log.mock.restore()
+  assert.deepEqual(failed.map(r=>r.status),[500,500,500,500,500])
+  assert.deepEqual(state(),before)
+  assert.equal(sessions(),3)
+  db.exec('DROP TRIGGER failed')
+  await Promise.all([post(null,'a'),post(null,'b')])
+  const records=await wave()
+  assert.deepEqual(records.map(r=>r.status),[200,200,409,200,409])
+  assert.equal(records[1].data.me.id,w.players.length+1)
+  for(const i of [2,4])assert.match(records[i].data.error,/Region full/)
+  for(const i of [0,3])assert.equal(records[i].data.me.home.turn,1)
+  assert.equal(sessions(),4)
+  assert.equal(writes(),1)
+  const committed=state()
+  time+=60
+  const rejected=await Promise.all([post(null,'e'),post(null,'f')])
+  assert.deepEqual(rejected.map(r=>r.status),[409,409])
+  assert.deepEqual(state(),committed)
+  assert.equal(sessions(),4)
+  assert.equal((await post(null,'d')).data.tick,60)
 })

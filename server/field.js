@@ -1,3 +1,4 @@
+import {riverSite,floodAt,fruitSteps} from './sunrise.js'
 import {crossing,lakeSite,soft} from './natoma.js'
 import {needsTeam,fundTeam} from './harvest.js'
 import {ordinary,spot,layout,habitat,outwardPace} from './habitat.js'
@@ -126,7 +127,7 @@ function walk(w,a,to,tick) {
   const mud=land&&lakeSite(w.nodes[a.site-1])&&soft(land.moist(tick),land.change(tick))
     ?crossing(a,to,a.load):null
   const duration=Math.max(1,Math.ceil(dist(a,to)*(mud?.cost??1)/speed(a,land,tick)))
-  let first=1
+  let first=a.load&&land&&riverSite(w.nodes[a.site-1])?floodAt(a,to,tick,duration):1
   const dx=to.x-a.x,dy=to.y-a.y
   for(const p of land?land.pools:a.coast?channels:pools) {
     const len=dx*dx+dy*dy
@@ -400,7 +401,10 @@ function delegate(w,a,f) {
   }
   if(p.stock>=capacity(p)&&!planting&&!(needsTeam(w,n)&&!threatened(w,n))&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
-  else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
+  else if(w.tick<a.retry){
+    // Keep the actual flood or stump report visible until this retry.
+    if(!riverSite(n))a.report='Waiting for the hollows to drain.'
+  }
   else if(a.wait && ready(f,source,w.tick)>w.tick) {
     start(w,n,a,a.route,f)
     a.report='Heading out early to wait beside the crop.'
@@ -422,11 +426,28 @@ function arrive(w,f,a,log,remember) {
   a.y=to.y
   a.leg=null
   if(blocked) {
+    // A saved leg already contains its exact collision and deadline. A
+    // root hit keeps its own report, even where a bank meets the stump.
+    const swept=a.load&&a.land&&riverSite(n)&&habitat(a.land).pools.every(p=>dist(a,p)>p.r+1e-6)
+    // A takeover removes the work post. Preserve the owner's last real
+    // planting attempt in the private seed record until a later success.
+    const grant=p.returnSite
+    if(swept&&a.load>1&&!a.ration&&a.scatter&&n.ground&&!n.ground.sown&&
+       grant?.site===n.id&&!grant.seeded&&grant.until>w.tick){
+      const number=(a.cohort?.generation??0)+1
+      const path=a.auto?'the taught trail':a.steps.length===1?'the straight crossing':'the return trip'
+      remember(w,p,'seed',n.name+' · Worker '+number+' lost a planting seed to the Sunrise flood on '+path+
+        '. The truce with '+grant.partner+' had '+(grant.until-w.tick)+'s left.',n)
+    }
     a.load=null
     delete a.ration
     delete a.picked
     delete a.sipped
-    if(a.land){
+    if(swept){
+      const land=habitat(a.land)
+      a.retry=land.moist(w.tick)?w.tick+land.change(w.tick):w.tick
+      a.report='Sunrise flood took the load. Return over the gold ledge or cross at low water.'
+    }else if(a.land){
       const land=habitat(a.land)
       a.retry=land.blocked(w.tick)?w.tick+land.change(w.tick):w.tick
       a.report=land.cover==='roots'?'Roots block this trail. Lead her around the stump.':land.cover==='scrub'?'Sun-baked soil turned her back. Skirt the hot patch.':'The marsh flooded. Try a higher path.'
@@ -599,12 +620,21 @@ function arrivals(w,f,log,remember,slots=2) {
   }
 }
 
-// Open local competition on adjacent player-held ground, even for an
-// absent player. AI-only borders stay on the regional economy.
+// A human resident can see either a worker on the same crop or a guard
+// missing from the next gate. Keep both observable contests alive, including
+// during absence. Unobserved AI-only borders stay on the regional economy.
+function inContact(w,n,sites,exclude){
+  const resident=id=>{
+    if(id===exclude)return false
+    const owner=w.nodes[id-1].owner
+    return owner&&!w.players[owner-1].ai
+  }
+  return sites.some(resident)||n.links.some(resident)
+}
 // Bring in food up to a three-rally reserve. Never test for a human click,
 // a standing instruction, or whether a player has opened the field.
 const reserve=36
-function contest(w){
+export function contest(w,landing){
   let positions
   for(const n of w.nodes){
     if(!n.owner||n.guard<=5||n.siegeUntil>w.tick)continue
@@ -613,22 +643,24 @@ function contest(w){
     const {local,i}=(positions??=layout(w))[n.id]??{i:index(n)}
     const coast=!local&&n.region===4
     const sites=local?.sites??ids(w,coast)
-    const shared=sites.some(id=>{
-      const owner=w.nodes[id-1].owner
-      return owner&&!w.players[owner-1].ai&&(!local||n.links.includes(id))
-    })
-    if(!shared)continue
+    // A new founder can wake an unobserved gate between harvests. Never
+    // replay a missed trip, or trigger a second roll for an existing border.
+    if(landing){
+      if(!sites.includes(landing.id)&&!n.links.includes(landing.id))continue
+      if(inContact(w,n,sites,landing.id))continue
+    }else if(!inContact(w,n,sites))continue
     const f=local?w.grounds?.[local.id]:coast?w.shore:w.field
     const a=f?.workers[i]
     if(a?.away||f?.ready[0]>w.tick||threatened(w,n))continue
     if(!local&&a?.route.length){
       a.auto=true
       a.duty=true
+      if(landing)delegate(w,a,f)
       continue
     }
     let goal
     if(local){
-      const land=habitat(local.code),turn=land.steps[i]
+      const land=habitat(local.code),turn=fruitSteps(n,land)[i]
       goal=turn&&(land.blocked(w.tick)||land.change(w.tick)<24)?turn:land.crops[0]
     }else{
       if(!coast&&w.tick%120>=40)continue
@@ -662,8 +694,7 @@ function harvest(w,f,coast,local) {
     }
     if(p.ai && !a?.away) {
       if(local){f.workers[i]=null;continue}
-      const rival=w.nodes[(sites?.[1-i]??6-i)-1].owner
-      if(p.stock>=reserve||!a?.auto||!rival||w.players[rival-1].ai)continue
+      if(p.stock>=reserve||!a?.auto||!inContact(w,n,sites??ids(w,coast)))continue
     }
     if(a?.auto) delegate(w,a,f)
   }
@@ -712,7 +743,7 @@ export function grounds(w,p,nodes,region){
     if(shown.has(local.id))continue
     shown.add(local.id)
     const {sites,code}=local,land=habitat(code),f=w.grounds?.[local.id]
-    views.push({id:local.id,sites,visitor:visitor(w,local,p,f,land),steps:land.steps.slice(0,sites.length),names:sites.map(id=>w.nodes[id-1].name),gates:land.gates.slice(0,sites.length),
+    views.push({id:local.id,sites,visitor:visitor(w,local,p,f,land),steps:fruitSteps(n,land).slice(0,sites.length),names:sites.map(id=>w.nodes[id-1].name),gates:land.gates.slice(0,sites.length),
       region:w.regions[n.region].name,cover:land.cover,pools:land.pools,blocked:land.blocked(w.tick),
       wet:land.moist(w.tick),changeIn:land.change(w.tick),
       crops:land.crops.map((_,i)=>{

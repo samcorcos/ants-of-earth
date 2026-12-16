@@ -56,9 +56,10 @@ test('a genuine loss unlocks public terms, not sponsor intelligence or invented 
   assert.equal(s.nodes.find(n=>n.id===g.id).guard,undefined)
 })
 
-test('same worker and landing, scattering buys time against Rain while eating leaves her free to reclaim',()=>{
-  const w=opening(), g=offers(w)[0]
-  assert.equal(g.id,51)
+for(const [id,name] of [[2,'Cinder'],[51,'Rain']])test(name+' reclaims if the worker eats her seed instead of scattering it',()=>{
+  const w=opening(), g=offers(w).find(o=>o.id===id)
+  assert.equal(g.partner,name)
+  if(id===2)assert.equal(offers(w)[0].id,id)
   for(const scatter of [true,false]){
     const v=load(w)
     move(v,g,scatter)
@@ -83,13 +84,19 @@ test('same worker and landing, scattering buys time against Rain while eating le
 
 test('the same offer is worth taking only on the right frontier',()=>{
   const w=opening()
-  for(const id of [67,51,25]){
+  assert.deepEqual(w.nodes.filter(n=>!n.owner).map(n=>n.id),[23])
+  // Ridge is the sole wild landing. Alder falls early, Rushes falls later,
+  // Vancouver Pool holds. The two survivors end with very different reserves.
+  for(const id of [23,51,25,43]){
     const v=load(w)
-    if(id===67)apply(v,v.players[32],{type:'found',to:id})
+    if(id===23)apply(v,v.players[32],{type:'found',to:id})
     else move(v,offers(v).find(o=>o.id===id),true)
     sim(v,7200)
     assert.equal(has(v,id),id!==25)
     sim(v,18000)
-    assert.equal(has(v,id),id===51)
+    assert.equal(has(v,id),id===51||id===23)
+    if(id===23)assert.equal(v.players[32].stock,12)
+    if(id===51)assert.equal(v.players[32].stock,80)
+    if(id===43)assert.equal(v.nodes[id-1].owner,12)
   }
 })

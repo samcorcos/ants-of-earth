@@ -1,3 +1,5 @@
+import {natomaMap,sunriseMap,firstCrossing} from './frontier-water.js'
+import {riverPreview} from './frontier-sunrise.js'
 import {neighboringLandings,offerHelp,supplyTerms} from './frontier-aid.js'
 import {carrierChoice,carrierKey} from './frontier-carrier.js'
 import {showTrial} from './frontier-trial.js'
@@ -6,7 +8,7 @@ import {renderRegion} from './frontier-map.js'
 import {land} from './data/atlas-paths.js'
 import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
-import {conditions,invitation,landings,firstTrip} from './frontier-flight.js'
+import {conditions,invitation,landings,firstTrip,cropRace} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
 import {mentorHTML,nextLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
@@ -41,7 +43,7 @@ const holdings = s => s.nodes.filter(n=>n.owner===s.me.id)
 const meter = (glyph, count, label) => `<span>${icon(glyph)}${count} <em>${label}</em></span>`
 
 // A schematic public landscape. No private map data or remote imagery.
-function terrain() {
+function terrain(water) {
   let features = ''
   for (let i=0;i<90;i++) {
     const x = (i*387)%810, y = (i*i*13)%480
@@ -50,15 +52,16 @@ function terrain() {
   return `<svg aria-hidden="true" class="f-ground" viewBox="0 0 800 460" preserveAspectRatio="none">
     <path d="M-40 79Q165 34 290 233T595 290T837 85L836 490H-40Z" fill="#4e5932" opacity=".35"/>
     ${features}
-    <path id="f-creek" fill="none" d="M385 -22Q467 66 408 128T409 265T375 482" stroke="#0c2124" stroke-width="28"/>
+    ${water??`<path id="f-creek" fill="none" d="M385 -22Q467 66 408 128T409 265T375 482" stroke="#0c2124" stroke-width="28"/>
     <use href="#f-creek" stroke="#3c6973" stroke-width="18"/>
-    <path d="M385 -22Q467 66 408 128T409 265T375 482" stroke="#427480" fill="none" stroke-width="15"/>
+    <path d="M385 -22Q467 66 408 128T409 265T375 482" stroke="#427480" fill="none" stroke-width="15"/>`}
     <g stroke="#9eb9ac" opacity=".15" fill="none">
       ${Array.from({length:9},(_,i)=>`<ellipse cx="768" cy="463" rx="${90+i*21}" ry="${60+i*21}"/><ellipse cx="41" cy="-24" rx="${60+i*18}" ry="${70+i*13}"/>`).join('')}
     </g>
   </svg>`
 }
 const landscape = terrain()
+const waters={1:terrain(natomaMap),2:terrain(sunriseMap)}
 const arrow = '<svg aria-hidden="true" viewBox="0 0 16 16" style="width:15px;height:15px;vertical-align:middle"><path d="M3 13L13 3M4 3H13V12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>'
 const guardsLabel = n => n.guard==null?'guards unseen':n.guard+(n.guard===1?' guard':' guards')
 function directory(s,sites){
@@ -98,7 +101,7 @@ function board(s,from,to,region) {
     parties+=`<circle cx="${a.x+(b.x-a.x)*pct}%" cy="${a.y+(b.y-a.y)*pct}%"
       r="6" stroke="#142117" stroke-width="2" fill="${color(s,route.owner)}"/>`
   }
-  return `<div class="f-map f-region-${region} ${nodes.length>12?'f-expanded':''}">${landscape}<svg class="f-lines" aria-hidden="true">${links}${parties}</svg>${sites}</div>
+  return `<div class="f-map f-region-${region} ${nodes.length>12?'f-expanded':''}">${waters[region]??landscape}<svg class="f-lines" aria-hidden="true">${links}${parties}</svg>${sites}</div>
     <div class="f-legend"><span>Guards · ? outside sight</span><span>+ yield per harvest</span><span>${arrow} Border trail · red = AI</span></div>${directory(s,nodes)}`
 }
 
@@ -294,7 +297,7 @@ function plans(s,from,to){
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
   const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+
     (picked.truce?'<p class="f-brief">Truce with '+esc(picked.truce.partner)+' · '+elapsed(picked.truce.until-s.tick)+'</p>':'')+
-    lakePreview(picked)+(picked.footing?'<p class="f-brief">'+conditions(picked)+'</p>':'')+
+    lakePreview(picked)+riverPreview(picked,s.tick)+(picked.footing?'<p class="f-brief">'+conditions(picked)+'</p>':'')+
     (soilReport(picked,s.tick)?'<p class="f-brief">'+soilReport(picked,s.tick)+'</p>':'')+
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
     (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
@@ -866,7 +869,8 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           const info=content.querySelector('.ff-layout')
           if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
           content.querySelector('.ff-goal').textContent=s.me.job?.job==='roads' && s.me.job.from===fieldId?
-            'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f,node(s,fieldId).guard,s.tick)
+            'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':
+            firstCrossing(field,node(s,fieldId))??firstTrip(forager(s,fieldId),field.f,node(s,fieldId).guard,s.tick,cropRace(s,field.f))
         }
       }
       else if(global==='field'){
@@ -876,7 +880,8 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           const spill=patch?.crops.find(p=>p.until>s.tick)
           const go=content.querySelector('[data-front^="ground:"]')
           if(patch?.cover||spill){
-            const action=spill?'Race for 3 stock · '+(spill.until-s.tick)+'s':'Forage as a worker'
+            const race=cropRace(s,patch)
+            const action=spill?'Race for 3 stock · '+(spill.until-s.tick)+'s':'Forage as a worker'+(race?' · '+race:'')
             if(go)go.textContent=action
             else content.querySelector('[data-front="fieldBack"]').insertAdjacentHTML('beforebegin',button('ground:'+fieldId,action))
           }else go?.remove()

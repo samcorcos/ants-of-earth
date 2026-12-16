@@ -107,7 +107,9 @@ export function createFrontier({
     let id=token && lookup.get(hash(token))?.player
     let cookie
     if(!id && route==='/api/join') {
-      if(world.players.filter(p=>!p.ai).length>=MAX_PLAYERS) throw new RuleError('Region full. Start another local world.')
+      // Capacity is checked before assigning a slot. Hold a refusal until
+      // the preceding admissions have actually committed.
+      if(world.players.filter(p=>!p.ai).length>=MAX_PLAYERS) return {error:new RuleError('Region full. Start another local world.')}
       cached.index=null
       id=register(world).id
       cookie=randomBytes(32).toString('hex')

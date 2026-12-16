@@ -6,6 +6,7 @@ import {createRegion,register,advance,apply,snapshot,migrate,VERSION} from '../s
 import {cropSight} from '../src/frontier-sight.js'
 import {spill,fieldView} from '../server/field.js'
 
+const prior=name=>JSON.parse(gunzipSync(readFileSync(new URL('fixtures/frontier/'+name+'-v7.json.gz',import.meta.url))))
 const old=()=>JSON.parse(gunzipSync(readFileSync(new URL('fixtures/frontier/cargo-v5.json.gz',import.meta.url))))
 const at=(w,t)=>advance(w,t-w.tick)
 const restore=w=>migrate(JSON.parse(JSON.stringify(w)))
@@ -23,6 +24,9 @@ function opening(back='root'){
     for(const action of ['defend','defend','forage','nurse','nurse','nurse'])apply(w,p,{type:'yard',action})
     apply(w,p,{type:'found',to})
   }
+  return launch(w,back)
+}
+function launch(w,back){
   at(w,65)
   watch(w)
   at(w,71)
@@ -38,7 +42,13 @@ test('version 5 fixture is a live return, preserving all orders through the cut 
   assert.equal(before.version,5)
   const w=migrate(old())
   assert.deepEqual(w,{...before,version:VERSION})
-  assert.deepEqual(w,opening())
+  const historical=prior('cargo')
+  assert.equal(historical.version,7)
+  assert.deepEqual(w,historical)
+  anotherMinute(w)
+})
+
+function anotherMinute(w){
   let resumed=restore(w)
   for(let i=0;i<60;i++){
     advance(resumed,1)
@@ -47,7 +57,56 @@ test('version 5 fixture is a live return, preserving all orders through the cut 
   advance(w,60)
   assert.deepEqual(resumed,restore(w))
   assert.equal(spot(w).name,'Seed')
+}
+
+test('the same orders from pre-contact v7 earn only Sable’s crop and Cinder’s trip by t80',()=>{
+  const start=prior('contact')
+  assert.equal(start.version,7)
+  assert.equal(start.tick,13)
+  const fresh=opening()
+  // A world already at v7 uses the new rule on the next harvest. No
+  // speculative workers or food get injected into a restored save.
+  assert.deepEqual(restore(start),start)
+  assert.deepEqual(launch(restore(start),'root'),fresh)
+  const earlier=prior('cargo')
+  assert.deepEqual(restore(earlier),earlier)
+  const expected=structuredClone(earlier)
+  assert.equal(earlier.nodes[1].guard,7)
+  assert.equal(earlier.players[1].stock,28)
+  expected.nodes[1].guard--
+  expected.players[1].stock+=3
+  expected.regions[0].log.splice(3,0,'Sable at Old stump · Fallen fruit delivered · +3 stock.')
+  const worker={x:825,y:56,i:1,owner:1,away:true,auto:false,load:null,route:[],steps:[],queue:[],
+    trips:0,earned:0,report:'Following your direction.',land:'roots-0-3',site:2,retreat:false,
+    returning:false,leg:{start:75,end:84,to:{x:465,y:210}},duty:false,last:75}
+  expected.grounds={
+    1:{workers:[null,worker],ready:[0,0,0]},
+    3:{workers:Array(6).fill(null),ready:[80,0,0]}
+  }
+  // Includes the world seed, ownership and generation counters, orders,
+  // histories, all other players and every private worker field.
+  assert.deepEqual(fresh,expected)
+  for(const p of earlier.players)for(const scope of [undefined,'home',...earlier.regions.map(r=>r.id)]){
+    const before=structuredClone(snapshot(earlier,p,scope))
+    const after=snapshot(fresh,fresh.players[p.id-1],scope)
+    const local=scope===undefined||scope==='home'||scope===0
+    if([1,33,34].includes(p.id))before.nodes.find(n=>n.id===2).guard--
+    if(p.id===1){
+      if(local)before.grounds.find(f=>f.id===1).workers[1]={...worker,x:625,y:56+154*(5/9)}
+      else before.nodes.find(n=>n.id===2).post={away:true,returning:false}
+    }
+    if(p.id===2){
+      before.me.stock+=3
+      before.me.food.nextStock+=3
+    }
+    if(local&&[2,33,34].includes(p.id))before.grounds.find(f=>f.id===3).crops[0].ready=80
+    assert.deepEqual(after,before,'viewer '+p.id+' in '+scope)
+  }
+  assert.deepEqual(fresh,expected)
+  assert.deepEqual(earlier,prior('cargo'))
+  anotherMinute(fresh)
 })
+
 
 test('only the exposed loaded return seeds one local recovery race, for strictly less than 36 seconds after the cut',()=>{
   const w=migrate(old()),safe=opening('moss')
@@ -188,9 +247,13 @@ test('SQLite upgrade keeps the v5 backup and restores a worker returning with a 
   db.prepare('UPDATE region SET data=?').run(JSON.stringify(old()))
   db.close()
   await start()
-  const prior=new DatabaseSync(path+'.bak',{readOnly:true})
-  assert.deepEqual(JSON.parse(prior.prepare('SELECT data FROM region').get().data),old())
-  prior.close()
+  function saved(file){
+    const savedDB=new DatabaseSync(file,{readOnly:true})
+    try{return JSON.parse(savedDB.prepare('SELECT data FROM region').get().data)}
+    finally{savedDB.close()}
+  }
+  assert.deepEqual(saved(path+'.bak'),old())
+  assert.deepEqual(saved(path),prior('cargo'))
   tick=83
   const s=await request('state')
   const cmd={key:s.me.orderKey,to:3,ground:3,type:'forage',action:'move',x:188,y:205}
@@ -198,6 +261,10 @@ test('SQLite upgrade keeps the v5 backup and restores a worker returning with a 
   tick=87
   assert.equal((await request('state')).grounds[0].workers[0].ration,true)
   api.backup()
+  const recovered=saved(path+'.bak')
+  assert.deepEqual(recovered,saved(path))
+  assert.equal(recovered.tick,87)
+  assert.equal(recovered.version,VERSION)
   await stop()
   copyFileSync(path+'.bak',path)
   tick=143

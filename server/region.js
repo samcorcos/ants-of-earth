@@ -4,7 +4,7 @@ import {endHarvest,harvestOrder,harvestView,arriveTeam,watchPartner,reliefWatch}
 import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { fieldLayout, incumbent, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { contest, fieldLayout, incumbent, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { feedOrchard, isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -948,7 +948,10 @@ function planOrder(w,p,c){
       target.guard=rally?12:5
       remember(w,p,'found',target.name+(rally?' · Arrived with relief for 20 stock.':' · Founded for 8 stock.'),target)
       target.siegeUntil=0
-      if(!p.ai) openRoom(w)
+      if(!p.ai){
+        openRoom(w)
+        contest(w,target)
+      }
       if (!lastLanding(w)) nursery(w)
       log(w,p.name+' founded at '+target.name+'.',[p.id],target.region)
     }
@@ -1160,7 +1163,7 @@ function nurseCost(p,n,tick,stock) {
   return p.duty?.to===n.id && p.duty.until>tick && n.siegeUntil>tick &&
     n.guard<9 && stock>=17?5:0
 }
-function income(w) {
+function income(w,reliefSites) {
   const gross=w.players.map(p=>Number(p.qualified))
   const demand=w.players.map(()=>0)
   const bloom=w.regions.map(r=>season(r,w.tick)==='Bloom')
@@ -1197,7 +1200,7 @@ function income(w) {
   }
   // Pacts grant access. Only a delivered trade earns crossing income.
   // Retry relief after the entire harvest.
-  for(const n of w.nodes) if(n.detour?.taught) deliverRelief(w,n)
+  for(const n of reliefSites) if(n.detour?.taught) deliverRelief(w,n)
   orchardCycle(w,log)
 }
 
@@ -1307,7 +1310,7 @@ function prefersRaids(w,p,count) {
   return p.ai && w.regions.length>locations.length && p.id%3!==0 && count>=4
 }
 
-function ai(w,p,owned,incoming) {
+function ai(w,p,owned,incoming,scratch) {
   if(p.recon?.phase==='watch') readWatch(w,p)
   if (!owned.length) {
     if (p.stock>=8) apply(w,p,{type:'found',to:w.nodes.find(n=>!n.owner).id})
@@ -1336,25 +1339,30 @@ function ai(w,p,owned,incoming) {
   // A damaged network will not take more nests unable to feed a
   // mature twelve-guard garrison under Guard (three food per harvest).
   const rationing=owned.length>=2 && owned.some(bare)
-  // Pool all eligible origins once per target, preserving trail order for ties.
-  const candidates=new Map()
+  // Reuse the same target lists within this advance. Every agent gets
+  // a fresh round. The first eligible trail fixes the order for ties.
+  const round=++scratch.round
+  let size=0
   for(const from of owned) if(from.guard>5) for(const id of from.links) {
     const to=w.nodes[id-1]
+    if(to.owner===p.id || incoming?.has(id))continue
     if(to.owner&&truceWith(w,w.players[to.owner-1],p.id))continue
     if(to.owner && rationing && to.yield<3)continue
     if(to.owner && bare(to) && (p.stock<28 || to.yield===1 && (p.id%4 || p.stock<65)))continue
-    if (to.owner===p.id || incoming?.has(id)) continue
     if (!to.owner && !(open??=lastLanding(w)>1)) continue
     if (memory?.to===id && memory.owner===to.owner && memory.phase==='avoid') continue
-    let choice=candidates.get(id)
-    if(!choice) {
-      choice={to,waves:[]}
-      candidates.set(id,choice)
+    const choice=scratch.sites[id]??={to,waves:[]}
+    if(choice.round!==round){
+      choice.round=round
+      choice.to=to
+      choice.waves.length=0
+      scratch.list[size++]=choice
     }
     for(let guards=from.guard;guards>5;guards-=5) choice.waves.push(from)
   }
   let best,high=-Infinity
-  for(const choice of candidates.values()) {
+  for(let i=0;i<size;i++){
+    const choice=scratch.list[i]
     const {to,waves}=choice
     if(memory?.to===to.id && memory.owner===to.owner) { best=choice; break }
     let score=to.yield*3-to.guard+(to.owner?2:0)+orchardInterest(p,to)
@@ -1387,6 +1395,9 @@ function ai(w,p,owned,incoming) {
 export function advance(w,seconds,aiCount) {
   if(!seconds) return
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
+  // With no human profiles no gate can enter contact during this advance.
+  // Never skip a live field, including a restored worker or a visitor.
+  const contacts=agents.length&&w.players.some(p=>!p.ai)
   const jobs=w.players.filter(p=>p.job)
   const colonies=w.players.filter(p=>p.outpost)
   // A worker can begin a supply run only by explicit order or at harvest.
@@ -1398,7 +1409,7 @@ export function advance(w,seconds,aiCount) {
   const end=w.tick+seconds
   const deadlines=w.players.filter(p=>p.duty && p.duty.until<=end)
     .map(p=>({p,until:p.duty.until})).sort((a,b)=>b.until-a.until)
-  let clock=groundClock(w),agentSites,outpostSites
+  let clock=groundClock(w),agentSites,outpostSites,scratch,reliefSites
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
     w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity)
@@ -1439,7 +1450,9 @@ export function advance(w,seconds,aiCount) {
     }
     if(w.field||w.shore||w.grounds) advanceField(w,log,remember,clock)
     if(w.tick===cycle) {
-      income(w)
+      // Teaching needs an explicit order. A conquest can invalidate a
+      // route during settlement, so income checks it again before use.
+      income(w,reliefSites??=w.nodes.filter(n=>n.detour?.taught))
       for(const n of carriers){
         repeat(w,n,rootClosedUntil)
         const due=n.detour?.freight?.run?.end
@@ -1449,6 +1462,7 @@ export function advance(w,seconds,aiCount) {
       // additional simulated colonies, split across the same two phases.
       if (w.tick%30===0) {
         agentSites??=holdingsFor(agents)
+        scratch??={list:[],sites:[],round:0}
         census(w,agents,agentSites)
         // Every agent acts at most once this turn. Orders from earlier agents
         // cannot change another colony's list of outgoing destinations.
@@ -1459,12 +1473,12 @@ export function advance(w,seconds,aiCount) {
         }
         for(let i=(w.tick/30)%2;i<agents.length;i+=2) {
           const p=agents[i]
-          ai(w,p,agentSites[p.id].filter(n=>n.owner===p.id),destinations.get(p.id))
+          ai(w,p,agentSites[p.id].filter(n=>n.owner===p.id),destinations.get(p.id),scratch)
         }
       }
       if(colonies.length) maintainOutposts(w,colonies,outpostSites??=holdingsFor(colonies))
       for(const p of jobs)work(w,p)
-      if(agents.length||w.field||w.shore||w.grounds)clock=fieldHarvest(w)
+      if(contacts||w.field||w.shore||w.grounds)clock=fieldHarvest(w)
     }
   }
 }

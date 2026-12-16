@@ -40,6 +40,24 @@ export function options(s,role){
   return alternative?[...patches,alternative]:patches
 }
 
+// Only describe the part of another colony's journey visible on this patch.
+// A bend does not identify the crop. A worker can be recalled before pickup.
+export function cropRace(s,field){
+  if(!field?.cover)return ''
+  const main=field.crops[0]
+  let soon=Infinity,moving=false
+  for(const [i,a] of field.workers.entries()){
+    const leg=a?.leg
+    if(!leg||!a.away||a.owner===s.me.id||a.load||leg.end<=s.tick||leg.blocked)continue
+    if(leg.wait)return 'Rival waiting at '+main.name.toLowerCase()
+    const at=p=>leg.to.x===p.x&&leg.to.y===p.y
+    if(at(main))soon=Math.min(soon,leg.end)
+    else if(!at(field.gates[i])&&!field.crops.some(at))moving=true
+  }
+  if(soon<Infinity)return 'Rival to '+main.name.toLowerCase()+' · '+(soon-s.tick)+'s'
+  return moving?'Rival moving':''
+}
+
 export function conditions(n){
   if(!n.footing)return ''
   const {cover,occupied}=n.footing
@@ -72,7 +90,7 @@ export function landings(s,esc,button,role){
 
 // Teach uses the last successful manual path. The latest attempt can
 // have flooded, and a spilled ration does not change the seed site's path.
-export function firstTrip(worker,field,guards,tick){
+export function firstTrip(worker,field,guards,tick,race=''){
   const end=worker?.route?.at(-1)
   const crop=end&&field.crops.find(c=>Math.hypot(c.x-end.x,c.y-end.y)<1)
   const place=!crop?'last delivery site':crop===field.crops[0]?crop.name.toLowerCase():
@@ -89,6 +107,12 @@ export function firstTrip(worker,field,guards,tick){
   if(end){
     const note=crop!==field.crops[0]||field.cover?'Five guards stay home.':field.coast?'Packing fruit is optional.':'Reserving a fig is optional.'
     return 'Delivered '+worker.trips+(worker.trips===1?' load':' loads')+'. Teach trail repeats her last successful path to the '+place+'. '+note
+  }
+  if(race){
+    const food=field.crops[0],left=food.ready-tick
+    const alternative=field.crops.slice(1).every(p=>p.ready<=tick)?'Click Seed for a short trip':'Check both seed sites'
+    const choice=left>0?'The '+food.name.toLowerCase()+' returns in '+left+'s.':'First to the '+food.name.toLowerCase()+' gets it.'
+    return 'First delivery · '+race+'. '+choice+' '+alternative+'.'
   }
   return 'First delivery · Click Seed for a short trip or race for the '+field.crops[0].name.toLowerCase()+'. She returns on her own. Teach trail repeats the path.'
 }
