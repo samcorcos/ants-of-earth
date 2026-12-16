@@ -1,3 +1,4 @@
+import {prepareReplay,replayStep,clearCheckpoint} from './replay.js'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
@@ -16,7 +17,7 @@ const RECEIPTS = 32
 
 function storage(path) {
   if(path!==':memory:') mkdirSync(dirname(path),{recursive:true,mode:0o700})
-  const db=new DatabaseSync(path)
+  const db=new DatabaseSync(path,{timeout:250})
   if(path!==':memory:') chmodSync(path,0o600)
   const version=db.prepare('PRAGMA user_version').get().user_version
   if(version>2) {
@@ -143,11 +144,10 @@ export function createFrontier({
   // Coalesce only requests already received in this event-loop turn. One
   // durable SQLite commit covers the world, identities and all order keys.
   // Replies are delivered in order and only after the commit succeeds.
-  function commit(batch) {
+  function commit(batch,time,cooperative) {
     db.exec('BEGIN IMMEDIATE')
     try {
       const currentVersion=version.get().data_version
-      const time=now()
       if(currentVersion!==revision) {
         if(revision!==undefined) secret=randomBytes(32)
         cached=replay=undefined
@@ -162,10 +162,18 @@ export function createFrontier({
       const current=Math.max(stamp,time)
       const elapsed=Math.min(current-stamp,DAY)
       const done=replay?.elapsed??0
+      if(cooperative&&elapsed-done>=600){
+        const source=read.get().data
+        db.exec('ROLLBACK')
+        // No transaction or queued order is outstanding in this world.
+        // Other operators may commit. Recheck data_version before use.
+        cached=replay=undefined
+        return prepareReplay(path,source,world,stamp,elapsed,done)
+      }
       if(elapsed!==done)cached.index=null
       advance(world,elapsed-done)
       if(elapsed>=60 && elapsed>done)
-        replay={stamp,elapsed,data:JSON.stringify(world)}
+        replay={stamp,elapsed,data:JSON.stringify(world),file:replay?.file,base:replay?.base}
       const responses=batch.map((entry,index)=>{
         try { return execute(world,entry) }
         catch(error) {
@@ -183,6 +191,7 @@ export function createFrontier({
       }
       if(current>stamp || batch.some((r,i)=>!responses[i].error&&r.route!=='/api/state')) write.run(JSON.stringify(world),current)
       db.exec('COMMIT')
+      clearCheckpoint(replay?.file,replay?.base)
       replay=undefined
       cached.stamp=current
       if(current-lastBackup>=300) {
@@ -197,9 +206,10 @@ export function createFrontier({
     }
   }
 
-  function processBatch(batch) {
+  function processBatch(batch,time,cooperative=false) {
     try {
-      const responses=commit(batch)
+      const responses=commit(batch,time,cooperative)
+      if(!Array.isArray(responses))return responses
       batch.forEach((entry,i)=>{
         const reply=responses[i]
         if(reply.error)entry.reject(reply.error)
@@ -211,20 +221,51 @@ export function createFrontier({
       // dependencies. Unexpected errors still fail the entire group.
       if(batch.length>1 && Number.isInteger(error.rejected)) {
         if(error.rejected===0) batch[0].reject(error)
-        else processBatch(batch.slice(0,error.rejected))
-        processBatch(batch.slice(error.rejected||1))
+        else processBatch(batch.slice(0,error.rejected),time)
+        processBatch(batch.slice(error.rejected||1),time)
       } else for(const entry of batch) entry.reject(error)
     }
   }
 
   const queue=[]
-  function flush() {
-    while(queue.length) processBatch(queue.splice(0,64))
+  const tickets=new Set()
+  let active,closed=false
+  function flush(){
+    if(closed)return
+    if(!active){
+      if(!queue.length)return
+      active={batch:queue.splice(0,64),time:now()}
+    }
+    try{
+      if(active.draft){
+        const d=active.draft
+        active.time=Math.min(active.time,now())
+        if(revision===version.get().data_version&&active.time>=d.stamp+d.elapsed){
+          replay=replayStep(d)
+          if(!replay)return setImmediate(flush)
+        }
+        // A clock correction or another operator's commit invalidates
+        // the draft. commit checks the revision again under the write lock.
+        active.draft=null
+      }
+      const batch=active.batch.filter(entry=>{
+        if(!entry.abandoned())return true
+        entry.reject(new HTTPError(408,'Connection closed before entry.'))
+        return false
+      })
+      const draft=batch.length&&processBatch(batch,active.time,true)
+      active=draft?{batch,time:active.time,draft}:null
+    }catch(error){
+      cached=replay=undefined
+      for(const entry of active.batch)entry.reject(error)
+      active=null
+    }
+    if(active||queue.length)setImmediate(flush)
   }
-  function enqueue(route,token,cmd,scope) {
+  function enqueue(route,token,cmd,scope,abandoned){
     return new Promise((resolve,reject)=>{
-      if(!queue.length) setImmediate(flush)
-      queue.push({route,token,cmd,scope,resolve,reject})
+      if(!active&&!queue.length)setImmediate(flush)
+      queue.push({route,token,cmd,scope,resolve,reject,abandoned})
     })
   }
   const buckets=new Map()
@@ -252,6 +293,12 @@ export function createFrontier({
       if(!/^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/.test(host)) throw new HTTPError(403,'Loopback access only.')
       if(req.headers.origin && req.headers.origin!=='http://'+host) throw new HTTPError(403,'Use the same origin.')
       const route=req.url.split('?')[0]
+      const ticket=req.headers['x-ants-request']
+      if(route==='/api/progress'){
+        if(req.method!=='GET'||!tickets.has(ticket))throw new HTTPError(404,'No pending request.')
+        const d=active?.draft
+        return json(200,{percent:d?Math.floor(100*d.done/d.elapsed):null})
+      }
       if(req.method==='GET' && ['/', '/index.html', '/Ants-of-Earth.html'].includes(route)) {
         const bundle=existsSync(developmentBundle)?developmentBundle:packagedBundle
         if(!existsSync(bundle)) throw new HTTPError(503,'Run npm run build.')
@@ -284,7 +331,17 @@ export function createFrontier({
         if(!/^\d{1,3}$/.test(scope)) throw new HTTPError(400,'Unknown region.')
         scope=Number(scope)
       }
-      const {cookie,body}=await enqueue(route,token,cmd,scope)
+      if(ticket!==undefined){
+        if(!/^[a-f0-9]{32}$/.test(ticket)||tickets.has(ticket))throw new HTTPError(400,'Invalid request ID.')
+        tickets.add(ticket)
+      }
+      // A disconnected unknown join has no way to receive a new cookie.
+      // Orders from established players retain ordinary receipt semantics.
+      const abandoned=()=>!known&&route==='/api/join'&&res.destroyed
+      let reply
+      try{reply=await enqueue(route,token,cmd,scope,abandoned)}
+      finally{tickets.delete(ticket)}
+      const {cookie,body}=reply
       if(cookie) res.setHeader('Set-Cookie','ants_session='+cookie+'; Path=/api; HttpOnly; SameSite=Strict; Max-Age=31536000')
       res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'})
       res.end(body)
@@ -296,7 +353,11 @@ export function createFrontier({
   })
   server.requestTimeout=10000
   server.headersTimeout=10000
-  server.on('close',()=>{flush();db.close()})
+  server.on('close',()=>{
+    closed=true
+    for(const entry of [...(active?.batch??[]),...queue])entry.reject(new HTTPError(503,'Server stopped.'))
+    db.close()
+  })
   return {server,backup}
 }
 

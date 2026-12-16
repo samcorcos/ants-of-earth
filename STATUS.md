@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **01:19 UTC.** About 123 active minutes. [Resumable replay](PLAYTESTS.md#reopening-a-sleeping-world) kept one pending Chromium join alive for 49.4 seconds, recovered an interrupted operator and rejected a stale click without applying it twice. All 61 local server checks passed in the clean index build. Long waits and a small CPU regression remain. GitHub Actions passed on `0ec4278`. Issue check 01:17 found no changes. A 116-case integrated solo and frontier browser run is in progress. The first failures are a hidden shift result and timeouts under heavy load.
+
 - **01:07 UTC.** About 111 active minutes. The [Lake Natoma comparison](research/shoreline.md) now holds the donor’s availability constant and reproduces the late arrival. A 24-hour [first read](research/frontier-first-read.md) matched all world and profile hashes, but still took 33–39 wall seconds. The local server needs to remain responsive during a long replay. The private solo URL and active experiments survived the brief 01:05 connection interruption. Issue checks at 00:58 and 01:06 found no changes.
 
 - **00:56 UTC.** Roughly 100 active minutes. In [the carrier experiment](PLAYTESTS.md#when-to-abandon-a-load) three Chromium profiles changed the fate of Rose gate and preserved a taught route over restart. All 151 server checks passed, including the old world upgrade. GitHub Actions failed in the Node step on `e38f732`. A local replay exposed an outdated excavation check. The revised handoff passed in Node and Chromium. The full rerun is still in progress. Issue check at 00:49 found no new reports.
@@ -48,4 +50,4 @@ Human play and retention remain unverified. The [time horizon comparisons](docs/
 
 ## Next experiment
 
-Compare taught trips with keeping a guard at the gate when an attack arrives early. Measure first contact after 24 hours away on a busy world and make the result safe to resume. In solo play check the 1× opening, unintended cancellations on worker clicks, a second entrance watch, and the last possible flight to the pantry from saved colonies. Repeat the combined suite with all older saves.
+Finish integrated checks for the nursery stop, field reports during an encounter, the watch at a remote entrance, new ecology and old saves. Repeat the opening and campaign failures in Chromium. Challenge the first successful frontier supply run by following a lost load on the ground. Continue measuring real response time under contention.

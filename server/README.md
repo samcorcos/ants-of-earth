@@ -209,6 +209,12 @@ Environment variables are optional.
 
 Use one server process per database. SQLite commits the clock, simulation, successful orders and hashed session identifiers together. A world admits 256 human sessions. Heavy repeated requests are rate-limited.
 
+### Returning to a dormant world
+
+The first request can advance up to a day. Keep one connection open while the progress counter moves. With other requests pending, this percentage is the server’s current replay, before your individual order. A separate read never executes an order. Encrypted transport, external hosting and public access are outside this local experiment.
+
+Long replays write optional checkpoints beside the database. Protect these temporary files along with the world. After a crash, use the same path, browser profile and port. For measurements and recovery limits see [cooperative recovery](../research/frontier-recovery.md).
+
 ### Retrying an order
 
 Use the private `me.orderKey` from your latest authenticated snapshot as `key` on exactly one order. Send commands in sequence. Retry a dropped reply with the identical payload and key. The last 32 successful orders per player have durable receipts. Repeating one returns the current state without spending again, even after a restart. A rejected game action leaves its key available. Other players' public records never include this key.

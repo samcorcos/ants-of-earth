@@ -761,6 +761,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   popup.showModal()
   let s=null, origin=null, target=null, busy=false, done=false, timer=0, pending=null
   let region=null, queued=null, global=false, switching=false
+  let abortOpening
   let fieldId=null, field=null, practice=''
   if(jump){
     origin=jump.id
@@ -774,6 +775,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   function close(){
     if(done)return
     done=true
+    abortOpening?.()
     clearTimeout(timer)
     window.removeEventListener('keydown',escape,true)
     popup.close()
@@ -885,15 +887,42 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     clearTimeout(timer)
     busy=request?'posting':'polling'
     const ctrl=new AbortController()
-    // The first request can replay a full day. Keep just that request
-    // open during the grace period. Never resubmit an unconfirmed join.
+    // Never retry a pending join. A separate, request-scoped progress
+    // read can extend the deadline only when replay actually advances.
+    const recovered=status.textContent==='Disconnected'||!!pending
     const opening=!s
-    const slow=opening?setTimeout(()=>{
-      if(done)return
-      status.textContent='Still connecting…'
-      notice.textContent='The server may be catching up on your absence. You can wait here or return to your yard.'
-    },8000):null
-    const timeout=setTimeout(()=>ctrl.abort(),opening?30000:8000)
+    if(opening)abortOpening=()=>ctrl.abort()
+    const ticket=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+    const deadline=performance.now()+180000
+    let finished=false,last=-1
+    let timeout=setTimeout(()=>ctrl.abort(),opening?30000:8000)
+    let slow=setTimeout(progress,opening?8000:3000)
+    async function progress(){
+      if(done||finished||ctrl.signal.aborted)return
+      if(opening&&last<0){
+        status.textContent='Still connecting…'
+        notice.textContent='The server may be catching up on your absence. You can wait here or return to your yard.'
+      }
+      try{
+        const res=await fetch('/api/progress',{headers:{'X-Ants-Request':ticket},
+          credentials:'same-origin',cache:'no-store',redirect:'error',signal:ctrl.signal})
+        if(!res.ok)return
+        const {percent}=await res.json()
+        if(done||finished||ctrl.signal.aborted)return
+        if(Number.isInteger(percent)&&percent>=0&&percent<=100&&percent>last){
+          last=percent
+          status.textContent='Catching up · '+percent+'%'
+          if(opening)notice.textContent='Playing out the time away. Your request is waiting for the shared world.'
+          clearTimeout(timeout)
+          timeout=setTimeout(()=>ctrl.abort(),Math.max(0,Math.min(30000,deadline-performance.now())))
+        }
+      }catch{/* The original request still owns connection recovery. */}
+      finally{
+        // A progress read can overtake a delayed POST. Only retry the
+        // read, and only inside the original request's bounded deadline.
+        if(!done&&!finished&&!ctrl.signal.aborted)slow=setTimeout(progress,1500)
+      }
+    }
     let timedOut=false
     const join=request?.type==='join'
     let refresh=false
@@ -904,7 +933,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       const scope=region??'home'
       const response=await fetch('/api/'+(join?'join':request?'order':'state'),{
         method:request?'POST':'GET', credentials:'same-origin',cache:'no-store',redirect:'error',
-        headers:{'X-Ants-Region':String(scope),...(request?{'Content-Type':'application/json'}:{})},
+        headers:{'X-Ants-Request':ticket,'X-Ants-Region':String(scope),...(request?{'Content-Type':'application/json'}:{})},
         body:request?JSON.stringify(join?{}:request):undefined,signal:ctrl.signal
       })
       if(done)return
@@ -934,7 +963,6 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         return
       }
       if(!snapshot.me)throw Error()
-      const recovered=status.textContent==='Disconnected'||!!pending
       if(!request && switching && region!==scope)return
       if(switching && region===scope)switching=false
       const prior=s
@@ -1015,6 +1043,8 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         notice.textContent='Connection lost. Reconnecting automatically…'
       }
     }finally{
+      finished=true
+      if(opening)abortOpening=null
       clearTimeout(timeout)
       clearTimeout(slow)
       busy=false
