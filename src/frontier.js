@@ -751,6 +751,7 @@ function monitor(id){
 }
 
 export function openFrontier(onClose,mentor=null,flight=null) {
+  const renderedShifts=new WeakMap()
   // A live defense alert already belongs to a connected session.
   if(jump)flight=null
   let choosing=!!flight, manual=false
@@ -836,7 +837,14 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         if(field){
           const below=field.canvas.parentElement
           if(!below.querySelector('[data-shifts]'))field.canvas.insertAdjacentHTML('afterend','<div class="f-options" data-shifts></div>')
-          below.querySelector('[data-shifts]').innerHTML=shifts(s,flight?.role,esc,button,fieldId)
+          // A poll can land between press and release. Keep unchanged
+          // controls attached, but replace them when the pact or job changes.
+          const panel=below.querySelector('[data-shifts]')
+          const choices=shifts(s,flight?.role,esc,button,fieldId)
+          if(renderedShifts.get(panel)!==choices){
+            panel.innerHTML=choices
+            renderedShifts.set(panel,choices)
+          }
         }
         if(flight && field){
           const info=content.querySelector('.ff-layout')

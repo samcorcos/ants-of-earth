@@ -63,7 +63,17 @@ def play(browser, tmp, shots):
         tick(10)
         steer(a,'[data-teach]')
         tick(120)
-        order(a,'practice:roads')
+        roads=control(a,'practice:roads')
+        roads.hover()
+        a.mouse.down()
+        expect(roads).to_be_focused()
+        held=roads.element_handle()
+        a.wait_for_event('response', predicate=lambda r: r.url.endswith('/api/state') and r.ok)
+        a.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))')
+        assert held.evaluate('el => el.isConnected && document.activeElement === el')
+        with a.expect_response('**/api/order') as choice:
+            a.mouse.up()
+        assert choice.value.ok and choice.value.json()['me']['job']['job']=='roads'
         expect(a.locator('.sf-family')).to_contain_text('Raise a daughter')
         backup('region.db','opening.db')
         a.close()

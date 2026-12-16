@@ -142,7 +142,7 @@ function choices(w,n,next,view){
       return nurseryOrders(w,n)+(at?'':stock(n.sim)+button('visit:'+n.id,'Visit '+n.name,'primary'))+
         (first?openingAtlas(w,n,next):'')+
         (needsShipment(w,n)?button('pantries::'+n.id,'Review sugar aid for '+n.name,'primary'):'')+
-        (chamber?firstRoomHTML(n,desc((at?'Press K':'Visit '+n.name)+' to dig for 1 sugar. A chamber opens worker migration.')):'')+
+        (chamber?firstRoomHTML(n,desc((at?'Back in the yard or nest, press K':'Visit '+n.name)+' to dig for 1 sugar. A chamber opens worker migration.')):'')+
         (at?ecologyHTML(s):'')+
         (at&&w.unlocked?'<details><summary>Sugar reserve</summary>'+reserveControls(a)+'</details>':'')+
         (at&&s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar'):'')+
