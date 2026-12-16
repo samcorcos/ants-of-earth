@@ -2,14 +2,15 @@
 // unchanged sites attached across polls, including between down and up.
 // Replace changed controls instead of handing a press to a new action.
 export function renderRegion(content,html){
-  const board=content.querySelector('.f-map,.f-world,.f-flight')
+  // The clock in the colony record changes independently of its gates.
+  const board=content.querySelector('.f-map,.f-world,.f-flight,.f-book')
   if(!board){
     content.innerHTML=html
     return
   }
-  // Keep a Claim card through unrelated timers in the same column.
+  // Keep a Claim or Rebuild card through unrelated timers in the same column.
   // Any change within the card (including a new forecast) replaces it.
-  const orders=content.querySelector('[data-front="claim"]')?.closest('section')?.parentElement
+  const orders=content.querySelector('[data-front="claim"],[data-front^="resettle:"]')?.closest('section')?.parentElement
   // The Follow action encodes both the gate and its occupation. A
   // changing countdown beside it must not interrupt a press, but losing
   // and recapturing that gate invalidates the original button.

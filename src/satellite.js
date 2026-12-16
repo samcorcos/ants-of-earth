@@ -43,21 +43,44 @@ function divide(plan,mark){
 
 const crewFor=(s,f)=>s.ants.filter(a=>eligible(s,a)).sort((a,b)=>dist(a,f)-dist(b,f)).slice(0,2)
 
+const reach=40
+
+// Project up to three seconds of visible movement at ordinary walking
+// speed. An empty worker can stop at the fruit. Don't project her through
+// it to a farther turn or read her actual destination.
+function headingToCache(a,cache,fruit){
+  const x=Math.cos(a.angle),y=Math.sin(a.angle)
+  const ahead=p=>(p.x-a.x)*x+(p.y-a.y)*y
+  const offset=p=>Math.abs((p.x-a.x)*y-(p.y-a.y)*x)
+  const turn=ahead(cache)
+  if(!(turn>0&&offset(cache)<reach))return false
+  const meal=ahead(fruit)
+  return !(meal>0&&meal<turn&&offset(fruit)<reach&&dist(cache,fruit)>=reach)
+}
+
+export function redNearCache(s,cache,fruit){
+  let distance=Infinity,approaching=false
+  for(const a of s.ants)if(a.rival&&a.visible&&!a.inside&&!a.visiting){
+    const d=dist(a,cache)
+    distance=Math.min(distance,d)
+    if(a.moving&&!a.load&&d<=3*70)approaching ||= headingToCache(a,cache,fruit)
+  }
+  return {distance,approaching}
+}
+
 function forecast(s,plan,mark){
   const legs=divide(plan,mark)
   if(!legs)return
   const {innerPath,outerPath,cache}=legs
   const inner=relayCircuit(s,innerPath,true),outer=relayCircuit(s,outerPath,false)
-  // At this distance even a brief wait can put a stored load within
-  // reach. Never consult an unobserved rival or hidden web.
-  let red=Infinity
-  for(const a of s.ants)if(a.rival&&a.visible&&!a.inside&&!a.visiting)red=Math.min(red,dist(a,cache))
+  const {distance,approaching}=redNearCache(s,cache,outerPath.at(-1))
   // The outer limit is the local support radius in an encounter. A
   // visible worker in that range can matter without intending to steal.
-  const warning=red<40?'Red at cache':webRisk(s,[cache])?'Web at cache':
+  const weather=inner.hot||outer.hot?'Hot crossing':inner.mud||outer.mud?'Muddy crossing':''
+  const warning=distance<reach?'Red at cache':webRisk(s,[cache])?'Web at cache':
     webRisk(s,outerPath)?'Picker crosses web':webRisk(s,innerPath)?'Porter crosses web':
-    red<110?'Red near cache':inner.risk||outer.risk?'Red near route':inner.hot||outer.hot?'Hot crossing':
-    inner.mud||outer.mud?'Muddy crossing':''
+    distance<110?'Red near cache':approaching?'Red heading toward cache'+(weather?' · '+weather:''):
+    inner.risk||outer.risk?'Red near route':weather
   return {mark,cache,pick:outer.seconds,haul:inner.seconds,warning}
 }
 
@@ -211,7 +234,7 @@ export function advanceSatellite(s,nest,notify){
   if(news)notify(s,news,'alarm')
   if(!r.loads.length||s.tick%6)return
   const thief=s.ants.find(a=>a.rival&&!a.visiting&&!a.inside&&a.auto&&!a.load&&
-    ['idle','forage','scout'].includes(a.task)&&dist(a,r.cache)<40)
+    ['idle','forage','scout'].includes(a.task)&&dist(a,r.cache)<reach)
   if(!thief)return
   r.loads.shift()
   r.stolen++

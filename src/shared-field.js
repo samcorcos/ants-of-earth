@@ -1,3 +1,4 @@
+import {formerTrail,oldTurnAt} from './frontier-memory.js'
 import {guardReturn} from './frontier-guard.js'
 import {activeSpare,spareChoice} from './frontier-spare.js'
 import {guardReserve} from '../server/gate-rules.js'
@@ -324,6 +325,15 @@ function paint(v,now) {
     oval(c,turn.x,turn.y,5,5,'#654230')
   }
   const mine=f.workers[i]
+  if(v.former&&v.showFormer){
+    const old=v.former.points
+    trail(c,old,'#341b4b',7)
+    trail(c,old,'#e7bcff',3,[8,5])
+    for(const p of old.slice(1,-1)){
+      oval(c,p.x,p.y,10,10,'#341b4b')
+      oval(c,p.x,p.y,7,7,'#e7bcff')
+    }
+  }
   if(v.spare) {
     const saved=[f.gates[i],...v.spare]
     trail(c,saved,'#19343177',7)
@@ -480,6 +490,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       <button data-front="fieldBack">Back to region</button></div>
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
+      <div class="sf-former ff-body" hidden><button data-former aria-pressed="false"></button> <span></span></div>
       <div class="sf-assignment ff-body" hidden><p></p><button></button></div>
       <details class="sf-family" hidden><summary></summary><p class="sf-line"></p><p class="sf-stake"></p>
       <div class="sf-mates">
@@ -523,12 +534,23 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     canvas.onclick=e=>{
       const box=canvas.getBoundingClientRect()
       const x=Math.round((e.clientX-box.left)*width/box.width),y=Math.round((e.clientY-box.top)*height/box.height)
-      const item=tipAt(v.f,x,y)||ledgeAt(v.f,x,y)||v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
+      const item=oldTurnAt(v,x,y)||tipAt(v.f,x,y)||ledgeAt(v.f,x,y)||v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
       send({action:'move',x:item?.x??x,y:item?.y??y})
     }
     for(const b of content.querySelectorAll('[data-food]')) b.onclick=()=>{
       const {x,y}=v.f.crops[b.dataset.food]
       send({action:'move',x,y})
+    }
+    const former=content.querySelector('[data-former]')
+    v.showPath=show=>{
+      v.showFormer=show
+      former.textContent=show?'Hide old trail':'Show old trail'
+      former.setAttribute('aria-pressed',String(show))
+    }
+    former.onclick=()=>{
+      v.showPath(!v.showFormer)
+      cancelAnimationFrame(v.frame)
+      paint(v,performance.now())
     }
     content.querySelector('[data-scatter]').onclick=()=>send({action:'scatter',enabled:!v.f.workers[i]?.scatter})
     content.querySelector('[data-pack]').onclick=()=>{
@@ -564,6 +586,14 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   visitor.hidden=!f.visitor
   visitor.textContent=creatureReport(f,s.tick)
   familyPanel(content,s,n,v,worker)
+  const former=formerTrail(s,n,f,worker)
+  const past=content.querySelector('.sf-former')
+  past.hidden=!former
+  if(former){
+    if(former.tick!==v.former?.tick)v.showPath(!worker?.route?.length)
+    past.querySelector('span').textContent='Former '+former.name+' route in purple. Check conditions and walk it again to teach the new crew.'
+  }
+  v.former=former
   content.querySelector('.sf-band').textContent=band(worker)
   if(atLake(f))pointAdvice(content,v,n,worker)
   const riverReport=atRiver(f)&&riverAdvice(content,v,n,worker,s.me)

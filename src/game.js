@@ -1183,6 +1183,8 @@ function hud(){
   })
   const liveHandoff=!!$('handoff')?.isConnected
   $('trip').hidden=!inside||w<=900||performance.now()>tripUntil||liveHandoff&&!s.stats.lost
+  if(s.firstClutch&&['FIRST WORKER · IN CONTROL','SUGAR STORED'].includes(reportKind)&&
+    (a.task==='forage'||a.task==='waiting'||a.scentId!=null))birthUntil=0
   $('birth').hidden=performance.now()>birthUntil
   let [title,hint,goalAction]=objective(a)
   if(inside&&title==='Find the first meal'&&a.task==='idle'&&!a.load)
@@ -1208,7 +1210,7 @@ function hud(){
   }else{
     if(goalAction)$('goal').dataset.act=goalAction
     const label=goalAction==='feed'?(a.haul?.feedOnce?'SKIP MEAL':'FEED · N')+icon('feed'):
-      goalAction==='help'?(s.liftCall?.caller===a.id?'CANCEL CALL · C ':'CALL · C ')+icon('help'):
+      goalAction==='help'?(soloLift(a)?'BACKTRACK · C ':s.liftCall?.caller===a.id?'CANCEL CALL · C ':'CALL · C ')+icon('help'):
       goalAction==='auto'?'AUTO · T '+icon('auto'):
       goalAction==='dig'?(a.haul?.digOnce?'SKIP DIG · K':'DIG · K')+icon('dig'):
       goalAction?.startsWith('teachMeals:')?'TEACH STOP '+icon('feed'):

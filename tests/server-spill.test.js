@@ -44,7 +44,7 @@ test('version 5 fixture is a live return, preserving all orders through the cut 
   assert.deepEqual(w,{...before,version:VERSION})
   const historical=prior('cargo')
   assert.equal(historical.version,7)
-  assert.deepEqual(w,historical)
+  assert.deepEqual(w,{...historical,version:VERSION})
   anotherMinute(w)
 })
 
@@ -66,11 +66,11 @@ test('the same orders from pre-contact v7 earn only Sable’s crop and Cinder’
   const fresh=opening()
   // A world already at v7 uses the new rule on the next harvest. No
   // speculative workers or food get injected into a restored save.
-  assert.deepEqual(restore(start),start)
+  assert.deepEqual(restore(start),{...start,version:VERSION})
   assert.deepEqual(launch(restore(start),'root'),fresh)
   const earlier=prior('cargo')
-  assert.deepEqual(restore(earlier),earlier)
-  const expected=structuredClone(earlier)
+  assert.deepEqual(restore(earlier),{...earlier,version:VERSION})
+  const expected=structuredClone({...earlier,version:VERSION})
   assert.equal(earlier.nodes[1].guard,7)
   assert.equal(earlier.players[1].stock,28)
   expected.nodes[1].guard--
@@ -253,7 +253,7 @@ test('SQLite upgrade keeps the v5 backup and restores a worker returning with a 
     finally{savedDB.close()}
   }
   assert.deepEqual(saved(path+'.bak'),old())
-  assert.deepEqual(saved(path),prior('cargo'))
+  assert.deepEqual(saved(path),{...prior('cargo'),version:VERSION})
   tick=83
   const s=await request('state')
   const cmd={key:s.me.orderKey,to:3,ground:3,type:'forage',action:'move',x:188,y:205}

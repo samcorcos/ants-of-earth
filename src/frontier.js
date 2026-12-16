@@ -1,4 +1,6 @@
 import {riverLocator,valleyImage} from './frontier-locator.js'
+import {formerGate} from './frontier-memory.js'
+import {recoveryGround} from './frontier-resettle.js'
 import {landmark} from './frontier-landmarks.js'
 import {atlasTrail,trailhead} from './frontier-paths.js'
 import {natomaMap,sunriseMap,firstCrossing} from './frontier-water.js'
@@ -269,7 +271,7 @@ function privateHistory(s){
   const pages=Object.values(s.me.milestones??{}).sort((a,b)=>b.tick-a.tick)
   return '<article class="f-book"><div class="f-split"><h2>Colony record</h2>'+button('history','Back to the map')+'</div>'+
     '<p>Private · '+stamp(s.tick)+' world time. Latest events by kind survive the rolling reports.</p>'+
-    pages.map(e=>card(stamp(e.tick),'<p>'+esc(e.text)+'</p>'+
+    pages.map(e=>card(stamp(e.tick),'<p>'+esc(e.text)+'</p>'+formerGate(s,e,esc,button)+
       (e.site?button('landing:'+e.site+':'+e.region,'Visit '+regionName(s,e)):''))).join('')+'</article>'
 }
 
@@ -296,6 +298,7 @@ function plans(s,from,to){
   const siege=picked.siegeUntil>s.tick
     ? '<p class="f-caution">Under siege. Guard growth paused for '+(picked.siegeUntil-s.tick)+'s. '+advice+'</p>'
     : ''
+  const offer=!own.length&&s.me.grants?.find(o=>o.id===picked.id)
   const gates=crossings(s,picked).map(n=>button('cross:'+n.id,arrow+regionName(s,n)+' · '+esc(n.name)+' · '+distance(n,picked)+'s')).join('')
   const orchard=picked.orchard&&node(s,picked.orchard.peer)?.orchard
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
@@ -309,14 +312,16 @@ function plans(s,from,to){
     (s.players.find(p=>p.id===picked.owner)?.raider?
       '<p class="f-brief">This rival raids isolated nests. Linking a second nest can draw a takeover attempt.</p>':'')+
     bedReport(s,picked,esc)+(picked===from?aphidAdvice(s,from):'')+siege+observedTrail(s,picked,from)+(picked.owner===s.me.id && workerField(s,picked.id)?
-      button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+planScout(s,picked)+orchard+gates
+      button('ground:'+picked.id,icon('food')+'Forage as a worker',true)+workerStatus(s,picked):'')+planScout(s,picked)+orchard+(offer?'':gates)
   if(!own.length){
-    const g=s.me.grants?.find(o=>o.id===picked.id)
+    const g=offer
+    const ground=g&&recoveryGround(s,picked)
     if(g)return card('REBUILD FOR '+esc(g.partner),heading+
-      '<p>Pay 8 stock to found and 12 to your sponsor. Start with five guards. One transfer per 24h.</p>'+
-      '<p>Carry home a seed with scattering on in 5 minutes. Earn a 24h truce from founding and up to three relief teams if available. Neither side can attack the other. Other rivals can attack at any time.</p>'+
+      (ground?'<p class="f-brief">'+esc(ground)+'</p>':'')+
+      '<p>Pay 8 stock to found and 12 to '+esc(g.partner)+'. Start with five guards. One transfer per 24h.</p>'+
+      '<p>Lead a worker. Carry home a seed with scattering on in 5 minutes. Earn a 24h truce from founding and up to three relief teams if available. Neither side can attack the other. Other rivals can attack at any time.</p>'+
       '<p class="f-caution">Miss the deadline and your sponsor may take the nest back.</p>'+
-      button('resettle:'+g.id+':'+g.host+'-'+g.tenure,'Rebuild and lead worker · 20 stock',true,labor<20))
+      button('resettle:'+g.id+':'+g.host+'-'+g.tenure,'Rebuild '+esc(picked.name)+' · 20 stock',true,labor<20)+gates)
     const canFound = !picked.owner && labor>=8
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
     return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+scoutOption(s,picked)+advanceRelief(s,picked)+landingAdvice(s,picked.id))
@@ -774,6 +779,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     <div class="f-notice" role="status"></div><main></main>`
   document.body.append(popup)
   popup.showModal()
+  let lastReply=0
   let s=null, origin=null, target=null, busy=false, done=false, timer=0, pending=null
   let region=null, queued=null, global=false, switching=false
   let abortOpening
@@ -932,10 +938,14 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     const deadline=performance.now()+180000
     let finished=false,last=-1
     let timeout=setTimeout(()=>ctrl.abort(),opening?30000:8000)
-    let slow=setTimeout(progress,opening?8000:3000)
+    // Probe once after a long absence. Browser time only schedules this
+    // read. A recent view keeps ordinary worker clicks on the old cadence.
+    const pause=opening?8000:3000
+    let early=opening||recovered||Date.now()-lastReply>=600000
+    let slow=setTimeout(progress,early?400:pause)
     async function progress(){
       if(done||finished||ctrl.signal.aborted)return
-      if(opening&&last<0){
+      if(opening&&last<0&&!early){
         status.textContent='Still connecting…'
         notice.textContent='The server may be catching up on your absence. You can wait here or return to your yard.'
       }
@@ -946,9 +956,9 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         const {percent}=await res.json()
         if(done||finished||ctrl.signal.aborted)return
         if(Number.isInteger(percent)&&percent>=0&&percent<=100&&percent>last){
+          if(opening&&last<0)notice.textContent='Playing out the time away. Your request is waiting for the shared world.'
           last=percent
           status.textContent='Catching up · '+percent+'%'
-          if(opening)notice.textContent='Playing out the time away. Your request is waiting for the shared world.'
           clearTimeout(timeout)
           timeout=setTimeout(()=>ctrl.abort(),Math.max(0,Math.min(30000,deadline-performance.now())))
         }
@@ -956,7 +966,9 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       finally{
         // A progress read can overtake a delayed POST. Only retry the
         // read, and only inside the original request's bounded deadline.
-        if(!done&&!finished&&!ctrl.signal.aborted)slow=setTimeout(progress,1500)
+        const wait=early&&last<0?pause-400:1500
+        early=false
+        if(!done&&!finished&&!ctrl.signal.aborted)slow=setTimeout(progress,wait)
       }
     }
     let timedOut=false
@@ -1003,6 +1015,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       if(switching && region===scope)switching=false
       const prior=s
       s=snapshot
+      lastReply=Date.now()
       status.textContent='Connected'
       pending=null
       if(!prior||request||recovered){

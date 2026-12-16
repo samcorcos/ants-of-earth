@@ -15,10 +15,12 @@ const page=(w,id,numbers)=>{
   const list=html.match(/Workers here from this generation’s brood · ([^<]+)/)?.[1]
   assert.equal(list,numbers,id)
   const shown=s.ants.filter(a=>!a.rival&&!a.visiting)
+  const rows=html.split('<p class="family-members">').slice(1).map(p=>p.split('</p>')[0])
   for(const a of shown){
-    const line=html.split('<summary>Family record')[1].split('</details>')[0]
-    const record=line.match(new RegExp('#'+a.number+' · ([^<]+)'))?.[1]
-    assert.ok(record,'Missing #'+a.number)
+    const matching=rows.filter(r=>r.includes('data-act="inspect:'+a.id+'"'))
+    assert.equal(matching.length,1,'Expected one family entry for #'+a.number)
+    const record=matching[0]
+    assert.ok(record.includes('aria-label="Inspect Worker '+a.number+'">#'+a.number+'</button>'))
     const inspection=inspectorHTML(s,a,()=>'',()=>'')
     if(a.career.frame?.genes){
       const [m,p]=a.career.frame.genes.map(h=>h.toString(2).padStart(4,'0'))
@@ -32,7 +34,7 @@ const page=(w,id,numbers)=>{
     }
   }
   console.log(Math.round(w.time),id,s.lineage.generation,'local births still here',list)
-  return html
+  return html.replace(/<[^>]+>/g,'')
 }
 
 const first=load(dir,'open-choose')

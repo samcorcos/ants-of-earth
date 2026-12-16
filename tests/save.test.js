@@ -428,3 +428,29 @@ test('only new commands can add a dig to an outbound v10 scent run',()=>{
     assert.throws(()=>load(JSON.stringify(record)))
   }
 })
+
+test('shared v7 keeps a real taught turn through a contest a second later and another minute of play',async()=>{
+  const {advance,migrate,snapshot,VERSION}=await import('../server/region.js')
+  const file=new URL('./fixtures/frontier/ford-v7.json.gz',import.meta.url)
+  const prior=JSON.parse(gunzipSync(readFileSync(file)))
+  assert.equal(prior.version,7)
+  assert.equal(prior.tick,222)
+  const w=migrate(structuredClone(prior))
+  assert.deepEqual(w,{...prior,version:VERSION})
+  const owner=w.nodes[27].owner
+  assert.ok(owner)
+  const reload=v=>migrate(JSON.parse(JSON.stringify(v)))
+  const uninterrupted=reload(w)
+  advance(w,1)
+  assert.notEqual(w.nodes[27].owner,owner)
+  const trace=w.players[owner-1].milestones.loss.trail
+  assert.ok(trace.points.some(p=>p.x===712&&p.y===76))
+  assert.equal(trace.site,28)
+  assert.equal(trace.owner,owner)
+  assert.equal(snapshot(w,w.players[owner-1],2).me.milestones.loss.trail.points,undefined)
+  const resumed=reload(w)
+  advance(resumed,59)
+  advance(uninterrupted,60)
+  assert.deepEqual(reload(resumed),reload(uninterrupted))
+  assert.deepEqual(reload(resumed).players[owner-1].milestones.loss.trail,trace)
+})

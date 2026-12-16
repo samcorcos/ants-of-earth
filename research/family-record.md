@@ -10,6 +10,16 @@ The old record showed a single worker with size genes. Worker 11 carried 0011 an
 
 At 4248, two daughters of the new family had appeared. Workers 17 and 18 each carried 1011 and 1101. Both could lift a beetle alone. By 5508, I counted eight large residents under the next queen. Her 1101 / 1101 and her sire's 1001 produce only ordinary workers through inheritance. The eight large workers all came from the preceding family. Even the most recent adult, Worker 26, came from an earlier egg.
 
+## Follow a worker to decide who takes the next post
+
+Select a number in **Family record** to open that worker’s inspection. A row can list several workers when all the displayed details agree. Each number opens its own history and job controls. Use **Follow** to leave an automatic worker on duty and see what she does in the yard.
+
+At 3910, Oak 01 had just died. Her Carrier post looked vacant until I checked 11. The immigrant was bringing sugar back on Auto, with 15 loads already stored. Following her kept the post covered. Taking control of her would open it up for the next daughter under **Replace specialists**.
+
+The same carrier appeared in the archive at 5508 with 29 deliveries and 2,108 seconds of field work. I backed Oak again from the Willow Creek Atlas, checked 11 under her new queen and reloaded. Rewinding to 3910 restored the earlier count and 1,584 seconds of field work. Her Rose number, Oak number, original identity, inherited traits and simulated lifespan matched throughout.
+
+I opened the earlier record again and chose **#11 → Follow**. Her status read **AUTO · CARRIER**. The yard showed her at Oak’s entrance with sugar. After she unloaded, I clicked her status. Her history now listed 16 deliveries and she was waiting for 04 to finish another trip. She still covered the Carrier post.
+
 ## Who counts?
 
 * A newborn after a queen change or a population projection must come from an egg laid after the change. A pupa already developing can emerge later and still belong to an earlier family.
@@ -28,6 +38,14 @@ node tests/release-opportunity.js /tmp/rose --ready
 node tests/clutch-cost.js /tmp/rose --rose
 node tests/native-arrival.js /tmp/rose shade
 node tests/family-record.js /tmp/creek /tmp/rose
+```
+
+The browser comparison uses the Carrier checkpoint and the later Creek archive. It follows the worker at 1024 × 768 and checks the later family at 1280 × 800.
+
+```sh
+node tests/field-turnover.js /tmp/creek early 100 carrier
+node build.js
+python3 tests/family-record.py /tmp/creek --screenshots /tmp/creek/family
 ```
 
 These trials check visible records against workers in restored synthetic campaigns. Newer simulation rules can change the result of playing from the beginning. Human understanding of the record remains unmeasured.

@@ -186,10 +186,24 @@ function sample(s,a){
   }
   if(current)source='This family'
   const generation=gen??(source&&!migrant?l.generation:null)
-  const line='#'+a.number+' · '+(returned?'Returned · ':'')+(source||'Origin unconfirmed')+
+  const line=(returned?'Returned · ':'')+(source||'Origin unconfirmed')+
     (generation==null?'':' · Gen '+generation)+' · '+(c?.frame?.genes?.map(code).join(' / ')||'No size genes recorded')+
     (c?.frame?.raised?' · Raised on two meals':'')
-  return {current,line}
+  return {a,current,line}
+}
+
+// Keep each worker reachable while folding repeated records into one row.
+// Same size or generation alone doesn't mean two sisters share an origin.
+function roster(samples){
+  if(!samples.length)return ''
+  const groups=new Map()
+  for(const {a,line} of samples){
+    if(!groups.has(line))groups.set(line,[])
+    groups.get(line).push(a)
+  }
+  const inspect=a=>'<button data-act="inspect:'+a.id+'" aria-label="Inspect Worker '+a.number+'">#'+a.number+'</button>'
+  return '<p>Pick a number to inspect a worker. Choose Follow to watch her work.</p>'+
+    [...groups].map(([line,crew])=>'<p class="family-members">'+crew.map(inspect).join(' ')+' · '+line+'</p>').join('')
 }
 
 export function familyHTML(s){
@@ -224,7 +238,7 @@ export function familyHTML(s){
     '<div class="lineage-policies">'+buttons.join('')+'</div>'+
     '<details><summary>Family record · how size passes down</summary>'+
     '<p>'+(f?'<b>Model Gen '+l.generation+'</b> · '+parents(f)+'<br>'+flightNote(f):current)+'</p>'+
-    (samples.length?'<p>'+samples.map(row=>row.line).join('<br>')+'</p>':'')+
+    roster(samples)+
     '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation from the ancestral population limits founding flights to local mates. A neighbor with overlapping flights can still contribute a male at succession if both nests allow it. This model omits mutation. If the whole family has the same variant at one locus, only incoming genes can restore variation there.</p>'+
     '<p>Count the ones in a worker’s two sets. At most two gives a small sister and at least six gives a large one. Mates influence the odds. A leafcutter raised on two meals grows large regardless of the count. The four loci, mating options and work rates are game rules. Real size also depends on larval development. Evidence for paternal effects comes from some leafcutters and varies by species.</p>'+
     (history?'<ol>'+history+'</ol>':'')+'</details>'

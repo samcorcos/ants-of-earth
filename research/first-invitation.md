@@ -66,6 +66,20 @@ The Light trio finished emerging 14.8 seconds before the late free trio. Each Li
 
 By 500 the free trio had caught up in adults and sugar. Rose still had one less protein and one fewer delivery. Oak held one more protein and one more sugar. The different invitation times change the identities of the migrant nurses as well as when they start consuming sugar. This comparison measures the outcome of each whole plan.
 
+## Could Worker 09 bring back a beetle?
+
+At 500, each trio’s youngest worker was idle underground, at the same point and in full health. The two Rose colonies each had nine workers and 30 sugar. I took control of 09 and opened **Orders**. The same Beetle 03 was a 19-second trip in each yard. The free family’s worker, with size codes 1111 and 1110, saw **Solo**. Light’s worker, with 1111 and 0010, saw **Pair**.
+
+| Order at 500 | Free family, Worker 09 | Light family, Worker 09 | Rose protein at 530, free / Light |
+| --- | --- | --- | --- |
+| Stay on Auto | No load | No load | 6 / 7 |
+| Send me | Lift 505.6, stored 517.3 | Lift 506, stored 517.8 | 9 / 9 |
+| Send me, then Call | Lift 505.6, stored 517.3 | Lift 506, stored 517.8 | 9 / 11 |
+
+Light’s 09 waited for just four tenths of a second. Worker 08 paired with her on both trips. Pressing C on emergence from the tunnel diverted Worker 01 too. That call did nothing for 09’s delivery time, but the colony brought in two more protein, exhausting that patch. In the free family, 09 lifted alone. Calling 02 changed neither her time nor the pantry count.
+
+Leaving 09 on Auto in both colonies left the beetle untouched through 580. At that point the free family had 34 sugar and Light had 29, whichever order I tried. The two patches began with ten and four loads respectively and the other workers were already doing different jobs. These are alternatives within two earned histories. The comparison cannot isolate the effect of a sire.
+
 ## Waiting until after laying
 
 I also waited until the [two-dig batch](clutch-workers.md) was laid before inviting any sisters. I left care delegated and put Worker 01 on Auto. The first founding pupa became Rose Worker 02, narrowly ahead of the arrivals. Oak 02, 03 and 04 settled as Rose 03, 04 and 05.
@@ -87,6 +101,7 @@ node tests/first-invitation.js /tmp/rose early
 node tests/first-invitation.js /tmp/rose both
 node tests/arrival-meals.js /tmp/rose
 node tests/arrival-growth.js /tmp/rose shade
+node tests/arrival-lift.js /tmp/rose
 node tests/first-invitation.js /tmp/rose late sun-dig-3,shade-dig-3
 ```
 

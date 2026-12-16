@@ -20,3 +20,5 @@
 .living-family {border-block:1px solid var(--line);padding:12px 0;margin:12px 0}
 .living-family svg {display:block;width:100%;height:auto;margin-top:5px;font:13px Arial,sans-serif;dominant-baseline:middle}
 .living-family .lineage-policies {margin-top:8px;align-items:center}
+#panel .family-members button { display:inline-flex; min-width:38px; min-height:30px; margin:2px 0; padding:3px 6px; color:var(--leaf) }
+#panel .family-members button:hover, #panel .family-members button:focus-visible { color:var(--gold) }

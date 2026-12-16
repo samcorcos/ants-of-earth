@@ -18,7 +18,11 @@ def play(browser, folder):
         page.on('request', lambda req: joins.append(req.url) if req.url.endswith('/api/join') else None)
         # Hold only transport. The actual join and cookie come from SQLite.
         page.route('**/api/join', lambda route: held.append(route), times=1)
-        control(page, 'manual').click()
+        with page.expect_response(lambda r: r.url.endswith('/api/progress'), timeout=18000) as probe:
+            control(page, 'manual').click()
+        assert probe.value.status == 404
+        # A ticket still in transit cannot establish that replay has started.
+        expect(page.locator('#f-connection')).to_have_text('Sending…')
         expect(page.locator('.f-notice')).to_contain_text('catching up', timeout=18000)
         expect(page.locator('#f-connection')).to_have_text('Still connecting…')
         assert len(held) == len(joins) == 1
@@ -29,6 +33,26 @@ def play(browser, folder):
         expect(page.locator('#f-connection')).to_have_text('Connected')
         expect(page.locator('.f-notice')).not_to_contain_text('catching up')
         assert len(joins) == 1
+
+        # Keep a real order in flight past the early threshold. A fresh
+        # player should not send another request at 400 ms on every click.
+        page.evaluate('performance.clearResourceTimings()')
+        page.route('**/api/order', lambda route: held.append(route), times=1)
+        with page.expect_request(lambda r: r.url.endswith('/api/order')):
+            control(page, 'yard:defend').click()
+        page.wait_for_timeout(1100)
+        with page.expect_response(lambda r: r.url.endswith('/api/order')) as done:
+            held.pop().continue_()
+        assert done.value.ok and done.value.json()['me']['home']['guards'] == 1
+        # Use fetch start times, including the intercepted request's hold.
+        # Transport timings can start on release after the progress check.
+        page.wait_for_function("performance.getEntriesByType('resource').some(e=>e.name.endsWith('/api/order'))")
+        timings = page.evaluate("""() => performance.getEntriesByType('resource')
+            .filter(e=>e.name.endsWith('/api/order') || e.name.endsWith('/api/progress'))
+            .map(e=>[e.name.split('/').pop(), e.startTime])""")
+        sent = next(t for kind, t in timings if kind == 'order')
+        assert not any(kind == 'progress' and 0 <= t-sent < 2000 for kind, t in timings), timings
+        print('Fresh order timing', timings, flush=True)
         page.close()
     with server(folder, port) as port:
         page = frontier(profile, port, errors, invite=True)

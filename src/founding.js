@@ -1,3 +1,4 @@
+import {mealPortions} from './mechanics/index.js'
 import {digTime} from './tunnels.js'
 import {handOff} from './hand-off.js'
 import {upkeepDue} from './economy.js'
@@ -120,10 +121,41 @@ export function clutchHint(s,a){
   const time=Math.ceil(Math.max(0,clutchTime-s.time))
   if(!time)return ['Second batch ready',s.sugar?'Dig a room for the waiting eggs.':'Bring sugar home so the queen can lay.']
   const title='Second batch · '+time+'s'
+  // Keep the laying deadline in view, but prioritize the job under way.
+  // The regular lift instructions take over once there is another worker.
+  if(a.task==='waiting'){
+    if(s.ants.some(b=>!b.rival&&b!==a))return
+    return [title,'This beetle takes two. Press C to return to the entrance and try another savory scent.','help']
+  }
+  if(!s.stats.fed&&s.larvae){
+    const feeding=a.task==='feed'||(a.task==='tunnel'||a.task==='home')&&a.job==='feed'
+    if(feeding)return [title,a.haul?'Feeding a larva, then back to the trail.':'Feeding a larva for the next batch.']
+    if(a.load==='protein'&&mealPortions(s)){
+      if(a.afterDrop)return [title,a.afterDrop.type==='feed'?'Meal queued. She will feed the larva after unloading.':'She has a job after unloading. Feed the larva before the next batch.']
+      if(a.haul?.feedOnce)return [title,'Meal queued. She will feed after unloading, then repeat. Press N to skip the meal.','feed']
+      return [title,a.haul?'Press N to feed one larva after unloading, then resume Repeat.':'Press N to feed the larva after unloading this protein.','feed']
+    }
+  }
+  if(!c.protein&&a.load==='sugar')
+    return [title,'She is bringing sugar for a possible third egg. Next, find protein and feed the larva.']
+  if(!c.protein&&a.task==='move'&&a.scentId!=null&&s.foods[a.scentId]?.kind==='protein')
+    return [title,'Following a savory scent for the larva. She can carry small prey alone.']
+  if(!c.protein&&a.task==='forage'&&s.foods[a.source]?.seen){
+    const f=s.foods[a.source]
+    return [title,'Going to '+f.name+'. '+(f.kind==='sugar'?'A third egg needs sugar. You still need a meal for the second.':'Bring protein home to feed the larva.')]
+  }
   if(a.inside&&!c.protein)return [title,'Find a savory scent and feed the larva for a larger batch.']
   if(!c.protein)return [title,a.load==='protein'?'Return to feed your larva. One meal and a chamber can earn a second egg.':'Find protein. A meal and a chamber earn a second egg. Bring sugar too for a third.']
   if(!s.stats.fed)return [title,'Feed the hungry larva in the nursery. Press N to send her now.']
-  if(!s.rooms)return [title,'Dig a chamber for the extra eggs · 1 sugar, '+digTime(s)+'s.']
+  if(!s.rooms){
+    if(s.ants.some(b=>!b.rival&&(b.task==='dig'||b.job==='dig'&&['tunnel','home'].includes(b.task))))
+      return [title,'A worker is making room for extra eggs. The chamber costs one sugar when she finishes.']
+    if(time<=digTime(s))return [title,'Too late for a new chamber this batch. Save sugar for the next brood.']
+    if(!s.sugar)return [title,'Bring sugar home. The first chamber costs one sugar.']
+    if(a.haul&&!a.load&&!s.buildTo&&s.sugar>1&&!(a.inside&&a.job==='exit'&&a.task==='tunnel'))
+      return [title,'K ends Repeat to dig a chamber for extra eggs. It costs 1 sugar and '+digTime(s)+'s plus travel.','dig']
+    return [title,'Dig a chamber for the extra eggs · 1 sugar, '+digTime(s)+'s.']
+  }
   const room=eggWindow(s)
   if(room.free<3){
     const held=s.incoming?'Arrivals hold '+s.incoming+(s.incoming===1?' place. ':' places. '):''

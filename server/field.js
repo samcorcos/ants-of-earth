@@ -1,3 +1,4 @@
+import {preserveTrail} from './trail-record.js'
 import {rainAfter,guardReserve} from './gate-rules.js'
 import {riverSite,floodAt,fruitSteps} from './sunrise.js'
 import {crossing,lakeSite,soft} from './natoma.js'
@@ -267,6 +268,14 @@ function sourceAt(a,end){
 }
 const sourceOf=(a,path)=>sourceAt(a,path[path.length-1])
 
+// Save the last proven, hand-guided path. The current leg may have failed
+// or been switched to a spare. Never archive an unproven approach.
+export function lostTrail(w,n,p,topic){
+  const a=worker(w,n)
+  if(!Array.isArray(a?.route)||!a.route.at(-1)||a.route.length>13)return
+  preserveTrail(n,p,topic,a,gate(a),sourceOf(a,a.route))
+}
+
 // The region planner executes this closure immediately after validation.
 // A redirect can cross a pickup between polls. Reject it before installing
 // even the worker's location, so neighbors need no rollback and replay.
@@ -428,9 +437,27 @@ function delegate(w,a,f) {
   else start(w,n,a,a.route,f)
 }
 
+// A bare patch may still be renewing from this worker's own delivery.
+// Only credit another worker when every possible pickup was during the
+// committed leg. Two seasons can produce the same ripe time.
+function missedCrop(a,f,i,tick,start) {
+  const ripe=f.ready[i]
+  if(i===0&&f.wild?.took===ripe)return 'The beetle got the seeds.'
+  const food=atCrop(a,i,tick),periods=[food.renew]
+  if(i===0){
+    const left=a.land?habitat(a.land).change(tick):change(tick,a.coast)
+    const next=atCrop(a,i,tick+left).renew
+    if(next!==food.renew)periods.push(next)
+  }
+  const picks=periods.map(period=>ripe-period).filter((at,j)=>
+    at>=0&&at<=tick&&atCrop(a,i,at).renew===periods[j])
+  if(picks.length&&picks.every(at=>at>start))return 'Another worker got there first.'
+  return 'No '+food.name.toLowerCase()+' ready on arrival.'
+}
+
 function arrive(w,f,a,log,remember) {
   const n=w.nodes[(a.site??a.i+5)-1],p=w.players[a.owner-1]
-  const {to,blocked,wait}=a.leg
+  const {to,blocked,wait,start:began}=a.leg
   a.x=to.x
   a.y=to.y
   a.leg=null
@@ -538,8 +565,7 @@ function arrive(w,f,a,log,remember) {
     a.report='Waiting here leaves one fewer guard at home.'
     return
   }
-  if(ready(f,source,w.tick)>w.tick) a.report=source===0 && f.wild?.took===f.ready[0]?
-    'The beetle got the seeds.':'Another worker got there first.'
+  if(ready(f,source,w.tick)>w.tick)a.report=missedCrop(a,f,source,w.tick,began)
   else {
     if(spilled(f,source,w.tick)){
       a.ration=true

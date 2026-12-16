@@ -249,10 +249,10 @@ function gritTexture(){
   return grit
 }
 
-function mineral(material,grit,rocks=false){
+function mineral(material,grit,rockShade){
   material.onBeforeCompile=shader=>{
     shader.uniforms.grit={value:grit}
-    if(rocks){
+    if(rockShade){
       shader.vertexShader='varying vec3 site;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         #ifdef USE_INSTANCING
@@ -261,14 +261,28 @@ function mineral(material,grit,rocks=false){
           site = position;
         #endif
       `)
-      shader.fragmentShader='varying vec3 site;\n'+shader.fragmentShader
+      // The planar shadows go under a pebble. Let the pebble itself
+      // receive the nearest soft contact without a second render pass.
+      shader.uniforms.animal={value:rockShade}
+      shader.fragmentShader='varying vec3 site; uniform vec4 animal[9];\n'+shader.fragmentShader
     }
     shader.fragmentShader='uniform sampler2D grit;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
-      ${rocks?`
+      ${rockShade?`
         vec2 pos = site.xz + site.y * vec2(-.29,.34);
         float dust = (1.-smoothstep(.5,.75,vColor.r));
         diffuseColor.rgb *= mix(1.,mix(.44,.97,smoothstep(-1.,6.,site.y)),dust);
+        vec2 nearBody = site.xz - animal[0].xz;
+        if (dot(nearBody,nearBody)<44.*44. && site.y<6.) {
+          float shade = 1.;
+          for (int i=0; i<9; i++) {
+            vec3 d = site - animal[i].xyz;
+            d.xz += vec2(.44,-.3)*d.y;
+            d.y *= .63;
+            shade = min(shade,dot(d,d)*animal[i].w);
+          }
+          diffuseColor.rgb *= mix(.22,1.,smoothstep(.06,1.,shade));
+        }
       `:`
         vec2 pos = vMapUv * vec2(3200.,2200.);
         float dust = .72;
@@ -284,17 +298,64 @@ function mineral(material,grit,rocks=false){
 // hemispherical proxy would make toes visibly hover over their facets.
 export function footholds(geometry){
   const p=geometry.attributes.position,n=geometry.attributes.normal
-  const faces=[]
+  const faces=[],edges=[]
   for(let i=0;i<n.count;i+=3){
     const normal=new Vector3().fromBufferAttribute(n,i)
+    if(normal.y>0)for(let j=0;j<3;j++){
+      const a=new Vector3().fromBufferAttribute(p,i+j)
+      const b=new Vector3().fromBufferAttribute(p,i+(j+1)%3)
+      edges.push({a,e:b.sub(a)})
+    }
     if(faces.some(f=>f.normal.dot(normal)>.999))continue
     const offset=normal.dot(new Vector3().fromBufferAttribute(p,i))
     faces.push({normal,offset})
   }
   const pebbles=[]
+
+  // Even if both joints clear a stone, their link can pass through
+  // its edge. Intersect the link's projection with the upward facets.
+  // The steepest tangent from the claw clears the entire silhouette.
+  function link(a,b,length,padA,padB){
+    const distance=Math.hypot(b.x-a.x,b.z-a.z)
+    if(distance<1e-8)return b.clone().sub(a).setLength(length).add(a)
+    const span=length/distance
+    const dx=(b.x-a.x)*span,dz=(b.z-a.z)*span
+    const mx=a.x+dx*.5,mz=a.z+dz*.5,rx=Math.abs(dx)*.5,rz=Math.abs(dz)*.5
+    let rise=(b.y-a.y)*span
+    for(const p of pebbles){
+      if(Math.abs(p.x-mx)>p.w+rx||Math.abs(p.z-mz)>p.d+rz)continue
+      const x=(a.x-p.x)/p.w,z=(a.z-p.z)/p.d,u=dx/p.w,v=dz/p.d
+      for(const {a:q,e} of edges){
+        const det=u*e.z-v*e.x
+        if(Math.abs(det)<1e-9)continue
+        const t=((q.x-x)*e.z-(q.z-z)*e.x)/det
+        if(t<=0||t>=1)continue
+        const k=((q.x-x)*v-(q.z-z)*u)/det
+        if(k<0||k>1)continue
+        const y=p.y+p.h*(q.y+k*e.y)+padA+(padB-padA)*t
+        rise=Math.max(rise,(y-a.y)/t)
+      }
+    }
+    return v(dx,rise,dz).setLength(length).add(a)
+  }
+
   return {
+    link,
     reset(){pebbles.length=0},
     add(x,y,z,w,h,d){pebbles.push({x,y,z,w,h,d})},
+    // The shell is broad enough to hit stones that a ray through its
+    // centre misses. Slide a shallow bowl over their upper bounds. Its
+    // curvature lets the body start rising before it meets a sharp face.
+    clearance(x,z,radius){
+      let height=0
+      for(const p of pebbles){
+        const d2=(x-p.x)**2+(z-p.z)**2
+        if(d2>26*26)continue
+        const curve=radius+Math.max(p.w,p.d)**2/p.h
+        height=Math.max(height,p.y+p.h-d2/(2*curve))
+      }
+      return height
+    },
     top(x,z){
       let height=0
       for(const p of pebbles){
@@ -446,7 +507,9 @@ function start(canvas,reduced){
   const smallPrey=packed?Object.fromEntries(Object.keys(prey).map(name=>[name,part(specimen(name,true),plates,20)])):prey
   const rock=new DodecahedronGeometry(1,0)
   const contacts=footholds(rock)
-  const stone=assemble(scene,rock,mineral(new MeshLambertMaterial(),grit,true),1200)
+  // Three body centres and six feet. Each vec4 stores xyz and 1/r².
+  const shade=new Float32Array(4*9)
+  const stone=assemble(scene,rock,mineral(new MeshLambertMaterial(),grit,shade),1200)
   const blade=assemble(scene,grassBlade(),new MeshLambertMaterial({side:DoubleSide}),1400)
   const disk=document.createElement('canvas')
   disk.width=disk.height=64
@@ -456,7 +519,7 @@ function start(canvas,reduced){
   c.fillStyle=g;c.fillRect(0,0,64,64)
   const shadow=assemble(scene,new PlaneGeometry(2,2).rotateX(-Math.PI/2),
     new MeshBasicMaterial({map:new CanvasTexture(disk),transparent:true,opacity:.72,depthWrite:false}),1600)
-  return {reduced,contacts,earth,smooth,terrain,low:reduced,scene,sun,fill,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,points,
+  return {reduced,contacts,shade,earth,smooth,terrain,low:reduced,scene,sun,fill,renderer,camera,map,base,alarm,shell,limbs,stone,blade,shadow,points,
     far,abdomen,middle,leaf,peach,plum,prey,smallPrey,frustum:new Frustum(),projection:new Matrix4(),bounds:new Sphere(),
     groups:packed?[shell,stone,blade,shadow]:[shell,limbs,stone,blade,shadow,far,abdomen,points,middle,leaf,peach,plum,...Object.values(prey)],poses:new WeakMap(),track:new Vector3()}
 }
@@ -479,11 +542,19 @@ function visible(r,x,y,z,radius){
   return r.frustum.intersectsSphere(r.bounds)
 }
 
+export function clawTip(foot,claw,bed,support,scale){
+  const length=1.45*scale
+  const tip=claw.clone().sub(foot).setY(0).setLength(length).add(claw)
+  tip.y=Math.max(.18*scale+support(tip.x,tip.z),claw.y-.18*scale)
+  return bed.link(claw,tip,length,.18*scale,.14*scale)
+}
+
 // Alternating tripods. The foot stays in world space during stance, even
 // while slowing down or turning. A large turn, missed step or unreachable
 // foothold starts a new contact instead of stretching the limb.
 const segmentLengths=[[12.1,13.1],[8.2,10.1],[9.7,11.9]]
-export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0,step,floor){
+export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0,step,floor,frame){
+  const stance=frame?.stance||P
   const phase=(gait+(side*(pair===0?-1:1)>0 ? .5 : 0))%1
   const swing=clamp((phase-.6)/.4,0,1)
   const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*phase)
@@ -498,10 +569,10 @@ export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0,ste
   const restX=pair*14.52,restZ=side*(15-1.75*pair)
   const x=restX+stride*(step?step.forward-restZ*step.turn:lateral?0:1)
   const z=restZ-2.11*side*lift+stride*(step?step.across+restX*step.turn:lateral*.5)
-  let foot=P(x,.62+3.55*lift,z)
-  let claw=P(x+(pair||-.7)*3.2,.26+3.66*lift,z+side*2.33)
+  let foot=stance(x,.62+3.55*lift,z)
+  let claw=stance(x+(pair||-.7)*3.2,.26+3.66*lift,z+side*2.33)
   // On the ramp each foot reaches the surface below its own contact.
-  // The rigid body above it follows the center of the thorax.
+  // The rigid body above it can pitch independently of the feet.
   if(floor){
     foot.y=floor(foot.x,foot.z)+(.62+3.55*lift)*scale
     claw.y=floor(claw.x,claw.z)+(.26+3.66*lift)*scale
@@ -520,6 +591,13 @@ export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0,ste
     last.foot.distanceToSquared(coxa)<(femur+tibia-.2*scale)**2){
     foot=last.foot
     claw=last.claw
+  }else if(frame?.bed){
+    // Raise the ankle over a ridge, leaving room for the lower tibia.
+    // Set the foot length before solving the knee so it cannot stretch.
+    const length=Math.hypot((pair||-.7)*3.2,2.33,.36)*scale
+    foot.y=Math.max(foot.y,frame.bed.clearance(foot.x,foot.z,.72*scale)+.62*scale)
+    const ankle=frame.bed.link(claw,foot,length,.26*scale,.62*scale)
+    if(ankle.distanceToSquared(coxa)<(femur+tibia-.2*scale)**2)foot=ankle
   }
   // Intersection of two spheres. Pick the dorsal solution in the plane
   // containing the ankle, hip and vertical rather than sliding a joint.
@@ -648,6 +726,28 @@ export function turnStep(old,spot,angle,scale,travel){
     turn:yaw/stride,advance:distance/18}
 }
 
+// Leave the six footholds in the horizontal walking frame. A rigid pitch
+// through the thorax lifts the front on approach and the gaster on descent.
+// All offsets below are in the same local units as the worker meshes.
+export function crossingPose(bed,spot,yaw,ground,scale,h,rear,backY,chin,loaded){
+  const fwd=v(1,0,0).applyQuaternion(yaw)
+  const over=(x,bottom,radius)=>Math.max(0,
+    bed.clearance(spot.x+fwd.x*x*scale,spot.y+fwd.z*x*scale,radius*scale)
+      -ground-(bottom-.26)*scale)
+  const back=over(rear,backY,20),front=over(12.6,chin,16)
+  const middle=over(2,h-3.9,17)
+  const bite=loaded?over(22,h-5.3,15):0
+  const neck=(front-back)/(12.6-rear)
+  const slope=loaded?Math.max(neck,(bite-back)/(22-rear)):neck
+  const pitch=clamp(slope/scale,-.14,.14)
+  const shift=Math.max(back-rear*pitch*scale,middle-2*pitch*scale,front-12.6*pitch*scale,
+    loaded?bite-22*pitch*scale:0)
+  const q=pitch?yaw.clone().multiply(new Quaternion().setFromAxisAngle(v(0,0,1),Math.asin(pitch))):yaw
+  const center=v(spot.x,ground+shift+h*scale,spot.y)
+  const P=(x,y,z)=>v(x*scale,(y-h)*scale,z*scale).applyQuaternion(q).add(center)
+  return {q,P}
+}
+
 function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const old=r.poses.get(a)
   const dT=spot.time-(old?.time??0)
@@ -678,7 +778,26 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const floor=s.sunrise?rampHeight:null
   const ground=floor?floor(spot.x,spot.y):0
   const support=floor?(x,z)=>Math.max(floor(x,z),r.contacts.top(x,z)):r.contacts.top
-  const P=(x,y,z)=>v(x*scale,y*scale,z*scale).applyQuaternion(yaw).add(v(spot.x,ground,spot.y))
+  const reach=queen?11.4:7.2*form.gaster
+  const rear=(form.single?-4.27:-5.84)-reach,raised=h+(queen?1.47:form.single?1.05:.65)
+  const depth=queen?7.27:5.63,widthBack=queen?8.24:6
+  const scan=Math.sin(spot.time*3.3+a.id)
+  const headY=h+.23+scan*.27+(large?.65:0)-pull*.99-2.15*scoop
+  const origin=v(spot.x,ground,spot.y)
+  const stance=(x,y,z)=>v(x*scale,y*scale,z*scale).applyQuaternion(yaw).add(origin)
+  const frame={stance,bed:distant?null:r.contacts}
+  // Two carriers must meet the same rigid fragment with their jaws.
+  const {P,q:body}=distant||grip||braced?{P:stance,q:yaw}:
+    crossingPose(r.contacts,spot,yaw,ground,scale,h,rear,raised-depth,headY-4.58*height,a.load)
+  const occlude=(i,p,radius)=>{
+    p.toArray(r.shade,i*4)
+    r.shade[i*4+3]=1/(radius*scale)**2
+  }
+  if(a.id===s.player){
+    occlude(0,P(2,h,0),10)
+    occlude(1,P(rear,raised,0),widthBack+6)
+    occlude(2,P(12.6,headY,0),10.5)
+  }
   const limb=(p,q,radius,color)=>{
     stick(r.limbs,p,q,radius*scale,color)
     if(a.id!==s.player)return
@@ -687,14 +806,11 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     shadowAt(r,(x1+x2)/2,(z1+z2)/2,Math.hypot(z2-z1,x2-x1)*.89,radius*scale*2.1,
       new Quaternion().setFromAxisAngle(up,-Math.atan2(z2-z1,x2-x1)))
   }
-  const ball=(x,y,z,w,l,d,color)=>(distant?r.far:r.shell).add(P(x,y,z),w*scale,l*scale,d*scale,color,yaw)
+  const ball=(x,y,z,w,l,d,color)=>(distant?r.far:r.shell).add(P(x,y,z),w*scale,l*scale,d*scale,color,body)
   shadowAt(r,spot.x+2,spot.y-1,30*scale,12*scale,yaw)
   shadowAt(r,spot.x,spot.y,20*scale,8*scale,yaw)
-  const reach=queen?11.4:7.2*form.gaster
-  const rear=(form.single?-4.27:-5.84)-reach,raised=h+(queen?1.47:form.single?1.05:.65)
-  const depth=queen?7.27:5.63,widthBack=queen?8.24:6
   if(distant)ball(rear,raised,0,reach,depth,widthBack,shell)
-  else r.abdomen.add(P(rear,raised,0),reach*scale,depth*scale,widthBack*scale,shell,yaw)
+  else r.abdomen.add(P(rear,raised,0),reach*scale,depth*scale,widthBack*scale,shell,body)
   if(form.single){
     // A single upright petiolar scale in Formica.
     ball(-3.5,h+.22,0,1.29,3.15,2.34,thorax)
@@ -703,7 +819,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     ball(-2.56,h-.18,0,1.49,2.21,1.66,thorax)
   }
   if(distant)ball(2.94,h+.12,0,5.59,3.23,3.2,thorax)
-  else r.middle.add(P(0,h,0),scale,scale,scale,thorax,yaw)
+  else r.middle.add(P(0,h,0),scale,scale,scale,thorax,body)
   if(queen){
     // A broad, high flight-muscle case on the wingless founding queen.
     ball(3.7,h+1.77,0,5.28,4.29,4.33,thorax)
@@ -712,12 +828,10 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   if(queen||a.inspecting){
     const color=queen||a.inspecting==='queen'?0xffe694:0x74e7ca
     for(const side of [-1,1]){
-      const p=P(rear,.22,side*(widthBack+5))
+      const p=stance(rear,.22,side*(widthBack+5))
       r.shadow.add(p,10*scale,1,3.66*scale,color,yaw)
     }
   }
-  const scan=Math.sin(spot.time*3.3+a.id)
-  const headY=h+.23+scan*.27+(large?.65:0)-pull*.99-2.15*scoop
   ball(12.6,headY,0,5.5,4.58*height,4.94*width,head)
   for(const side of [-1,1]){
     if(!distant&&form.lobes)ball(10.96,headY+1.07,side*2.51*width,4.02,3.73*height,2.98*width,head)
@@ -752,7 +866,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     const probe=a.load||spot.brood||grip?0:Math.max(0,Math.cos(t*.68))**2
     const root=P(15.3,headY+1.33,side*2.46*width)
     const ray=(angle,pitch)=>v(Math.cos(angle)*Math.cos(pitch),Math.sin(pitch),
-      side*Math.sin(angle)*Math.cos(pitch)).applyQuaternion(yaw)
+      side*Math.sin(angle)*Math.cos(pitch)).applyQuaternion(body)
     const scape=ray(.95+.19*Math.cos(t),.45+.15*Math.sin(t*.6)-probe*.34)
     const elbow=root.clone().addScaledVector(scape,8.65*scale)
     const sweep=grip ? .73+.21*Math.sin(t):.19+.47*Math.sin(t)
@@ -775,7 +889,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       // forefoot adjustments while working the loose portion with the jaws.
       const reach=braced&&j===1
       const pose=legPose(P,h,j,side,reach?spot.time*4.4/turn:gait,
-        reach ? .22 : effort,live&&old.feet[feet.length],r.contacts.top,scale,lateral,reach?null:step,floor)
+        reach ? .22 : effort,live&&old.feet[feet.length],r.contacts.top,scale,lateral,reach?null:step,floor,frame)
       feet.push(pose)
       const {hip,coxa,knee,foot,claw}=pose
       limb(hip,coxa,1.13,thorax)
@@ -785,8 +899,8 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       if(!distant)r.shell.add(knee,.77*scale,.77*scale,.77*scale,leg)
       if(distant)continue
       if(a.id===s.player){
-        const tip=claw.clone().sub(foot).normalize().multiplyScalar(1.45*scale).add(claw)
-        tip.y=Math.max(.18*scale+support(tip.x,tip.z),tip.y)
+        occlude(2+feet.length,foot.clone().lerp(claw,.55),3.1)
+        const tip=clawTip(foot,claw,r.contacts,support,scale)
         limb(claw,tip,.26,leg)
         if(claw.y-(floor?floor(claw.x,claw.z):0)<1)shadowAt(r,claw.x,claw.z,2.1*scale,1.4*scale,yaw)
       }
@@ -803,7 +917,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const bite=P(22,h-1.8-2.15*scoop,0)
   shadowAt(r,bite.x+1,bite.z,5.4*scale,4.4*scale,yaw)
   if(a.load!=='sugar'){
-    r.stone.add(bite,4.25*scale,2.83*scale,3.71*scale,0xd86540,yaw)
+    r.stone.add(bite,4.25*scale,2.83*scale,3.71*scale,0xd86540,body)
     ball(22,h-.58-2.15*scoop,0,3.67,1.92,3.1,0xf6ae6d)
     ball(23,h+.84-2.15*scoop,.9,1.85,.83,1.74,0xffce8c)
     ball(22,h+.7,0,2.4,1.32,2.3,0xffdb9e)
@@ -813,7 +927,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   if(fruit==='Plum'||fruit==='Peach'){
     const size=clipping ? .77 : 1
     const mesh=fruit==='Plum'?r.plum:r.peach
-    const q=yaw.clone().multiply(new Quaternion().setFromAxisAngle(v(0,0,1),-.13))
+    const q=body.clone().multiply(new Quaternion().setFromAxisAngle(v(0,0,1),-.13))
     mesh.add(P(19.34+size*3.35,headY-2.42,0),size*scale,size*scale,size*scale,0xffffff,q)
   }else{
     const dew=fruit==='Honeydew',jam=fruit==='Jam'
@@ -824,7 +938,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   if(!clipping)return
   // Pivot on the jaws. Sway follows actual steps and stops with the ant.
   const wave=effort*Math.cos(gait*turn)
-  const q=yaw.clone().multiply(new Quaternion().setFromAxisAngle(v(0,0,1),-.49+wave*.068))
+  const q=body.clone().multiply(new Quaternion().setFromAxisAngle(v(0,0,1),-.49+wave*.068))
     .multiply(new Quaternion().setFromAxisAngle(up,.43+wave*.094))
   const root=P(19.54,headY-2.52,0)
   r.leaf.add(root,scale,scale,scale,0xffffff,q)

@@ -47,7 +47,7 @@ import {readiness,freeSpaces,available} from './migration.js'
 import {plumAfterMove} from './migrant-plum.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission,releaseDestination} from './campaign.js'
 import {mateHTML} from './mate-choice.js'
-import {foundingStatus} from './brood.js'
+import {eggWindow,foundingStatus} from './brood.js'
 import {founders,species,lineageHTML} from './lineage.js'
 import {ecologyView} from './ecology.js'
 const button=(key,text,style='',disabled=false,family='')=>'<button data-act="'+key+'" class="'+style+'" '+(disabled?'disabled':'')+
@@ -122,13 +122,17 @@ function migration(w,a,n){
   const warn=!one&&cover<=seconds+35?'<p class="detail alarm">With '+count+' more, stores would last ~'+cover+'s. Consider sending sugar first.</p>':''
   const title='<small>RELOCATE · '+roomLabel(a,n)+' · '+seconds+'s</small>'+relayNoteAtHome(a.sim)
   if(one)return title+desc(one)
+  // Beds are held on departure. A queen can need hers before arrival.
+  const egg=s.sugar&&s.lay>=100-seconds&&s.searchNest?.step!=='escort'?eggWindow(s):null
+  const hold=egg?.free===1?1:egg?.free>1&&egg.free<=count?count:0
+  const notice=hold?desc('Move '+hold+' reserves the last place now. '+egg.tip):''
   const moves=[1,3].map(num=>{
     const left=workers(a.sim)-num
     if(num===3&&three)return ''
     const impact=plumAfterMove(w,a,num)?.brief??(left<6?'Flights stop':'Max raid '+(Math.floor(left/3)+a.defense))
     return button('move'+num+':'+n.id,'Move '+num+' · '+left+' left<br>'+impact)
   }).join('')
-  return title+warn+'<div class="movers">'+moves+'</div>'+
+  return title+warn+notice+'<div class="movers">'+moves+'</div>'+
     desc('Permanent · 1 sugar each.'+(three?' '+three+'.':''))+selectMigrant(a,n)
 }
 function openingAtlas(w,n,next){

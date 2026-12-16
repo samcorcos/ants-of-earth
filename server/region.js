@@ -1,3 +1,4 @@
+import {privateHistory} from './trail-record.js'
 import {claimSize,canRally,rallyStock,shift,nurseCost,richYield,nextHarvestAt} from './gate-rules.js'
 import {planCarrier,arriveCarrier,repeat,extraUntil} from './carrier.js'
 import {yardRun} from './yard-run.js'
@@ -5,7 +6,7 @@ import {endHarvest,harvestOrder,harvestView,arriveTeam,watchPartner,reliefWatch}
 import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { contest, fieldLayout, incumbent, tiedGuard, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { contest, fieldLayout, incumbent, tiedGuard, lostTrail, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { feedOrchard, isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -178,7 +179,7 @@ function openRoom(w) {
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
-export const VERSION=7
+export const VERSION=8
 export function migrate(w,seed=42) {
   if (w.version===VERSION) return w
   // A stationary leg can now represent waiting at a crop. Preserve old
@@ -187,7 +188,9 @@ export function migrate(w,seed=42) {
   // v6 records a dropped ration only after an intercepted loaded return.
   // v7 counts completed taught trips per individual from now on. Older
   // gate totals include previous workers. No assignment is carried over.
-  if (w.version===3||w.version===4||w.version===5||w.version===6) {
+  // v8 allows one private route on a loss event. A past event cannot
+  // recover a drawing from a new occupation. Record only future losses.
+  if (w.version===3||w.version===4||w.version===5||w.version===6||w.version===7) {
     w.version=VERSION
     return w
   }
@@ -1150,7 +1153,9 @@ function arrive(w,r) {
       const advice=n.detour?.freight?.run?' Your worker was still away. Bring relief home before their claim arrives.':cut?' A scout blocked Root. Teach the covered Moss trail or clear the scout next time.':''
       const tied=n.guard===claimSize-1&&tiedGuard(w,n)
       const detail=tied?' Field worker '+tied+' was due home that second. The claim settled first, with '+n.guard+' guards at the gate.':''
-      remember(w,defeated,last?'defeat':'loss',p.name+' took '+n.name+(last?', your last nest.':'.')+detail+advice,n)
+      const event=last?'defeat':'loss'
+      remember(w,defeated,event,p.name+' took '+n.name+(last?', your last nest.':'.')+detail+advice,n)
+      lostTrail(w,n,defeated,event)
     }
     remember(w,p,'capture','Took '+n.name+' from '+defeated.name+'.',n)
   }
@@ -1695,6 +1700,7 @@ export function snapshot(w,p,scope,index=indexRegion(w)) {
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
   const {records,former,evidence:history,...me}=p
   privateShifts(w,p,me)
+  if(p.milestones)me.milestones=privateHistory(w,p)
   if(p.qualified&&!firstHome&&p.relief!=null)me.grants=grants(w,p,index)
   if(p.qualified && !firstHome && (regions.length>locations.length || wild<16 || regions[region]?.wild===0)) me.landing=landing(w,p,wild)
   // Legacy saves have no defeat record. A prior founding is also proven

@@ -8,23 +8,34 @@ const style=climate=>/marsh|coast|seasonal wet|mangrove|water|flood|delta|rice|l
 export function ordinary(n){
   return n.id!==5 && n.id!==6 && !(n.region===4&&['Vancouver Ridge','Vancouver Verge'].includes(n.name))
 }
-function build(w){
-  const columns=new Map(), bySite=[]
-  for(const n of w.nodes){
+// A region snapshot includes all of its entrances in ID order. Use the
+// same grouping for the public map before a worker has rights to a field.
+export function gateGroups(nodes){
+  const columns=new Map(), groups=[]
+  for(const n of nodes){
     if(!ordinary(n))continue
     const key=n.region*2+Number(n.x>=50)
     let local=columns.get(key)
     // Extra seed banks are appended to the world. They cannot replace or
     // move a gate. Further groups are only for very crowded legacy worlds.
     if(!local || local.sites.length===6){
-      const r=w.regions[n.region]
-      const cover=style(r.climate)
-      const clock=r.id<4?0:r.lat<0?2:1
-      const variant=(Math.imul(n.id^w.seed,0x9e3779b1)>>>24)%16
-      local={id:n.id,sites:[],code:cover+'-'+clock+'-'+variant}
+      local={id:n.id,sites:[]}
       columns.set(key,local)
+      groups.push(local)
     }
-    bySite[n.id]={local,i:local.sites.push(n.id)-1}
+    local.sites.push(n.id)
+  }
+  return groups
+}
+function build(w){
+  const bySite=[]
+  for(const local of gateGroups(w.nodes)){
+    const r=w.regions[w.nodes[local.id-1].region]
+    const cover=style(r.climate)
+    const clock=r.id<4?0:r.lat<0?2:1
+    const variant=(Math.imul(local.id^w.seed,0x9e3779b1)>>>24)%16
+    local.code=cover+'-'+clock+'-'+variant
+    local.sites.forEach((id,i)=>bySite[id]={local,i})
   }
   maps.set(w.nodes,bySite)
   return bySite
@@ -44,6 +55,7 @@ const diets={
   roots:{name:'Fallen fruit',wet:[4,45],dry:[3,55]},
   scrub:{name:'Seed head',wet:[2,35],dry:[5,65]}
 }
+export const cropName=climate=>diets[style(climate)].name
 export function habitat(code){
   if(terrain.has(code))return terrain.get(code)
   const [cover,mode,variant]=code.split('-')

@@ -149,9 +149,9 @@ export function riverAdvice(content,v,n,a,me){
     if(n.name!=='Laurel')return
     if(sprouted)return sprouted
     const west=f.crops[1]
-    if(a?.report==='Another worker got there first.'&&a.scatter&&!a.away&&!a.auto&&n.guard>1&&
+    if((a?.report==='Another worker got there first.'||a?.report==='No seed ready on arrival.')&&a.scatter&&!a.away&&!a.auto&&n.guard>1&&
        n.ground&&!n.ground.sown&&!west.until&&west.ready<=tick&&f.crops[2].ready>tick)
-      return 'Another worker got there first. The west seed is ready. Choose Seed for the short trip. Scattering is on.'
+      return a.report+' The west seed is ready. Choose Seed for the short trip. Scattering is on.'
     return
   }
   const b=guide.querySelector('button'),text=guide.querySelector('span')

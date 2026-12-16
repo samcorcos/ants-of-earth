@@ -23,9 +23,9 @@ played-founding red-flight save unlocked-keys playtest teach-return desktop-firs
 archive bend desktop-orders biology-turns border caretaker earth-lock earth field-sound
 field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
 frontier-guard frontier-spare frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
-frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
+frontier-memory frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
 frontier fungus groups handoff intercept kitchen jam-rim living-road mission-tree nursery-lens
-compare-flights place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
+compare-flights daughter-review place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
 rose rose-trace satellite-start hazel satellite server-honeydew server-landings-browser server-return-browser
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
 sunrise ui-ladder web welcome wood-path wood launcher frontier-restart frontier-wait
@@ -59,7 +59,7 @@ GENERATED = {
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
     'policy study': ['focus-pair'],
-    'saved game': '''ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
+    'saved game': '''family-record frontier-resettle ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
         hopper hunt kin-journey rose-silk-return kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),
     'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter
@@ -67,7 +67,7 @@ MANUAL = {
         frontier-compact harvest heat-client kin-client kin-race litter mesquite migrant-client
         mission-review mixed-family nutrition old-trail pacific place-park rescue-story
         review-beds storeroom touch turns ui-review'''.split(),
-    'benchmark': 'field3d-turn field3d-profile load-browser perf-dialog render'.split(),
+    'benchmark': 'field3d-rim field3d-turn field3d-profile load-browser perf-dialog render'.split(),
     'long playtest': 'earned-opening playthrough review-alerts review'.split(),
     'utility': '''earned_tools browser_server earth_data frontier_landing pacific-data place-park-data
         sunrise-data hazel-data tournament-play'''.split(),
