@@ -2,6 +2,7 @@
 // retry in the two-player contest. Copy only closed test databases.
 import assert from 'node:assert/strict'
 import {copyFileSync} from 'node:fs'
+import {pactChoices} from './ford-pact.js'
 import {lastLayer,nurseWatch} from '../src/frontier-laurel.js'
 
 const site=s=>s.nodes.find(n=>n.id===27)
@@ -54,6 +55,12 @@ export async function lastPlanting({tag,t,a,b,db,start,stop,send,compare,log}){
     assert.deepEqual(routes(rain),deferred?[]:[['raid',10,592]])
     const warning=await read(780)
     if(!deferred)assert.match(defense(warning),/2 raids.*Call nurses/)
+    if(order==='plant'&&process.argv.includes('--pact')){
+      await stop()
+      await pactChoices({t,p,q,db,start,stop,send,compare,log})
+      await start(order,t+780)
+      await compare(p,q,t+780)
+    }
     if(order.endsWith('nurses'))await shift(800)
     if(order==='late')await shift(833)
     const attack=await read(840)

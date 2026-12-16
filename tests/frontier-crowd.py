@@ -6,7 +6,6 @@ countermoves for real. Only the server's wall clock is controlled.
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory
-from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
 import frontier as game
@@ -36,14 +35,7 @@ def play(pw, browser, tmp):
         for seat in range(12):
             ctx = {0:defender, 2:founder}.get(seat)
             client = ctx.request if ctx else pw.request.new_context()
-            if seat == 0:
-                # This single join advances a full unattended AI day on a
-                # fresh database. Measure it separately from warm orders.
-                started = monotonic()
-                people.append(land(client, base, join_timeout=240_000))
-                print(f'24h cold join took {monotonic()-started:.2f} wall seconds', flush=True)
-            else:
-                people.append(land(client, base))
+            people.append(land(client, base, first_after_day=seat == 0))
             if not ctx:
                 client.dispose()
         assert len(set(people)) == 12

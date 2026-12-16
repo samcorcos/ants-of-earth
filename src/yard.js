@@ -1,20 +1,78 @@
 import {recentGround} from './yard-cache.js'
-import {noiseRows,soilPixels} from './soil.js'
+import {advance,noiseRows,soilPixels} from './soil.js'
 import {groundPark,parkSky} from './mechanics/park.view.js'
 import {drawSilt} from './mechanics/natoma.view.js'
 import { coolY, slabLeft } from './terrain.js'
 // A provisional patch of oak litter. Coordinates and geometry come from the sim.
 // All detail is baked once in world space so camera motion never resamples a seed.
 const W = 3200, H = 2200, TAU = Math.PI * 2
-const terrain=recentGround(s=>{
-  const canvas=document.createElement('canvas')
-  canvas.width=W
-  canvas.height=H
-  paint(canvas.getContext('2d',{alpha:false}),s)
-  return canvas
+const terrain=recentGround(()=>({}),entry=>{
+  entry.worker?.terminate()
+  entry.worker=null
+  if(entry.image?.close)entry.image.close()
+  else if(entry.image)entry.image.width=0
 })
+
+function canvas(w,h){
+  if(typeof document==='undefined')return new OffscreenCanvas(w,h)
+  const c=document.createElement('canvas')
+  c.width=w;c.height=h
+  return c
+}
+
+// The only state leaving the main thread is the static ground geometry.
+// An old or evicted job must never replace a different colony's bitmap.
+function start(entry,s){
+  if(typeof __YARD_WORKER__==='undefined'||typeof Worker==='undefined'||
+    !globalThis.OffscreenCanvas?.prototype.transferToImageBitmap)return false
+  let url
+  try{
+    url=URL.createObjectURL(new Blob([__YARD_WORKER__],{type:'text/javascript'}))
+    const worker=entry.worker=new Worker(url)
+    worker.onmessage=({data})=>{
+      if(entry.worker!==worker){data.close();return}
+      worker.terminate()
+      entry.worker=null
+      entry.image=data
+    }
+    worker.onerror=worker.onmessageerror=e=>{
+      e.preventDefault()
+      worker.terminate()
+      if(entry.worker===worker){entry.image=null;entry.worker=null;entry.failed=true}
+    }
+    const {seed,groundSeed,mode,home:{x,y},relocated,obstacles}=s
+    worker.postMessage({seed,groundSeed,mode,home:{x,y},relocated:!!relocated,
+      obstacles:obstacles.map(({x,y,r})=>({x,y,r}))})
+    return true
+  }catch{
+    entry.worker?.terminate()
+    entry.worker=null
+    return false
+  }finally{
+    if(url)URL.revokeObjectURL(url)
+  }
+}
+
+// Only continually repainted views may use a sketch. A one-shot texture
+// (e.g. for a 3D walk) must always get a complete image on its first call.
+export function yardGround(s,live=false){
+  const entry=terrain(s)
+  if(entry.worker&&!live){
+    entry.worker.terminate()
+    entry.worker=null
+    entry.image=null
+  }
+  if(!entry.image){
+    const sketch=live&&!entry.failed&&start(entry,s)
+    const image=canvas(sketch?W/4:W,sketch?H/4:H)
+    paint(image.getContext('2d',{alpha:false}),s,sketch)
+    entry.image=image
+  }
+  return entry.image
+}
+
 export function drawYard(ctx, s, clouds=true) {
-  ctx.drawImage(terrain(s),0,0)
+  ctx.drawImage(yardGround(s,ctx.canvas.id==='game'),0,0,W,H)
   if (s.rival) {
     drawHeat(ctx,s)
     if(clouds&&s.mode==='park')parkSky(ctx,s)
@@ -50,10 +108,12 @@ function entrance(c, rival) {
   }
 }
 
-function paint(c, s) {
+export function paint(c, s, sketch=false) {
   const oak=s.relocated?{x:1150,y:1200}:s.home
   let seed = ((s.groundSeed??s.seed) | 0) ^ 0x43c20827
   const rand = () => ((seed = (Math.imul(1664525,seed) + 1013904223) | 0) >>> 0)/4294967296
+  // Jump over omitted texture strokes without moving any scenery.
+  function skip(n){seed=advance(seed,n)}
   const span = n => (rand()-.5)*2*n
   const pick = list => list[Math.floor(rand()*list.length)]
   const colors = (g,stops) => {
@@ -85,9 +145,10 @@ function paint(c, s) {
     c.lineTo(u,v)
     stroke(color,width)
   }
-  const base=c.createImageData(W,H)
-  const fine=soilPixels(base.data,W,H,rand)
+  const base=c.createImageData(c.canvas.width,c.canvas.height)
+  const fine=soilPixels(base.data,W,H,rand,sketch?skip:null)
   c.putImageData(base,0,0)
+  if(sketch)c.scale(.25,.25)
   c.lineCap=c.lineJoin='round'
 
   // Raised edge, expansion joints and fractures in the garden path.
@@ -119,7 +180,8 @@ function paint(c, s) {
     crack(0,y+110,350,y+395,3)
   }
   c.restore()
-  for(let i=0;i<55000;i++){
+  if(sketch)skip(55000*5)
+  else for(let i=0;i<55000;i++){
     const x=rand()*W, y=rand()*H
     const r=.3+rand()**5*3
     const ink=pick(['#40251344','#5c37153a','#ffe8b332','#fad58755','#471a0a2a'])
@@ -145,6 +207,7 @@ function paint(c, s) {
   if(s.mode==='park')groundPark(c,s.seed)
   // Dusty river stones. Only large stones in the obstacle list block traversal.
   function stone(x,y,r,boulder=false) {
+    if(sketch&&!boulder){skip(9);return}
     c.save()
     c.translate(x,y)
     c.scale(r,r)
@@ -178,7 +241,8 @@ function paint(c, s) {
         c.fillStyle=pick(['#fff8da0d','#34281e12','#f7ead618'])
         c.fill()
       }
-      for(let i=0;i<r*5;i++)dot(span(1),span(1),.01+rand()*.04,.02,i%2?'#ffeed329':'#40312827')
+      if(sketch)skip(3*Math.ceil(r*5))
+      else for(let i=0;i<r*5;i++)dot(span(1),span(1),.01+rand()*.04,.02,i%2?'#ffeed329':'#40312827')
       stroke('#372a2144',.07,body)
     }
     c.restore()
@@ -202,6 +266,7 @@ function paint(c, s) {
     stroke('#542b1180',1,oak)
     line(-62,1,50,0,'#502f1555',2.8)
     line(-62,0,49,-1,'#f7cf78ab',1.6)
+    if(sketch){skip(60*4);c.restore();return}
     c.clip(oak)
     for(let i=-32;i<30;i+=10){
       for(const sign of [-1,1]){
@@ -222,10 +287,9 @@ function paint(c, s) {
   // Tufts of grass, wood sorrel, dew drops.
   const tufts = []
   function tuft(x,y,size) {
-    const idx=seed & 31
+    const idx=seed & (sketch?1:31)
     if(!tufts[idx]){
-      const sprite=document.createElement('canvas')
-      sprite.width=sprite.height=244
+      const sprite=canvas(244,244)
       const main=c
       c=sprite.getContext('2d')
       grass(122,122,1.18)
@@ -273,6 +337,11 @@ function paint(c, s) {
     c.translate(x,y)
     c.rotate(rand()*TAU)
     c.scale(r/40,r/40)
+    if(sketch){
+      for(let i=0;i<3;i++)dot(0,0,10,36,'#8aa53b',i*TAU/3)
+      c.restore()
+      return
+    }
     const petal=new Path2D('M0 0 Q-31 -23 -19 -36 Q-10 -45 0 -36 Q10 -45 19 -36 Q31 -23 0 0')
     for(let i=0;i<3;i++){
       c.rotate(TAU/3)
@@ -326,18 +395,17 @@ function paint(c, s) {
   c.restore()
 
   // Dappled light. The opening nest gets a reliable pool of sunlight.
-  const sky=noiseRows(W,H,130,rand),twigs=noiseRows(W,H,31,rand)
-  const light=document.createElement('canvas')
-  light.width=W/4
-  light.height=H/4
+  const sky=noiseRows(W/4,H/4,130/4,rand),twigs=noiseRows(W/4,H/4,31/4,rand)
+  const stride=sketch?1:4
+  const light=canvas(W/4,H/4)
   const l=light.getContext('2d'), image=l.createImageData(light.width, light.height)
   let k=0
-  for(let y=0;y<H;y+=4){
-    const canopy=sky(y),branches=twigs(y),grain=fine(y)
-    for(let x=0;x<W;x+=4){
-      const distance=Math.hypot(x-oak.x,y-oak.y)
-      const opening=Math.max(0,1-distance/380)
-      const v=canopy[x]*.67+branches[x]*.3+grain[x]*.1+opening*.6
+  for(let y=0;y<H/4;y++){
+    const canopy=sky(y),branches=twigs(y),grain=fine(y*stride)
+    for(let x=0;x<W/4;x++){
+      const dx=x*4-oak.x,dy=y*4-oak.y
+      const opening=Math.abs(dx)>380||Math.abs(dy)>380?0:Math.max(0,1-Math.hypot(dx,dy)/380)
+      const v=canopy[x]*.67+branches[x]*.3+grain[x*stride]*.1+opening*.6
       const shadow=Math.min(1,Math.max(0,2.25-3.4*v))
       image.data[k++]=255-shadow*123
       image.data[k++]=255-shadow*105

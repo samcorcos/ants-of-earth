@@ -157,9 +157,13 @@ function family(raw,side){
 }
 
 const ready=opening()
-const shade=landing(ready,1,'delegate'),sun=landing(ready,0,'sun')
-assert.ok(shade.climate<0&&sun.climate>0)
-const dug=chamber(shade.saved,'dig'),auto=chamber(shade.saved,'delegate')
-assert.ok(dug.tick<auto.tick)
-const compare=selection(auto)
-assert.ok(family(compare,'canopy')<family(compare,'dune'))
+if(!process.argv.includes('--ready')){
+  const shade=landing(ready,1,'delegate'),sun=landing(ready,0,'sun')
+  assert.ok(shade.climate<0&&sun.climate>0)
+  if(!process.argv.includes('--landing')){
+    const dug=chamber(shade.saved,'dig'),auto=chamber(shade.saved,'delegate')
+    assert.ok(dug.tick<auto.tick)
+    const compare=selection(auto)
+    assert.ok(family(compare,'canopy')<family(compare,'dune'))
+  }
+}

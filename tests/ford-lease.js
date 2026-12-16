@@ -1,4 +1,5 @@
 // Reproduce the seeded Ford experiment with two local HTTP sessions.
+// Add --pact to test consent, relief timing and two clients sharing the cost.
 // Add --yield to play through both layers of Laurel's recovery.
 // Add --neighbors for a second active player at the end of the truce.
 // Add --day for 25 hours of observation or --return for the paired next orders.
@@ -11,7 +12,7 @@ import {fordReturn,riverAdvice,seedHandoff} from '../src/frontier-sunrise.js'
 import {lastPlanting} from './ford-yield.js'
 import {createFrontier} from '../server/index.js'
 
-const planting=process.argv.includes('--yield')
+const planting=process.argv.includes('--yield')||process.argv.includes('--pact')
 const neighbors=planting||process.argv.includes('--neighbors')
 const returns=process.argv.includes('--return')
 const day=returns||process.argv.includes('--day')

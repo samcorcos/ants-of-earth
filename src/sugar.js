@@ -4,7 +4,7 @@ import {shaftCost} from './entrances.js'
 // A receipt for observed expenses, never a balance inferred from stock.
 // A shipment, theft or simultaneous pickup can hide a charge in the net change.
 const recent=new WeakMap()
-const costs={upkeep:1,chamber:1,shaft:shaftCost}
+const costs={upkeep:1,chamber:1,shaft:shaftCost,egg:1}
 
 export function spentSugar(s,kind){
   let entries=recent.get(s)
@@ -16,7 +16,7 @@ export function spentSugar(s,kind){
 function receipt(s,seconds){
   const entries=recent.get(s)
   if(!entries||entries.at(-1).at<=s.time-seconds)return
-  const total={upkeep:0,chamber:0,shaft:0}
+  const total={upkeep:0,chamber:0,shaft:0,egg:0}
   for(const {at,kind} of entries)if(at>s.time-seconds)total[kind]+=costs[kind]
   return total
 }
@@ -28,9 +28,13 @@ export function sugarLabel(s){
   }
   const bill=receipt(s,12)
   // Avoid a permanent stream of routine charges after the colony grows.
-  if(!bill||(!bill.chamber&&!bill.shaft&&s.issued>3))return 'SUGAR'
+  if(!bill||(!bill.chamber&&!bill.shaft&&!bill.egg&&s.issued>3))return 'SUGAR'
   const work=bill.chamber+bill.shaft
-  const text=[bill.upkeep&&'Food −'+bill.upkeep,work&&'Dig −'+work].filter(Boolean).join(' · ')
+  // Keep a mixed receipt within one HUD line. The pantry itemizes it.
+  const egg=bill.egg===1?'Egg':'Eggs'
+  const other=bill.upkeep&&work?'more':bill.upkeep?'food':work?'dig':''
+  const text=bill.egg?egg+(other?' + '+other:'')+' −'+(bill.egg+bill.upkeep+work):
+    [bill.upkeep&&'Food −'+bill.upkeep,work&&'Dig −'+work].filter(Boolean).join(' · ')
   return 'SUGAR<span class="sugar-cost">'+text+'</span>'
 }
 
@@ -68,7 +72,8 @@ export function sugarHTML(s){
   if(!crew.length)return ''
   const bill=receipt(s,60)
   const lines=bill&&[bill.upkeep&&'worker meals −'+bill.upkeep,bill.chamber&&'digging −'+bill.chamber,
-    bill.shaft&&'shaft −'+bill.shaft].filter(Boolean).join(' · ')
+    bill.shaft&&'shaft −'+bill.shaft,
+    bill.egg&&(bill.egg===1?'extra egg':'extra eggs')+' −'+bill.egg].filter(Boolean).join(' · ')
   return '<div class="sugar-outlook">'+(lines?'<strong>Recent sugar use · '+lines+'</strong>':'')+
     outlook(s,crew).trim()+'</div>'
 }

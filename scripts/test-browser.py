@@ -30,7 +30,7 @@ rose rose-trace satellite-start hazel satellite server-honeydew server-landings-
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
 sunrise ui-ladder web welcome wood-path wood launcher frontier-restart frontier-wait
 unloading camera-repeat worker-pointer moth-loop meal-stop pass-route redirect lookout away-scent canopy red-silk narration narration-access frontier-trial frontier-blockade frontier-grace frontier-replay frontier-carrier frontier-spill frontier-first-route frontier-map-polls frontier-natoma frontier-sunrise frontier-aid frontier-assignment
-shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss flood-walk scout-agreement
+shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss flood-walk scout-agreement yard-worker
 """.split()
 
 
@@ -38,7 +38,8 @@ shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss floo
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
     'independent-return': (['release-opportunity.js', '{tmp}'], '.'),
-    'founder-link': (['release-opportunity.js', '{tmp}'], '.'),
+    'founder-link': (['release-opportunity.js', '{tmp}', '--landing'], '.'),
+    'clutch-cost': (['clutch-cost.js', '{tmp}', '--prepare', '--rose'], '.'),
     'hatch-report': (['hatch-summer.js', '--save', '{tmp}/moth.json'], 'moth.json'),
     'branch-harvest': (['branch-harvest-run.js', '{tmp}'], '.'),
     'grain-window': (['grain-window-run.js', '{tmp}'], '.'),
@@ -70,6 +71,8 @@ MANUAL = {
 
 def commands(name, folder):
     args = []
+    if name == 'clutch-cost':
+        yield ['node', TESTS / 'release-opportunity.js', folder, '--ready']
     if name in GENERATED:
         recipe, fixture = GENERATED[name]
         yield ['node', TESTS / recipe[0], *(arg.format(tmp=folder) for arg in recipe[1:])]

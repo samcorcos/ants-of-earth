@@ -1,20 +1,19 @@
-import {groundKey} from './yard-cache.js'
-import { drawYard } from './yard.js'
+import { yardGround } from './yard.js'
 
 let chart, chartGround
 const tau = Math.PI * 2
 
 // Downsample the same baked ground the player walks on. All discoveries are
 // drawn separately each frame so replaying a seed cannot reveal a hidden nest.
-function bake(s, w, h) {
+function bake(ground, w, h) {
   chart = document.createElement('canvas')
   chart.width = w
   chart.height = h
-  chartGround = groundKey(s)
+  chartGround = ground
   const g = chart.getContext('2d')
   g.scale(w / 3200, h / 2200)
   g.imageSmoothingQuality = 'high'
-  drawYard(g, {...s, rival: null})
+  g.drawImage(ground, 0, 0, 3200, 2200)
   g.resetTransform()
 
   // Compress highlights and give vegetation a darker olive wash.
@@ -33,7 +32,10 @@ function bake(s, w, h) {
 export function drawMap(canvas, s, view) {
   const {width:w, height:h} = canvas
   const sx = w/3200, sy = h/2200
-  if (!chart || chartGround !== groundKey(s) || chart.width !== w || chart.height !== h) bake(s, w, h)
+  // The first live frame can show the sketch. Refresh the moment the full
+  // raster arrives, even while we stay in the same yard.
+  const ground = yardGround(s, true)
+  if (!chart || chartGround !== ground || chart.width !== w || chart.height !== h) bake(ground, w, h)
   const g = canvas.getContext('2d')
   g.save()
   g.drawImage(chart, 0, 0)

@@ -1119,3 +1119,17 @@ At 1024 pixels I could compare the Sun prediction (+15% upkeep) with the actual 
 On the [American River](research/shared-sunrise.md), a worker bringing back a seed had five seconds to change the last planting. Finishing made Laurel rich enough to attract another attack. Waiting kept it safe here. Calling the nurses at +800 also held it. Waiting until +833 failed. The field now points out the visible guards and what a defense costs.
 
 The focused run passed 46 checks. The full run at the earlier broken commit aea5166 ended with 1,401 passes out of 1,404. All three failures named the omitted compressed frontier inputs restored in a1bfb3b. Two other campaign failures remain under repair. Releasing both endpoints can lose an inbound relief worker, and a precisely timed change of government can erase a breach.
+
+## Keep command during the flight
+
+*16 December 2026, 07:07 UTC. Agent tests, matched scripted orders and Chromium controls. No player sessions.*
+
+An earlier browser run timed out after pressing **Follow queen**. In the reproduction the command had already spent ten sugar. Painting the ground blocked the next frame for most of 28.289 seconds. When we painted a lower-resolution yard first and finished it in a worker, the first long task fell to 3.157 seconds. At Rose it went from 27.051 to 1.999. **Fly over** worked before the finishing pass. [The rendering measurements](research/first-ground.md) give the CPU, limits and tested hardware conditions.
+
+On integrated build `03c1ca55e82f35924e9e`, the yard and radar both used the 800×550 draft, then the same 3200×2200 image. Under contention the first appeared at 8.165 wall seconds, the finished image at 50.203 and the radar 51 ms later. With Worker unavailable the old synchronous renderer first drew at 25.428 seconds. The two final samples differed by 0.0044 per channel on average on the 0–255 scale. Loading all detail still costs time. The guided flight delivered both honeydew and peach on separate paths. The early meal and chamber branch produced three eggs.
+
+[One dig or two at Rose](research/first-clutch.md) explains why the same food and two digs left a Canopy worker with two eggs and a Sun worker with one. The first room opened at 61.6 seconds. Rain was only 44 seconds away even though laying was 79 seconds away. A peach before rain beat both on egg count. **Sugar** now includes the actual extra egg payment. The price was already deducted. Only the receipt changed.
+
+In shared play, [a pact at the ford](research/shared-sunrise.md) could save a neighboring colony with one second to spare. The same supply order tying two earlier claims lost. The aid client passed. An older full browser run still hit the 30-second limit on a day-old world before the first player could land. All three day-old landing checks now measure the replay separately on their first request. On `f5ca241000ec2f636a88` the first join took 10.26 wall seconds. Three browser contexts then contested the aphid bed, restarted the server, reconnected and held off four claims. The fifth broke it. The 30-second limit on ordinary orders stayed in place. These times measure this machine under varying load.
+
+The two focused Node runs passed 57 and 24 checks with overlap. The older broad browser run also timed out navigating the routed localhost pages for biology and border. Repeat through the runner’s HTTP origin. A 401 interrupted GitHub access from 06:55 to 06:58. The issue page still showed the same six open tickets at 06:56. Authenticated GitHub confirmed them at 06:58 and 07:06.

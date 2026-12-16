@@ -162,3 +162,19 @@ The server stops at +410 with the same worker carrying the same seed in every co
 At +780 the player sees a raid from Brook due at +792 and another from Root bridge due at +832. Use **Back to region**, then **Call nurses** at Laurel. The shift costs 12 stock, suspends expansion, raids and Harvest, and spends another five stock per pair called under siege with fewer than nine guards. It lasts up to eight hours with one start per world day. Neither the current guards nor the warning guarantees safety.
 
 Leaving the west trail on instead of recalling after planting earned an extra stock but gave the same loss at +852. Calling nurses at +800 saved the site in both the recalled and standing versions. By +1320 each defended copy retained yield three and 70 stock after 18 calls, 102 stock spent in all before counting other income. Deferring left yield two and 80 stock without a call. The outcomes make a stronger crop a choice with a cost. They do not establish an advantage over a longer war or against a human rival.
+
+### How much time can a neighbor buy?
+
+Run `node tests/ford-lease.js --pact` to continue from the planting branch at +780. The donor at Ford cannot see the two raids on Laurel. Under **Shared trails**, Laurel offers access. At +782 the proposal is still pending and the raids remain hidden. Ford accepts at +788. Open Laurel from Ford. The **Supply** control can now compare the 11-second trip with the two visible arrivals. A team sent now would miss the raid at +792 by seven seconds and beat the one at +832 by 33. The pact does not reveal the other pantry or tell either player which orders will be made next.
+
+A supply sent at +802 leaves five guards at Ford and costs five stock. It arrives at +813. Laurel has eight guards, so only four of the five fit. This changes the later attack from Brook. Laurel still has eight guards after the raid at +852. Without the team Laurel would have fallen before its player could call nurses at +860.
+
+| Orders | What the two clients see |
+| --- | --- |
+| Supply at +802 | Laurel holds at +852, lost by +912 |
+| Supply at +802 and +855 | Holds at +912, lost by +1320 |
+| Supply at +802 and Laurel calls nurses at +860 | Both sites hold at +1320, after the pact expires at +1088 |
+| Supply at +840 | Two claims are visible. Aid lands at +851. Laurel holds with one guard, lost by +912. |
+| Supply at +841 or +842 | At +841 the team ties both claims. The earlier orders resolve first. Either departure loses Laurel at +852. |
+
+The narrow +840 boundary tests arrival order. It gives a human little time to react. The earlier supply is a decision the donor could make with a visible raid still 30 seconds away. A single trip alone could buy time. The two players still had to agree and decide who would pay for the next defense.

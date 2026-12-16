@@ -29,7 +29,7 @@ export function riverBand(c){
 export function breezeLayer(c,seed){
   const d=path(seed)
   if(!d)return
-  const strip=document.createElement('canvas')
+  const strip=typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas')
   strip.width=480;strip.height=320
   const g=strip.getContext('2d')
   g.lineCap='round'

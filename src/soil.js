@@ -37,20 +37,38 @@ export function noiseRows(width,height,scale,random){
 }
 
 // Both the colour and the following details depend on the exact random stream.
-export function soilPixels(data,width,height,random){
-  const macro=noiseRows(width,height,240,random)
-  const micro=noiseRows(width,height,40,random)
-  const fine=noiseRows(width,height,7,random)
+export function soilPixels(data,width,height,random,skip){
+  // Quarter both the grid spacing and image dimensions in the sketch.
+  // This visits the very same field values without computing unused samples.
+  const stride=skip?4:1
+  width/=stride
+  height/=stride
+  const macro=noiseRows(width,height,240/stride,random)
+  const micro=noiseRows(width,height,40/stride,random)
+  const fine=noiseRows(width,height,7/stride,random)
+  const grit=skip?()=>.5:random
   let p=0
   for(let y=0;y<height;y++){
     const a=macro(y),b=micro(y),d=fine(y)
     for(let x=0;x<width;x++){
-      const l=45*a[x]+27*b[x]+17*d[x]+(random()-.5)*20
+      const l=45*a[x]+27*b[x]+17*d[x]+(grit()-.5)*20
       data[p++]=111+l
       data[p++]=65+l
       data[p++]=35+l*.8
       data[p++]=255
     }
   }
+  if(skip)skip(width*height*stride*stride)
   return fine
+}
+
+// Compose the yard painter's linear congruential step in powers of two.
+export function advance(seed,n){
+  let a=1664525,b=1013904223
+  for(;n>0;n>>>=1){
+    if(n&1)seed=(Math.imul(a,seed)+b)|0
+    b=Math.imul(a+1,b)
+    a=Math.imul(a,a)
+  }
+  return seed
 }

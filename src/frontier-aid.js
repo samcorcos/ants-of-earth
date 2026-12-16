@@ -42,10 +42,31 @@ export function offerHelp(s,from,{distance,button,esc}){
   return ''
 }
 
+// Compare only committed, visible arrivals. The server resolves tied
+// arrivals in dispatch order. An offer alone reveals no such traffic.
+function supplyTiming(s,to,trip){
+  const waves=s.routes.filter(r=>r.to===to.id&&!r.outpost&&r.owner!==s.me.id&&
+    r.owner!==to.owner&&r.arrival>s.tick&&['claim','raid'].includes(r.type))
+  if(!waves.length)return ''
+  const at=s.tick+trip,times=waves.map(r=>r.arrival)
+  const before=Math.max(...times.filter(t=>t<at))
+  const after=Math.min(...times.filter(t=>t>at))
+  const label=t=>{
+    const group=waves.filter(r=>r.arrival===t)
+    const kind=group.every(r=>r.type===group[0].type)?group[0].type:'attack'
+    return group.length+' '+kind+(group.length>1?'s':'')
+  }
+  if(times.includes(at))return ' Supply would tie '+label(at)+' in '+trip+'s. Earlier orders arrive first.'
+  if(!Number.isFinite(before))return ' Supply would arrive '+(after-at)+'s before '+label(after)+'.'
+  const next=Number.isFinite(after)?' and '+(after-at)+'s before '+label(after):''
+  return ' Supply would arrive '+(at-before)+'s after '+label(before)+next+'.'
+}
+
 export function supplyTerms(s,from,to,trip){
   const pact=treaty(s,to.owner)
-  if(!pact)return ''
+  if(!pact||from.owner!==s.me.id||!from.links.includes(to.id))return ''
   if(s.tick+trip>=pact.expires)return 'The pact expires before aid can land. Renew access or risk losing this party.'
   if(from.guard<=5)return 'Leave at least one guard here.'
-  return (from.guard-5)+' stay here. Pact ends in '+(pact.expires-s.tick)+'s.'
+  if(s.me.stock<5)return 'You need 5 stock to send this team.'
+  return (from.guard-5)+' stay here. Pact ends in '+(pact.expires-s.tick)+'s.'+supplyTiming(s,to,trip)
 }

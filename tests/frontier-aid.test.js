@@ -138,3 +138,29 @@ test('a return favor plus a worker can protect both colonies, but the same help 
   assert.equal(replay(moss,true,false).lost,585)
   assert.deepEqual(replay(moss,true,true),{lost:435,sent:[405]})
 })
+
+test('a team arriving with two earlier claims cannot defend the landing',()=>{
+  const base=migrate(JSON.parse(loss())),[a,b,c]=base.players.slice(-3)
+  apply(base,a,{type:'found',to:8})
+  advance(base,24)
+  claim(base,c,4,8)
+  claim(base,c,4,8)
+  for(const [wait,clock] of [[0,/1s before 2 claims/],[1,/tie 2 claims in 11s.*Earlier orders/],[2,/1s after 2 claims/]]){
+    const w=migrate(structuredClone(base)),donor=w.players[b.id-1]
+    advance(w,wait)
+    const state=snapshot(w,donor,0)
+    const from=state.nodes.find(n=>n.id===7),to=state.nodes.find(n=>n.id===8)
+    const terms=(view={},origin={})=>supplyTerms({...state,...view},{...from,...origin},to,tools.distance(from,to))
+    assert.match(terms(),clock)
+    assert.doesNotMatch(terms({routes:[]}),/claims/)
+    assert.doesNotMatch(terms({me:{...state.me,stock:4}}),/claims/)
+    assert.doesNotMatch(terms({},{guard:5}),/claims/)
+    assert.equal(terms({},{owner:a.id}),'')
+    assert.equal(terms({},{links:[]}),'')
+    assert.equal(terms({deals:[]}),'')
+    assert.match(terms({deals:state.deals.map(d=>({...d,expires:w.tick+11}))}),/expires before aid/)
+    apply(w,donor,{type:'supply',from:7,to:8})
+    advance(w,197-w.tick)
+    assert.equal(w.nodes[7].owner===a.id,wait===0)
+  }
+})

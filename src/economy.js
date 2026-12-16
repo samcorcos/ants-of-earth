@@ -39,10 +39,16 @@ function untilCooling(s){
   return cool-elapsed+(elapsed>=cool?960:0)
 }
 
+// Project whole meals at current staffing and weather. Digging, new
+// deliveries and alternative food sources are handled by the caller.
+export function upkeepDue(s,workers,seconds){
+  return Math.floor((s.energy+effectiveWorkers(s,workers)*seconds)/workerSeconds)
+}
+
 // Project the next cooling at the current workforce, with no excavation.
 // Count all deliveries the pantry still needs, including any in transit.
 export function fruitNeeded(s,workers){
-  const consumption=Math.floor((s.energy+effectiveWorkers(s,workers)*untilCooling(s))/workerSeconds)
+  const consumption=upkeepDue(s,workers,untilCooling(s))
   return Math.max(0,Math.ceil((3+consumption-s.sugar)/sugarPerLoad))
 }
 
@@ -63,7 +69,7 @@ export function heatPlan(s,workers){
   // toward the three sugar on hand or pay for excavation.
   const tray=s.lineage?.economy.tray
   const usable=tray?.ripe?Math.max(0,Math.min(remaining,60-tray.age)):0
-  const meals=usable?Math.min(tray.left,Math.floor((s.energy+effectiveWorkers(s,workers)*usable)/workerSeconds)):0
+  const meals=usable?Math.min(tray.left,upkeepDue(s,workers,usable)):0
   const sugar=s.sugar-cost+meals
   const loads=fruitNeeded({...s,sugar},workers)
   const canSave=own>0&&loads>0&&fruitNeeded({...s,sugar:sugar+own},workers)===0

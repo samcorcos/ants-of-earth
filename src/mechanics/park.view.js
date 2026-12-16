@@ -85,7 +85,7 @@ export function parkMap(){
 }
 export function groundPark(c,seed){
   c.save()
-  const img=document.createElement('canvas')
+  const img=typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas')
   img.width=154;img.height=114
   const layer=img.getContext('2d')
   for(let j=0;j<img.height;j++)for(let i=0;i<img.width;i++){

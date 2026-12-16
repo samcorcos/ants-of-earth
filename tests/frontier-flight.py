@@ -2,7 +2,6 @@
 from pathlib import Path
 from browser_server import game_origin
 from sys import argv
-from time import monotonic
 from tempfile import TemporaryDirectory
 from shutil import which
 from playwright.sync_api import expect,sync_playwright
@@ -85,10 +84,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         # that cost, and keep the short deadline for all subsequent turns.
         for i in range(12):
             client=pw.request.new_context()
-            start=monotonic()
-            land(client,base,join_timeout=240_000 if i==0 else 30_000)
-            if i==0:
-                print(f'24h cold landing took {monotonic()-start:.2f} wall seconds',flush=True)
+            land(client,base,first_after_day=i==0)
             client.dispose()
         storage['origins'][0]['origin']=base
         context=b.new_context(storage_state=storage,viewport={'width':1280,'height':720})

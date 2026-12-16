@@ -14,11 +14,12 @@ export function groundKey(s){
   return [s.groundSeed??s.seed,layer,s.home.x,s.home.y,!!s.relocated,layout].join('/')
 }
 
-export function recentGround(paint){
+export function recentGround(paint,discard){
   let key,canvas,prior,previous
   return s=>{
     const next=groundKey(s)
     if(next!==key){
+      if(next!==prior&&previous)discard?.(previous)
       const image=next===prior?previous:paint(s)
       prior=key
       previous=canvas

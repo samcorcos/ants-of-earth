@@ -45,7 +45,7 @@ def play(pw, browser, tmp):
         for seat in range(12):
             ctx = {2:grove,3:cotton,6:rival}.get(seat)
             client = ctx.request if ctx else pw.request.new_context()
-            players.append(land(client,base))
+            players.append(land(client,base,first_after_day=seat==0))
             if not ctx:
                 client.dispose()
         a, b = open_view(grove), open_view(cotton)
