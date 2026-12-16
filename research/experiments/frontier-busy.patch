@@ -1,0 +1,57 @@
+--- a/server/index.js
++++ b/server/index.js
+@@ -145,7 +145,7 @@
+     return {cookie,changed:accepted||!!cookie,body:JSON.stringify(state)}
+   }
+
+-  // Coalesce only requests already received in this event-loop turn. One
++  // Coalesce only requests in the same server-clock group. One
+   // durable SQLite commit covers the world, identities and all order keys.
+   // Replies are delivered in order and only after the commit succeeds.
+   function commit(batch,time,cooperative) {
+@@ -237,13 +237,24 @@
+   const queue=[]
+   const tickets=new Set()
+   let active,closed=false
++  // A sustained stream of separate clicks can rewrite the entire world
++  // for every guard movement. Give neighboring orders one short window
++  // to share a transaction. No lock is held and no command runs early.
++  const recent=[]
+   function flush(){
+     if(closed)return
+     if(!active){
+       if(!queue.length)return
+       active={batch:queue.splice(0,64),time:now()}
++      if(active.batch.length<64&&cached?.stamp===active.time&&
++        active.batch.some(e=>e.route==='/api/order')&&
++        recent.length===4&&performance.now()-recent[0]<125){
++        active.collecting=true
++        return setTimeout(flush,8)
++      }
+     }
+     try{
++      active.collecting=false
+       if(active.draft){
+         const d=active.draft
+         active.time=Math.min(active.time,now())
+@@ -271,8 +282,19 @@
+   }
+   function enqueue(route,token,cmd,scope,abandoned){
+     return new Promise((resolve,reject)=>{
++      if(route==='/api/order'){
++        recent.push(performance.now())
++        if(recent.length>4)recent.shift()
++      }
++      const entry={route,token,cmd,scope,resolve,reject,abandoned}
++      // The body has arrived. Decide now, before a timer could carry a
++      // valid steer past pickup. Never cross ticks or skip a queued order.
++      if(active?.collecting&&!queue.length&&active.batch.length<64&&now()===active.time){
++        active.batch.push(entry)
++        return
++      }
+       if(!active&&!queue.length)setImmediate(flush)
+-      queue.push({route,token,cmd,scope,resolve,reject,abandoned})
++      queue.push(entry)
+     })
+   }
+   const buckets=new Map()

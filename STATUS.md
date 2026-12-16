@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Later reconnects took 12 seconds at 08:02:02, 31 seconds at 09:11:32 22 seconds at 09:27:09 and 5 seconds at 10:59:56 (151 seconds total). Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Later reconnects took 12 seconds at 08:02:02, 31 seconds at 09:11:32, 22 seconds at 09:27:09, 5 seconds at 10:59:56 and about 8 seconds at 11:53:56 (159 seconds total). Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **11:59 UTC.** About 761 active minutes. [Choose a pickup before reaching the turn](PLAYTESTS.md#choose-fruit-before-the-bend). This can save a regional haul under delay. A rival can still beat you. Extra server buffering performed worse and stays out. Fixed a teaching panel test. Next, recover the compact screen choice while the worker moves and replay the clean suite.
 
 - **11:53 UTC.** About 756 active minutes. [Follow a paid succession to her descendant](PLAYTESTS.md#a-queen-between-two-generations), see when leaving changes the choice, or post one worker across three different river bends. A pause could buy a second review. Fixed and replayed. Next, keep work visible under the yard and compare planning an early turn with waiting for better information.
 

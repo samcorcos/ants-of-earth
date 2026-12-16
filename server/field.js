@@ -294,6 +294,22 @@ export function fieldOrder(w,n,c,check) {
     check(a.away || n.guard>1,'Leave one guard at home.')
     check(a.steps.length<12,'Return home before extending the trail.')
   }
+  // Commit one ordinary pickup after the current manual waypoint.
+  // The server identifies the live turn and supplies the destination.
+  // No pickup priority, backdating, change of pace or reserved food.
+  if(c.action==='after'){
+    const leg=a.leg,food=(c.source===0||c.source===i%2+1)&&plants(a)[c.source]
+    check(local&&a.owner===n.owner&&a.away&&!a.returning&&!a.auto&&!a.load&&
+      leg&&!leg.blocked&&!leg.wait&&leg.end>w.tick&&leg.end===c.turnEnd&&
+      leg.to.x===c.x&&leg.to.y===c.y&&sourceAt(a,leg.to)<0,'That turn has passed. Check the worker before choosing again.')
+    check(!a.queue.length&&a.steps.length<=10,'Finish or replace this turn before choosing again.')
+    check(food,'Choose a food on this ground.')
+    return ()=>{
+      a.last=w.tick
+      a.queue=[point(food)]
+      a.report='Taking the turn, then heading for '+food.name.toLowerCase()+'.'
+    }
+  }
   // Change the work post's next automatic destination. Do not touch
   // steps, queue, load, cohort or the return already in progress. The
   // fee buys the change even if this cargo is lost before she gets home.
@@ -515,7 +531,10 @@ function arrive(w,f,a,log,remember) {
     return home(w,a,true)
   }
   if(!a.returning&&!wait) a.steps.push(point(a))
-  if(a.queue.length) return walk(w,a,a.queue.shift(),w.tick)
+  if(a.queue.length){
+    if(a.land&&!a.auto&&!a.returning)a.report='Turn complete. Racing for the next pickup.'
+    return walk(w,a,a.queue.shift(),w.tick)
+  }
   if(a.returning) {
     a.returning=false
     a.away=false

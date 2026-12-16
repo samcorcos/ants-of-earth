@@ -6,19 +6,27 @@ import {createFrontier} from '../server/index.js'
 
 const {path,tick,epoch}=workerData
 let {start,sequence}=workerData
-let observed,batches=0,cpu
+let observed,batches=0,cpu,serving=false,started=false
 const times=[]
 const elapsed=()=>start==null?0:performance.now()-start
 const app=createFrontier({path,seed:42,now(){
-  observed=tick+Math.floor(elapsed()/1000)
-  if(cpu)batches++
-  return epoch+observed
+  // A busy writer can recheck the current tick before adding requests.
+  // Its first service clock stays authoritative for the original group.
+  const current=tick+Math.floor(elapsed()/1000)
+  if(started&&!serving){
+    serving=true
+    observed=current
+    if(cpu)batches++
+  }
+  return epoch+current
 }})
 app.server.prependListener('request',(req,res)=>{
+  started=true
   const info={id:Number(req.headers['x-local-trial']),arrived:elapsed()}
   const end=res.end
   res.end=function(...args){
-    times.push({...info,seq:sequence++,observed,answered:elapsed()})
+    if(res.statusCode!==401)serving=false
+    times.push({...info,group:batches,seq:sequence++,observed,answered:elapsed()})
     return end.apply(this,args)
   }
 })

@@ -80,7 +80,9 @@ def play(browser, tmp, shots):
             plan.scroll_into_view_if_needed()
             expect(plan).to_be_in_viewport()
             expect(a.locator('[data-teach]')).to_be_in_viewport()
-            assert a.locator('.sf-teaching').evaluate('(el)=>el.scrollWidth <= el.clientWidth')
+            teaching = a.locator('.sf-teaching:has(> [data-plan])')
+            expect(teaching).to_be_visible()
+            assert teaching.evaluate('(el)=>el.scrollWidth <= el.clientWidth')
             capture(a, 'first-route-'+str(width))
         with a.expect_request('**/api/order') as req:
             click(a, '[data-teach]')

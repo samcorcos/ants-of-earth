@@ -353,6 +353,11 @@ function paint(v,now) {
     trail(c,v.example,'#fff',3,[3,6])
   }
   if(mine?.away&&mine.steps) trail(c,[f.gates[i],...mine.steps,pose(v,i,now)],'#ffe67a',3)
+  if(mine?.leg&&!mine.auto&&!mine.returning&&mine.queue?.length){
+    const next=[mine.leg.to,mine.queue[0]]
+    trail(c,next,'#16342999',6)
+    trail(c,next,'#9cf3fa',3,[6,5])
+  }
   f.crops.forEach((p,j)=>{
     const fresh=p.ready<=v.tick
     c.globalAlpha=fresh?1:.3
@@ -482,6 +487,35 @@ function familyPanel(content,s,n,v,worker) {
   }
 }
 
+// A visible bend gives the rival's timing away, never her next order.
+export function bendClock(s,f){
+  let first
+  for(const [i,a] of f.workers.entries()){
+    const leg=a?.leg
+    if(!leg||a.owner===s.me.id||a.load||leg.wait||leg.blocked||leg.end<=s.tick||
+      first&&first.end<=leg.end)continue
+    const at=p=>Math.hypot(p.x-leg.to.x,p.y-leg.to.y)<1
+    if(f.crops.some(at)||at(f.gates[i]))continue
+    first={end:leg.end,name:f.names[i]}
+  }
+  return first?first.name+' reaches a bend in '+(first.end-s.tick)+'s. ':''
+}
+
+function nextPickup(turn,s,f,i,worker,send){
+  const leg=worker?.leg
+  turn.hidden=!f.cover||!leg||!worker.away||worker.auto||worker.returning||leg.blocked||leg.wait||
+    leg.end<=s.tick||worker.steps?.length>10||f.crops.some(p=>Math.hypot(p.x-leg.to.x,p.y-leg.to.y)<1)
+  if(turn.hidden)return
+  const queued=worker.queue?.length
+  turn.querySelector('p').textContent=queued?
+    'Blue marks her next leg. Turn now or go home to cancel.':
+    'Your turn in '+(leg.end-s.tick)+'s. '+bendClock(s,f)+'Choose the next stop. One guard stays out. Food can be taken.'
+  for(const b of turn.querySelectorAll('button')){
+    b.hidden=!!queued
+    b.onclick=queued?null:()=>send({action:'after',turnEnd:leg.end,x:leg.to.x,y:leg.to.y,source:Number(b.dataset.after)})
+  }
+}
+
 export function sharedField(content,s,id,v,esc,send,habit,willow,repeat) {
   const n=s.nodes.find(p=>p.id===id), f=workerField(s,id)
   if(!f||n?.owner!==s.me.id) {
@@ -508,7 +542,7 @@ export function sharedField(content,s,id,v,esc,send,habit,willow,repeat) {
       </div>
       <p>Times assume steady weather. Our model averages the parents’ traits with a little variation. A generation takes 60–74 seconds.</p></details>
       <div class="f-options" data-shifts></div>
-      <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. ${title?'Turn to avoid a blocked patch. Orange dots mark other colonies.':'Take a turn on dry soil to skirt a pool.'} H returns home. T teaches the last delivery.</p>
+      <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. ${title?'While walking to a turn, choose food for the next leg. Orange dots mark other colonies.':'Take a turn on dry soil to skirt a pool.'} H returns home. T teaches the last delivery.</p>
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
       <div class="sf-band f-brief"></div>
       <p class="sf-spill f-caution" hidden></p>
@@ -525,6 +559,13 @@ export function sharedField(content,s,id,v,esc,send,habit,willow,repeat) {
         <p id="sf-next"></p>
       </div>
       <div class="ff-buttons"><button data-food="0">${f.cover?esc(f.crops[0].name):f.coast?"Berry":"Fig"}</button><button data-food="${i%2+1}">Seed</button><button data-home>Home</button></div>
+      <div class="ff-body" data-turn hidden>
+        <p class="ff-instructions"></p>
+        <div class="sf-teaching">
+          <button data-after="0">Then ${esc(f.crops[0].name.toLowerCase())}</button>
+          <button data-after="${i%2+1}">Then seed</button>
+        </div>
+      </div>
       ${atLake(f)&&!i?'<div data-tip class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
       ${atRiver(f)&&i===1?'<div data-river class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
       <p class="sf-visitor ff-instructions" hidden></p>
@@ -731,6 +772,7 @@ export function sharedField(content,s,id,v,esc,send,habit,willow,repeat) {
       v.spare?'Harvest uses the blue spare trail when food runs out. She may miss the next fruit.':
       'Harvest needs a spare trail. Carry home another crop, teach it and follow policy again.')+counts)
   for(const b of content.querySelectorAll('[data-food]')) b.disabled=!!worker?.returning
+  nextPickup(content.querySelector('[data-turn]'),s,f,i,worker,send)
   const trips=worker?.trips??0
   content.querySelector('.sf-record').textContent='Gate total · '+trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'+
     (f.cover&&worker?.auto&&worker.paths?.[1]&&!worker.returning?' · While carrying the main load home, switch to the other taught food for 1 stock.':'')

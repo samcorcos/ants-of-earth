@@ -1014,7 +1014,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         // Bring the next read forward once per worker poll interval. Keep
         // the refusal visible and never resend the rejected order.
         if(response.status===409&&!snapshot.code&&
-          (request?.type==='sweep'||request?.type==='forage'&&['move','switch'].includes(request.action))){
+          (request?.type==='sweep'||request?.type==='forage'&&['move','switch','after'].includes(request.action))){
           const now=performance.now()
           if(now>=nextCorrection){
             refresh=true

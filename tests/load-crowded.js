@@ -1,4 +1,4 @@
-// node tests/load-crowded.js [1..16 regions] [15..90 seconds] [--split] [--timers] [--edge] [--refresh]
+// node tests/load-crowded.js [1..16 regions] [15..90 seconds] [--split] [--timers] [--edge] [--refresh] [--pressure=250] [--quiet=720] [--near] [--window]
 // Private synthetic profiles, local sockets and a temporary SQLite world.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -14,11 +14,18 @@ import {createFrontier} from '../server/index.js'
 import {createRegion,advance,register,apply,attempt,snapshot} from '../server/region.js'
 import {spot,habitat} from '../server/habitat.js'
 
+const option=k=>Number(process.argv.find(x=>x.startsWith('--'+k+'='))?.split('=')[1]??0)
+const pressure=option('pressure'),quiet=option('quiet')
+assert.ok(pressure===0||Number.isInteger(pressure)&&pressure>=200&&pressure<=1500)
+assert.ok(Number.isInteger(quiet)&&quiet>=0&&quiet<=86400)
+const windowed=process.argv.includes('--window')
+const nearOnly=process.argv.includes('--near')
 const split=process.argv.includes('--split')
 const timers=process.argv.includes('--timers')
 const refresh=process.argv.includes('--refresh')
 const edge=process.argv.includes('--edge')
 assert.ok(!refresh||timers)
+assert.ok(!pressure||split)
 
 const [count=1,seconds=30]=process.argv.slice(2,4).map(Number)
 assert.ok(Number.isInteger(count)&&count>=1&&count<=16&&Number.isInteger(seconds)&&seconds>=15&&seconds<=90)
@@ -67,11 +74,19 @@ function gates(count){
 }
 
 const {w:world,clients,groups}=gates(count)
+// Keep the registered population fixed. Some profiles have no gate yet,
+// some only check back occasionally, and a signed-out read gets no state.
+const seats=[]
+const registered=world.players.filter(p=>!p.ai).length
+if(pressure)while(registered+seats.length<256){
+  const p=register(world)
+  seats.push({id:p.id,token:hash('synthetic observer '+p.id)})
+}
 const initial=JSON.stringify(world)
 for(const [j,c] of clients.entries()){
   const {local,i}=spot(world,c.n)
   const role=j%4
-  Object.assign(c,{j,i,role,ground:local.id,lag:role>=2?80:0,token:hash('synthetic gate '+c.id),
+  Object.assign(c,{j,i,role,ground:local.id,lag:!nearOnly&&role>=2?80:0,token:hash('synthetic gate '+c.id),
     center:habitat(local.code).crops[0],canMove:true})
 }
 const dir=mkdtempSync(join(tmpdir(),'ants-local-')),file=join(dir,'region.db')
@@ -143,8 +158,8 @@ function withDB(path,fn){
 }
 const saved=path=>withDB(path,db=>({
   data:db.prepare('SELECT data FROM region').get().data,
-  sessions:db.prepare('SELECT count(*) n FROM sessions').get().n,
-  receipts:db.prepare('SELECT player,count(*) n FROM receipts GROUP BY player ORDER BY player').all().map(r=>[r.player,r.n])
+  sessions:db.prepare('SELECT player,digest FROM sessions ORDER BY player').all().map(r=>[r.player,r.digest]),
+  receipts:db.prepare('SELECT player,key,command FROM receipts ORDER BY player,rowid').all().map(r=>[r.player,r.key,r.command])
 }))
 function send(c,kind,cmd,scope='home',due=elapsed()){
   const e={c,kind,phase,scope,cmd,due,sent:elapsed()}
@@ -191,6 +206,17 @@ function send(c,kind,cmd,scope='home',due=elapsed()){
 // The second attacker and the watcher have 80 ms delay in each direction.
 function plan(c){
   const slots=[]
+  if(pressure&&c.role>=2){
+    // Repeated precise clicks from two active seats per gate. A neighbor
+    // still gets six seconds between turns to test actual deliveries.
+    // The optional pulse leaves half of each click interval as slack.
+    const offset=Math.floor((c.j+.5)*pressure/clients.length/(windowed?2:1))
+    for(let k=0;k*pressure+offset<seconds*1000;k++){
+      const {x,y}=k%2?c.center:c.cmd
+      slots.push([k*pressure+offset,'move',{...c.cmd,x,y}])
+    }
+    return slots
+  }
   const offset=Math.floor((c.j+.5)*750/clients.length)
   for(let k=0;k*750+offset<seconds*1000;k++){
     const due=k*750+offset
@@ -253,11 +279,24 @@ async function play(c){
     events.push(e)
   }
 }
+const observations=[]
+async function observe(c,index){
+  const out=index>=32,period=out?Infinity:index<16?750:8000
+  for(let due=100+index*11;due<seconds*1000;due+=period){
+    if(due>elapsed())await sleep(Math.ceil(due-elapsed()))
+    const e=await send(out?{}:c,out?'out':'observer',null,index%16,due)
+    e.ready=elapsed()
+    e.delay=e.ready-due
+    observations.push(e)
+    assert.equal(e.status,out?401:200)
+    if(out)assert.equal(e.error,'Join this region first.')
+  }
+}
 function replay(expected){
   const w=JSON.parse(initial),paid=new Map()
   let views=0,refusals=0
   for(const e of entries.sort((a,b)=>a.seq-b.seq)){
-    if(e.kind==='stale')continue
+    if(e.kind==='stale'||e.kind==='out')continue
     const id=e.c.id
     assert.ok(e.observed>=w.tick)
     if(e.status!==200){
@@ -276,14 +315,17 @@ function replay(expected){
     const p=w.players[id-1]
     if(e.cmd&&e.kind!=='retry'){
       apply(w,p,e.cmd)
-      paid.set(id,Math.min(32,(paid.get(id)??0)+1))
+      if(!paid.has(id))paid.set(id,[])
+      const keys=paid.get(id)
+      keys.push([id,e.cmd.key,hash(JSON.stringify(e.cmd,Object.keys(e.cmd).sort()))])
+      if(keys.length>32)keys.shift()
     }
     assert.equal(hash(JSON.stringify(snapshot(w,p,e.scope))),e.digest,'view '+e.seq+' '+e.kind)
     views++
   }
   assert.equal(hash(JSON.stringify(w)),hash(expected.data))
-  assert.equal(expected.sessions,clients.length)
-  assert.deepEqual(expected.receipts,[...paid].sort(([a],[b])=>a-b))
+  assert.deepEqual(expected.sessions,clients.concat(seats).map(c=>[c.id,hash(c.token)]).sort(([a],[b])=>a-b))
+  assert.deepEqual(expected.receipts,[...paid].sort(([a],[b])=>a-b).flatMap(([,keys])=>keys))
   return {views,refusals,world:hash(expected.data).slice(0,16),tick:w.tick,bytes:Buffer.byteLength(expected.data)}
 }
 // Keep the actual set of issued inputs, use their original deadlines and
@@ -345,7 +387,12 @@ function metrics(cpu,wall){
     return {site:c.n.id,lag:c.lag,readAge:summary(rows,e=>e.lag),commandAge:summary(commands,age),
       p95:summary(rows).p95,miss:rows.filter(e=>e.delay>750).length,rejected:commands.filter(e=>e.status!==200).length}
   })
-  return {split,timers,refresh,edge,serverMs,
+  return {split,timers,refresh,edge,serverMs,pressure,quiet,nearOnly,windowed,
+    paidGroups:split?new Set(ok.map(e=>e.group)).size:undefined,
+    observers:summary(observations.filter(e=>e.kind==='observer')),
+    signedOut:summary(observations.filter(e=>e.kind==='out')),
+    observerMiss:observations.filter(e=>e.delay>750).length,
+    observerAge:summary(observations.filter(e=>e.kind==='observer'),e=>Math.floor(e.ready/1000)+world.tick-e.tick),
     corrected:no.filter(e=>e.kind==='move').map(e=>({site:e.c.n.id,due:e.due,recovery:e.recovery})),
     skipped:clients.reduce((n,c)=>n+(c.skipped??0),0),bySite:profiles,commandAge:summary(actions,age),
     wake:summary(events,e=>e.wake-e.due),before:summary(events,e=>e.arrived-e.due),after:summary(events,e=>e.ready-e.answered),
@@ -366,7 +413,7 @@ try{
     db.exec('BEGIN')
     db.prepare('UPDATE region SET data=?').run(initial)
     const add=db.prepare('INSERT INTO sessions VALUES(?,?)')
-    for(const c of clients)add.run(hash(c.token),c.id)
+    for(const c of clients.concat(seats))add.run(hash(c.token),c.id)
     db.exec('COMMIT')
   })
   for(const r of await Promise.all(clients.map(c=>send(c,'read'))))assert.equal(r.status,200)
@@ -375,11 +422,11 @@ try{
   const usage=process.cpuUsage()
   start=split?await signal('start'):clock()
   {
-    const results=await Promise.allSettled(clients.map(play))
+    const results=await Promise.allSettled([...clients.map(play),...seats.slice(0,40).map(observe)])
     const lost=results.filter(r=>r.status==='rejected')
     if(lost.length){
-      const planned=timers?undefined:clients.reduce((count,c)=>count+plan(c).length,0)
-      console.log(JSON.stringify({planned,answered:events.length,missing:timers?undefined:planned-events.length,
+      const planned=timers||pressure?undefined:clients.reduce((count,c)=>count+plan(c).length,0)
+      console.log(JSON.stringify({planned,answered:events.length+observations.length,missing:planned===undefined?undefined:planned-events.length,
         errors:lost.map(r=>r.reason.message),pass:false}))
       throw lost[0].reason
     }
@@ -407,9 +454,25 @@ try{
   const next=join(dir,'restored.db')
   copyFileSync(file+'.bak',next)
   const cold=clock()
+  start-=quiet*1000
   await open(next)
+  // Let a long-idle profile initiate the catch-up. A signed-out request
+  // should get no state. A live player arrives behind the idle reader.
+  let observerMs,outMs
+  let observing
+  if(pressure){
+    observing=send(seats.at(-1),'return').then(r=>{
+      assert.equal(r.status,200)
+      observerMs=ms(clock()-cold)
+    })
+    await sleep(20)
+    const denied=await send({},'out')
+    assert.equal(denied.status,401)
+    outMs=ms(clock()-cold)
+  }
   const first=await send(c,'read')
   assert.equal(first.status,200)
+  await observing
   const ready=clock()
   const denied=await send(c,'stale',stale)
   assert.equal(denied.status,409)
@@ -421,8 +484,10 @@ try{
   await close()
   const result=replay(saved(next))
   const delta=quality(savedAtStop)
-  const passed=run.pass&&!delta.changedOwner&&!delta.different&&ready-cold<=2000&&writable-t<=5000
-  console.log(JSON.stringify({...result,delta,backupMs:ms(backed-t),restartReadMs:ms(ready-cold),
+  const exact=!delta.late&&!delta.changedOwner&&!delta.different&&!delta.changedWorkers&&!delta.guards&&!delta.stock
+  const passed=run.pass&&!run.observerMiss&&!(run.observerAge.p99>1)&&
+    (pressure?exact:!delta.changedOwner&&!delta.different)&&ready-cold<=2000&&writable-t<=5000
+  console.log(JSON.stringify({...result,delta,observerMs,outMs,backupMs:ms(backed-t),restartReadMs:ms(ready-cold),
     recoverMs:ms(writable-t),pass:passed}))
 }finally{
   await close()
