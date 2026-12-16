@@ -152,7 +152,7 @@ function tripAdvice(s,emerge,options){
   const stores=dig?{...s,sugar:s.sugar-1}:s
   // Roughly 30s for two workers covers a typical nearby trip.
   if(pantryTime(stores,1)<=emerge+60)
-    return 'Sugar is tight. Bring fruit'+(options.some(f=>f.kind==='sugar')?' yourself or send her for it':' before she emerges')+'. At zero sugar she skips protein.'
+    return 'Sugar is tight. Bring fruit'+(options.some(f=>f.kind==='sugar')?' yourself or send her for it':' before she emerges')+'. At zero sugar she drops the protein lesson.'
   if(!fungalMeals(s))return 'The brood needs fungus too. Gather leaves to grow another crop.'
   const egg=s.brood.find(b=>b.stage==='egg')
   const hatch=egg?Math.ceil((1-egg.progress)*55):Infinity

@@ -73,13 +73,13 @@ export function recordSearch(s,a){
   slot[key]={strength:Math.min(6,weight(slot[key],s.time)+gain),at:s.time}
 }
 
-function scent(s,a,kind,team,independent){
+function scent(s,a,kind,team,independent,avoidAlarm=false){
   if(a.inside)return
   const here=independent&&atGate(s,a)
   let best,score=Infinity
   for(const f of s.foods){
     const d=dist(a,f)
-    if(d>=530)continue
+    if(d>=530||avoidAlarm&&f.alarm>s.time)continue
     if(independent){
       if(f.alarm>s.time||knowsSite(s,a,f,here))continue
     }else if(f.seen)continue
@@ -90,6 +90,15 @@ function scent(s,a,kind,team,independent){
     if(value<score){best=f;score=value}
   }
   if(best)return {point:point(best),why:best.kind==='sugar'?'Closing on a sweet scent':followingPrey}
+}
+
+export const emptySearch='Empty pantry · following a sweet scent'
+
+// Even a roaming worker can smell food at the entrance. Do not give
+// her a name or an amount. The surface scout still has to find the fruit.
+export function hungryScent(s,a){
+  if(a.inside||!atGate(s,a))return
+  return scent(s,a,'sugar',[],s.recruit?.mode==='gate',true)
 }
 
 export function searchTarget(s,a,kind='sugar'){

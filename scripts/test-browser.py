@@ -44,6 +44,7 @@ GENERATED = {
     'independent-return': (['release-opportunity.js', '{tmp}'], '.'),
     'founder-link': (['release-opportunity.js', '{tmp}', '--landing'], '.'),
     'first-invitation': (['clutch-cost.js', '{tmp}', '--prepare', '--rose'], '.'),
+    'empty-pantry': (['empty-pantry.js', '--save', '{tmp}/oak.json'], 'oak.json'),
     'relay-defense': (['relay-defense.js', '--start', '{tmp}/oak.json'], 'oak.json'),
     'relay-cache': (['rose-spillover.js', '--save', '{tmp}/garden.json'], 'garden.json'),
     'clutch-cost': (['clutch-cost.js', '{tmp}', '--prepare', '--rose'], '.'),

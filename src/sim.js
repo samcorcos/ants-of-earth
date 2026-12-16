@@ -17,7 +17,7 @@ import {recordClash,survivorStatus} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
 import {huntReceipt,huntTarget,restPrey,spareBreeder,scouting,checkPrey} from './prey.js'
 import {advanceContact} from './contact.js'
-import {searchTarget,recordSearch,observeHarvest} from './search.js'
+import {atGate,emptySearch,hungryScent,searchTarget,recordSearch,observeHarvest} from './search.js'
 import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {migrationSense,proposeMove} from './exodus.js'
@@ -708,6 +708,30 @@ function chamberStop(s,a){
   nest(s,a,'dig')
 }
 
+// A held load cannot feed the nest. At an empty pantry, a generalist
+// can coordinate with sisters in the tunnel or within inspection range.
+// She doesn't know the cargo or intent of a carrier across the yard.
+const localRelief=(a,b)=>b.inside||dist(a,b)<180
+const bringingSugar=(a,b)=>localRelief(a,b)&&(b.load?
+  b.load==='sugar'&&(b.task==='home'||b.task==='deposit'||b.task==='tunnel'&&b.job==='deposit'):
+  b.task==='scout'&&b.reason===emptySearch)
+function needsSugar(s,a){
+  return !s.sugar&&s.hungry>0&&s.focus<0&&!a.rival&&a.role==='general'&&
+    !a.load&&!a.errand&&!a.afterDrop&&!a.nextJob&&freeForager(s,a)&&atGate(s,a)&&
+    !(s.opening?.active&&s.opening.id===a.id)&&
+    !(s.pledge?.state==='packing'&&s.pledge.emigrant===a.id)
+}
+function trySweet(s,a,choice){
+  if(a.inside||choice?.kind==='sugar'||choice?.heavy||!needsSugar(s,a))return
+  const local=hungryScent(s,a)
+  if(!local||s.ants.some(b=>b!==a&&!b.rival&&!b.visiting&&(
+    bringingSugar(a,b)||localRelief(a,b)&&onFoodRoute(b)&&s.foods[b.source]?.kind==='sugar')))return
+  a.source=-1
+  a.markedTrip=false
+  surface(s,a,local.point,'scout',emptySearch)
+  return true
+}
+
 function travelTunnel(s,a,dt){
   const p=a.path[0]
   if(p){
@@ -744,6 +768,7 @@ function travelTunnel(s,a,dt){
         a.reason='Trail reported empty · choosing again'
         return
       }
+      if(out.job==='forage'&&trySweet(s,a,s.foods[a.source]))return
       surface(s,a,out.to,out.job,out.reason,out.via)
       if(clue!=null&&out.job==='move')a.scentId=clue
       if(out.relieveAt!=null)a.relieveAt=out.relieveAt
@@ -771,6 +796,7 @@ function auto(s,a,c){
   if(a.role==='guard') return escort(s,a)
   const team=s.ants.filter(b=>b.rival===a.rival)
   const carriers={sugar:0,protein:0}
+  const hungry=needsSugar(s,a)
   const routes=new Map()
   let nurses=0, waitingNurses=0, available=0
   // A tender or a sister on a short fruit shift cannot answer a lift.
@@ -779,13 +805,13 @@ function auto(s,a,c){
   for(const b of team){
     if(freeForager(s,b)&&b.id!==committed) available++
     if(b.load){
-      carriers[b.load]++
+      if(!hungry||b.load!=='sugar'||bringingSugar(a,b))carriers[b.load]++
       // The player has reached the pantry and will feed after unloading.
       // Check the live order each time so cancelling frees the meal.
       if(b.id===s.player&&!b.auto&&b.task==='deposit'&&b.afterDrop?.type==='feed')nurses++
     }else if(onFoodRoute(b)){
       const source=s.foods[b.source]
-      if(!source) continue
+      if(!source||hungry&&source.kind==='sugar'&&!localRelief(a,b)) continue
       carriers[source.kind]++
       routes.set(source.id,(routes.get(source.id)||0)+1)
     }else if(feeding(b)) nurses++
@@ -852,6 +878,7 @@ function auto(s,a,c){
       +(partner?22:0)-crew*2
     if(value>score){score=value;best=f;packing=exporting}
   }
+  if(!packing&&trySweet(s,a,best))return
   if(speciesRule(s)?.waitForReturns?.(s,a,best,carriers.sugar+carriers.protein))return
   if(a.rival&&best){
     const helper=rivalPartner(s,a,best,signals.get(best.id))

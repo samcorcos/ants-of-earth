@@ -6,6 +6,7 @@ import { drawYard } from './yard.js'
 import { entrance } from './tunnels.js'
 import { sugarPerLoad } from './economy.js'
 import { icon } from './icons.js'
+import {emptySearch} from './search.js'
 import {repeatBlock} from './haul.js'
 import {stoppedLesson} from './first-reserve.js'
 
@@ -107,6 +108,13 @@ export function handoffMessage(s,a,record){
     return 'She stored '+haul+source+'.'
   }
   if(a.task==='flee')return 'She’s retreating. Scout a safer trail while she recovers.'
+  if(a.task==='scout'&&a.reason===emptySearch)
+    return (unavailable?unavailable+' ':'')+'She’s checking a sweet scent by the nest.'
+  if(errand?.blocked==='no sugar left'&&a.auto){
+    if(a.load==='sugar')return unavailable+' She’s bringing sugar back.'
+    if(a.task==='forage'&&s.foods[a.source]?.seen&&s.foods[a.source].kind==='sugar')
+      return unavailable+' She’s trying '+s.foods[a.source].name+' for sugar.'
+  }
   if(errand?.blocked)return unavailable+' She’s following colony priorities.'
   if(stopped&&a.auto&&['move','idle'].includes(a.task))return stopped+' She’ll look for another job.'
   if(loop){

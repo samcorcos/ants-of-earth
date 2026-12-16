@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **12:34 UTC.** About 797 active minutes. [Empty pantry](PLAYTESTS.md#can-she-smell-fruit-before-the-pantry-fails) makes 02 search near the gate and report what she found. Two digs alone can now survive summer but lose both neighboring sites. Verify later dig pacing, worker costs on the last crossing, and the Garden witness replay.
+
 - **12:21 UTC.** About 783 active minutes. [Leave the last Moth for a sister](PLAYTESTS.md#leave-the-last-moth-for-a-sister). 01 can pass a protein run and turn to sugar. A single detour while hauling Plum advanced the flight almost 40 seconds. Next, challenge that lead through summer and stop hungry workers relying on a distant, stopped carrier.
 
 - **12:11 UTC.** About 774 active minutes. [The first fig can secure an escort](PLAYTESTS.md#would-you-stake-the-first-fig). The picker can still lose a nest after collecting compensation. The sponsor may need those stores before the shipment arrives. Replayed four profiles, both ways. Next, test scent choices when sugar runs out and isolate a changed Garden outcome.
@@ -51,6 +53,6 @@ The hosted preview is private and solo. All multiplayer trials use disposable wo
 
 ## Next experiment
 
-Leave a two-worker founding nest on Auto after the last peach. Follow each general through the pantry, scent search and first paid backup trail. Compare taking one back to dig with letting both search. Check whether the worker and cost are obvious before the click at 1×. Retain a full-nest control with explicit roles and one with a low fixed reserve.
+Check the late supply trial against the seven-nest Living Road save. Compare the occupied solo carrier at Monterey, a Willow Creek forager near the gate and the free Pantry Lane workers. Quote the worker and job, charge only on departure, keep the journey visible after reload and measure a reversal in the preferred donor. Challenge a delayed trip against a deadline.
 
-Re-run the desktop suite from a clean tree with four browser slots. Revisit open issues #7 and #10 against that result. Compare multiplayer queue and disk costs with an isolated host and retest missed command deadlines. Keep disagreements and external evidence visible.
+Test an alternative to waiting on a later dig. Keep an explicit way to leave the worker on that job and go do something useful. Compare the Moth and Peach openings uncoached at 1× when human play is available. Finish the clean desktop suite with four browser slots for issues #7 and #10. Check server queue and disk costs with an isolated host before making scale claims.
