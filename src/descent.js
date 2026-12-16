@@ -50,7 +50,19 @@ export function scoutOffer(s){
   return key?{label:from+' → '+scouting[key][0],detail:scouting[key][1]}:
     {label:'Isolated · '+from,detail:'Local mates only. Choose another investment.',closed:true}
 }
-export const scoutNote='Choose scouting instead of targeting size. One sire keeps the free size odds. This model lets you select a tendency that real mating can’t guarantee. Sisters learn food locations locally. Orders override their preference.'
+export const scoutNote='Scouting keeps the free size odds. The queen’s brood inherits a search pattern. Later queens can pass it on. At four workers, Orders → Search can change one nest for free. Real mating can’t guarantee a pattern.'
+
+// A local order can mask a family's search pattern. Use the same public
+// sire alternative as the flight itself, without sampling a future worker.
+export function flightSearch(s){
+  const l=s.lineage
+  const paid=l.investment==='scout'&&alternative(l,nextFamilySeed(s))
+  const inherited=paid||l.search||'classic'
+  if(!paid&&!s.searchPolicy&&inherited==='classic')return ''
+  const name=scouting[inherited]?.[0]
+  const local=s.searchPolicy==='adapt'?'Adapt':scouting[s.searchPolicy]?.[0]
+  return name?' Her workers would inherit '+name+'.'+(local&&local!==name?' '+local+' stays at this nest.':''):''
+}
 
 export function foundFamily(parent,child,seed){
   const origin=parent.family??ancestral

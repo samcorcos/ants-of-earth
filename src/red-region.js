@@ -172,10 +172,18 @@ export function contestRed(n,won,power,w){
   n.redNest.quiet=n.redNest.time+120
 }
 
+// Atlas reports an outpost's announced destination only. The next campaign
+// check can be up to a second after a contest has stopped preparations.
+export function redPreparation(n){
+  if(n.owner!=='red')return
+  const s=n.redNest,p=s?.rival.flight
+  if(p&&!s.over&&!(s.quiet>s.time))return {to:p.to,name:p.name}
+}
+
 export function redRegionHTML(n){
   const s=n.redNest
   if(!s)return ''
-  const r=s.rival
+  const r=s.rival,plan=redPreparation(n)
   const wary=Object.values(n.redVisits||{}).some(v=>v.missing)
   const status=r.outgoing?'Three workers away. Intercept them at your entrance.':
     s.quiet>s.time?'Flights, raids and repairs halted for '+Math.ceil(s.quiet-s.time)+'s.':
@@ -183,9 +191,9 @@ export function redRegionHTML(n){
     'Red needs four workers here, three free, and six sugar to raid.'
   return '<p>'+s.ants.length+' Red '+(s.ants.length===1?'worker':'workers')+' here · '+
     r.stats.delivered+' loads delivered · '+r.stats.lost+' workers lost.<br>'+
-    (r.flight?'Stockpiling for a queen to '+r.flight.name+'. Raid here to disrupt preparations.':status)+(preparing(n)?' Red lost a race. With fourteen sugar and two protein they can match your flight. Contest this nest to prevent a fast launch for two minutes.':'')+
+    (plan?'Stockpiling for a queen to '+plan.name+'. Contest here before takeoff to disrupt preparations.':status)+(preparing(n)?' Red lost a race. With fourteen sugar and two protein they can match your flight. Contest this nest to prevent a fast launch for two minutes.':'')+
     (wary?' After losing a whole party, Red can change approach. Watch Alerts for the direction.':'')+
-    ' Even if Red holds, they spend up to two sugar and pause raids and repairs for two minutes.</p>'
+    ' Even if Red holds, they spend up to two sugar and pause flights, raids and repairs for two minutes.</p>'
 }
 
 // A passing worker recognizes traffic only on a stretch of ground she

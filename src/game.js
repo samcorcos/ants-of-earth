@@ -1988,8 +1988,15 @@ function action(key){
     openPanel('campaign',{compare:!!$('panel').querySelector('.comparing')})
     return
   }
-  if(type==='autoReserve'){notice=order(realm,type,arg);save();openPanel('campaign');return}
-  if(['site','found','habitat','delegate','manualRoom','planwork','refuge','freeRefuge','respond','reserve','move1','move3','chooseMigrant','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
+  if(['reserve','reserve12','autoReserve'].includes(type)){
+    notice=order(realm,type,arg)
+    save()
+    openPanel('campaign')
+    // Keep Resume Auto and the next choice visible in the early Atlas.
+    $('panel').querySelector('[data-act^="reserve:"]')?.closest('details')?.setAttribute('open','')
+    return
+  }
+  if(['site','found','habitat','delegate','manualRoom','planwork','refuge','freeRefuge','respond','move1','move3','chooseMigrant','raid','supply','aid','defend','split','exchange','reunite'].includes(type)){
     if(type==='site')selected=arg
     else if(type==='found')notice=launch(realm,selected,id)
     else if(type==='habitat')notice=ecologyOrder(s,arg)?'Orders updated':'Order unavailable'

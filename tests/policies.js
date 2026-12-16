@@ -1,5 +1,6 @@
 // node tests/policies.js --standing [--quick] [--details] compares single orders.
 import {standing} from './standing.js'
+import {reserveRegion} from './reserve-region.js'
 // node tests/policies.js [--quick] [--details]
 // node tests/policies.js --recovery [--quick] [--details] continues Crossing to minute 45.
 // Each opening runs for 30 simulated minutes or until extinction. A win is
@@ -186,6 +187,7 @@ if (process.argv.includes('--space')) {
   }
   console.table(rows)
 } else if (process.argv.includes('--standing')) standing(modes,seeds,controller)
+else if (process.argv.includes('--reserve-region')) reserveRegion(controller)
 else if (process.argv.includes('--recovery')) {
   const results = ['rapid', 'early'].map(policy =>
     seeds.map(seed => play('crossing', seed, policy, true)))

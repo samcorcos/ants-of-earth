@@ -1,10 +1,12 @@
 // Independent nests can commit surplus to neighboring vacancies. Compare
 // only expected family costs. The actual draw happens once, at takeoff.
 import {kinMate,kinForecast} from './lineage.js'
+import {flightSearch} from './descent.js'
 import {links} from './supply.js'
 import {blocked,duration,cost as flightCost} from './campaign.js'
 import {landingWeather} from './seasons-long.js'
-import {unlocks} from './unlocks.js'
+import {atlasView,unlocks} from './unlocks.js'
+import {redPreparation} from './red-region.js'
 import {trailPermit} from './border.js'
 
 const claimed=(w,n)=>w.trips.some(t=>t.to===n.id&&['found','kin','red'].includes(t.kind))
@@ -88,9 +90,22 @@ export function kinFlightStep(w,a,cost,depart,log){
   log(w,a.name+' preparing a queen for '+best.n.name+' · departure in 45s if stores hold',a.id)
 }
 
+// Use the same Red outposts and destination as the visible Atlas. A
+// private cache being prepared in our own yard is a separate observation.
+function competingOutpost(w,n){
+  const s=w.nodes.find(b=>b.id===w.active)?.sim
+  if(!s||s.over)return null
+  const view=unlocks(s,w),map=atlasView(w,view)
+  if(!view.atlas||!map.nodes.includes(n))return null
+  return map.nodes.find(b=>{
+    const plan=redPreparation(b)
+    return plan?.to===n.id&&plan.name===n.name
+  })??null
+}
+
 // The public notice precedes a normal flight by up to 45 seconds.
 // Never infer the chamber from a hidden colony or an unannounced spell.
-export function flightForecast(w,a,n){
+export function flightForecast(w,a,n,rival=competingOutpost(w,n)){
   const m=minimum(flightCost(n))
   const supplies=' '+a.name+' has '+a.sim.sugar+' sugar and '+a.sim.protein+' protein. The colony checks each second and cancels below '+
     m.sugar+' sugar or '+m.protein+' protein.'
@@ -102,14 +117,16 @@ export function flightForecast(w,a,n){
       weather=landingWeather(w,n.id,wait+duration(n))
     }
   }
-  return kinForecast(a,n,weather)+supplies
+  const race=rival?' Red at '+rival.name+' is preparing too. A contest arriving before takeoff can delay them even if Red holds.':''
+  return kinForecast(a,n,weather)+flightSearch(a.sim)+supplies+race
 }
 
 export function kinWarning(w,n){
   const a=w.nodes.find(a=>a.intent?.to===n.id&&kinTarget(w,a)===n)
   if(!a)return
   const seconds=Math.max(0,Math.ceil(a.intent.at-w.time-1e-5))
-  const status=a.name+' plans to launch in '+seconds+'s'
+  const rival=competingOutpost(w,n)
+  const status=a.name+' plans to launch in '+seconds+'s'+(rival?' · Red preparing too':'')
   const live=b=>b.owner==='us'&&b.sim&&!b.sim.over&&!b.sim.incubation
   const ready=w.nodes.filter(b=>live(b)&&!blocked({...w,active:b.id},n))
   const shortcut=!ready.length&&n.id==='house'&&w.nodes.find(b=>b.id==='home'&&live(b)&&
@@ -119,7 +136,8 @@ export function kinWarning(w,n){
     source?'Send your own queen from '+source.name+' first to keep control.':
     'None of your nests can launch here now. Check '+a.name+' for reunion or a change of stewardship.'
   return {kind:'kin',priority:2,id:n.id,seconds,title:'Kin eye '+n.name,status,
-    detail:flightForecast(w,a,n)+' '+advice+' If she settles here, the nest will govern itself.',
+    detail:flightForecast(w,a,n,rival)+' '+advice+' If she settles here, the nest will govern itself.',
     actions:(source?'<button data-act="inspectSite:'+n.id+'">'+(source.id===w.active?'Compare flights':'Flight via '+source.name)+'</button>':'')+
-      '<button data-act="inspectSite:'+a.id+'">Review '+a.name+'</button>'}
+      '<button data-act="inspectSite:'+a.id+'">Review '+a.name+'</button>'+
+      (rival?'<button data-act="inspectSite:'+rival.id+'">Review '+rival.name+'</button>':'')}
 }

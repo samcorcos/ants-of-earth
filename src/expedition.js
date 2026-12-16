@@ -381,7 +381,7 @@ export function bloodlineHTML(w){
 }
 
 export function reserveControls(a){
-  const s=a.sim,base=normalReserve(workers(s))
+  const s=a.sim,count=workers(s),base=normalReserve(count)
   const target=s.reserve===32?12:32
   const current=s.reserve||base
   // A colony switching from 12 to 32 increases its target even if Auto
@@ -389,8 +389,12 @@ export function reserveControls(a){
   const effect=next=>next>current?'More trips now, less fruit later':
     next<current?'Less buffer if a trail fails':s.reserve?'Grows with the colony':'Will not grow with the colony'
   const note=s.care?.stocking?' · temporary until demand eases':s.reserve?'':' · grows with the colony'
+  // Quote what twelve whole sugar buy at the current workforce and climate.
+  // An existing debt, new workers or a raid can shorten the actual time.
+  const low=base===12?effect(12):'~'+pantryTime({...s,sugar:12,energy:0},count)+'s of upkeep'
   return desc(reserveLabel(s)+note)+
     button('reserve:'+a.id,'Fix at '+target+' sugar · '+effect(target))+
+    (!s.reserve?button('reserve12:'+a.id,'Fix at 12 sugar · '+low):'')+
     (s.reserve?button('autoReserve:'+a.id,'Resume Auto ('+base+') · '+effect(base)):'')+
     (s.care?.active?desc('Delegated care can raise Auto to 32. Fixed targets stay put.'):'')
 }

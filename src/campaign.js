@@ -233,14 +233,15 @@ export function order(w,kind,id,pick){
     if(!n.delegated)endCaretaking(n)
     return log(w,n.name+(n.delegated?' · nest care stays on until stopped':' · no new care orders. Sisters finish their current jobs.'),n.id)
   }
-  if(kind==='reserve'||kind==='autoReserve'){
+  if(kind==='reserve'||kind==='reserve12'||kind==='autoReserve'){
     if(s.care)s.care.stocking=false
     if(kind==='autoReserve'){
       delete s.reserve
       return 'Sugar target follows the workforce again.'
     }
-    s.reserve=s.reserve===32?12:32
-    return s.reserve===32?'Keep a fixed target of 32 sugar.':'Gather up to 12 sugar. Spare labor returns to other duties.'
+    s.reserve=kind==='reserve12'||s.reserve===32?12:32
+    if(s.reserve===32)return 'Keep a fixed target of 32 sugar.'
+    return s.focus>=0?'Target 12 sugar. Focus still takes priority.':'Target 12 sugar. Current trips continue.'
   }
   if(kind==='plan'){
     delete a.firstRoom
