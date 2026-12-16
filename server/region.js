@@ -1,3 +1,4 @@
+import {yardRun} from './yard-run.js'
 import {endHarvest,harvestOrder,harvestView,arriveTeam,defendWatch,reliefWatch} from './harvest.js'
 import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
@@ -496,9 +497,23 @@ function terms(trail) {
   return {guards,cost}
 }
 
+// A scout sees traffic at the entrance but never learns the route taught
+// inside it. Carriers take cover on Moss. The exposed Root crossing waits.
+function rootClosedUntil(w,n){
+  if(!w.watches?.length)return 0
+  let until=0
+  for(const a of w.watches){
+    if(a.to!==n.id||a.owner===n.owner||a.until<=w.tick||allied(w,n.owner,a.owner))continue
+    if(truceWith(w,w.players[a.owner-1],n.owner)||truceWith(w,w.players[n.owner-1],a.owner))continue
+    if(w.harvests?.some(h=>h.signed!=null&&h.until>w.tick&&h.people.includes(n.owner)&&h.people.includes(a.owner)))continue
+    until=Math.max(until,a.until)
+  }
+  return until
+}
 function deliverRelief(w,n) {
   const trail=n.detour
   if(!trail?.taught || trail.readyAt>w.tick || !(n.siegeUntil>w.tick) || n.guard>=5) return
+  if(trail.path[1]===4&&rootClosedUntil(w,n))return
   const p=w.players[n.owner-1]
   const {guards,cost}=terms(trail)
   if(p.stock<cost) return
@@ -685,6 +700,7 @@ function sweep(w,p,n) {
   requireRule(n.owner===p.id,'Choose your own nest.')
   requireRule(w.watches?.some(a=>a.to===n.id && a.owner!==p.id),'No rival scouts at this nest.')
   requireRule(n.guard>1 && p.stock>0,'Spend one stock and one guard. Leave a guard behind.')
+  const clearing=n.detour?.taught&&n.detour.path[1]===4&&rootClosedUntil(w,n)
   n.guard--
   p.stock--
   w.watches=w.watches.filter(a=>{
@@ -692,6 +708,7 @@ function sweep(w,p,n) {
     log(w,p.name+' at '+n.name+' turned away a scout from '+w.players[a.owner-1].name+'.',[p.id,a.owner],n.region)
     return false
   })
+  if(clearing)deliverRelief(w,n)
 }
 
 // One optional shift. Learn the latest paid journey of each kind, scoped to
@@ -819,6 +836,20 @@ export function apply(w,p,c){
 }
 
 function planOrder(w,p,c){
+  if(c.type==='yardRun'){
+    requireRule(!p.qualified&&p.home.turn===0,'Start from an untouched nursery.')
+    const run=yardRun(p.id,c.path)
+    requireRule(run?.won,'Bring back seven sugar, including a delivery from your sister.')
+    return ()=>{
+      // Seven gathered sugar and one nursery reserve pay for three brood
+      // and two guards. Only the existing sanctuary record survives.
+      Object.assign(p.home,{turn:6,brood:3,guards:2,sugar:run.sugar-7})
+      p.qualified=true
+      p.stock=20
+      p.report='Your sister delivered. The nursery is safe.'
+      openRoom(w)
+    }
+  }
   if(c.type==='yard')return prepareTraining(w,p,c.action)
   requireRule(p.qualified,'Secure the sanctuary first.')
   if(p.duty) requireRule(c.type!=='claim' && c.type!=='raid' &&
@@ -1074,7 +1105,9 @@ function arrive(w,r) {
       if(defeated.duty?.to===n.id) endDuty(w,defeated,'Nest fell')
       const last=!w.nodes.some(o=>o!==n && o.owner===n.owner)
       if(last) defeated.recovering=true
-      remember(w,defeated,last?'defeat':'loss',p.name+' took '+n.name+(last?', your last nest.':'.'),n)
+      const cut=n.detour?.taught&&n.detour.path[1]===4&&rootClosedUntil(w,n)
+      const advice=cut?' A scout blocked Root. Teach the covered Moss trail or clear the scout next time.':''
+      remember(w,defeated,last?'defeat':'loss',p.name+' took '+n.name+(last?', your last nest.':'.')+advice,n)
     }
     remember(w,p,'capture','Took '+n.name+' from '+defeated.name+'.',n)
   }
@@ -1152,24 +1185,39 @@ function income(w) {
   orchardCycle(w,log)
 }
 
-// Optional defensive standing order. Never directs a claim at a rival.
-// It looks for a second foothold or relief for a pressured neighbor using
-// the same costs and travel times as a manual order.
-function maintainOutposts(w,colonies) {
-  const holdings=new Map(colonies.map(p=>[p.id,[]]))
+// Scratch lists live only inside one advance. Refill in map order for
+// deterministic choices. AI founding can move a border, so the outpost
+// phase takes its own census after all agents have acted.
+function holdingsFor(players) {
+  const byOwner=[]
+  for(const p of players)byOwner[p.id]=[]
+  return byOwner
+}
+function census(w,players,byOwner) {
+  for(const p of players)byOwner[p.id].length=0
   let wild=0
   for(const n of w.nodes) {
     if(!n.owner) wild++
-    else holdings.get(n.owner)?.push(n)
+    else byOwner[n.owner]?.push(n)
   }
-  const pending=new Set(w.routes.map(r=>r.owner))
+  return wild
+}
+
+// Optional defensive standing order. Never directs a claim at a rival.
+// It looks for a second foothold or relief for a pressured neighbor using
+// the same costs and travel times as a manual order.
+function maintainOutposts(w,colonies,holdings) {
+  const wild=census(w,colonies,holdings)
+  const pending=new Set()
   const traffic=new Set()
-  for(const r of w.routes) if(r.type==='claim'||r.type==='raid') {
+  for(const r of w.routes) {
+    pending.add(r.owner)
+    if(r.type!=='claim'&&r.type!=='raid')continue
     const owner=w.nodes[r.to-1].owner
     if(!owner || (!r.outpost && owner!==r.owner && !allied(w,r.owner,owner))) traffic.add(r.to)
   }
   for(const p of colonies) {
-    const owned=holdings.get(p.id)
+    const owned=holdings[p.id]
     let choice
     if(pending.has(p.id)) p.outpostReport='Waiting for your expedition to finish.'
     else if(!owned.length) p.outpostReport='Found a nest to resume.'
@@ -1328,10 +1376,12 @@ export function advance(w,seconds,aiCount) {
   const end=w.tick+seconds
   const deadlines=w.players.filter(p=>p.duty && p.duty.until<=end)
     .map(p=>({p,until:p.duty.until})).sort((a,b)=>b.until-a.until)
-  let clock=groundClock(w)
+  let clock=groundClock(w),agentSites,outpostSites
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
-    w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity,...w.routes.map(r=>r.arrival),...w.deals.map(d=>d.expires))
+    w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity)
+    for(const r of w.routes)if(r.arrival<w.tick)w.tick=r.arrival
+    for(const d of w.deals)if(d.expires<w.tick)w.tick=d.expires
     if(w.corridors?.length) for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
     if(w.harvests?.length) {
       for(const h of w.harvests)if(h.until<w.tick)w.tick=h.until
@@ -1355,11 +1405,8 @@ export function advance(w,seconds,aiCount) {
       // Each region has two AI founders. Benchmarks can also delegate
       // additional simulated colonies, split across the same two phases.
       if (w.tick%30===0) {
-        const holdings=new Map()
-        for(const n of w.nodes) if(n.owner) {
-          if(!holdings.has(n.owner)) holdings.set(n.owner,[])
-          holdings.get(n.owner).push(n)
-        }
+        agentSites??=holdingsFor(agents)
+        census(w,agents,agentSites)
         // Every agent acts at most once this turn. Orders from earlier agents
         // cannot change another colony's list of outgoing destinations.
         const destinations=new Map()
@@ -1369,10 +1416,10 @@ export function advance(w,seconds,aiCount) {
         }
         for(let i=(w.tick/30)%2;i<agents.length;i+=2) {
           const p=agents[i]
-          ai(w,p,(holdings.get(p.id)||[]).filter(n=>n.owner===p.id),destinations.get(p.id))
+          ai(w,p,agentSites[p.id].filter(n=>n.owner===p.id),destinations.get(p.id))
         }
       }
-      if(colonies.length) maintainOutposts(w,colonies)
+      if(colonies.length) maintainOutposts(w,colonies,outpostSites??=holdingsFor(colonies))
       for(const p of jobs)work(w,p)
       if(w.field||w.shore||w.grounds) fieldHarvest(w)
       clock=groundClock(w)
@@ -1526,6 +1573,10 @@ export function snapshot(w,p,scope,index=indexRegion(w)) {
     if(exposed.has(n.id)) site.watched=true
     if(orchard) site.orchard=orchardView(w,n)
     site.detour={...detour,...terms(detour),points:checkpoints}
+    if(site.watched){
+      const until=rootClosedUntil(w,n)
+      if(until)site.detour.rootClosedUntil=until
+    }
     const growing=n.ground?.until<=nextHarvest?
       {...n,yield:yieldAt(n,nextHarvest),readyAt:n.ground.pending&&!n.ground.sown?nextHarvest:n.readyAt}:n
     site.food={gross:siteIncome(growing,p,season(w.regions[n.region],nextHarvest)==='Bloom'),demand:foodCost(growing,nextHarvest,p.stock)}

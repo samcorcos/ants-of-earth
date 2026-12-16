@@ -1,3 +1,4 @@
+import {showTrial} from './frontier-trial.js'
 import {cropSight} from './frontier-sight.js'
 import {land} from './data/atlas-paths.js'
 import {watchCard,watchNews} from './frontier-harvest.js'
@@ -113,6 +114,7 @@ function sanctuary(s,mentor,following){
   return `<article class="f-intro">
     <small>PRIVATE YARD · TURN ${h.turn+1} OF 6</small>
     <h2>Protect the nursery</h2>
+    ${!h.turn&&!following?button('trial','Lead a worker through Red’s raid',true)+'<p>Guide a worker and teach a sister, or use the six nursery orders below. Either path earns 20 stock.</p>':''}
     ${mentorHTML(mentor,s,button,following)}
     <p>Finish six turns with at least <b>3 brood</b> and <b>2 guards</b> to send a founder across the creek.</p>
     <div class="f-meters">${meter('sugar',h.sugar,'sugar')}${meter('brood',h.brood+'/3','brood')}${meter('workers',h.guards+'/2','guards')}</div>
@@ -133,7 +135,8 @@ function planScout(s,n){
 }
 function scoutButton(n){
   if(!n?.detour)return ''
-  const action=n.detour.taught?'View taught trail':n.detour.path.length>1?'Resume scouting':'Lead a worker'
+  const action=n.detour.rootClosedUntil>n.detour.readyAt&&n.detour.taught&&n.detour.path[1]===4?'Root blocked · Scout Moss':
+    n.detour.taught?'View taught trail':n.detour.path.length>1?'Resume scouting':'Lead a worker'
   return button('field:'+n.id,icon('ant')+action,true)
 }
 
@@ -157,9 +160,21 @@ function record(s,id){
 function scoutReport(s){
   const watch=s.me.watch, pending=s.routes.find(r=>r.owner===s.me.id && r.type==='watch')
   const rival=s.nodes.filter(n=>n.watched)
-  let body=rival.map(n=>'<p class="f-caution">A rival scout can see traffic at '+esc(n.name)+
-    ' and count guards one trail beyond. Send one guard to turn scouts away.</p>'+
-    button('sweep:'+n.id,'Clear '+esc(n.name)+' · 1 stock',true,n.guard<2||!s.me.stock)).join('')
+  let body=rival.map(n=>{
+    const d=n.detour
+    const closed=d?.rootClosedUntil>s.tick
+    const aid=closed&&d.taught&&d.path[1]===4&&d.readyAt<=s.tick&&n.siegeUntil>s.tick&&n.guard<=5&&n.guard>1
+    const note=aid?(s.me.stock>=7?' Clearing sends five guards immediately for six more stock.':
+      ' Root relief needs another six stock after clearing.'):''
+    return '<p class="f-caution">A scout can see traffic at '+esc(n.name)+' and count guards one trail beyond.'+
+      (closed?' Root blocked for up to '+(d.rootClosedUntil-s.tick)+'s. Moss stays open.':'')+note+'</p>'+
+      button('sweep:'+n.id,'Clear '+esc(n.name)+' · 1 guard + 1 stock',true,n.guard<2||!s.me.stock)
+  }).join('')
+  for(const r of s.routes)if(r.type==='watch'&&r.owner!==s.me.id&&!r.cut&&!ally(s,r.owner)){
+    const nest=node(s,r.to)
+    if(nest?.owner===s.me.id&&nest.detour?.path[1]===4)
+      body+='<p class="f-caution">Scout approaching '+esc(nest.name)+' in '+routeETA(s,r)+'s. A rival on Root can stop relief. Moss stays open.</p>'
+  }
   if(pending)body+='<p>Scout heading to '+esc(node(s,pending.to).name)+' · '+routeETA(s,pending)+'s</p>'
   if(watch){
     const center=node(s,watch.to)
@@ -329,7 +344,7 @@ function plans(s,from,to){
       if(to.owner)orders+='<p>Send 3 guards. Raid for up to 5 stock against fewer than 4 defenders, or remove 2 guards and pause their growth for 75s.</p>'+order('raid','Raid',3)
     }
     if(!friendly&&!s.me.watch&&!s.routes.some(r=>r.owner===s.me.id&&r.type==='watch')){
-      orders+='<p>Spend 1 guard to watch traffic and count guards one trail beyond for 75s. Occupants can turn your scout away.</p>'+
+      orders+='<p>Send 1 guard to watch traffic and guards for 75s. A hostile scout blocks relief via Root until cleared. Moss stays open.</p>'+
         order('watch','Send a scout',1)
     }
     if(from.guard<=5||labor<5)orders+='<p class="f-caution">Leave one guard behind. Harvest every 15 seconds. Sieges pause guard growth.</p>'
@@ -492,7 +507,9 @@ function urgentTrail(s,attack,dest){
   if(count<2)return false
   const d=dest.detour
   let tip=''
-  if(d && !d.taught && d.path.length===1 && d.readyAt<=attack.arrival){
+  if(d?.rootClosedUntil>attack.arrival){
+    tip=' Root is blocked. Moss brings 3 guards for 3 stock below five defenders.'
+  }else if(d && !d.taught && d.path.length===1 && d.readyAt<=attack.arrival){
     tip=' Teach before arrival. Pebbles → Root → Stores can bring 5 guards for 6 stock. Moss brings 3 for 3. Relief needs a siege and fewer than 5 guards.'
   }
   return '<p>'+count+' claims together.'+tip+'</p>'
@@ -743,7 +760,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   popup.showModal()
   let s=null, origin=null, target=null, busy=false, done=false, timer=0, pending=null
   let region=null, queued=null, global=false, switching=false
-  let fieldId=null, field=null
+  let fieldId=null, field=null, practice=''
   if(jump){
     origin=jump.id
     region=jump.region
@@ -792,10 +809,12 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     const focus=document.activeElement?.dataset.front
     const scroll=[...content.querySelectorAll('ul,.f-list div,.f-index')].map(el=>el.scrollTop)
     const expanded=content.querySelector('details')?.open
+    if(global==='trial'&&(s?.me.qualified||s?.me.home.turn||!s)){global=false;practice=''}
     if(!s)content.innerHTML=flight?invitation(flight,landscape+icon('ant'),button):welcome()
     else if(flight && lesson!==null)content.innerHTML='<article class="f-intro"><h2>Preparing the flight</h2><p>'+s.me.home.turn+' of 6 nursery orders confirmed.</p></article>'
     else if(choosing && s.me.qualified && !s.me.recovering && !holdings(s).length)
       content.innerHTML=landings(s,esc,button,flight?.role)
+    else if(global==='trial')showTrial(content,s.me.id,practice)
     else if(!s.me.qualified)content.innerHTML=sanctuary(s,mentor,lesson!==null)
     else{
       const owned=holdings(s)
@@ -839,7 +858,14 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     else update(order)
   }
 
-  function unavailable(){
+  function unavailable(slow=false){
+    if(slow){
+      content.innerHTML=`<article class="f-intro">
+        <h2>The frontier is taking longer than expected</h2>
+        <p>The server may still be playing out your absence. Check again in a moment or return to your yard.</p>
+        ${button(manual?'manual':flight?'join':'refresh',manual?'Retry connection':flight?'Retry connection and nursery orders':'Check again')}</article>`
+      return
+    }
     content.innerHTML=`<article class="f-intro">
       <small>LOCAL MULTIPLAYER</small><h2>Start the shared server</h2>
       ${flight?'<p>Your yard is safe and paused. Return to your yard to keep playing. A different address or browser has its own local saves.</p>':''}
@@ -857,7 +883,16 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     clearTimeout(timer)
     busy=request?'posting':'polling'
     const ctrl=new AbortController()
-    const timeout=setTimeout(()=>ctrl.abort(),8000)
+    // The first request can replay a full day. Keep just that request
+    // open during the grace period. Never resubmit an unconfirmed join.
+    const opening=!s
+    const slow=opening?setTimeout(()=>{
+      if(done)return
+      status.textContent='Still connecting…'
+      notice.textContent='The server may be catching up on your absence. You can wait here or return to your yard.'
+    },8000):null
+    const timeout=setTimeout(()=>ctrl.abort(),opening?30000:8000)
+    let timedOut=false
     const join=request?.type==='join'
     let refresh=false
     try{
@@ -871,7 +906,8 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         body:request?JSON.stringify(join?{}:request):undefined,signal:ctrl.signal
       })
       if(done)return
-      if(response.status===404||response.status===405||response.status===501)throw Error()
+      timedOut=response.status===408
+      if(timedOut||response.status===404||response.status===405||response.status===501)throw Error()
       const snapshot=await response.json()
       if(done)return
       if(response.status===401){
@@ -969,13 +1005,16 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     }catch{
       if(done)return
       status.textContent='Disconnected'
-      if(!s)unavailable()
-      else{
+      if(!s){
+        notice.textContent=''
+        unavailable(timedOut||ctrl.signal.aborted)
+      }else{
         pending=request
         notice.textContent='Connection lost. Reconnecting automatically…'
       }
     }finally{
       clearTimeout(timeout)
+      clearTimeout(slow)
       busy=false
       if(queued){
         const next=queued
@@ -1065,6 +1104,13 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       notice.textContent='Waiting for the server. Try again when connected.'
       return
     }
+    if(type==='trial'||type==='nursery'||type==='stride'){
+      if(!s||s.me.qualified||s.me.home.turn)return
+      global=type==='nursery'?false:'trial'
+      practice=type==='stride'?practice+arg:''
+      if(type!=='stride')popup.scrollTop=0
+      return render()
+    }
     if(type==='mentor'){
       const first=nextLesson(mentor,s?.me,0)
       if(first){
@@ -1108,6 +1154,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       }else order.id=Number(extra)
     }
     if(type==='trade'&&arg==='berry')order.cargo='berry'
+    if(type==='yardRun')order.path=practice
     if(type==='yard')order.action=arg
     if(type==='policy')order.policy=arg
     if(type==='outpost')order.enabled=arg==='on'

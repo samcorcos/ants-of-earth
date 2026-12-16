@@ -41,7 +41,8 @@ def play(page, url):
     show_all(page)
     peach = initial["foods"][0]
     assert not peach["seen"]
-    # Tab cycles between inspector actions without changing layers or running time.
+    # Tab includes Feedback in the inspector. Escape closes that dialogue
+    # without changing the selected worker, resuming play or losing focus.
     page.keyboard.press("i")
     panel = page.locator("#panel")
     expect(panel).to_contain_text("Assign a job")
@@ -52,7 +53,18 @@ def play(page, url):
     expect(buttons.nth(1)).to_be_focused()
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Shift+Tab")
+    feedback = page.get_by_role('button', name='Voice feedback')
+    expect(feedback).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("#voiceNotes")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#voiceNotes")).to_be_hidden()
+    expect(feedback).to_be_focused()
+    expect(panel).to_be_visible()
+    page.keyboard.press("Shift+Tab")
     expect(buttons.last).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(feedback).to_be_focused()
     page.keyboard.press("Tab")
     expect(buttons.first).to_be_focused()
     assert frozen == page.evaluate("debugGame().tick")

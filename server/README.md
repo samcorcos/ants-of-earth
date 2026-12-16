@@ -160,6 +160,14 @@ When fewer than five guards remain during a siege, trained carriers deliver auto
 
 The server checks each connected step, the owner and the actual payment. Your path survives a restart and remains private. Your colony history records deliveries and losses. The public map reports captures. Every site currently uses the same schematic patch. The supply paths, guard costs and immediate delivery are game abstractions.
 
+### When a scout blocks Root
+
+A hostile scout watching the nest keeps relief carriers off the exposed Root trail for up to 75 seconds. You can still lead a scout there, teach it for later or forget the trail and walk the covered Fern → Moss → Bark detour. An accepted pact, recovery truce or signed harvest watch between the two colonies lets their carriers pass. The observer sees traffic but cannot see your private detour.
+
+Clearing scouts costs **one guard and one stock**. Leave at least one guard home. If the taught Root trail is ready and the nest needs relief, clearing checks immediately for a delivery costing another six stock. An expiring watch releases the trail for the next ordinary relief check. Switching paths preserves the original cooldown. If a scout and claims arrive together the server resolves them in dispatch order, so send the scout first.
+
+Try `python3 tests/frontier-blockade.py` after building. Two players teach private workers, then contest Rose gate. One can rejoin after losing the nest and spend 20 stock on an immediate return with relief. Another option is to teach Moss while the rival watches Root, then prepare Root for the next attack. See the [paired replay](../research/frontier-blockade.md).
+
 ## Lineage charters
 
 Once the sanctuary is secure, choose a charter or keep playing without one. Switch freely. The server checks the active charter when an expedition arrives, including while you are away. Only events resolved in this shared world count. Progress and honors stay with your local identity across defeats, refoundings and restarts. Charters give no combat or income bonus.

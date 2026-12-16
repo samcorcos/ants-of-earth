@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:15 UTC on 16 December. Count interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:16 UTC on 16 December, allowing for the 56-second environment reconnect at 00:13:52. Count further interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **00:21 UTC.** About 65 active minutes. The private site is live on port 3000, with opt-in voice feedback. [Two rivals at Rose gate](PLAYTESTS.md#a-path-through-the-blockade) replayed the same loss and an intervention across a restart. The 72-hour reconnect failure reproduced, then both recovery branches passed with a longer opening deadline. [Full-day load results](research/frontier-capacity.md) still show real stalls. Last issue sweep 00:12 UTC. The combined desktop suite still needs a fresh run after the environment reconnect.
 
 - **00:03 UTC.** 48 active minutes. The [recording build](PLAYTESTS.md#spoken-feedback) passed a synthetic microphone test, the controls-only study and an unlock/reload check. Issue sweep 00:02 found no new tickets. Baseline desktop run finished at 83/87. Rechecking the four failures as part of the next integrated build. Next play past summer into the first windfall and compare decisions on the same save.
 
@@ -40,4 +42,4 @@ Human play and retention remain unverified. The [time horizon comparisons](docs/
 
 ## Next experiment
 
-Replay Three plums before the raid with an early gate watch. Pay for that watch in lost work on a later nearby beetle trip. Remove the spider’s reliance on what players know. Verify the opt-in narration recorder with a synthetic microphone, local playback, permission denial and deletion. No personal recordings in the repo.
+The owner found the unloading rings confusing, expected repeated moth trips, and waited through an entire 30-second first dig. Repair all three in the web build. Also replace the stale 50-second Red flight notice with the real launch deadline, challenge the last possible flight, and finish the versioned save checks for the entrance watch, shared harvest and witness reports.

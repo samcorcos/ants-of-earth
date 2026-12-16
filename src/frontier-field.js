@@ -139,6 +139,12 @@ function paint(view,now){
     line(c,path,5,d.taught?'#bcf88f':'#ffcf60')
     line(c,path,2,'#fff3b8',[2,12])
   }
+  if(d.rootClosedUntil){
+    line(c,[points[4],points[5]],7,'#5b2519')
+    line(c,[points[4],points[5]],3,'#ffad8a',[12,8])
+    const spot=pointOn([points[4],points[5]],.5)
+    drawAnt(c,{...spot,id:-42,rival:true},now*.001)
+  }
   if(view.siege)for(let i=0;i<4;i++)drawAnt(c,{x:352+i*84,y:214+48*(i%2),angle:2*i+1,id:-12-i,rival:true},now*.001)
   if(view.replay&&now-view.replay>=5000)view.replay=0
   const pose=view.replay?pointOn(view.roundTrip,(now-view.replay)/5000):pointOn(view.walk,dt/duration)
@@ -281,7 +287,11 @@ export function fieldView(content,s,n,view,esc,travel){
     cancelAnimationFrame(view.frame)
     paint(view,view.replay)
   }
-  content.querySelector('.ff-instructions').textContent=d.taught?
+  const closed=d.rootClosedUntil>s.tick
+  const stopped=closed&&d.path[1]===4
+  content.querySelector('.ff-instructions').textContent=stopped?
+    'The scout can still walk this route. Carriers wait for the rival to leave.':
+    d.taught?
     'The colony can now follow this trail on its own. Replay shows the scout’s path without spending stock.':
     'Select a lit stop or use WASD or arrow keys. Return to the previous stop to backtrack.'
   const recall=content.querySelector('[data-front="recall"]')
@@ -290,11 +300,14 @@ export function fieldView(content,s,n,view,esc,travel){
   const call=dest===6?'Stores reached. Teach the colony to follow your marks.':
     dest===0?'Guide your worker from the nest to the stores. Start by choosing Fern or Pebbles.':
     'At '+esc(current.name)+'. Follow the lit trail toward the stores or retrace your steps.'
-  const aid=d.taught&&cooldown?'Ready again in '+cooldown+'s.':
+  const later=closed&&cooldown&&d.rootClosedUntil<=d.readyAt
+  const aid=later&&stopped?'The scout leaves before your next relief. Keep Root ready for five guards.':
+    stopped?'Forget this trail and walk via Fern to Moss, or clear the scout in the region.':
+    d.taught&&cooldown?'Ready again in '+cooldown+'s.':
     d.taught&&s.me.stock<d.cost?'Need '+(d.cost-s.me.stock)+' more stock.':
     d.taught?'Ready to send relief, even while you are away.':''
   const trail=d.path.map(i=>esc(d.points[i].name)).join(' → ')
-  const summary=d.taught?'Trail taught':dest===6?'Mark the route':'Scout a detour'
+  const summary=stopped&&d.taught?'Root blocked':d.taught?'Trail taught':dest===6?'Mark the route':'Scout a detour'
   const choices=[2,5].map(i=>{
     const p=d.points[i]
     return `<div class="${d.path.includes(i)||d.path.includes(i===2?1:4)?'ff-chosen':''}"><b>${esc(p.name)}</b><span>+${p.guards} guards · ${p.cost} stock</span></div>`
@@ -304,11 +317,13 @@ export function fieldView(content,s,n,view,esc,travel){
     ${incoming?'<p class="f-caution">Incoming '+esc(incoming.type)+' · '+Math.max(0,incoming.arrival-s.tick)+'s</p>':''}
     ${siege?'<p class="f-caution">Under siege · '+siege+'s'+(needs?' · Need '+(5-n.guard)+' more to repel a claim':'')+'</p>':''}
     <h2>${summary}</h2>
+    ${closed?'<p class="f-caution">Scout on Root for up to '+(d.rootClosedUntil-s.tick)+'s. Moss stays open.</p>':''}
     <p>${d.taught?aid:call}</p>
+    ${later&&d.taught&&needs&&n.guard<2&&!stopped?'<p>Moss alone leaves fewer than five guards. Root opens by the next relief. Teach it now for five guards.</p>':''}
     <div class="ff-choices">${choices}</div>
     ${d.path.length>1?'<p class="ff-path">'+trail+'</p>':''}
     ${d.uses?'<p class="ff-saved">Relief trips · '+d.uses+'</p>':''}`
-  content.querySelector('.ff-body').innerHTML='<p>Scouting is free. During a siege, a taught trail spends stock to bring help when fewer than five guards remain. Relief needs 75s to recover.</p><p>Five guards can repel one claim. A full Guard rally takes priority over a detour.</p>'
+  content.querySelector('.ff-body').innerHTML='<p>A rival scout can block Root deliveries. Moss stays under cover. During a siege, a taught trail spends stock to bring help when fewer than five guards remain. Relief needs 75s to recover.</p><p>Five guards can repel one claim. A full Guard rally takes priority over a detour.</p>'
   content.querySelector('.ff-body').insertAdjacentHTML('afterbegin',tendOptions(s,n,esc,travel))
   const now=performance.now()
   if(view.to!==dest){

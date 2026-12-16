@@ -172,7 +172,9 @@ export function mountNarration(releaseKeys){
     clearPreview()
     read++
     releaseKeys()
-    chip.blur()
+    // In the yard Space should pause the game. Inside a menu the next
+    // Tab belongs to its focus loop, including the feedback button.
+    if(!chip.closest('#shade,dialog'))chip.blur()
   }
   function stop(note=''){
     const current=session
