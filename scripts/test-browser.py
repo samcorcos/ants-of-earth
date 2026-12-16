@@ -22,7 +22,7 @@ DESKTOP = """
 played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip founder-loss beetle-client nursery-aid
 archive bend desktop-orders biology-turns border caretaker earth-lock earth field-sound
 field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
-frontier-guard frontier-spare frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
+frontier-guard frontier-aim frontier-spare frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
 frontier-memory frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
 frontier fungus groups handoff intercept kitchen jam-rim living-road mission-tree nursery-lens
 compare-flights daughter-review place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
@@ -59,7 +59,7 @@ GENERATED = {
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
     'policy study': ['focus-pair'],
-    'saved game': '''road-return family-record frontier-resettle ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
+    'saved game': '''relay-scent return-post road-return family-record frontier-resettle ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
         hopper hunt kin-journey rose-silk-return kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),
     'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter

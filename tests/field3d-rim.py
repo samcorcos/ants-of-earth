@@ -1,4 +1,4 @@
-"""Return with a peach through the 3D lens in the built client.
+"""Return with a peach or follow a taught bend through the 3D lens.
 
 A controlled display clock reproduces the same footsteps in both builds.
 The probe counts draw calls and waits for one GPU pixel. Each page has its own
@@ -16,6 +16,7 @@ from earned_tools import show_all
 root=Path(__file__).resolve().parents[1]
 parser=ArgumentParser(description=__doc__)
 parser.add_argument('--screenshots',type=Path)
+parser.add_argument('--handoff',action='store_true',help='Follow 02 around the bend and test Q in the lens')
 parser.add_argument('--compare',type=Path,help='Directory containing a previous Ants-of-Earth.html')
 args=parser.parse_args()
 if args.screenshots:args.screenshots.mkdir(exist_ok=True,parents=True)
@@ -23,17 +24,40 @@ origin='http://localhost'
 save=check_output(['node','--input-type=module','-e',"""
 import {createGame,command,step} from './src/sim.js'
 import {campaign,advance} from './src/campaign.js'
-const s=createGame(42),w=campaign(s),f=s.foods[0]
-command(s,{type:'move',x:f.x,y:f.y})
-function next(){step(s);advance(w,1/30)}
+import {chooseTrip} from './src/first-trip.js'
+import {recordHistory} from './src/history.js'
+import {dump} from './src/save.js'
+const s=createGame(42),w=campaign(s),f=s.foods[0],handoff=process.argv[1]==='handoff'
+function next(){step(s);if(handoff)recordHistory(s);advance(w,1/30)}
+function drive(dx,dy,n){for(let i=0;i<n;i++){command(s,{type:'drive',dx,dy});next()}}
+if(handoff){
+  drive(0,-1,62)
+  drive(1,0,55)
+}else command(s,{type:'move',x:f.x,y:f.y})
 while(!f.seen&&s.tick<200)next()
 command(s,{type:'food',id:0})
-while(s.tick<285)next()
-if(s.ants[0].load!=='sugar')throw Error('No fruit')
+if(handoff){
+  while(!s.ants[0].career.delivered&&s.tick<1000)next()
+  chooseTrip(s,0,true)
+  if(!s.firstTrip?.repeat)throw Error('Route unavailable')
+  command(s,{type:'exit'})
+  while(s.tick<5398)next()
+}else{
+  while(s.tick<285)next()
+  if(s.ants[0].load!=='sugar')throw Error('No fruit')
+}
 delete w.nodes[0].sim
-console.log(JSON.stringify({s,realm:w,muted:true,scents:true}))
-"""],cwd=root,text=True)
+console.log(dump({s,realm:w,muted:true,scents:true}))
+""","handoff" if args.handoff else "rim"],cwd=root,text=True)
 storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':save}]}]}
+
+def click(p,key):
+    b=p.locator(f'#documentary [data-film={key}]').bounding_box()
+    p.mouse.click(b['x']+b['width']/2,b['y']+b['height']/2)
+
+def snap(p,label,state,suffix=''):
+    if args.screenshots:
+        p.screenshot(path=args.screenshots/f'{label}-t{state["tick"]}{suffix}.png')
 
 def view(browser,folder):
     p=browser.new_page(viewport={'width':1280,'height':720},storage_state=storage)
@@ -70,9 +94,9 @@ def view(browser,folder):
           const gl=canvas.getContext('webgl2')
           gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
         }
-        const s=debugGame(),a=s.ants[0]
+        const s=debugGame(),a=s.ants.find(b=>b.id===s.player)
         return {ms:real()-start,draws,triangles,tick:s.tick,task:a.task,x:a.x,y:a.y,load:a.load,
-          delivered:a.career.delivered,inside:a.inside,w:canvas?.width}
+          worker:a.number,stored:a.haul?.loads,delivered:a.career.delivered,inside:a.inside,w:canvas?.width}
       }
     })()""")
     p.goto(origin+'/')
@@ -83,12 +107,18 @@ def view(browser,folder):
     p.keyboard.press('m')
     advance()
     if not p.locator('#field3d').is_visible():
-        b=p.locator('#documentary [data-film=mode]').bounding_box()
-        p.mouse.click(b['x']+b['width']/2,b['y']+b['height']/2)
+        click(p,'mode')
         advance()
         advance()
     assert p.locator('#field3d').is_visible(),errors
-    assert p.evaluate("debugGame().tick===285")
+    if args.handoff:
+        p.keyboard.press('Space')
+        advance(2)
+        p.keyboard.press('Space')
+        click(p,'next')
+        state=advance()
+        assert state['tick']==5400 and state['worker']==2 and state['task']=='forage',state
+    else:assert p.evaluate("debugGame().tick===285")
     return p,advance,errors
 
 with sync_playwright() as pw:
@@ -96,25 +126,48 @@ with sync_playwright() as pw:
     runs={}
     if args.compare:runs['before']=view(browser,args.compare)
     runs['after']=view(browser,root/'dist')
-    def snap(p,label,state):
-        if args.screenshots:
-            p.screenshot(path=args.screenshots/f'{label}-t{state["tick"]}.png')
     samples={key:[] for key in runs}
-    for i in range(14):
+    # Compare two-tick frames at the bend and the rim. Walk longer
+    # stretches between inspections without changing simulation speed.
+    steps=[6]*8+[2]*24+[6]*25 if args.handoff else [2]*14
+    tick=5400 if args.handoff else 285
+    for i,dt in enumerate(steps):
+        tick+=dt
         previous=None
         for label in (reversed(runs) if i%2 else runs):
             p,advance,errors=runs[label]
             if i==0:p.keyboard.press('Space')
-            state=advance(2)
-            samples[label].append([state.pop(k) for k in ['ms','draws','triangles']])
-            assert state['tick']==287+2*i and state['load']=='sugar',state
+            state=advance(dt)
+            sample=[state.pop(k) for k in ['ms','draws','triangles']]
+            if dt==2:samples[label].append(sample)
+            assert state['tick']==tick,state
+            if args.handoff:
+                assert state['worker']==2 and state.get('stored')==0,state
+                assert state['task']==('home' if tick>5640 else 'forage'),state
+                if tick==5460:assert abs(state['x']-1150)<1 and state['y']<1070,state
+                if tick==5556:assert state['x']>1270 and state['y']<1000,state
+            else:assert state['load']=='sugar',state
             if previous:assert state==previous,(state,previous)
-            if state['tick'] in (293,307):snap(p,label,state)
-            if state['tick'] in (291,303,311):
+            if tick in (293,307,5442,5484,5526,5646):snap(p,label,state)
+            if tick in (291,303,311,5406,5460,5490,5556):
                 p.keyboard.press('Space')
                 still=advance()
-                assert still['tick']==state['tick']
+                assert still['tick']==tick
                 snap(p,label,still)
+                if tick==5460:
+                    if label=='after':
+                        # A preference-only check while the simulation is frozen.
+                        p.keyboard.press('q')
+                        off=advance()
+                        assert p.locator('#field3d').is_visible()
+                        assert off['draws']==still['draws'] and 0<still['triangles']-off['triangles']<=128,(off,still)
+                        snap(p,label,off,'-off')
+                        p.keyboard.press('q')
+                        assert advance()['triangles']==still['triangles']
+                    click(p,'trail')
+                    turn=advance()
+                    assert turn['tick']==tick and turn['worker']==2
+                    snap(p,label,turn,'-trail')
                 p.keyboard.press('Space')
                 print(label,state,flush=True)
             previous=state
@@ -124,25 +177,36 @@ with sync_playwright() as pw:
         assert min(draws)>0 and min(triangles)>0
         print(label,'median synchronized ms',round(median(times),2),'samples',len(times),
               'draws',median(draws),'median triangles',median(triangles),'peak',max(triangles),flush=True)
-        # Turn back a step at the threshold. Keep the peach while steering,
-        # then let Home put the same load into storage exactly once.
-        x=p.evaluate('debugGame().ants[0].x')
-        p.keyboard.down('d')
-        state=advance(5)
-        p.keyboard.up('d')
-        assert state['x']>x+3 and not state['inside'] and state['load']=='sugar',state
-        p.keyboard.press('h')
-        for _ in range(8):
-            state=advance(6)
-            if state['inside']:break
-        assert state['inside'],state
-        for _ in range(45):
+        if args.handoff:
+            # Take the preference back to the yard with the same fruit.
+            if label=='after':p.keyboard.press('q')
+            assert advance()['load']=='sugar' and p.locator('#field3d').is_visible()
+            p.keyboard.press('Escape')
+            advance()
+            assert not p.locator('#documentary').is_visible()
+            button=p.locator('#dock [data-act=scents]')
+            if label=='after':
+                assert 'active' not in button.get_attribute('class')
+                p.keyboard.press('q')
+            advance()
+            assert 'active' in button.get_attribute('class')
+        else:
+            # Turn back a step at the threshold, then let Home finish.
+            x=p.evaluate('debugGame().ants[0].x')
+            p.keyboard.down('d')
+            state=advance(5)
+            p.keyboard.up('d')
+            assert state['x']>x+3 and not state['inside'] and state['load']=='sugar',state
+            p.keyboard.press('h')
+        for _ in range(60):
             state=advance(6)
             if state['delivered']:break
-        assert state['delivered']==1 and not state['load'],state
-        p.keyboard.press('Escape')
-        advance()
-        assert not p.locator('#documentary').is_visible()
+        assert state['inside'] and state['delivered']==1 and not state['load'],state
+        if args.handoff:assert state.get('stored')==1,state
+        else:
+            p.keyboard.press('Escape')
+            advance()
+            assert not p.locator('#documentary').is_visible()
         assert not errors,errors
         print(label,'delivered',state,flush=True)
         p.close()

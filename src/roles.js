@@ -4,7 +4,7 @@ import {biasOf} from './worker-traits.js'
 import {harvestLink} from './harvest.js'
 import {fedBy,batchHistory} from './brood.js'
 import {cost} from './lineage.js'
-import { frameHTML, frameLabel } from './descent.js'
+import { frameHTML, frameLabel, returnedHome } from './descent.js'
 import { explain, reservePause } from './reasons.js'
 import {autoForager,onErrand,roseCost,onRelay} from './staffing.js'
 import {patrolRest,patrolAdvice} from './wood.js'
@@ -29,7 +29,7 @@ const woundedScout = a => a?.auto && a.task==='scout' && a.health<=.35 &&
   ['general','carrier','scout'].includes(a.role || 'general')
 // Older saves may have no personal record. Never infer a worker's past
 // from her current job or from colony totals.
-function history(a,batch) {
+function history(s,a,batch) {
   const c = a.career || {}
   const facts = [
     ['finds', 'found', 'patch', 'patches'],
@@ -40,7 +40,9 @@ function history(a,batch) {
     ['escapes', 'survived', 'scare', 'scares']
   ].filter(([key])=> c[key]>0)
   const born = Number.isFinite(c.born) ? Math.floor(c.born) : null
-  const start = a.origin ? 'Migrated from '+a.origin : a.number===1 ? 'First worker' : c.brood==='founding' ? 'Emerged from founding brood' :
+  const returned = returnedHome(s,a)
+  const start = returned ? 'Returned to her birth nest'+(c.originNumber?' · originally Worker '+c.originNumber:'') :
+    a.origin ? 'Migrated from '+a.origin : a.number===1 ? 'First worker' : c.brood==='founding' ? 'Emerged from founding brood' :
     c.brood==='local' ? batch||'Raised from an egg laid here' : born===null ? '' :
     'Emerged at '+Math.floor(born/60)+':'+String(born%60).padStart(2,'0')
   const count = ([key,,one,many]) => c[key]+' '+(c[key]===1 ? one : many)
@@ -49,6 +51,7 @@ function history(a,batch) {
   const sentence = last ? 'She '+(verbs.length ? verbs.join(', ')+' and ' : '')+last+'.' : ''
   const highlight = facts.reduce((best,f)=> !best || c[f[0]]>c[best[0]] ? f : best,null)
   return {
+    returned,
     story: [start,sentence].filter(Boolean).join(' · '),
     short: highlight ? count(highlight) : start
   }
@@ -128,7 +131,7 @@ export function inspectorHTML(s, a, button, row, mealButton='') {
     '<br>Local climate '+signed(climate)+' · sugar use with body size '+signed(total)+
     (s.searchPolicy?' · scouting order overrides her preference':'')+'</div>':''
   const strength = Math.round(a.health*100)
-  const {story} = history(a,batchHistory(s,a))
+  const {story,returned} = history(s,a,batchHistory(s,a))
   return `<section class="labor">
     <div class="worker-log">
       <b>${a.auto ? duty(a) : 'Manual'} · ${activity(s,a,pause)}</b>
@@ -136,7 +139,7 @@ export function inspectorHTML(s, a, button, row, mealButton='') {
       <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
     </div>
     ${story ? '<div class="worker-history">'+story+'</div>' : ''}
-    ${a.origin&&a.career?.originNumber?'<div class="worker-history">Arrived from '+a.origin+' · originally Worker '+a.career.originNumber+'</div>':''}
+    ${!returned&&a.origin&&a.career?.originNumber?'<div class="worker-history">Arrived from '+a.origin+' · originally Worker '+a.career.originNumber+'</div>':''}
     ${frameHTML(a)}${historyNote}${harvestLink(s,a)}
     ${l?.species==='seed'?'<div class="worker-history">'+grainClock(s,a)+' · '+grainTiming(biasOf(s,a))+'. Finish unloading a dry harvest in time to store a seed.</div>':''}
     ${a.career?.nurses?'<div class="worker-history">'+fedBy(a.career)+' in her birth nest.</div>':''}
@@ -170,7 +173,7 @@ export function colonyHTML(s, button, row) {
     const label = '<b>'+name+'</b> · '+role+frameLabel(a)+risk+
       '<span class="detail">'+activity(s,a,reservePause(s,a))+(a.load?' · '+a.load:'')+
         (s.lineage?.species==='seed'?' · '+grainClock(s,a):'')+'</span>'+
-      '<span class="career-high">'+history(a).short+'</span>'
+      '<span class="career-high">'+history(s,a).short+'</span>'
     return row(label, button('watch:'+a.id,'Follow')+button('inspect:'+a.id,'Inspect','inspect'))
   }).join('')
   return `<section class="labor">

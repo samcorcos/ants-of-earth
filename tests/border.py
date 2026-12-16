@@ -23,8 +23,6 @@ with sync_playwright() as pw:
     p.goto(origin + '/')
     p.set_default_timeout(105000)
     press = p.keyboard.press
-    press('x')
-    press('x')
     press('Space')
     view = p.locator('#opening [data-act="seePass"]')
     view.wait_for()
@@ -37,17 +35,19 @@ with sync_playwright() as pw:
     p.mouse.click(640, 434)
     assert p.evaluate('debugGame().focus') == 17
     print('Focused', p.evaluate('debugGame().time'))
+    press('x')
+    press('x')
     press('Space')
-    review = p.locator('#opening [data-act="site:house"]')
-    # Pause on the first affordable report. A birth message can occupy
-    # the same space briefly at high playback speed.
+    # Use the badge under the plum again. First contact can take the
+    # corner card while the game is paused, even with a valid shortcut.
     p.wait_for_function("debugGame().border.ours?.strength === 3 && debugGame().sugar >= 10")
     press('Space')
     print('Returned', p.evaluate('debugGame().time'))
-    review.wait_for(timeout=30000)
+    assert p.evaluate("debugGame().protein >= 2")
     pantry = '() => [debugGame().sugar, debugGame().protein]'
     before = p.evaluate(pantry)
-    review.click()
+    p.mouse.click(640, 434)
+    p.locator('[data-act="flyPass"]').wait_for(timeout=15000)
     assert p.evaluate(pantry) == before
     assert p.evaluate('debugWorld().trips.length') == 0
     p.locator('[data-act="flyPass"]').click()

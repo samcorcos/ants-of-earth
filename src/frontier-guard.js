@@ -12,6 +12,9 @@ export function guardReturn(s,n,f,a,r){
     if(!pick)return short+(a.auto?'Recall':'Home')+' before pickup. A tied return is too late.'
     if(pick.home>=r.arrival)return short+'Even Home now cannot beat the claim.'
     const gap=r.arrival-pick.loaded
+    if(pick.wait)return short+'Home now beats the claim. Wait '+pick.wait+'s for seed and she could '+
+      (gap===0?'tie. The claim settles first.':
+        'return '+Math.abs(gap)+'s '+(gap>0?'before':'after')+' the claim.')
     return short+'Home before pickup. '+(gap===0?'A loaded return would tie. With '+n.guard+' guards, Ford falls.':
       'With the seed now, she could arrive '+Math.abs(gap)+'s '+(gap>0?'before':'after')+' the claim.')
   }

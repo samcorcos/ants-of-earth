@@ -663,8 +663,13 @@ function tend(w,p,from,to,c) {
   requireRule(from.region===to.region && bare(from) && bare(to),'Choose two trampled neighbors in this region.')
   requireRule(!from.bed && !to.bed,'These workers already tend a shared patch.')
   const path=from.detour?.path
-  requireRule(path?.at(-1)===6,'Lead a worker through Moss or Root to the stores first.')
-  const material=path[2]===2?'Moss':'Root'
+  // Repeating carriers teach the return road to a separate, paid worker.
+  // Check access when she gathers material. The subsequent walk to her
+  // partner remains committed even if a scout arrives later.
+  const road=from.detour?.freight?.auto?.back
+  requireRule(road||path?.at(-1)===6,'Lead a worker through Moss or Root to the stores first.')
+  const material=(road?road==='moss':path[2]===2)?'Moss':'Root'
+  requireRule(material!=='Root'||!rootClosedUntil(w,from),'A rival scout blocks Root sap. Clear the scout or wait for access.')
   const arrival=w.tick+journey(from,to)
   requireRule(arrival<d.expires,'Your pact would expire before arrival.')
   requireRule(p.stock>=5 && from.guard>=2,'Spend five stock and one guard. Leave a guard behind.')
@@ -728,19 +733,23 @@ function breakWatch(w,n) {
   if(w.watches?.length) w.watches=w.watches.filter(a=>a.from!==n.id)
   for(const r of w.routes) if(r.type==='watch' && r.from===n.id) r.cut=true
 }
-function sweep(w,p,n) {
+// A scout can expire or a gate can fall between a poll and a sweep.
+// Check the live gate in batch order, before touching guards or the watch.
+function planSweep(w,p,n) {
   requireRule(n.owner===p.id,'Choose your own nest.')
   requireRule(w.watches?.some(a=>a.to===n.id && a.owner!==p.id),'No rival scouts at this nest.')
   requireRule(n.guard>1 && p.stock>0,'Spend one stock and one guard. Leave a guard behind.')
-  const clearing=n.detour?.taught&&n.detour.path[1]===4&&rootClosedUntil(w,n)
-  n.guard--
-  p.stock--
-  w.watches=w.watches.filter(a=>{
-    if(a.to!==n.id || a.owner===p.id) return true
-    log(w,p.name+' at '+n.name+' turned away a scout from '+w.players[a.owner-1].name+'.',[p.id,a.owner],n.region)
-    return false
-  })
-  if(clearing)deliverRelief(w,n)
+  return ()=>{
+    const clearing=n.detour?.taught&&n.detour.path[1]===4&&rootClosedUntil(w,n)
+    n.guard--
+    p.stock--
+    w.watches=w.watches.filter(a=>{
+      if(a.to!==n.id || a.owner===p.id) return true
+      log(w,p.name+' at '+n.name+' turned away a scout from '+w.players[a.owner-1].name+'.',[p.id,a.owner],n.region)
+      return false
+    })
+    if(clearing)deliverRelief(w,n)
+  }
 }
 
 // One optional shift. Learn the latest paid journey of each kind, scoped to
@@ -944,7 +953,7 @@ function planOrder(w,p,c){
   if(c.type==='rear')return ()=>rear(w,p,target,c)
   if(c.type==='duty') return ()=>changeDuty(w,p,target,c.action)
   if(c.type==='carrier')return planCarrier(w,target,p,c,requireRule,newTrail)
-  if(c.type==='sweep') return ()=>sweep(w,p,target)
+  if(c.type==='sweep') return planSweep(w,p,target)
   if(c.type==='forage') {
     requireRule(target.owner===p.id,'Choose a nest you own.')
     return fieldOrder(w,target,c,requireRule)

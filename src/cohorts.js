@@ -66,16 +66,37 @@ function lifespan(s,a){
   return Math.max(span,age(s,a)+Math.floor(span*.3))
 }
 
+// A worker can leave before her first whole-second age sample. Record
+// the same draw here without charging her any extra time in the field.
+export function retainLifespan(s,a){
+  const c=a.career??={born:s.time}
+  c.life??=lifespan(s,a)
+  return c
+}
+
+const limits=left=>({early:Math.floor(left/fieldRate),late:Math.ceil(left)})
 export function ageInfo(s,a){
   const life=a.career?.life??lifespan(s,a)
   const field=a.career?.fieldSeconds||0
   const left=Math.max(0,life-age(s,a)-field*(fieldRate-1))
-  return {age:age(s,a),field,left,early:Math.floor(left/fieldRate),late:Math.ceil(left),elder:left<=warning}
+  return {age:age(s,a),field,left,...limits(left),elder:left<=warning}
 }
 
+// A trip can end between age samples. Do not board an expired worker
+// again. A legacy worker with no recorded clock is still eligible.
+export const canLeaveByAge=(s,a)=>a.career?.life==null||ageInfo(s,a).left>0
+
 function forecast(info){
-  const lo=Math.floor(info.early/60),hi=Math.ceil(info.late/60)
-  return hi<=1?'under 1 min':lo+'–'+hi+' min'
+  if(!info.late)return '0s'
+  if(info.late<=120)return info.early+'–'+info.late+'s'
+  return Math.floor(info.early/60)+'–'+Math.ceil(info.late/60)+' min'
+}
+
+// Travel advances age but does not add field exposure. The worker’s
+// assignment after arrival determines how fast the remaining time goes.
+export function lifeAfterTravel(info,seconds){
+  if(info.left<=seconds)return forecast(info)+' left now · may die on arrival'
+  return forecast(limits(info.left-seconds))+' left on arrival'
 }
 
 // One sample per game second. Only actual surface work adds wear. A nurse
@@ -83,8 +104,7 @@ function forecast(info){
 export function ageWorkers(s,lose,notify){
   for(const a of [...s.ants]){
     if(a.visiting)continue
-    const c=a.career??={born:s.time}
-    c.life??=lifespan(s,a)
+    const c=retainLifespan(s,a)
     if(exposed(a))c.fieldSeconds=(c.fieldSeconds||0)+1
     const info=ageInfo(s,a)
     if(!info.elder)continue

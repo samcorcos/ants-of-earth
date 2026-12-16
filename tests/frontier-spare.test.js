@@ -32,12 +32,13 @@ function fruit(w,id){
   walk(w,id,f.steps[f.sites.indexOf(id)])
   walk(w,id,f.crops[0])
 }
-function teach(w,id){
+function teach(w,id,at){
   while(worker(w,id).leg)go(w,worker(w,id).leg.end)
+  if(w.tick<at)go(w,at)
   order(w,'teach',{},id)
 }
 const rear=(w,to=ford)=>apply(w,owner(w,to),{type:'rear',to,source:'mixed'})
-function founding(id=ford){
+function founding(id=ford,p=id===ford?turn:point){
   const w=createRegion(42)
   const join=to=>{
     const p=register(w)
@@ -45,9 +46,9 @@ function founding(id=ford){
     apply(w,p,{type:'found',to})
   }
   join(id)
-  walk(w,id,id===ford?turn:point)
+  walk(w,id,p)
   walk(w,id,field(w,id).crops[id===ford?2:1])
-  teach(w,id)
+  teach(w,id,id===ford?13:12)
   assert.equal(w.tick,id===ford?13:12)
   join(id+4)
   go(w,120)
@@ -249,7 +250,8 @@ test('the spare forecast needs the current owner, an open cache and a worker abl
     (s,n,f)=>{f.crops[0].ready=s.tick},(s,n,f)=>{f.crops[2].ready=s.tick+1},
     (s,n,f)=>{f.crops[2].until=s.tick+2},(s,n,f,a)=>{a.wait=true},(s,n,f,a)=>{a.duty=true},
     (s,n,f,a)=>{a.retry=s.tick+1},(s,n,f,a)=>{a.auto=false},(s,n,f,a)=>{a.away=true},
-    (s,n,f,a)=>{a.paths[1][0].x++},(s,n,f,a)=>{a.paths.pop()}
+    (s,n,f)=>{delete f.crops[0].ready},(s,n,f)=>{delete f.crops[2].ready},
+    (s,n,f,a)=>{a.paths[1][0].x+=24},(s,n,f,a)=>{a.paths.pop()}
   ]){
     const args=state()
     change(...args)
@@ -263,4 +265,42 @@ test('the spare forecast needs the current owner, an open cache and a worker abl
   assert.equal(spareChoice(s,n,f,a),undefined)
   a.away=true
   assert.equal(activeSpare(s,n,a),undefined)
+})
+
+test('a hand-placed turn can buy one more second for the primary harvest. A nearby exposed line cannot earn a daughter',()=>{
+  const inside={x:705,y:111},exposed={x:711,y:111}
+  for(const [p,t,score] of [[inside,183,11],[inside,184,7],[turn,183,7],[exposed,183,5]]){
+    const w=reload(founding(ford,p))
+    go(w,t)
+    const before=atlas(view(w))
+    if(p!==turn)assert.match(before,/Worker 2 via your turn/)
+    if(p===inside){
+      assert.match(before,/12s round trip now/)
+      assert.match(before,t===183?/Back by the fallen fruit check in 12s/:/Misses the fallen fruit check in 11s/)
+    }else if(p===turn)assert.match(before,/13s round trip now.*Misses the fallen fruit check in 12s/)
+    else assert.match(before,/High water would take this load/)
+    order(w,'duty',{enabled:true})
+    assert.deepEqual(worker(w).leg.to,p)
+    if(p!==turn)assert.match(atlas(view(w)),/Following spare · East seed via your turn/)
+    go(w,195)
+    assert.equal(worker(w).leg?.to.x===594,score===11)
+    go(w,197)
+    fruit(w,heron)
+    go(w,210)
+    if(p===exposed)assert.throws(()=>rear(w),/automatic delivery or a trade/)
+    else rear(w)
+    go(w,227)
+    assert.equal(worker(w).earned,score)
+    assert.equal(worker(w,heron).earned,score===11?0:4)
+    if(p===exposed)continue
+    if(worker(w,heron).route.length)order(w,'teach',{},heron)
+    go(w,280)
+    rear(w)
+    go(w,355)
+    if(score===11)assert.doesNotMatch(atlas(view(w)),/Full pantry/)
+    else if(p===inside)assert.match(atlas(view(w)),/Full pantry.*Worker 4 could take your turn in 5s/)
+    rear(w)
+    go(w,360)
+    assert.deepEqual(worker(w).leg.to,score===11?{x:594,y:32}:p)
+  }
 })

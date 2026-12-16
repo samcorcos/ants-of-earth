@@ -166,9 +166,10 @@ export function documentary(canvas,s,dt,keys,lens,paused,action){
     // A paused frame already lives on the canvas. Leave it alone unless
     // viewport, worker or camera changes while planning the next order.
     if(lens.trail&&['w','a','s','d'].some(k=>keys.has(k)))lens.trail=false
-    const stamp=paused?[s.player,s.tick,innerWidth,innerHeight,lens.trail,lens.reach].join('/'):null
-    shown=!!stamp&&lens.still===stamp||field3D(canvas,s,dt,keys,!default3D,paused,lens.trail,lens)
+    const stamp=paused?[s.player,s.tick,innerWidth,innerHeight,lens.trail,lens.reach,lens.scents,a.task,a.source,a.auto].join('/'):null
+    shown=!!stamp&&lens.still===stamp&&lens.route===a.path||field3D(canvas,s,dt,keys,!default3D,paused,lens.trail,lens)
     lens.still=stamp
+    lens.route=a.path
     if(!shown){lens.failed=true;lens.side=false}
     else if(!lens.manual){
       // Catch slow drivers even when browser privacy settings mask GPU info.

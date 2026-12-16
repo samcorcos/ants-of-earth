@@ -1,6 +1,7 @@
 // Reports live on individual workers. A sister must reach the gate to share
 // what she saw. No worker reads remote food amounts or a player's orders.
-import {dist} from './terrain.js'
+import {dist,route} from './terrain.js'
+import {cacheSeen} from './cache-news.js'
 import {helpResponder} from './staffing.js'
 import {gateRadius} from './red-gate.js'
 import {briefScout} from './exodus.js'
@@ -121,6 +122,24 @@ function witness(s,a){
   }
 }
 
+// A free scout can turn toward loose fruit in the same small clearing.
+// A passing worker can still stumble across a cache during a fight.
+// This choice only starts a walk. Actual pickup still needs an empty
+// mouth and a physical load within reach on a later sample.
+function inspectCache(s,a,surface,notify){
+  if(a.task!=='scout'||!a.auto||a.load||a.emigrating||a.raidMate!=null||a.cooldown>s.time)return
+  const r=s.satellite,d=dist(a,r.cache)
+  if(d>=110||d<40||!r.loads.length||a.target&&dist(a.target,r.cache)<1)return
+  // Anyone within 110 of the same point is within the scout's own
+  // 235-unit view of workers. No report or knowledge of future shifts.
+  if(s.ants.some(b=>!b.rival&&!b.inside&&dist(b,r.cache)<110&&b.task!=='flee'))return
+  const path=route(s,a,r.cache)
+  if(path.length!==1||dist(path[0],r.cache)>=1)return
+  a.source=-1
+  surface(s,a,r.cache,'scout','Checking a fruit cache',path)
+  if(a.visible&&cacheSeen(s,r,a))notify?.(s,'Red turned toward the fruit cache','alarm')
+}
+
 export function rivalObserve(s,surface,notify){
   initRival(s)
   for(const a of s.ants){
@@ -143,6 +162,7 @@ export function rivalObserve(s,surface,notify){
           if(a.visible&&f.seen)notify?.(s,'Red checked '+f.name+' '+(f.id+1)+' again and turned back empty. Hold it or move on.','alarm')
         }
       }
+      if(s.satellite&&surface)inspectCache(s,a,surface,notify)
       witness(s,a)
     }
     if(!a.inside&&home(s,a))exchange(s,a)

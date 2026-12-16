@@ -158,13 +158,14 @@ function flightNote(f){
 }
 const parents=f=>'Queen '+f.queen.map(code).join(' / ')+' · '+(f.sires.length===1?'sire ':'sires ')+f.sires.map(code).join(' + ')
 const list=workers=>workers.map(a=>'#'+a.number).join(', ')||'none'
+export const returnedHome=(s,a)=>a.career?.homeSeed!=null&&a.career.homeSeed===s.seed
 
 // A matching generation or genotype alone cannot identify a local birth.
 // At a change of queen or projection, recordCohort marks the first birth
 // from a new egg. A returning worker must qualify by her original number.
 function sample(s,a){
   const l=s.lineage,c=a.career,gen=c?.inherited?.generation
-  const returned=c?.homeSeed!=null&&c.homeSeed===s.seed
+  const returned=returnedHome(s,a)
   const migrant=!returned&&(a.origin||c?.homeSeed!=null)
   const number=returned?c.originNumber:a.number
   let source,current=false

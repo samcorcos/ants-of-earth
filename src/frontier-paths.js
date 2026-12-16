@@ -1,3 +1,4 @@
+import {nearTurn} from './frontier-aim.js'
 import {guardReturn} from './frontier-guard.js'
 import {activeSpare,spareChoice} from './frontier-spare.js'
 import {bank,turn as point,lakeSite,soft} from '../server/natoma.js'
@@ -39,7 +40,10 @@ function destination(f,a,n,spare){
   const index=f.crops.findIndex(p=>Math.hypot(p.x-end.x,p.y-end.y)<1)
   if(index<0)return ''
   const where=index===0?f.crops[0].name:index===1?'West seed':'East seed'
-  const bend=riverSite(n)&&via(route,ledge)?' via the ledge':lakeSite(n)&&via(route,point)?' via the point':''
+  const mark=riverSite(n)&&n.name==='Ford'&&index===2?ledge:
+    lakeSite(n)&&n.name==='Cove'&&index===1?point:null
+  const bend=riverSite(n)&&via(route,ledge)?' via the ledge':lakeSite(n)&&via(route,point)?' via the point':
+    route.length===2&&nearTurn(route[0],mark)?' via your turn':''
   return (spare?'Following spare':a.auto?'Taught':a.paths?.length?'Last guided':'Last delivery')+' · '+where+bend
 }
 

@@ -85,7 +85,7 @@ def play(browser, tmp, shots):
         expect(rival.locator('.sf-report')).to_contain_text('Carrying spilled ration')
         capture(rival, 'carrying')
         see(owner, 101)
-        expect(control(owner, 'ground:3')).to_have_text('Forage as a worker')
+        expect(control(owner, 'ground:3')).to_have_text('Forage as a worker · Rival moving')
         rival.close()
         owner.close()
 

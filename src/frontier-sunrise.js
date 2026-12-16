@@ -1,9 +1,10 @@
 import {river} from './locality.js'
 import {bank,channel,deck,floodAt,halfWidth,riverSite,turn,west} from '../server/sunrise.js'
 import {outwardPace} from '../server/habitat.js'
+import {atTurn,nearTurn,arrivalHint} from './frontier-aim.js'
 
 export const atRiver=f=>f.region==='American River'&&f.names[0]==='Laurel'
-export const ledgeAt=(f,x,y)=>atRiver(f)&&Math.hypot(x-turn.x,y-turn.y)<=23?turn:null
+export const ledgeAt=(f,x,y)=>atRiver(f)&&nearTurn({x,y},turn)?turn:null
 const water=t=>t%120>=60
 export const riverClock=t=>({wet:water(t),changeIn:60-t%60})
 const phase=t=>(water(t)?'Low water':'Flood')+' in '+riverClock(t).changeIn+'s'
@@ -102,15 +103,24 @@ export function seedForecast(f,tick,bias=0){
   return [[gate,seed],[gate,turn,seed]].map(path=>seedTrip(path,tick,bias))
 }
 
-// Her first leg is already paid. Offer a conditional estimate only on the
-// exact turn from Ford. A detour adds another return leg, even from here.
+export const riverTrip=(f,tick,bias,p,first=1)=>seedTrip([f.gates[1],p,f.crops[2]],tick,bias,first)
+
+// Her first leg is already paid. Use the actual turn from Ford. A detour
+// adds another return leg, even from the same position.
 export function ledgeChoice(f,a,tick){
   if(!atRiver(f)||a?.site!==f.sites[1]||!a.away||a.leg||a.returning||a.auto||
-     a.load||!onLedge(a)||a.steps?.length!==1||!onLedge(a.steps[0]))return
+     a.load||!atTurn(a,turn))return
   const gate=f.gates[1],seed=f.crops[2]
-  const trip=seedTrip([gate,turn,seed],tick,a.cohort?.bias??0,2)
-  if(seed.until||trip.lost||trip.pickup<seed.ready)return
-  return {loaded:tick+trip.seconds,home:tick+Math.ceil(Math.hypot(gate.x-turn.x,gate.y-turn.y)/48)}
+  if(seed.until)return
+  const tripAt=t=>riverTrip(f,t,a.cohort?.bias??0,a,2)
+  const now=tripAt(tick)
+  // A pause occupies a guard and can put either leg in a new weather
+  // phase. Only compare it if still within the scout's idle allowance.
+  const wait=Math.max(0,seed.ready-now.pickup)
+  if(wait&&!(tick+wait<a.idle+60))return
+  const trip=wait?tripAt(tick+wait):now
+  if(trip.lost||trip.pickup<seed.ready)return
+  return {wait,loaded:tick+wait+trip.seconds,home:tick+Math.ceil(Math.hypot(gate.x-a.x,gate.y-a.y)/48)}
 }
 
 const direct=(a,cache)=>a?.route?.length===1&&a.route[0].x===cache.x&&a.route[0].y===cache.y
@@ -155,8 +165,8 @@ export function riverAdvice(content,v,n,a,me){
     return
   }
   const b=guide.querySelector('button'),text=guide.querySelector('span')
-  const here=a?.away&&!a.returning&&!a.leg&&onLedge(a)
-  const toward=a?.leg&&!a.returning&&onLedge(a.leg.to)
+  const here=a?.away&&!a.returning&&!a.leg&&(onLedge(a)||atTurn(a,turn))
+  const toward=a?.leg&&!a.returning&&nearTurn(a.leg.to,turn)
   b.disabled=!!(a?.away&&!here)
   b.textContent=here?'Take east cache':toward?'Approaching ledge':'Walk to gold ledge'
   b.onclick=()=>{
@@ -184,9 +194,11 @@ export function riverAdvice(content,v,n,a,me){
   const route=cache.until?'A dropped ration may disappear first. Outside the gold strip high water takes a load.':cache.ready>bend.pickup?'East seed returns in '+(cache.ready-tick)+'s.':
     (cache.ready>cut.pickup?'Too early for the straight pickup.':cut.lost?'Straight loses the load.':'Straight clears in '+cut.seconds+'s.')+
     ' Ledge '+bend.seconds+'s without a pause.'
-  text.textContent=phase(tick)+'. '+(here&&cache.ready>tick?'At the ledge. The east cache refills in '+(cache.ready-tick)+'s.':
+  text.textContent=phase(tick)+'. '+(here&&!onLedge(a)?
+    'At your turn. '+arrivalHint(cache,tick,riverTrip(f,tick,a.cohort?.bias??0,a,2)):
+    here&&cache.ready>tick?'At the ledge. The east cache refills in '+(cache.ready-tick)+'s.':
     here?'At the ledge. Continue to the east cache to return this way.':
-    toward?'Ledge in '+(a.leg.end-tick)+'s. Turns cost time away from guard duty.':
+    toward?(onLedge(a.leg.to)?'Ledge':'Turn')+' in '+(a.leg.end-tick)+'s. Turns cost time away from guard duty.':
     a?.away?'High water strips loads. In the channel the gold strip protects a carrier.':
     'East cache from here if uncontested. '+route+caution)
   if(sprouted)return sprouted

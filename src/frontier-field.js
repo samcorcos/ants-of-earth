@@ -203,7 +203,8 @@ function startField(content,n,esc){
       <div class="ff-buttons"><button class="f-primary" data-front="teach">Teach the detour</button><button class="f-primary" data-replay hidden>Replay scout</button>
       <button data-front="recall">Recall scout</button></div>
       <div class="ff-body"></div></div>
-      <button class="ff-switch" data-front="switchTrip">Lead a supply run</button></aside></div>
+      <button class="ff-switch" data-front="switchTrip">Lead a supply run</button>
+      <div class="ff-body ff-tend" hidden></div></aside></div>
     </article>`
   const stage=content.querySelector('.ff-stage')
   const [ground,camera]=stage.querySelectorAll('canvas')
@@ -235,7 +236,7 @@ export function bedReport(s,n,esc){
   const time=Math.ceil((n.bed.until-s.tick)/60)
   return '<p>Shared aphids'+(other?' · '+esc(other.name):'')+' · '+time+' min left. Honeydew feeds one guard pair per nest below 24 stock. Both must hold.</p>'
 }
-function tendOptions(s,n,esc,travel){
+export function tendOptions(s,n,esc,travel){
   if(n.bed)return bedReport(s,n,esc)
   const path=n.detour.path
   const options=neighbors(s,n).filter(o=>o.pact?.accepted)
@@ -245,19 +246,35 @@ function tendOptions(s,n,esc,travel){
     return '<p>'+esc(peer.name)+' · '+(bid.back?'Both workers sent. Last arrival in '+(bid.back-s.tick)+'s.':
       bid.material+' sent. Waiting for a partner. Pact ends in '+(pact.expires-s.tick)+'s.')+'</p>'
   }
+  const road=n.detour.freight?.auto?.back
+  const via=road?(road==='moss'?'Moss':'Root'):path.at(-1)===6?(path[2]===2?'Moss':'Root'):null
+  const closed=via==='Root'&&n.detour.rootClosedUntil>s.tick
   const menu=options.map(({peer,bid,pact})=>{
-    const via=path.at(-1)===6?(path[2]===2?'Moss':'Root'):null
     const want=bid?.material==='Moss'?'Root':'Moss'
     const eta=travel(n,peer)
     const time=pact.expires-s.tick-eta
-    const label=time<=0?'Pact too short':!via?'Reach Stores':bid&&via!==want?'Retrace via '+want:'Send '+via+' worker'
-    const blocked=time<=0||!via||bid&&via!==want||n.guard<2||s.me.stock<5
-    return '<p>'+esc(peer.name)+(bid?' sent '+bid.material+'. Bring '+want+'.':'')+
+    const label=time<=0?'Pact too short':!via?'Reach Stores':
+      bid&&via!==want?(road?'Stop repeats for ':'Retrace via ')+want:closed?'Root blocked':'Send '+via+' worker'
+    const blocked=time<=0||!via||bid&&via!==want||closed||n.guard<2||s.me.stock<5
+    // Partners can see approaching groups. A watch already in place
+    // is private to its target, so do not infer a partner's access.
+    const sap=via==='Root'?n:!bid&&via==='Moss'?peer:null
+    let warning=''
+    if(time>0&&(!bid||via===want)&&sap){
+      const scout=s.routes.filter(r=>r.type==='watch'&&!r.cut&&r.to===sap.id).sort((a,b)=>a.arrival-b.arrival)[0]
+      if(closed)warning=n.detour.rootClosedUntil-s.tick>=time?
+        'Root reopens too late. Clear the scout in the region.':'Clear the scout in the region or wait for access.'
+      else if(scout)warning='Scout due at '+esc(sap.name)+' in '+(scout.arrival-s.tick)+'s. '+
+        (sap===n?'A hostile watch would block sap.':'Consider sending Root from here instead.')
+    }
+    return (warning?'<p>'+warning+'</p>':'')+'<p>'+esc(peer.name)+(bid?' sent '+bid.material+'. Bring '+want+'.':'')+
       ' · '+eta+'s walk · send in under '+Math.max(0,time)+'s</p>'+
       '<button class="f-primary" data-front="tend:'+peer.id+':'+peer.owner+'" '+(blocked?'disabled':'')+'>'+label+' · 1 guard + 5 stock</button>'
   }).join('')
   if(!menu)return ''
   return '<p><b>Tend aphids together</b> · Bring shelter via Moss or find sap via Root. Your partner must send the other. Both must arrive before the pact ends or the trip is lost.</p>'+
+    (road?'<p>Another worker can follow your carriers home via '+via+'.</p>':'')+
+    (closed?'<p>Root sap blocked for '+(n.detour.rootClosedUntil-s.tick)+'s.</p>':'')+
     '<p>Below 24 stock, honeydew feeds one guard pair per nest for 12 hours or until either site falls.</p>'+menu
 }
 
@@ -276,6 +293,15 @@ export function fieldView(content,s,n,view,esc,travel){
   const toggle=content.querySelector('.ff-switch')
   toggle.hidden=!!forced
   toggle.textContent=view.live?'Back to quick trail':'Lead a supply run · up to 8 guards'
+  const tend=content.querySelector('.ff-tend')
+  const returnRoad=d.freight?.last?.back
+  if(view.live&&!d.freight?.auto){
+    const route=returnRoad==='moss'?'Moss':'Root'
+    const pair=returnRoad&&!d.freight.run&&neighbors(s,n).find(({pact,bid})=>
+      pact?.accepted&&(!bid||bid.to===n.id&&!bid.back&&bid.material!==route))
+    tend.innerHTML=pair?'<p>Teach the '+route+' return to send another worker to tend aphids with '+esc(pair.peer.name)+'.</p>':''
+  }else tend.innerHTML=tendOptions(s,n,esc,travel)
+  tend.hidden=!tend.innerHTML
   if(view.live){
     if(view.tick!==s.tick){view.tick=s.tick;view.anchor=performance.now()}
     view.replay=view.relief=0
@@ -346,8 +372,7 @@ export function fieldView(content,s,n,view,esc,travel){
     <div class="ff-choices">${choices}</div>
     ${d.path.length>1?'<p class="ff-path">'+trail+'</p>':''}
     ${d.uses?'<p class="ff-saved">Relief trips · '+d.uses+'</p>':''}`
-  content.querySelector('.ff-body').innerHTML='<p>A rival scout can block Root deliveries. Moss stays under cover. During a siege, a taught trail spends stock to bring help when fewer than five guards remain. Relief needs 75s to recover.</p><p>Five guards can repel one claim. A full Guard rally takes priority over a detour.</p>'
-  content.querySelector('.ff-body').insertAdjacentHTML('afterbegin',tendOptions(s,n,esc,travel))
+  content.querySelector('.ff-quick .ff-body').innerHTML='<p>A rival scout can block Root deliveries. Moss stays under cover. During a siege, a taught trail spends stock to bring help when fewer than five guards remain. Relief needs 75s to recover.</p><p>Five guards can repel one claim. A full Guard rally takes priority over a detour.</p>'
   const now=performance.now()
   if(view.to!==dest){
     view.from=view.to

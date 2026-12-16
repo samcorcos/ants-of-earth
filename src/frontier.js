@@ -373,7 +373,7 @@ function plans(s,from,to){
       if(to.owner)orders+='<p>Send 3 guards. Raid for up to 5 stock against fewer than 4 defenders, or remove 2 guards and pause their growth for 75s.</p>'+order('raid','Raid',3)
     }
     if(!friendly&&!s.me.watch&&!s.routes.some(r=>r.owner===s.me.id&&r.type==='watch')){
-      orders+='<p>Send 1 guard to watch traffic and guards for 75s. A hostile scout blocks relief via Root until cleared. Moss stays open.</p>'+
+      orders+='<p>Send 1 guard to watch traffic and guards for 75s. A hostile scout blocks Root relief and sap until cleared. Moss stays open.</p>'+
         order('watch','Send a scout',1)
     }
     if(from.guard<=5||labor<5)orders+='<p class="f-caution">Leave one guard behind. Harvest every 15 seconds. Sieges pause guard growth.</p>'
@@ -494,8 +494,10 @@ function aphidAdvice(s,from){
   const {peer,pact,bid}=option
   const partner=esc(peer.name)
   const mission=bid?.from===from.id||bid?.to===from.id && bid.back?'Worker sent. Check progress in the worker view.':
-    bid?.to===from.id?partner+' sent '+bid.material+'. Guide a worker via '+(bid.material==='Root'?'Moss':'Root')+' to Stores to help.':
-    pact?.accepted?'Lead a worker to Stores. Bring Moss for shelter or follow Root to sap.':
+    bid?.to===from.id&&bid.material==='Moss'&&from.detour.rootClosedUntil>s.tick?partner+' sent Moss. Clear the scout or wait for Root sap.':
+    bid?.to===from.id?partner+' sent '+bid.material+'. Send a worker via '+(bid.material==='Root'?'Moss':'Root')+' to help.':
+    pact?.accepted&&from.detour.freight?.auto?'Send a worker on the carriers’ return trail.':
+    pact?.accepted?'Guide a scout to Stores or teach a carrier’s return. Moss brings shelter and Root brings sap.':
     'Find '+owner(s,peer.owner)+' under Shared trails. A five-minute pact lets you both send workers.'
   return '<p><strong>Share aphids with '+partner+'</strong> · '+mission+'</p>'
 }
@@ -810,6 +812,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(e.key!=='Escape')return
     e.preventDefault()
     e.stopPropagation()
+    if(global==='forage'&&field?.aim?.key('escape'))return
     if(global){global=false;field=null;render();return}
     close()
   }

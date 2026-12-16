@@ -32,3 +32,18 @@ node --test tests/native-arrival.test.js tests/natal.test.js
 ```
 
 The headless replay starts from ordinary orders. It follows the pupa by identity and checks the nurse, birth time and genes before and after a save. The focused tests use constructed positions to check simultaneous births, a queen replacement, old counters and workers that left. Neither test measures how often human players notice this interaction.
+
+## Moving in the first second
+
+At Rose 446.03, I sent the newly emerged Worker 07 to Oak Hollow. In a second run I waited until 447 before sending her. Both Atlas offers gave the same remaining life estimate. She was Oak 10 on arrival in both cases. The immediate move had changed her simulated lifespan from 6,228 seconds to 5,882. I found the same problem with the Light sire at 445.77 versus 446.
+
+The game samples age once per simulated second. A newborn moving before that first sample could draw a lifespan from her new nest and worker number. Now departure records the same lifespan the birth nest would assign. It preserves any existing clock and charges no extra field exposure.
+
+I saved after 39.9 seconds of the 40-second trip, reloaded and watched either nest. All four departures retained 6,228 seconds on the original lifespan clock. Two saves from before the correction were already in transit and had no recorded lifespan. Their outcomes matched the older simulation, including 5,882 seconds assigned at Oak. A simulation second is a game unit. These values do not estimate a wild worker’s lifespan.
+
+Run [the invitation replay](first-invitation.md#replay) through `node tests/arrival-meals.js /tmp/rose`, then run the following.
+
+```sh
+node --test tests/arrival-life.test.js
+node tests/arrival-life.js /tmp/rose
+```

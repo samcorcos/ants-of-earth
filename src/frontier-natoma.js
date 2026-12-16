@@ -1,5 +1,6 @@
 import {bank,turn,crossing,lakeSite,soft} from '../server/natoma.js'
 import {outwardPace} from '../server/habitat.js'
+import {atTurn,nearTurn,arrivalHint} from './frontier-aim.js'
 
 export const atLake=f=>f.region==='Folsom Lake'&&f.names[0]==='Cove'
 export const sticky=f=>soft(f.wet,f.changeIn)
@@ -52,34 +53,35 @@ export function drawLake(c,rnd,f){
 }
 
 export function tipAt(f,x,y){
-  return atLake(f)&&Math.hypot(x-turn.x,y-turn.y)<=23?turn:null
+  return atLake(f)&&nearTurn({x,y},turn)?turn:null
 }
 
-export function seedTimes(f,bias=0){
-  const gate=f.gates[0],cache=f.crops[1]
-  const trip=points=>{
-    let t=0
-    for(let i=1;i<points.length;i++){
-      const a=points[i-1],b=points[i]
-      const soil=conditions(f,t)
-      const fit=(soil.wet?-1:1)*bias
-      t+=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*(soil.soft?crossing(a,b,false)?.cost??1:1)/(48*outwardPace(fit,true)))
-    }
-    for(let i=points.length-1;i>0;i--){
-      const a=points[i],b=points[i-1]
-      t+=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*(conditions(f,t).soft?crossing(a,b,true)?.cost??1:1)/34)
-    }
-    return t
+function trip(f,tick,bias,points,first=1){
+  let t=0
+  for(let i=first;i<points.length;i++){
+    const a=points[i-1],b=points[i]
+    const soil=conditions(f,t)
+    const fit=(soil.wet?-1:1)*bias
+    t+=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*(soil.soft?crossing(a,b,false)?.cost??1:1)/(48*outwardPace(fit,true)))
   }
-  return [trip([gate,cache]),trip([gate,turn,cache])]
+  const pickup=tick+t
+  for(let i=points.length-1;i>0;i--){
+    const a=points[i],b=points[i-1]
+    t+=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*(conditions(f,t).soft?crossing(a,b,true)?.cost??1:1)/34)
+  }
+  return {pickup,seconds:t}
+}
+export const lakeTrip=(f,tick,bias,p,first)=>trip(f,tick,bias,[f.gates[0],p,f.crops[1]],first)
+export function seedTimes(f,bias=0){
+  return [trip(f,0,bias,[f.gates[0],f.crops[1]]).seconds,lakeTrip(f,0,bias,turn).seconds]
 }
 
 export function pointAdvice(content,v,n,a){
   const guide=content.querySelector('[data-tip]')
   if(!guide)return
   const b=guide.querySelector('button'),text=guide.querySelector('span')
-  const ready=a?.away&&!a.returning&&!a.leg&&onPoint(a)
-  const toward=a?.leg&&!a.returning&&onPoint(a.leg.to)
+  const ready=a?.away&&!a.returning&&!a.leg&&(onPoint(a)||atTurn(a,turn))
+  const toward=a?.leg&&!a.returning&&nearTurn(a.leg.to,turn)
   const {f,tick}=v
   b.disabled=!!(a?.returning||toward)
   b.textContent=ready?'Take west seed':toward?'Approaching point':'Walk to gold point'
@@ -89,7 +91,9 @@ export function pointAdvice(content,v,n,a){
   }
   const [cut,around]=seedTimes(f,a?.keptFor&&a.keptFor===n.family?.generation?a.cohort?.bias:n.family?.bias)
   const ground=shoreState(f)+'. '
-  text.textContent=ready?'At the point. Choose the west seed to finish the turn.':
+  text.textContent=ready&&!onPoint(a)?
+    'At your turn. '+arrivalHint(f.crops[1],tick,lakeTrip(f,tick,a.cohort?.bias??0,a,2)):
+    ready?'At the point. Choose the west seed to finish the turn.':
     toward&&!a.auto?'Point in '+(a.leg.end-tick)+'s. Choose Seed once she reaches it.':
     ground+'West seed from the gate · '+cut+'s across or '+around+'s via the point, plus any wait there.'+
     (a?.auto&&!a.returning&&cut<around&&a.route?.some(onPoint)?' Choose Seed to steer straight and stop repeating.':'')

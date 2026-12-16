@@ -5,7 +5,8 @@ import {raidFor,raiding,raidClock,timeLeft} from './raids.js'
 // A receiver's view of migration. All constraints and transfers use the
 // ordinary expedition rules. Opening this panel never changes either worker.
 import {adjacent,site,order,workers} from './campaign.js'
-import {freeSpaces,readiness} from './migration.js'
+import {freeSpaces,readiness,travelRisk} from './migration.js'
+import {returnedHome} from './descent.js'
 import {plumAfterMove} from './migrant-plum.js'
 import {eggWindow} from './brood.js'
 import {icon} from './icons.js'
@@ -71,6 +72,8 @@ function choice(w,a,n,amount){
   const projected=workers(n.sim)+(n.sim.incoming||0)+amount
   const opportunity=projected>=6?' · enough workers to found':projected>=4?' · enough workers to raid':''
   const threats=[]
+  const risk=!reason&&travelRisk(a.sim,amount,migrationTime(a,n))
+  if(risk)threats.push(risk)
   // The place is reserved now, even if the worker arrives after laying.
   let space=''
   if(!reason&&n.sim.firstClutch&&!n.sim.firstClutch.batch){
@@ -122,7 +125,7 @@ export function welcomeHTML(w,notice=''){
       ${danger(w,a)}
       <div class="welcome-options">${choice(w,a,n,1)}${choice(w,a,n,3)}</div>
     </section>`).join('')}
-    ${arrived.length?'<h2>Settled here</h2>'+arrived.map(a=>'<div class="list"><span>Worker '+number(a)+' · '+esc(a.role)+' from '+esc(a.origin)+'</span>'+control('inspect:'+a.id,'Inspect')+'</div>').join(''):''}
+    ${arrived.length?'<h2>Settled here</h2>'+arrived.map(a=>'<div class="list"><span>Worker '+number(a)+' · '+esc(a.role)+(returnedHome(s,a)?' · returned home':' from '+esc(a.origin))+'</span>'+control('inspect:'+a.id,'Inspect')+'</div>').join(''):''}
     <footer>${control('workers','Workers')}</footer>
   </div>`
 }

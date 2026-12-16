@@ -143,7 +143,7 @@ function toggleLens(){
     htmlToastClear()
   }else{
     leaveOverview()
-    lens={zoom}
+    lens={zoom,scents}
     follow=true;survey=false
     changeScene(followsNest())
     zoom=clamp(Math.min(w/320,h/190),2,5)
@@ -2008,7 +2008,11 @@ function action(key){
       scents=true
       act('move',{x:s.home.x,y:s.home.y})
       return toast('Back to the entrance · look for another savory scent')
-    case 'scents':scents=!scents;if(!scents)mealScent.clear();return
+    case 'scents':
+      scents=!scents
+      if(lens)lens.scents=scents
+      if(!scents)mealScent.clear()
+      return
     case 'scene':
       leaveOverview()
       changeScene(!inside)
@@ -2134,7 +2138,7 @@ document.addEventListener('keydown',e=>{
   if(k==='b')return shortcut('campaign')
   if(k===' '||k==='tab')e.preventDefault()
   if(k==='tab'){if(lens)toggleLens();action('scene');return}
-  if(lens&&!['w','a','s','d','x',' ','z','t','e','h','r','c','shift'].includes(k))toggleLens()
+  if(lens&&!(k==='q'&&!$('field3d').hidden)&&!['w','a','s','d','x',' ','z','t','e','h','r','c','shift'].includes(k))toggleLens()
   if(e.shiftKey&&!inside&&!survey&&!lens&&['w','a','s','d'].includes(k)&&canBend(s,player())){
     const a=player()
     return bendHome({x:a.x+(k==='d'?280:k==='a'?-280:0),y:a.y+(k==='s'?280:k==='w'?-280:0)})

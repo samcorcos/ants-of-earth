@@ -2,7 +2,9 @@ import {formerTrail,oldTurnAt} from './frontier-memory.js'
 import {guardReturn} from './frontier-guard.js'
 import {activeSpare,spareChoice} from './frontier-spare.js'
 import {guardReserve} from '../server/gate-rules.js'
-import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn} from './frontier-sunrise.js'
+import {fineTurn} from './frontier-aim.js'
+import {turn as ledge} from '../server/sunrise.js'
+import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn,riverTrip} from './frontier-sunrise.js'
 import {lastLayer,nurseWatch,claimWatch} from './frontier-laurel.js'
 import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
 import {outwardPace} from '../server/habitat.js'
@@ -10,7 +12,7 @@ import {outwardPace} from '../server/habitat.js'
 // only paints a leg already in progress. Food, tides and ownership stay remote.
 import {band,assignment} from './frontier-assignment.js'
 import {crossing,turn} from '../server/natoma.js'
-import {atLake,sticky,drawLake,tipAt,pointAdvice} from './frontier-natoma.js'
+import {atLake,sticky,drawLake,tipAt,pointAdvice,lakeTrip} from './frontier-natoma.js'
 import {raidCue} from './frontier-raid.js'
 import {drawAnt} from './art.js'
 
@@ -377,6 +379,7 @@ function paint(v,now) {
     }
     drawAnt(c,{...at,id:-130-j,rival:j!==i,load:a?.load?'sugar':null},now*.001)
   }
+  v.aim?.paint()
   const moving=f.visitor?.end||f.workers.some(a=>a?.leg)
   if(f.wet||moving||feeding(f,v.tick)){
     // Idle water needs far fewer redraws than a walking ant.
@@ -392,6 +395,7 @@ function paint(v,now) {
 export function sharedKey(view,key) {
   if(!view?.allowed)return false
   const k=key.toLowerCase()
+  if(view.aim?.key(k))return true
   if(k==='t'&&view.plan?.selectedOptions[0]?.disabled)return true
   if(k==='h'||k==='t')view.send(k==='h'?{action:'home'}:teachOrder(view.plan))
   else {
@@ -490,6 +494,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       <button data-front="fieldBack">Back to region</button></div>
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
+      ${atRiver(f)&&i===1||atLake(f)&&i===0?'<div class="sf-aim"></div>':''}
       <div class="sf-former ff-body" hidden><button data-former aria-pressed="false"></button> <span></span></div>
       <div class="sf-assignment ff-body" hidden><p></p><button></button></div>
       <details class="sf-family" hidden><summary></summary><p class="sf-line"></p><p class="sf-stake"></p>
@@ -531,9 +536,15 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       cancelAnimationFrame(v.frame)
       paint(v,performance.now())
     }
+    const aim=content.querySelector('.sf-aim')
+    if(aim)v.aim=fineTurn(aim,v,i?ledge:turn,i?riverTrip:lakeTrip,()=>{
+      cancelAnimationFrame(v.frame)
+      paint(v,performance.now())
+    })
     canvas.onclick=e=>{
       const box=canvas.getBoundingClientRect()
       const x=Math.round((e.clientX-box.left)*width/box.width),y=Math.round((e.clientY-box.top)*height/box.height)
+      if(v.aim?.click(x,y))return
       const item=oldTurnAt(v,x,y)||tipAt(v.f,x,y)||ledgeAt(v.f,x,y)||v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
       send({action:'move',x:item?.x??x,y:item?.y??y})
     }
@@ -582,6 +593,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   const occupied=f.sites.map(id=>s.nodes.find(n=>n.id===id)?.owner).map(o=>o===s.me.id?'kin':o)
   if(v.tick!==s.tick||v.f?.visitor?.end!==f.visitor?.end)v.epoch=performance.now()
   Object.assign(v,{f,tick:s.tick,allowed:true,plots,occupied})
+  v.aim?.update(n,worker)
   const visitor=content.querySelector('.sf-visitor')
   visitor.hidden=!f.visitor
   visitor.textContent=creatureReport(f,s.tick)

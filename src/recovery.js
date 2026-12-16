@@ -1,7 +1,7 @@
 // An abandoned site retains the last settlement's report. Readiness belongs
 // to its neighbors, even when the player is visiting the far end of the map.
 import {site,adjacent,blocked,cost,workers,convoyMin,packing} from './campaign.js'
-import {readiness,freeSpaces} from './migration.js'
+import {readiness,freeSpaces,travelRisk} from './migration.js'
 import {migrationTime} from './shoreline.js'
 import {supplyRoute} from './supply.js'
 import {scentBarrier} from './scent.js'
@@ -36,8 +36,9 @@ function staging(w,n,b){
       if(s.buildTo>s.rooms)text+=detail(chamberStatus(s))
       else if(s.rooms<4&&count+(s.incoming||0)<6)text+=button('prepareRoom:'+b.id,'Plan chamber at '+b.name+' · 1 sugar')
     }else if(canSend&&count+(s.incoming||0)<6){
-      const why=readiness(a,b,1)
-      text+=why?detail(why):button('move1:'+b.id,'Move 1 sister to '+b.name+' · 1 sugar · '+migrationTime(a,b)+'s · '+(workers(a.sim)-1)+' left here')
+      const why=readiness(a,b,1),seconds=migrationTime(a,b)
+      const risk=!why&&travelRisk(a.sim,1,seconds)
+      text+=why?detail(why):button('move1:'+b.id,'Move 1 sister to '+b.name+' · 1 sugar · '+seconds+'s · '+(workers(a.sim)-1)+' left here'+(risk?'<br>'+risk:''))
     }
   }
   if(a!==b){

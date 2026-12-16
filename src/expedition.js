@@ -19,7 +19,7 @@ import {migrationTime} from './shoreline.js'
 import {migrationWalk} from './greenways.js'
 import {shoreAdvice} from './mechanics/shoreline.view.js'
 import {pacificHTML} from './pacific.js'
-import {ageInfo} from './cohorts.js'
+import {ageInfo,lifeAfterTravel} from './cohorts.js'
 import {cost as climateCost} from './lineage.js'
 import {biasOf} from './worker-traits.js'
 import {grainClock} from './grain-window.js'
@@ -43,7 +43,7 @@ import {kinHTML} from './kin-trade.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
 import {relayRelease} from './relay-duty.js'
-import {readiness,freeSpaces,available} from './migration.js'
+import {readiness,freeSpaces,available,travelRisk} from './migration.js'
 import {plumAfterMove} from './migrant-plum.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission,releaseDestination} from './campaign.js'
 import {mateHTML} from './mate-choice.js'
@@ -81,15 +81,15 @@ function selectMigrant(a,n){
   const list=crew.map(b=>{
     const walk=migrationWalk(a,n,b.role)
     const seconds=walk?.seconds??migrationTime(a,n)
-    const {early,late}=ageInfo(s,b)
+    const life=ageInfo(s,b)
     const size=b.career?.frame?.size||0
     const upkeep=climateCost(biasOf(s,b),n.id)+22*size
     const strength=size===1?'solo beetle lifts':size===-1?'slower with food':b.role
-    const left=late<=seconds?'may die on the way':Math.floor(Math.max(0,early-seconds)/60)+'–'+Math.ceil((late-seconds)/60)+' min left'
+    const left=lifeAfterTravel(life,seconds)
     const timing=walk?(size?' · '+b.role:'')+' · '+walk.label+' '+seconds+'s':''
     const txt='Send #'+b.number+' · '+strength+timing+' · '+(upkeep>0?'+':'')+upkeep+'% sugar there'
     // Her inherited schedule follows the destination's local time.
-    const grain=s.lineage?.species==='seed'?'<br>On arrival · '+grainClock(s,b,n.sim.time+seconds-s.time):''
+    const grain=s.lineage?.species==='seed'&&life.left>seconds?'<br>On arrival · '+grainClock(s,b,n.sim.time+seconds-s.time):''
     const gen=generation(b),loads=b.career?.delivered||0
     const family=compare?'<br>'+(Number.isInteger(gen)?'Model Gen '+gen:'Birth family unrecorded')+(b.origin?' · migrant':''):''
     const record=loads+' career '+(loads===1?'load':'loads')
@@ -130,7 +130,8 @@ function migration(w,a,n){
     const left=workers(a.sim)-num
     if(num===3&&three)return ''
     const impact=plumAfterMove(w,a,num)?.brief??(left<6?'Flights stop':'Max raid '+(Math.floor(left/3)+a.defense))
-    return button('move'+num+':'+n.id,'Move '+num+' · '+left+' left<br>'+impact)
+    const risk=travelRisk(a.sim,num,seconds)
+    return button('move'+num+':'+n.id,'Move '+num+' · '+left+' left<br>'+impact+(risk?'<br>'+risk:''))
   }).join('')
   return title+warn+notice+'<div class="movers">'+moves+'</div>'+
     desc('Permanent · 1 sugar each.'+(three?' '+three+'.':''))+selectMigrant(a,n)

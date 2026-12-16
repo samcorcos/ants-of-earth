@@ -441,3 +441,44 @@ test('expired carrier decisions do not roll back a neighboring journey with five
   for(const i of [1,3,5])assert.equal(w.nodes[i+1].detour.uses,0)
   for(const i of [2,4,6,7])assert.equal(w.nodes[i+1].detour.uses,1)
 })
+
+test('a scout expiring between a read and a sweep cannot split neighboring orders',async t=>{
+  let now=100
+  const {post,db,refresh}=await group(t,()=>now)
+  const send=async (player,order)=>{
+    const reply=await post(order,player)
+    assert.equal(reply.status,200,reply.data.error)
+    return (await post(null,player)).data
+  }
+  for(const [player,to] of [['a',4],['b',3],['c',7]]){
+    for(const action of ['forage','defend','defend','nurse','nurse','nurse'])await send(player,action)
+    await send(player,{type:'found',to})
+  }
+  for(const step of [4,5,6])await send('b',{type:'scout',to:3,step})
+  await send('b',{type:'teach',to:3})
+  now=104
+  await send('a',{type:'watch',from:4,to:3})
+  now=178
+  await send('c',{type:'claim',from:7,to:3})
+  now=179
+  await send('a',{type:'claim',from:4,to:3})
+  now=189
+  await refresh()
+  const view=await post(null,'b')
+  assert.equal(view.data.nodes.find(n=>n.id===3).watched,true)
+  const count=table=>db.prepare('SELECT count(*) n FROM '+table).get().n
+  const before=count('receipts'),writes=count('writes')
+  now=190
+  const move=to=>({type:'forage',action:'move',to,ground:3,x:188,y:205})
+  const sweep=()=>post({type:'sweep',to:3},'b')
+  const replies=await Promise.all([post(move(4),'a'),sweep(),post(move(7),'c')])
+  assert.deepEqual(replies.map(r=>r.status),[200,409,200])
+  assert.match(replies[1].data.error,/No rival scouts/)
+  assert.equal(count('receipts')-before,2)
+  assert.equal(count('writes')-writes,1)
+  const gate=JSON.parse(db.prepare('SELECT data FROM region').get().data).nodes[2]
+  assert.equal(gate.guard,7)
+  assert.equal(gate.detour.uses,1)
+  assert.deepEqual(await sweep(),replies[1])
+  assert.equal(count('writes')-writes,1)
+})

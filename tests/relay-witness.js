@@ -15,7 +15,9 @@ for(const nurse of [false,true]){
   let w=restore(raw),s=site(w).sim
   const start=w.tick,elapsed=()=>+((w.tick-start)/30).toFixed(2)
   const row={nurse}
-  command(s,{type:'trail',id:17,points:[{x:1786,y:1054}]})
+  // East of the fruit, the last cache load lives long enough for the
+  // player to switch the observer. See relay-scent.js for the nearer turn.
+  command(s,{type:'trail',id:17,points:[{x:1870,y:1120}]})
   assert.match(satelliteOrder(s,'17-at-1'),/picks fruit/)
   for(let i=0;i<42*30;i++){
     if(nurse&&i===22*30){
@@ -26,7 +28,21 @@ for(const nurse of [false,true]){
     const r=s.satellite,stolen=r.stolen
     const pane=()=>satelliteHTML(s,()=>''),before=r.closing?pane():''
     tick(w)
+    const scout=s.ants.find(a=>a.rival&&a.reason==='Checking a fruit cache')
+    if(scout&&!row.diverted){
+      row.diverted=elapsed()
+      row.scout=scout.number
+      assert.equal(r.loads.length,1)
+      assert.equal(scout.load,null)
+      assert.equal(s.events.some(e=>e.text.includes('Red turned toward the fruit cache')),!nurse)
+      assert.equal(cacheSeen(s,r,scout),!nurse)
+      if(nurse)assert.equal(before,pane())
+      w=restore(pack(w))
+      s=site(w).sim
+      assert.deepEqual(s.ants.find(b=>b.id===scout.id).path,scout.path)
+    }
     if(r.stolen>stolen){
+      assert.ok(row.diverted<elapsed())
       row.taken=elapsed()
       row.nearest=Math.round(Math.min(...s.ants.filter(a=>!a.rival&&!a.inside).map(a=>dist(a,r.cache))))
       row.alert=s.events.some(e=>e.text.includes('Red took a load'))

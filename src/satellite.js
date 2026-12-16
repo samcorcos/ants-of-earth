@@ -283,7 +283,7 @@ export function satelliteHTML(s,button){
   if(!rows)return report
   return report+'<details><summary>Fruit relay · two workers for 3 min</summary>'+
     '<p>Mark a turn on the trail to put the cache there. Close to fruit, the picker can beat Red to the last portions. Only two loads fit. The slower trip sets the pace.</p>'+
-    rows+'<p>Red can steal cached fruit. Moving a trail won’t move the cache. Reassigning a worker leaves the fruit behind.</p></details>'
+    rows+'<p>Keep a sister by the cache to deter Red scouts. Passing rivals can still steal. Moving a trail won’t move the cache. Reassigning a worker leaves the fruit behind.</p></details>'
 }
 
 export function drawSatellite(ctx,s,zoom){

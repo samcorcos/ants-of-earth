@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {apply,advance,snapshot} from '../server/region.js'
 import {populate} from './honeydew-pairs.js'
+import {journey} from '../server/corridor.js'
+import {tendOptions} from '../src/frontier-field.js'
 
 // Reproduce the ordinary one-day landing on seed 52 once. These sessions
 // receive the same sites, allies, AI pressure and resources in every branch.
@@ -130,5 +132,146 @@ test('a shared crop buys time to renew access and send actual relief',()=>{
       assert.equal(a.bed,undefined)
       assert.equal(b.bed,undefined)
     }
+  }
+})
+
+function form(w,n){
+  const s=snapshot(w,w.players[n.owner-1],'home')
+  return tendOptions(s,s.nodes.find(o=>o.id===n.id),String,journey)
+}
+
+test('a scout can deny Root sap but cannot intercept material already sent',()=>{
+  for(const response of ['late','sweep','swap','before','pact']){
+    const {w,a,b,c,left,right,rival,at,pact,teach,send,answer}=opening()
+    pact()
+    const root=[4,5,6], moss=[1,2,3,6]
+    at(220)
+    apply(w,rival,{type:'watch',from:c.id,to:b.id})
+    teach(left,a,response==='swap'?root:moss)
+    teach(right,b,response==='swap'?moss:root)
+    at(225)
+    if(response!=='swap')assert.match(form(w,a),/Scout due at Cottonwood in 7s/)
+    send()
+    at(response==='before'?231:234)
+    if(response==='pact'){
+      apply(w,right,{type:'offer',to:rival.id})
+      apply(w,rival,{type:'accept',to:right.id})
+    }
+    if(response==='late'||response==='sweep'){
+      assert.match(form(w,b),/Root sap blocked for 73s/)
+      assert.match(form(w,b),/disabled>Root blocked/)
+      assert.match(form(w,b),/Root reopens too late/)
+      const previous=JSON.stringify(w)
+      assert.throws(answer,/blocks Root sap/)
+      assert.equal(JSON.stringify(w),previous)
+      if(response==='late'){
+        at(301)
+        assert.equal(a.bed,undefined)
+        assert.equal(w.deals.length,0)
+        assert.match(left.chronicle.join(' '),/aphid patch failed/)
+        continue
+      }
+      const price=[b.guard-1,right.stock-1]
+      apply(w,right,{type:'sweep',to:b.id})
+      assert.deepEqual([b.guard,right.stock],price)
+    }
+    assert.match(form(w,b),response==='swap'?/Send Moss worker/:/Send Root worker/)
+    answer()
+    const restored=JSON.parse(JSON.stringify(w))
+    at(245)
+    advance(restored,w.tick-restored.tick)
+    assert.equal(JSON.stringify(restored),JSON.stringify(w))
+    assert.equal(b.bed.peer,a.id)
+    assert.equal(a.bed.peer,b.id)
+  }
+})
+
+test('a taught carrier can share her return trail with another worker without giving up repeats',()=>{
+  for(const back of ['root','moss']){
+    const {w,a,b,c,left,right,rival,at,pact,teach,send,answer}=opening()
+    pact()
+    apply(w,rival,{type:'watch',from:c.id,to:b.id})
+    teach(left,a,[4,5,6])
+    const carry=(action,road)=>apply(w,right,{type:'carrier',to:b.id,action,road})
+    carry('leave','root')
+    carry('return',back)
+    at(10)
+    send()
+    at(20)
+    const f=b.detour.freight
+    if(back==='root'){
+      assert.match(f.report,/Scout cut Root/)
+      assert.throws(()=>carry('teach'),/full load/)
+      assert.throws(answer,/Lead a worker/)
+      continue
+    }
+    carry('teach')
+    assert.deepEqual(b.detour.path,[0])
+    assert.match(form(w,b),/Send Moss worker/)
+    const guard=b.guard,stock=right.stock
+    answer()
+    assert.deepEqual([b.guard,right.stock],[guard-1,stock-5])
+    const view=snapshot(w,rival,'home')
+    assert.equal(view.deals.length,0)
+    assert.equal(view.nodes.find(n=>n.id===b.id).detour,undefined)
+    const restored=JSON.parse(JSON.stringify(w))
+    at(31)
+    advance(restored,11)
+    assert.equal(JSON.stringify(restored),JSON.stringify(w))
+    assert.deepEqual(f.auto,{out:'root',back:'moss'})
+    assert.equal(b.bed.peer,a.id)
+    assert.equal(a.bed.peer,b.id)
+  }
+})
+
+test('keeping an aphid pact through a blockade can buy the time to renew and send relief',()=>{
+  for(const mode of ['miss','wait','renew']){
+    const {w,a,b,c,left,right,rival,at,pact,moss,root,send,answer,supply,attack}=opening()
+    pact()
+    apply(w,rival,{type:'watch',from:c.id,to:b.id})
+    moss()
+    root()
+    at(10)
+    send()
+    at(14)
+    assert.throws(answer,/blocks Root sap/)
+    if(mode==='renew'){
+      apply(w,right,{type:'sweep',to:b.id})
+      answer()
+    }else{
+      at(mode==='wait'?87:289)
+      if(mode==='wait')answer()
+      else assert.throws(answer,/pact would expire/)
+    }
+    at(600)
+    // The scout's cost makes the old two-claim attack impossible now.
+    assert.equal(c.guard,10)
+    at(615)
+    assert.deepEqual([left.stock,right.stock],mode==='miss'?[12,12]:[21,mode==='wait'?21:20])
+    attack()
+    attack()
+    at(660)
+    attack()
+    at(690)
+    attack()
+    at(702)
+    if(mode==='miss'){
+      assert.equal(b.owner,rival.id)
+      continue
+    }
+    assert.equal(b.owner,right.id)
+    assert.equal(b.guard,4)
+    if(mode==='renew'){
+      pact()
+      supply()
+    }
+    at(735)
+    attack()
+    at(747)
+    assert.equal(b.owner,mode==='renew'?right.id:rival.id)
+    if(mode==='renew'){
+      assert.equal(b.guard,9)
+      assert.equal(a.bed.peer,b.id)
+    }else assert.equal(a.bed,undefined)
   }
 })

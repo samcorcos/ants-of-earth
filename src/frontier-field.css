@@ -77,3 +77,9 @@
 #frontier [data-plan]{background:#16261f;color:var(--gold);border:1px solid var(--line);border-radius:7px;font:inherit;padding:7px 3px;min-width:0;max-width:100%}
 .sf-teaching{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-top:7px}
 .sf-teaching .sf-record{flex-basis:100%;margin:0}
+.sf-aim{margin-top:9px}
+.sf-aim>span{margin-left:6px}
+.sf-closeup:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px;font-size:13px}
+.sf-closeup canvas{display:block;border-radius:12px;width:152px;max-width:100%;cursor:crosshair}
+.sf-closeup>div:last-child{flex:1 1 185px;color:var(--gold)}
+#frontier .sf-closeup p{color:#d1d5bd;font-size:13px;margin:5px 0 8px}

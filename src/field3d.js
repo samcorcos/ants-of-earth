@@ -1414,16 +1414,31 @@ export function trackMotion(memory,a,time,dt,still){
   return {x:prev.x+(a.x-prev.x)*t,y:prev.y+(a.y-prev.y)*t,time:prev.time+(time-prev.time)*t}
 }
 
+function sharingLane(a,b,d){
+  // Sisters can leave the same entrance on the same tick. Hold the
+  // second lane on their right through the bend, even if the duplicate
+  // waypoint at the gate temporarily leaves one of them standing still.
+  const guide=a.path?.length?a:b
+  return d<12&&guide.path?.length&&!a.grip&&!b.grip&&a.pairedAt==null&&b.pairedAt==null&&
+    (guide.task==='forage'||guide.task==='home'&&guide.load)&&(a.source===b.source||d<1)
+}
+
 // Routes are centerlines. Two passing workers on the same trail can
 // occupy one point in the simulation. Show the passing sister yielding a
 // lane without moving the camera subject or changing the path in play.
 export function passingSpot(lanes,a,b,time){
   const dx=b.x-a.x,dz=b.y-a.y,d=Math.hypot(dx,dz)
-  if(b.rival||d>=70||!b.moving){
+  const together=sharingLane(a,b,d)
+  if(b.rival||d>=70||!b.moving&&!together){
     lanes.delete(b)
     return {x:b.x,y:b.y,time}
   }
+  const guide=a.path?.length?a:b
   let lane=lanes.get(b)
+  if(!lane&&together){
+    lane={heading:trailBearing(guide,null,0),time}
+    lanes.set(b,lane)
+  }
   if(!lane){
     const x=-Math.sin(b.angle),z=Math.cos(b.angle)
     const across=x*dx+z*dz
@@ -1432,8 +1447,83 @@ export function passingSpot(lanes,a,b,time){
     lanes.set(b,lane)
   }
   const t=clamp((70-d)/45,0,1)
-  const offset=clamp(23-lane.x*dx-lane.z*dz,0,24)*t*t*(3-2*t)
+  let width=23
+  if(lane.heading!=null){
+    // Take the shorter rotation of the shared axis. A U-turn at pickup
+    // must not swing the other worker across the one we are following.
+    const dt=Math.max(0,time-lane.time)
+    const delta=2*(trailBearing(guide,null,0)-lane.heading)
+    const yaw=.5*Math.atan2(Math.sin(delta),Math.cos(delta))
+    lane.heading+=clamp(yaw*(1-Math.exp(-dt*1.8)),-1.65*dt,1.65*dt)
+    lane.time=time
+    lane.x=Math.cos(lane.heading)
+    lane.z=Math.sin(lane.heading)
+    width=38
+  }
+  const offset=clamp(width-lane.x*dx-lane.z*dz,0,width+1)*t*t*(3-2*t)
   return {x:b.x+lane.x*offset,y:b.y+lane.z*offset,time}
+}
+
+// The survey map shows the learned walk, which can differ from the way
+// home. Trace only a stretch the followed worker is actually using. An
+// order changed during a trip takes effect on her next leg.
+export function trailMarks(s,a,add){
+  if(a.inside||a.rival||!a.path?.length||a.task!==(a.load?'home':'forage'))return
+  const f=s.foods[a.source]
+  if(!f?.seen||f.alarm>s.time||!a.load&&!f.amount)return
+  const plan=f.planned?.placed>=(f.fell||0)&&f.planned.path
+  if(!plan&&(a.load||!a.auto||!f.taught||!(f.fades>s.time)))return
+  const line=plan||f.line
+  if(!line?.length)return
+  const at=i=>a.load?line[line.length-1-i]:line[i]
+  const start=line.length-a.path.length
+  if(start<0||a.path.some((p,i)=>p.x!==at(start+i).x||p.y!==at(start+i).y))return
+
+  // A matching destination alone doesn't prove she's on the trail.
+  const length=(p,q)=>Math.hypot(q.x-p.x,q.y-p.y)
+  const origin=i=>i?at(i-1):a.load?f:s.home
+  const from=origin(start),to=at(start)
+  let d=-length(from,a)
+  if(length(a,to)-d>length(from,to)+.001)return
+  const behind=51,ahead=168,limit=32
+  let i=start
+  while(i&&d>-behind){
+    i--
+    d-=length(origin(i),at(i))
+  }
+  // Anchor each fleck to the soil, never the moving camera. Thin out
+  // toward both ends of the view and in a learned walk's last minute.
+  const fade=plan?1:Math.min(1,(f.fades-s.time)/60)
+  let count=0
+  for(;i<line.length&&d<ahead&&count<limit;i++){
+    const p=origin(i),q=at(i),span=length(p,q)
+    if(!span)continue
+    const n=Math.max(1,Math.round(span/9)),step=span/n
+    const angle=Math.atan2(q.x-p.x,q.y-p.y)
+    for(let j=Math.max(0,Math.floor((-behind-d)/step));j<n&&count<limit;j++){
+      const u=(j+.5)/n,along=d+span*u
+      if(along>ahead)break
+      const size=fade*Math.min(1,(along+behind)/26,(ahead-along)/44)
+      if(size>0){
+        add(p.x+(q.x-p.x)*u,p.y+(q.y-p.y)*u,angle,size)
+        count++
+      }
+    }
+    d+=span
+  }
+}
+
+function scent(r,s,a){
+  const yaw=new Quaternion()
+  trailMarks(s,a,(x,z,angle,k)=>{
+    if(!visible(r,x,0,z,6))return
+    const h=(s.sunrise?rampHeight(x,z):0)+.13
+    const n=Math.sin(x*.63+z*1.05)
+    const p=v(x,h,z)
+    yaw.setFromAxisAngle(up,angle)
+    r.shadow.add(p,3.9*k,1,5.8*k,0x3e4832,yaw)
+    r.shadow.add(p,(1.65+.28*n)*k,1,(4.5+.6*n)*k,0xb1f5b5,yaw)
+  })
 }
 
 // Aim along the next stretch of the actual path. Looking into a bend
@@ -1550,9 +1640,19 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
   const partner=liftingPair(s,a)
   const hold=a.pairedAt!=null&&a.load?clamp((66-s.tick+a.pairedAt)/29,0,1):1
   const approach=partner&&!partner.inside?hold*clamp((162-Math.hypot(a.x-partner.x,a.y-partner.y))/74,0,1):0
-  const widen=haul?1.31:escort?1.54:group?1.31:1+.69*approach
+  // When two carriers run side by side, look a little closer to the
+  // ground to leave their hind legs clear of the controls.
+  let room=0
+  if(!group&&!haul&&a.path?.length)for(const b of s.ants){
+    if(b===a||b.rival||b.inside)continue
+    const d=Math.hypot(a.x-b.x,a.y-b.y)
+    const lane=r.lanes.get(b)
+    if(lane?lane.heading!=null:sharingLane(a,b,d))room=Math.max(room,clamp((65-d)/40,0,1))
+  }
+  const widen=haul?1.31:escort?1.54:group?1.31:1+Math.max(.69*approach,.10*room)
   const pace=still||!old?1:1-Math.exp(-dt*7)
   r.wide=old?r.wide+(widen-r.wide)*pace:widen
+  r.room=old?r.room+(room-r.room)*pace:room
   const distance=r.wide*clamp(1/aspect,1,1.85)*(lens?.reach??1)
   r.bearing=trail&&!driving?trailBearing(haul||a,still&&old?.time!==s.time?null:r.bearing,dt):null
   // Leave room for the upcoming trail in a narrow portrait frustum.
@@ -1566,12 +1666,13 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
   const facing=group?poseBearing(old,a,at.time):a.angle
   if(group)focus.addScaledVector(v(Math.cos(facing),0,Math.sin(facing)),escort?-25:-11)
   r.camera.position.copy(focus).add(v(-r.fx*offset*distance,(haul?88:group?78:(trail?59:48)+approach*19)*distance,-r.fz*offset*distance))
-  r.camera.lookAt(focus)
+  r.camera.lookAt(focus.x,focus.y-6*r.room,focus.z)
   r.camera.updateMatrixWorld()
   r.frustum.setFromProjectionMatrix(r.projection.multiplyMatrices(r.camera.projectionMatrix,r.camera.matrixWorldInverse))
   for(const g of r.groups)g.begin()
   r.contacts.reset()
   landscape(r,s,a)
+  if(lens?.scents!==false)scent(r,s,a)
   const mark=lens?.marker
   if(mark?.until>s.time){
     const q=r.guide??=new Mesh(new RingGeometry(.80,1,32),

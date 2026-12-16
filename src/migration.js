@@ -1,5 +1,6 @@
 import {onRelay} from './relay-duty.js'
 import {retainTraits} from './worker-traits.js'
+import {ageInfo,canLeaveByAge,retainLifespan} from './cohorts.js'
 import {releaseShift} from './opening.js'
 // Cross-nest adoption is a campaign abstraction. Move individuals with their
 // careers, reserving space at both ends until a flight is safely received.
@@ -8,7 +9,12 @@ import {migrationRecipient} from './kin-journey.js'
 
 const local=s=>s.ants.filter(a=>!a.rival)
 export const available=s=>local(s).filter(a=>!a.visiting&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&!onRelay(s,a)&&a.health>=.8&&
-  !s.group?.members.some(m=>m.id===a.id)&&!['dig','shaft','feed','flee','deposit','tunnel'].includes(a.task))
+  !s.group?.members.some(m=>m.id===a.id)&&!['dig','shaft','feed','flee','deposit','tunnel'].includes(a.task)&&
+  canLeaveByAge(s,a))
+export function travelRisk(s,count,seconds){
+  const elders=available(s).slice(0,count).filter(a=>ageInfo(s,a).left<=seconds)
+  return elders.length?elders.map(a=>'#'+a.number).join(', ')+' may die on arrival':''
+}
 export function freeSpaces(s){
   return s.capacity-s.brood.length-local(s).length-(s.incoming||0)-(s.outgoing||0)
 }
@@ -41,6 +47,7 @@ export function relocate(a,n,count,pick){
     s.introducing[n.id]=n.sim.seed
   }
   for(const b of team){
+    retainLifespan(s,b)
     retainTraits(s,b)
     b.career.homeSeed??=s.seed
     b.career.originNumber??=b.number
