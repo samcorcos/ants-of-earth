@@ -490,6 +490,8 @@ function tick(){
   const p=player()
   if(follow)changeScene(followsNest(),exiting&&a.id===s.player&&!a.inside)
   const idle=!!p&&!p.auto&&!p.haul&&p.task==='idle'
+  // A new game, colony or worker starts fresh: no prompt until she idles.
+  if(idleSim!==s||idleWorker!==p?.id){idleSim=s;idleWorker=p?.id;wasIdle=null;idleSince=null}
   // Wait two seconds and let the current message expire, so the result of
   // her last job or an alarm stays readable.
   if(!idle)idleSince=null
@@ -499,7 +501,7 @@ function tick(){
     toast(statusName(p)+' is idle · choose her next job');idleSince=null
   }
 }
-let wasIdle=null,idleSince=null
+let wasIdle=null,idleSince=null,idleSim=null,idleWorker=null
 let wheel,grab
 const atFrame=a=>surfacePose(s,a,acc*30)
 function camera(dt){
