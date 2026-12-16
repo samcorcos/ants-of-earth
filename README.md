@@ -23,7 +23,7 @@ Recordings stay in browser storage, separate from your saves. No camera, desktop
 
 **Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.
 
-**Give a worker time to finish.** Click a scent at a daughter nest and visit another nest before she reaches it. She will finish the trip, then return to colony work. In Fair Oaks Park, watch a sister follow the shaded rim to the peach. Lifting Repeat in cloud cover can save a trip across the clearing. In a harvester nest, inspect the hours each sister can gather seeds before choosing who to send.
+**Give a worker time to finish.** Click a scent at a daughter nest and visit another nest before she reaches it. She will keep making safe solo trips until the patch runs out. Shift-click to make just one trip. In Fair Oaks Park, watch a sister follow the shaded rim to the peach. Lifting Repeat in cloud cover can save a trip across the clearing. In a harvester nest, inspect the hours each sister can gather seeds before choosing who to send.
 
 **Play a short story.** Open the menu and choose **Turning points** in a modern browser. Try **A queen on foot**, choose a party and intercept her escort, then press Play. Open the menu again to rewind or return to your own colony. The five stories run from saved games on this device. They cannot affect your real colony or connect to multiplayer. Closing the tab ends the story.
 
@@ -35,7 +35,7 @@ Recordings stay in browser storage, separate from your saves. No camera, desktop
 
 **In your own colony.** With five pavement ants under the oak and no east shaft, open Orders → Move nest. Compare the remaining loads with the new travel times. A short path can run dry. Try giving a worker Scout duty after settling. See the [escort](research/field3d-escort.jpg) and [biology review](research/biology-review.md) for other predictions to test.
 
-**Spot the species.** Press M outdoors and choose 3D. Click the ground to walk or a patch to forage. Shift-click to Repeat. Right-click with a load to bend the return trip. Scroll to zoom. Compare the [five workers](research/worker-comparison.jpg) and the [anatomy review](research/biology-anatomy.md). Check the nursery after starting a wood ant bud at Rose Garden. Can you get a first local egg without neglecting the aphids?
+**Spot the species.** Press M outdoors and choose 3D. Click the ground to walk or a patch to repeat. Shift-click for one trip. Right-click with a load to bend the return trip. Scroll to zoom. Compare the [five workers](research/worker-comparison.jpg) and the [anatomy review](research/biology-anatomy.md). Check the nursery after starting a wood ant bud at Rose Garden. Can you get a first local egg without neglecting the aphids?
 
 **Returning players** can keep an existing colony or choose Esc → Restart → Begin with an established colony. Esc → Lineage archives keeps recent runs when browser storage allows. Press **B** to launch a queen, visit daughter nests and defend routes. Try Esc → Lineage to change the future of a branch. Esc → Missions tracks victory.
 
@@ -81,7 +81,7 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | What you want to do | Controls |
 | --- | --- |
 | Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
-| Keep one worker on a route | Shift-click a known patch or press O and hold Send me. Mark a trail first to choose her path. Release her from Orders. |
+| Keep one worker on a route | Click a scent or patch. Click it again to finish this trip or press T to take over. Use Shift-click for one trip. In Orders, hold Send me to repeat. |
 | Teach a detour | While carrying fruit, right-click a bend or press Shift + a direction. Once home, open Orders → Teach this detour before the next delivery. Compare travel times and check where Red is now. Only a confirmed trail survives a reload. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
 | Find a route | V fits the whole yard. Scroll to zoom in, WASD to pan. V or F restores your zoom and follows your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |

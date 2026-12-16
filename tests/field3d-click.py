@@ -1,4 +1,4 @@
-from earned_tools import show_all
+from earned_tools import show_all, single_trip
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright,expect
@@ -44,8 +44,8 @@ with sync_playwright() as pw:
     page.mouse.move(816,146)
     expect(tip).to_contain_text('Peach')
     snap('peach')
-    page.mouse.click(816,146)
-    wait("a.source===0&&a.task==='forage'")
+    single_trip(page, 816, 146)
+    wait("a.source===0&&a.task==='forage'&&!a.haul")
     expect(canvas).to_be_visible()
     page.keyboard.press('z')
     page.mouse.click(416,321)
@@ -70,9 +70,7 @@ with sync_playwright() as pw:
     page.mouse.move(816,146)
     expect(tip).to_contain_text('Peach')
     def repeat():
-        page.keyboard.down('Shift')
         page.mouse.click(816,146)
-        page.keyboard.up('Shift')
     repeat()
     wait('a.haul?.source===0')
     expect(tip).to_contain_text('end repeat')

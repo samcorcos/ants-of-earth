@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **00:44 UTC.** About 88 active minutes. The [owner’s opening feedback](PLAYTESTS.md#first-account-from-the-owner) is addressed in private web build `03b9b4618c94004ccdd7`. One field click repeats safe solo trips. Shift-click makes one. A labeled bar tracks unloading and digging. The first home excavation takes five seconds plus travel. A real Chromium click delivered all three moth loads. Both timing-sensitive cases that failed during the parallel run passed on replay. GitHub Actions passed on the previous push `e63661f`. No new tickets at 00:27 or 00:37.
+
 - **00:21 UTC.** About 65 active minutes. The private site is live on port 3000, with opt-in voice feedback. [Two rivals at Rose gate](PLAYTESTS.md#a-path-through-the-blockade) replayed the same loss and an intervention across a restart. The 72-hour reconnect failure reproduced, then both recovery branches passed with a longer opening deadline. [Full-day load results](research/frontier-capacity.md) still show real stalls. Last issue sweep 00:12 UTC. The combined desktop suite still needs a fresh run after the environment reconnect.
 
 - **00:03 UTC.** 48 active minutes. The [recording build](PLAYTESTS.md#spoken-feedback) passed a synthetic microphone test, the controls-only study and an unlock/reload check. Issue sweep 00:02 found no new tickets. Baseline desktop run finished at 83/87. Rechecking the four failures as part of the next integrated build. Next play past summer into the first windfall and compare decisions on the same save.
@@ -38,8 +40,8 @@ Human play and retention remain unverified. The [time horizon comparisons](docs/
 | Does a local decision change distant outcomes? | [Mojave and the wash](PLAYTESTS.md) compare adult transfers, repeat nursery aid and zero to two markers. | Client and simulation. Late protein alone misses the last worker. Longer donor costs need testing. |
 | Does place or inheritance change what works? | Run the scouting inheritance and Monterey step tests. Compare daughter search and the first Pacific link. | Scripted. Limited maps, simplified inheritance, no independent human biology review. |
 | Can rivals change shared history? | Run the frontier-restart browser case and frontier-field desktop scenario with qualified profiles. | Local two-player interaction and restart. Public scale and long absences remain unproven. |
-| Is the game worth returning to? | [Facilitator sheet](docs/playtest.md) and [time horizons](docs/history.md#evidence-by-time-horizon). | No human sessions reported. Scripted endurance cannot measure fun or retention. |
+| Is the game worth returning to? | [Facilitator sheet](docs/playtest.md) and [time horizons](docs/history.md#evidence-by-time-horizon). | One owner reported opening friction. Uncoached replay and retention are unmeasured. |
 
 ## Next experiment
 
-The owner found the unloading rings confusing, expected repeated moth trips, and waited through an entire 30-second first dig. Repair all three in the web build. Also replace the stale 50-second Red flight notice with the real launch deadline, challenge the last possible flight, and finish the versioned save checks for the entrance watch, shared harvest and witness reports.
+Try taking the first worker off the moth to nurse, then replay with a second scout. Check whether the first missed choice is legible during Repeat. Replace the stale 50-second Red flight notice with the real launch deadline, challenge the last possible flight, and finish the versioned save checks for the entrance watch, shared harvest and witness reports.

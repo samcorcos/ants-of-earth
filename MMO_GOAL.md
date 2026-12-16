@@ -33,6 +33,14 @@ Follow those same workers through shortage, growth, relocation, succession and w
 
 At continental scale, find the oak again, descend to that bend and explain how a route the player taught affected which descendants live across the creek. Leave the main campaign running after victory. After extinction, keep the history and make the next opening worth choosing. The optional shared world must earn the same intimacy while protecting the private game.
 
+### Lessons from the first owner session
+
+An ordinary click on a scent or patch should give one worker a standing job. Keep gathering from that source until it runs out or a real interruption matters. Do not silently set colony-wide priorities. Keep one-trip, redirect and takeover controls. Make safety stops and the difference between a load in transit and food actually stored clear.
+
+Show what the worker is doing at the workplace, especially while unloading. Keep the first excavation short enough to try immediately. Any longer wait needs an interesting decision the player can make during it. Test these interactions in the opening before exposing advanced management.
+
+Play through the browser. Keep an unmistakable, opt-in voice and game recorder available for the owner. Start only after a deliberate request, respect browser permission, show recording continuously, and let the player stop and download locally. No automatic sharing or capture of real sessions. Treat reports of confusion as reasons to replay and repair, without inferring retention.
+
 ## Desktop first
 
 Build for desktop browsers first. Produce the solo site in `dist/web` from source, check both online and offline play, and use the Node server for the shared frontier. Do not distribute a ZIP. Original work uses PolyForm Noncommercial 1.0.0. Test with a mouse and keyboard. Defer phone and tablet layouts, touch controls and mobile testing until the user returns to them. Preserve existing mobile support where practical.

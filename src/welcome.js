@@ -1,3 +1,4 @@
+import {digTime} from './tunnels.js'
 import {harvestHTML} from './harvest.js'
 import {migrationTime,shoreNote} from './shoreline.js'
 // A receiver's view of migration. All constraints and transfers use the
@@ -39,7 +40,7 @@ function chamber(s){
   const action=player.auto?'Take control of Worker '+number(player):'Send Worker '+number(player)
   const context=player.task==='idle'?'':'. This replaces her current task'
   return '<div class="welcome-dig">'+control('dig','Dig here · 1 sugar')+
-    '<span>'+action+context+'. A chamber adds three spaces after 30s of digging.</span></div>'
+    '<span>'+action+context+'. A chamber adds three spaces after '+digTime(s)+'s of digging.</span></div>'
 }
 
 function danger(w,n){

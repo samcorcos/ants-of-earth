@@ -5,6 +5,7 @@ python tests/client.py [--screenshots /tmp/ants]
 import argparse
 from browser_server import game_origin
 from pathlib import Path
+from earned_tools import single_trip
 from shutil import which
 
 from playwright.sync_api import expect, sync_playwright
@@ -51,7 +52,7 @@ def play(page, screenshots, url):
 
     # The undiscovered sweet scent is centered on its source.
     pos = page.evaluate("p => worldToScreen(p)", peach)
-    page.mouse.click(pos["x"], pos["y"])
+    single_trip(page, pos["x"], pos["y"])
     # Reload before the scent has revealed its source. The pickup and
     # automatic trip home should still happen without any further order.
     page.keyboard.press("Space")
@@ -70,6 +71,9 @@ def play(page, screenshots, url):
     assert stored["foods"][peach["id"]]["amount"] < peach["amount"]
     capture("03-pantry")
 
+    # Inspect the short first dig at normal speed.
+    page.keyboard.press("x")
+    expect(speed).to_have_text("1×")
     # Click the first excavation label on the underground canvas (1440 × 900).
     page.mouse.click(913, 612)
     wait_for("a.task === 'dig' && a.progress > 0.1")

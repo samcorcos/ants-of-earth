@@ -7,6 +7,7 @@ import argparse
 from browser_server import game_origin
 import json
 from pathlib import Path
+from earned_tools import single_trip
 from shutil import which
 import subprocess
 
@@ -78,7 +79,7 @@ def play(page, url, screenshots):
     wait("w.active==='garden' && s.firstClutch")
     expect(page.locator('#pauseLabel')).to_be_visible()
     pos = page.evaluate('worldToScreen(debugGame().foods[0])')
-    page.mouse.click(pos['x'], pos['y'])
+    single_trip(page, pos['x'], pos['y'])
     page.keyboard.press('x')
     page.keyboard.press('x')
     page.keyboard.press('Space')

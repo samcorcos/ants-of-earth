@@ -7,7 +7,7 @@ import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
-import {releaseRoute,startRoute,haulStep,soloCarrier} from './haul.js'
+import {releaseRoute,startRoute,followScent,haulStep,soloCarrier,repeatBlock} from './haul.js'
 import {handler,stepMechanics,habitatRule,terrainRule,afterAging} from './mechanics/index.js'
 import {recordClash} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
@@ -30,7 +30,7 @@ import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense,gateScout} from './recruit.js'
 import {prepareTraffic} from './traffic.js'
 import {gate,startShaft,finishShaft} from './entrances.js'
-import {shaftPath} from './tunnels.js'
+import {shaftPath,workTime} from './tunnels.js'
 import {reserveTarget,workerSeconds,sugarPerLoad,starvationTime} from './economy.js'
 import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow} from './shadow.js'
@@ -256,6 +256,14 @@ export function command(s,c,continuing=false){
       interruptSearch(s,notify)
     if(s.searchNest?.step==='escort'&&['feed','visit'].includes(c.type))return notify(s,'Queen and brood are on the move')
   }
+  if(c.type==='move'&&c.repeat===true){
+    const f=Number.isSafeInteger(c.scentId)&&s.foods[c.scentId]
+    if(!f||f.x!==c.x||f.y!==c.y)return notify(s,'Choose a food scent')
+    if(f.seen)startRoute(s,a,f,harvest,notify)
+    else followScent(s,a,f,surface,notify)
+    if(a.haul)releaseShift(s,a,'Assigned a route')
+    return
+  }
   if(c.type==='repeat'){
     startRoute(s,a,s.foods[c.id],harvest,notify)
     if(a.haul)releaseShift(s,a,'Assigned a route')
@@ -446,7 +454,7 @@ export function command(s,c,continuing=false){
 
 function work(s,a,c,dt){
   const job=a.task
-  a.progress+=dt/({deposit:3,feed:6,dig:30,shaft:36}[job])
+  a.progress+=dt/workTime(s,job,a.rival)
   if(a.progress<.999999) return
   const next=a.nextJob
   reset(a)
@@ -710,6 +718,8 @@ function pick(s,a,f,partner){
 }
 
 function arrive(s,a){
+  // A nearby scent can be reached before the next perception tick.
+  if(a.task==='move'&&a.scentId!=null&&dist(a,s.foods[a.scentId])<180)return
   if(a.task==='trace')return // Pick the next local scent at the perception step.
   if(a.task==='escort'){
     a.refresh=0
@@ -776,6 +786,17 @@ function arrive(s,a){
 }
 
 function travel(s,a,dt){
+  // A sister can empty the patch or raise the alarm after departure.
+  // Leave an inbound load alone and turn back only on the outward leg.
+  if(a.haul&&a.task==='forage'){
+    const stop=repeatBlock(s,a,s.foods[a.haul.source])
+    if(stop){
+      releaseRoute(s,a,stop)
+      a.source=-1
+      notify(s,'Worker '+a.number+' · '+stop+' · repeat ended')
+      return surface(s,a,gate(s,a),'move','Repeat ended · '+stop)
+    }
+  }
   if(a.task==='escort'){
     if(!a.auto) return reset(a)
     if(a.relieveAt!=null&&(s.time>=a.relieveAt||!s.ants.some(b=>b.id===a.escortId&&!b.inside&&b.load))){
@@ -991,12 +1012,19 @@ export function step(s,dt=1/30){
   // Search by scent until an ant actually sees the patch. Resolve before
   // this tick's motion, just as for a direct pickup on the next frame.
   for(const a of s.ants)if(a.scentId!=null){
-    const f=s.foods[a.scentId]
+    const f=s.foods[a.scentId],repeat=a.haul?.source===a.scentId
     if(!f||a.load||a.task!=='move'&&a.outbound?.job!=='move'){
       delete a.scentId
+      if(repeat)releaseRoute(s,a,'Orders changed')
     }else if(f.seen){
       delete a.scentId
-      if(f.amount)harvest(s,a,f)
+      if(repeat){
+        if(!haulStep(s,a,harvest,notify,true)){
+          a.outbound=null
+          reset(a,'idle','Repeat ended · '+s.lastHaul.reason)
+          a.wait=.5
+        }
+      }else if(f.amount)harvest(s,a,f)
       else notify(s,'No food available here')
     }
   }

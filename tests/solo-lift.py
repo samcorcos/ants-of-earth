@@ -1,6 +1,7 @@
 """Run npm run build, then python3 tests/solo-lift.py with Playwright and Chromium."""
 from browser_server import game_origin
 from pathlib import Path
+from earned_tools import single_trip
 from shutil import which
 
 from playwright.sync_api import expect, sync_playwright
@@ -36,7 +37,7 @@ def play(page):
             return a.task === 'idle' && Math.hypot(p.x - innerWidth / 2, p.y - innerHeight / 2) < 1
         }""")
 
-    page.mouse.click(372, 171)  # the other savory scent
+    single_trip(page, 372, 171)  # the other savory scent
     wait('#status', 'Home · protein')
     page.keyboard.press('n')
     wait('#toast', 'Larva fed')

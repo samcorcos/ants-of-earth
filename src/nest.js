@@ -6,7 +6,7 @@ import {eggWindow} from './brood.js'
 import {fungusPocket,bedLabel,drawFungus} from './fungus.js'
 // A cutaway in fixed simulation coordinates, with text and hit areas in CSS pixels.
 import {drawAnt} from './art.js'
-import {entrance, pantryPath, queenPath, nursePath, digPaths, shaftPath} from './tunnels.js'
+import {digTime, workTime, entrance, pantryPath, queenPath, nursePath, digPaths, shaftPath} from './tunnels.js'
 import {shaftCost} from './entrances.js'
 
 const PI = Math.PI, tau = 2*PI
@@ -230,8 +230,21 @@ export function nestTargets(s,w,h) {
   const digging=diggingChamber(player)
   const hint=digging?'Cancels digging':!s.sugar?'Find a sweet scent':needProtein?'Scout for protein':'Explore the yard'
   add('exit',entrance,396,12,'↑  Surface  ·  E',hint,40)
-  add(player?.load?'drop':'home',pantry,546,221,player?.load?'Deliver '+player.load:'Pantry',
+  // The selection halo only identifies the controlled worker. Her current
+  // job gets one labeled bar at the workplace, even in a crowded chamber.
+  const unloading=player?.task==='deposit'?player:
+    !player?.load&&workers.find(a=>a.inside&&a.task==='deposit'&&a.load)
+  const delivery=unloading?'Unloading '+unloading.load+' · '+left(unloading):
+    player?.load?player.job==='deposit'?'To pantry · '+player.load:'Deliver '+player.load:'Pantry'
+  add(player?.load?'drop':'home',pantry,546,221,delivery,
     Math.floor(s.sugar)+' sugar  ·  '+Math.floor(s.protein)+' protein',84)
+  function left(a){
+    return Math.max(1,Math.ceil((1-a.progress)*workTime(s,a.task)-1e-7))+'s'
+  }
+  function progress(a){
+    if(a)targets.at(-1).progress=a.progress
+  }
+  progress(unloading)
   const away=s.searchNest?.step==='escort'
   if(away)add('orders',queen,224,113,'Queen on the move',s.searchNest.goal.name)
   else add('visit',queen,224,113,'Visit queen',egg.label)
@@ -242,17 +255,20 @@ export function nestTargets(s,w,h) {
   if(away)add('orders',nursery,855,86,'Nursery empty','Escorts outside')
   else add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
        s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?(digging?'Needs protein':'Seek a savory scent'):!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
+  if(!away)progress(sitter)
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
     add('dig',pos,pos.x,pos.y+(occupied?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
-        compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar',egg.dig||egg.caution||'+3 spaces  ·  30 sec',70)
+        compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar',egg.dig||egg.caution||'+3 spaces  ·  '+digTime(s)+' sec',70)
+    progress(digger)
   }
   if(s.rooms){
     const builder=workers.find(a=>a.task==='shaft')
     add(s.shaft?'east':'shaft',last(shaftPath),665,5,
       s.shaft?'↑  East entrance':builder?'Excavating '+Math.floor(builder.progress*100)+'%':'East shaft · '+shaftCost+' sugar',
       s.shaft?'Shortcut to fruit':builder?'Opening a shortcut':'36 sec · raids cost 2 defense',38)
+    progress(builder)
   }
   if(s.lineage?.species==='fungus'){
     add('lineages',fungusPocket,678,290,...bedLabel(s),62)
@@ -316,7 +332,7 @@ export function nestTargets(s,w,h) {
 function near(point,pointer,k) {
   if(!pointer) return false
   const dx=pointer.x-point.x, dy=pointer.y-point.y
-  return (Math.abs(dx)<(point.type==='exit'?74:94)*k && Math.abs(dy)<(point.detail?28:18)*k)
+  return (Math.abs(dx)<(point.type==='exit'?74:94)*k && Math.abs(dy)<(point.progress!=null?31:point.detail?28:18)*k)
     || Math.hypot(pointer.x-point.cx,(pointer.y-point.cy)*1.65)<point.r
 }
 function labelScale(w,h) {
@@ -343,7 +359,8 @@ function label(c,p,hover,k) {
   c.font='bold 13px system-ui'
   const fw=c.measureText(p.title).width
   c.font='12px system-ui'
-  const halfW=Math.max(fw,c.measureText(p.detail).width)/2+15,halfH=p.detail?24:16
+  const active=p.progress!=null
+  const halfW=Math.max(fw,c.measureText(p.detail).width)/2+15,halfH=active?30:p.detail?24:16
   c.beginPath()
   c.roundRect(-halfW,-halfH,2*halfW,2*halfH,halfH*.6)
   c.fillStyle=highlight?'#ffdd92':'#171912e8'
@@ -352,10 +369,27 @@ function label(c,p,hover,k) {
   c.lineWidth=1
   c.stroke()
   c.fillStyle=highlight?'#26180a':'#e6d8ba'
-  if (p.detail) c.fillText(p.detail,0,9)
+  if (p.detail) c.fillText(p.detail,0,active?3:9)
   c.font='bold 13px system-ui'
   c.fillStyle=highlight?'#26180a':'#ffe4a5'
-  c.fillText(p.title,0,p.detail?-8:0)
+  c.fillText(p.title,0,active?-14:p.detail?-8:0)
+  if(active){
+    const x=halfW-15
+    c.lineWidth=5
+    c.lineCap='round'
+    c.beginPath()
+    c.moveTo(-x,17)
+    c.lineTo(x,17)
+    c.strokeStyle=highlight?'#ac783f':'#726449'
+    c.stroke()
+    if(p.progress>0){
+      c.beginPath()
+      c.moveTo(-x,17)
+      c.lineTo(x*(2*p.progress-1),17)
+      c.strokeStyle=highlight?'#342315':'#ffe09e'
+      c.stroke()
+    }
+  }
   c.restore()
 }
 function construction(c,s,time,clean) {
@@ -432,7 +466,7 @@ function contextTip(c,s,p,w,h) {
       if(earliest>=0) tip+='   ·   Next worker '+Math.floor(earliest*100)+'%'
       break
     case 'lineages': tip='Manage the fungus garden in Lineage.'; break
-    case 'dig': tip=eggWindow(s).dig||'One worker digs for 30 seconds.'; break
+    case 'dig': tip=eggWindow(s).dig||'One worker digs for '+digTime(s)+' seconds.'; break
     case 'shaft': tip='Shorten east trips. Repelling a raid will require two defense.'; break
     case 'east': tip='Emerge closer to the sunny slab. Marked trails use the main entrance.'; break
     case 'drop': case 'home': tip='Workers eat sugar. Larvae eat protein.'; break
@@ -500,13 +534,6 @@ export function drawNest(c,s,w,h,time,hover,clean=false) {
       c.stroke()
     }
     drawAnt(c,{...a,species:s.lineage?.species,x,y,angle:a.task==='feed'?0:a.angle,moving:a.moving||a.task==='dig'},time)
-    if (!clean&&a.progress>0) {
-      c.beginPath()
-      c.arc(x,y,29,-PI/2,-PI/2+tau*a.progress)
-      c.lineWidth=3
-      c.strokeStyle='#fcf9d5'
-      c.stroke()
-    }
   }
   c.restore()
   if(clean){c.restore();return}

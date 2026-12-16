@@ -87,14 +87,14 @@ def run(browser,w,h):
     assert not p.locator('[data-repeat^="repeat:"]').count()
     shot('fresh')
     p.keyboard.press('Escape')
-    food()
-    wait('a.load==="sugar"')
+    food(shift=True)
+    wait('a.load==="sugar"&&!a.haul')
     # Click the actual peach, not its label, while returning with a full crop.
-    food(True)
-    assert p.evaluate('debugGame().ants[0].haul?.source===0'), 'Loaded Shift-click missed peach'
-    food(True)
+    food()
+    assert p.evaluate('debugGame().ants[0].haul?.source===0'), 'Loaded click missed peach'
+    food()
     assert p.evaluate('!debugGame().ants[0].haul && debugGame().ants[0].load==="sugar"')
-    food(True)
+    food()
     wait('a.haul?.loads===1')
     orders()
     shot('first')

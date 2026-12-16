@@ -1,3 +1,4 @@
+import {digTime} from './tunnels.js'
 import {handOff} from './hand-off.js'
 
 // Guided regular flights use the same cost, family roll and contested
@@ -92,7 +93,7 @@ export function clutchHint(s,a){
   if(a.inside&&!c.protein)return [title,'Find a savory scent and feed the larva for a larger batch.']
   if(!c.protein)return [title,a.load==='protein'?'Return to feed your larva. One meal and a chamber can earn a second egg.':'Find protein. A meal and a chamber earn a second egg. Bring sugar too for a third.']
   if(!s.stats.fed)return [title,'Feed the hungry larva in the nursery. Press N to send her now.']
-  if(!s.rooms)return [title,'Dig a chamber for the extra eggs · 1 sugar, 30s.']
+  if(!s.rooms)return [title,'Dig a chamber for the extra eggs · 1 sugar, '+digTime(s)+'s.']
   if(!c.sugar)return [title,'Bring sugar home before laying for a third egg.']
   return [title,'Keep three sugar in reserve. Each extra egg costs one.']
 }

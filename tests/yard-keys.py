@@ -1,5 +1,7 @@
 """Run after npm run build. Desktop keyboard acceptance checks for #3."""
 from pathlib import Path
+from browser_server import game_origin
+from earned_tools import single_trip
 from shutil import which
 
 from playwright.sync_api import sync_playwright, expect
@@ -42,7 +44,7 @@ def play(page):
     key('x')
     key('x')
     wait("Math.abs(worldToScreen(s.home).x-720)<1")
-    page.mouse.click(1195, 236)
+    single_trip(page, 1195, 236)
     wait("a.inside && s.stats.delivered===1 && a.task==='idle'")
     expect(page.locator('#dock [data-act="dig"] kbd')).to_have_text('K')
     sugar, tick = page.evaluate('[debugGame().sugar,debugGame().tick]')
@@ -50,10 +52,17 @@ def play(page):
     wait(f"s.tick > {tick + 45}")
     wait(f"a.inside && a.task==='idle' && s.sugar==={sugar}")
     page.keyboard.up('d')
+    # Hold the exit open while trying three conflicting chamber orders.
+    # A busy browser can otherwise finish walking before the keys arrive.
+    key('x')
+    expect(page.locator('#speed')).to_have_text('1×')
+    key('Space')
     key('e')
     wait("a.inside && a.job==='exit'")
     for letter in ('g','n','k'):
         key(letter)
+    assert page.evaluate("debugGame().ants[0].job==='exit'")
+    key('Space')
     page.keyboard.down('d')
     wait("!a.inside && a.task==='drive' && a.x>s.home.x+75")
     page.keyboard.up('d')
@@ -71,13 +80,12 @@ def play(page):
 
 if __name__ == '__main__':
     build = Path(__file__).resolve().parents[1] / 'dist' / 'Ants-of-Earth.html'
-    with sync_playwright() as pw:
+    with game_origin(build.parent) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.route('http://localhost/', lambda route: route.fulfill(path=build, content_type='text/html'))
-        page.goto('http://localhost/')
+        page.goto(origin+'/'+build.name, timeout=90000)
         play(page)
         assert not errors, errors
         browser.close()

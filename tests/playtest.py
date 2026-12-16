@@ -1,5 +1,6 @@
 """Browser dry run for the facilitator kit. No external requests or test feedback."""
 from pathlib import Path
+from earned_tools import single_trip
 import json
 from tempfile import TemporaryDirectory
 from shutil import which
@@ -77,7 +78,7 @@ def exercise(page, export):
     key('Escape')
     key('x')
     key('x')
-    page.mouse.click(1195,236)
+    single_trip(page, 1195,236)
     page.wait_for_function("debugGame().stats.delivered===1",timeout=45000)
     key('k')
     page.wait_for_function("debugGame().rooms>0",timeout=45000)

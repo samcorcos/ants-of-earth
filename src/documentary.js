@@ -185,7 +185,7 @@ export function filmHover(canvas,s,p){
   if(q?.food){
     const a=s.ants.find(a=>a.id===s.player)
     const hint=a.grip?'Release grip first':a.inspecting?'Take over to stop inspecting':a.haul?.source===q.food.id?
-      'Shift-click to end repeat':repeatBlock(s,a,q.food)||'Shift-click to repeat'
+      'Click to end repeat':repeatBlock(s,a,q.food)||'Click to repeat · Shift for one trip'
     label=q.food.name+' · '+q.food.amount+' · '+hint
   }
   else if(q?.gate)label=q.gate==='shaft'?'East shaft':'Home'

@@ -1,5 +1,5 @@
 """After a build, compare Go and Focus + Auto from the same fresh desktop start."""
-from earned_tools import show_all
+from earned_tools import show_all, single_trip
 from pathlib import Path
 from shutil import which
 from sys import argv
@@ -25,7 +25,7 @@ def trial(browser, plan):
     press('o')
     assert 'Border plum' not in page.locator('#panel').inner_text()
     press('Escape')
-    page.mouse.click(1206,229)
+    single_trip(page, 1206,229)
     press('x')
     press('x')
     for count in ([1,2] if plan=='go' else [1]):

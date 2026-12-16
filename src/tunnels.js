@@ -13,3 +13,15 @@ export const digPaths = [
 // Keep the pantry prefix so the existing tunnel walker can backtrack from
 // either entrance, even when a worker changes task halfway up the east shaft.
 export const shaftPath = [...pantryPath,{x:622,y:83},{x:683,y:78},{x:734,y:40},{x:742,y:0}]
+
+// The starter chamber opens quickly. A daughter or a deeper extension
+// has an established colony's usual excavation cost. No saved timer is
+// needed, progress is the fraction of the chamber already finished.
+export function digTime(s){
+  return s.rooms===0&&(!s.habitat||s.habitat==='home')?5:30
+}
+
+const seconds={deposit:3,feed:6,shaft:36}
+export function workTime(s,task,rival=false){
+  return task==='dig'?(rival?30:digTime(s)):seconds[task]
+}

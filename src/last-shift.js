@@ -1,3 +1,4 @@
+import {digTime} from './tunnels.js'
 import {ageInfo} from './cohorts.js'
 import {available,freeSpaces,readiness} from './migration.js'
 import {migrationTime} from './shoreline.js'
@@ -65,7 +66,7 @@ export function lastShift(w,n,full){
   if(!room){
     if(digging)alert.detail+=' Open Alerts when the chamber is ready to bring in a sister.'
     else if(s.rooms<4&&s.sugar>0){
-      alert.detail+=' Dig for 30s plus travel. Reopen Alerts to move in a younger sister.'
+      alert.detail+=' Dig for '+digTime(s)+'s plus travel. Reopen Alerts to move in a younger sister.'
       alert.actions+='<button data-act="digRoom:'+n.id+'">Lead the dig · 1 sugar</button>'
     }else alert.detail+=s.rooms>=4?'All chambers are open. Check for a vacancy soon.':'Send sugar so a sister can dig.'
     return alert

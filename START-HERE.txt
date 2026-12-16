@@ -30,7 +30,9 @@ For an uncoached playtest, stop reading here and play for as long as you like.
 FIELD CONTROLS
 
 Click a scent to follow it. Gold leads to sugar. Coral leads to protein.
-Click the ground to walk or steer with WASD. Click food to collect a load.
+Click food to repeat safe solo trips until it runs out. Click it again
+to finish this trip. Shift-click for one trip. Press T to take over.
+Click the ground to walk or steer with WASD.
 Your worker carries small loads back to the pantry. A beetle marked Pair
 needs two workers. Press C to call a free sister. Alone? Try the moth
 northwest of home.

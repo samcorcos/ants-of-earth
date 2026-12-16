@@ -2,7 +2,7 @@
 
 Run npm run build, then python tests/navigation.py with Playwright and Chromium.
 """
-from earned_tools import show_all
+from earned_tools import show_all, single_trip
 import re
 from browser_server import game_origin
 from pathlib import Path
@@ -23,7 +23,7 @@ def play(page, url):
                 const a = s.ants.find(ant => ant.id === s.player)
                 return {condition}
             }}""",
-            timeout=30_000,
+            timeout=90_000,
         )
 
     def click(action):
@@ -75,8 +75,12 @@ def play(page, url):
     page.keyboard.press("x")
     expect(page.locator("#speed")).to_have_text("4×")
     # The first sweet scent at the initial 1440 x 900 camera position.
-    page.mouse.click(1195, 236)
+    single_trip(page, 1195, 236)
     wait("a.inside && s.stats.delivered === 1")
+    # At 4× a single delayed frame can span the narrow marked bend.
+    # Watch both crossings at normal speed, including the Tab camera swap.
+    page.keyboard.press("x")
+    expect(page.locator("#speed")).to_have_text("1×")
     page.keyboard.press("o")
     atlas = page.locator("#atlas")
     expect(atlas).to_be_visible()

@@ -4,7 +4,7 @@ npm run build
 python tests/playthrough.py --speed 4 --screenshots /tmp/season
 Use --speed 1 for a real-time run. The heat challenge outcome depends on timing.
 """
-from earned_tools import show_all
+from earned_tools import show_all, single_trip
 import argparse
 import hashlib
 import time
@@ -75,7 +75,7 @@ def play(page, url, speed, screenshots):
             click('minus')
         food = state()['foods'][i]
         target = page.evaluate('f=>worldToScreen(f)',food)
-        page.mouse.click(target['x'],target['y'])
+        single_trip(page, target['x'],target['y'])
         wait(f'a.load === "{kind}"', 35)
         snap('carrying-'+kind)
         wait(f'a.inside && s.stats.delivered >= {i+1}', 40)

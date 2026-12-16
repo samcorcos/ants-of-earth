@@ -1,6 +1,7 @@
 """Desktop Fair Oaks sunlight, trail release and replay from a shared save."""
 import argparse
 from pathlib import Path
+from earned_tools import single_trip
 from shutil import which
 from playwright.sync_api import sync_playwright, expect
 from browser_server import fixture_origin as origin
@@ -58,7 +59,7 @@ def run(pw):
     atlas.press('2')
     expect(p.locator('#routeTitle')).to_contain_text('27s')
     click('apply')
-    p.mouse.click(1184, 400)
+    single_trip(p, 1184, 400)
     p.keyboard.press('Space')
     p.wait_for_function('debugGame().ants[0].y > 1340 && debugGame().ants[0].x > 1270')
     p.keyboard.press('Space')

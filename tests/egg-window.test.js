@@ -21,13 +21,13 @@ test('first full nursery counts down, waits and lays one egg as digging finishes
   until(s,()=>s.lay>=115,16)
   assert.match(target(s,'visit').detail,/Egg delayed 15s/)
   assert.deepEqual(lateObjective(s),['Room for eight',eggWindow(s).tip])
-  assert.match(nurseryHTML(s,()=>''),/Dig takes 30s plus travel/)
+  assert.match(nurseryHTML(s,()=>''),/Dig takes 5s plus travel/)
   command(s,{type:'dig'})
   assert.equal(eggWindow(s).dig,'On the way')
   assert.deepEqual(lateObjective(s),['Making room',eggWindow(s).tip])
   until(s,()=>s.ants[0].task==='dig',15)
-  assert.equal(target(s,'dig').detail,'30s left')
-  for(let i=0;i<899;i++)step(s)
+  assert.equal(target(s,'dig').detail,'5s left')
+  for(let i=0;i<149;i++)step(s)
   assert.equal(target(s,'dig').detail,'1s left')
   assert.ok(eggWindow(s).full)
   const before=s.brood.length
@@ -84,7 +84,7 @@ test('spare room and a short pantry warn before an optional dig, never during a 
   const s=createGame(42,'lean')
   const label=()=>nestTargets(s,1280,720).find(t=>t.type==='dig').detail
   s.sugar=3
-  assert.equal(label(),'+3 spaces  ·  30 sec')
+  assert.equal(label(),'+3 spaces  ·  5 sec')
   Object.assign(s,{rooms:2,capacity:10,energy:65})
   s.brood.push({stage:'egg',progress:0})
   assert.equal(label(),'6 free · save sugar')
@@ -98,4 +98,38 @@ test('spare room and a short pantry warn before an optional dig, never during a 
   command(s,{type:'dig'})
   assert.equal(eggWindow(s).caution,'')
   assert.match(label(),/On the way|left/)
+})
+
+test('a partial first excavation keeps its progress and later chambers still take 30s',()=>{
+  for(const [habitat,rooms,seconds] of [['home',0,5],['home',1,30],['garden',0,30]]){
+    const s=Object.assign(createGame(),{habitat,rooms,capacity:4+rooms*3,sugar:8})
+    command(s,{type:'dig'})
+    until(s,()=>s.ants[0].task==='dig',16)
+    assert.equal(target(s,'dig').detail,seconds+'s left')
+    for(let i=0;i<seconds*15;i++)step(s)
+    const copy=structuredClone(s)
+    assert.ok(Math.abs(target(copy,'dig').progress-.5)<1e-7)
+    const stock=copy.sugar
+    for(let i=1;i<seconds*15;i++)step(copy)
+    assert.equal(copy.rooms,rooms)
+    step(copy)
+    assert.equal(copy.rooms,rooms+1)
+    assert.equal(copy.capacity,s.capacity+3)
+    assert.equal(copy.sugar,stock-1)
+  }
+})
+
+test('the occupied pantry labels the controlled worker’s load before another sister’s',()=>{
+  const s=createGame(),a=s.ants[0]
+  const sister={...a,id:201,number:2,inside:true,load:'sugar',task:'deposit',progress:.1}
+  s.ants.unshift(sister)
+  Object.assign(a,{inside:true,load:'protein',task:'deposit',progress:.5})
+  for(const [w,h] of [[1440,900],[1024,720],[390,844]]){
+    const targets=nestTargets(s,w,h),label=targets.find(t=>t.type==='drop')
+    assert.equal(label.title,'Unloading protein · 2s')
+    assert.equal(label.progress,.5)
+    assert.equal(targets.filter(t=>t.progress!=null).length,1)
+  }
+  Object.assign(a,{load:null,task:'idle',progress:0})
+  assert.equal(target(s,'home').title,'Unloading sugar · 3s')
 })

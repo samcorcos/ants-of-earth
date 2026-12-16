@@ -1,3 +1,4 @@
+import {workTime} from './tunnels.js'
 import {reserveTarget} from './economy.js'
 import {redGoal} from './red-reserve.js'
 import {strong} from './descent.js'
@@ -58,9 +59,9 @@ export function explain(s,a){
     case 'attend':
       return hungry+', '+c.protein+' protein stored. She stays in the nursery until a larva needs a meal and protein is available.'
     case 'dig':
-      return 'The nest fits '+c.capacity+' now. In '+remaining(30)+' seconds of digging she can spend 1 sugar to make space for three more.'
+      return 'The nest fits '+c.capacity+' now. In '+remaining(workTime(s,'dig',a.rival))+' seconds of digging she can spend 1 sugar to make space for three more.'
     case 'deposit':
-      return 'Her load adds '+(a.load==='sugar'?'2 sugar':'1 protein')+' after '+remaining(3)+' seconds of unloading.'+
+      return 'Her load adds '+(a.load==='sugar'?'2 sugar':'1 protein')+' after '+remaining(workTime(s,'deposit'))+' seconds of unloading.'+
         (a.afterDrop?' Your next order is queued.':'')
     case 'visit':
       return 'You sent her to the queen. The trip ends in the royal chamber.'

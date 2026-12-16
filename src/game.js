@@ -1,3 +1,4 @@
+import {digTime} from './tunnels.js'
 import {mountNarration} from './narration.js'
 import {drawPiece,teamReady} from './drag.js'
 import {study,studyHTML,studyControl} from './playtest.js'
@@ -351,17 +352,26 @@ function act(type,opts={}){
     changeScene(!!player()?.inside)
   }
 }
-function selectFood(id){
-  const f=s.foods.find(f=>f.id===id)
-  if(!f)return
-  if(player()?.load){toast('Already carrying food · return to the nest');return}
-  if(f.amount&&!f.taught&&!f.planned&&!lens&&terrainView(s)?.route?.(s,f)){
-    openRoute(id,[],true)
+// A field click orders as many trips as one worker can safely complete.
+// Explicit pickups (E, Send me, Shift-click) still order a single trip.
+function selectFood(id,repeat=false){
+  const f=s.foods.find(f=>f.id===id),a=player()
+  if(!f||!a)return
+  if(repeat&&a.haul?.source===id)return action('releaseHaul:'+a.id)
+  if(repeat&&f.seen&&f.heavy&&!strong(a))repeat=false
+  if(a.load){
+    if(repeat&&a.source===id&&f.seen)return act('repeat',{id})
+    return toast('Already carrying food · return to the nest')
+  }
+  if(f.seen&&f.amount&&!f.taught&&!f.planned&&!lens&&terrainView(s)?.route?.(s,f)){
+    openRoute(id,[],true,undefined,repeat)
     return
   }
-  if(f.seen){act('food',{id});return}
-  act('move',{x:f.x,y:f.y,scentId:id})
-  toast('Following the '+(f.kind==='sugar'?'sweet':'savory')+' scent…')
+  if(f.seen)return act(repeat?'repeat':'food',{id})
+  const cue={x:f.x,y:f.y,scentId:id}
+  if(repeat)cue.repeat=true
+  act('move',cue)
+  if(!repeat)toast('Following the '+(f.kind==='sugar'?'sweet':'savory')+' scent…')
 }
 function changeScene(nest,emerging=false){
   if(inside===nest)return
@@ -438,7 +448,7 @@ function tick(){
         report('SUGAR STORED','A savory scent leads to protein for the larva.','go:1','Follow scent','feed',20000,5)
     }
     if(s.stats.fed>meals&&!s.rooms&&!s.buildTo&&a.task==='idle')
-      report('LARVA FED','Dig room for extra eggs · 1 sugar and 30 seconds.','dig','Dig chamber','dig',20000,5)
+      report('LARVA FED','Dig room for extra eggs · 1 sugar and '+digTime(s)+' seconds.','dig','Dig chamber','dig',20000,5)
   }
   if(s.sighting?.time===s.time)sighting()
   if(s.clash?.time===s.time){
@@ -679,8 +689,7 @@ function fieldOrder(e){
     if(!canBend(s,a))return toast('Right-click with a load to guide the return')
     bendHome({x:q.x,y:q.y})
   }else if(q.food){
-    if(e.shiftKey)shortcut('repeat',{id:q.food.id})
-    else selectFood(q.food.id)
+    selectFood(q.food.id,!e.shiftKey)
     return
   }else if(q.gate)return act('home',{east:q.gate==='shaft'})
   else if(a.load)return toast('Right-click to bend the return · H for home')
@@ -724,7 +733,7 @@ canvas.onpointerdown=e=>{
     const p=world(hover)
     if(p.x<0||p.x>3200||p.y<0||p.y>2200)return
   }
-  const c=hit(hover,e.button===0&&e.shiftKey)
+  const c=hit(hover,e.button===0&&!e.shiftKey)
   if(c?.raid&&player().load)return toast('Choose an empty worker to raid the stores')
   if(c?.type==='move'&&player().load){
     const reminder=habitatView(s)?.loadedMove?.(s)
@@ -734,8 +743,7 @@ canvas.onpointerdown=e=>{
   if(c?.action)return action(c.action)
   if(c?.type==='lineages'&&!e.button){openPanel('lineages');return}
   if(c?.type==='inspect'&&!e.button)return shortcut('inspect',c)
-  if(c?.type==='food'&&e.button===0&&e.shiftKey&&s.foods[c.id].seen)return shortcut('repeat',{id:c.id})
-  if(c?.type==='food')selectFood(c.id)
+  if(c?.type==='food')selectFood(c.id,e.button===0&&!e.shiftKey)
   else if(c&&c.type!=='inspect')act(c.type,c)
   else if(!inside){
     const q=world(hover)
@@ -969,10 +977,11 @@ function hud(){
     const label=goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
-  const task=pause?pause.label:a.errand==='marker'&&a.auto&&a.task==='idle'?'Renewing trail':a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
-  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
+  const task=a.task==='deposit'?'Unloading':pause?pause.label:a.errand==='marker'&&a.auto&&a.task==='idle'?'Renewing trail':a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
+  const patch=a.haul&&s.foods[a.haul.source]
+  html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+(patch?.seen?patch.name+' · ':'')+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.haul?'End repeat':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   const visibleActions=actions.filter(([action])=>{
     if(action==='orders')return view.orders
     if(action==='auto')return a.grip||view.workers||a.auto||a.inspecting
@@ -984,10 +993,10 @@ function hud(){
 }
 function htmlToastClear(){if($('toast').textContent)$('toast').textContent=''}
 let inspectId, editing
-function openRoute(id,points,gather=false,draft){
+function openRoute(id,points,gather=false,draft,repeat=false){
   const food=s.foods.find(f=>f.id===id)
   if(!food?.seen||!food.amount)return
-  editing={food,gather,draft,alternative:draft?null:terrainView(s)?.route?.(s,food),points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
+  editing={food,gather,draft,repeat,alternative:draft?null:terrainView(s)?.route?.(s,food),points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
   cam={x:(s.home.x+food.x)/2,y:(s.home.y+food.y)/2}
   zoom=editing.alternative?.fit(w,h)??Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
   follow=false;survey=true;keys.clear();htmlToastClear()
@@ -1010,7 +1019,7 @@ function updateRoute(){
   html('routeTools',button('undo','Undo')+button('resetpath','Direct'+(alt?duration([]):''))+
     (alt?button(alt.action,alt.label+duration(alt.points)):'')+
     (editing.gather?'':button('release','Let ants choose'))+button('discard','Cancel')+
-    button('apply',editing.gather?'Gather':'Set trail',null,'primary'))
+    button('apply',editing.gather?(editing.repeat?'Repeat':'Gather'):'Set trail',null,'primary'))
 }
 function finishRoute(type){
   if(!editing)return
@@ -1020,9 +1029,9 @@ function finishRoute(type){
     send('trail',{id:editing.food.id,points:type==='release'?null:editing.points})
   }
   ;({zoom,cam,follow,survey}=editing.previous)
-  const gather=editing.gather&&type==='apply',id=editing.food.id
+  const gather=editing.gather&&type==='apply',id=editing.food.id,repeat=editing.repeat
   editing=null;keys.clear()
-  if(gather)act('food',{id})
+  if(gather)act(repeat?'repeat':'food',{id})
 }
 
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
@@ -1153,9 +1162,9 @@ function openPanel(name,interruption=false){
         (view.workers?btn('notes','Field notes','guide')+btn('lens','Macro view · M','eye'):'')+btn('sound',muted?'Enable audio':'Mute','sound')+'</div>'+
         '<footer>'+btn('showAll',view.all?'Show earned tools only':'Show everything')+(stale?btn('reload','Reload saved colony'):btn('save','Save here'))+btn('restart','Restart…')+'</footer><p class="detail">'+(stale?'Another tab changed this save. Saving here is disabled.':'Auto-saves locally when browser storage is available.')+' Seed '+s.seed+'</p>'+
         studyHTML(btn)+
-        '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or a food source to collect and return. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Bring a detour home to compare it in Orders and teach it both ways. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
+        '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or food source to repeat safe solo trips until it runs out. Click it again to finish this trip, or press T to take control. Shift-click for one trip. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Bring a detour home to compare it in Orders and teach it both ways. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
-        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Brood sets one destination for your first sister before she emerges. She’ll choose her own work if you leave it open.</p>'+
+        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click Send me to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Brood sets one destination for your first sister before she emerges. She’ll choose her own work if you leave it open.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
   }
   if(trial){
@@ -1227,7 +1236,6 @@ function shortcut(key,args){
   if(!a)return
   const hint=lockedHint(s,realm,key,a,{returning:!follow||survey,backtrack:soloLift(a)})
   if(hint)return toast(hint)
-  if(key==='repeat')return act(key,args)
   if(key==='inspect'&&args)return action('inspect:'+args.id)
   action(key)
 }

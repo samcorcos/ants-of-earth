@@ -1,3 +1,4 @@
+import {digTime} from './tunnels.js'
 import {pantryTime} from './economy.js'
 import {nurseryProvision,fungalMeals} from './tips.js'
 // One commitment on a particular egg or larva. A second meal comes out of
@@ -62,7 +63,7 @@ export function eggWindow(s){
   const queued=crew.some(a=>a.id===s.player&&a.afterDrop?.type==='dig')
   const afterMeal=crew.some(a=>a.id===s.player&&a.nextJob==='dig')
   const working=!!active||walking||queued||afterMeal
-  const seconds=active?Math.max(1,Math.ceil((1-active.progress)*30-1e-7)):30
+  const seconds=active?Math.max(1,Math.ceil((1-active.progress)*digTime(s)-1e-7)):digTime(s)
   const dig=active?seconds+'s left':walking?'On the way':queued?'After delivery':afterMeal?'After feeding':''
   // A fresh 100s cycle can need one extra 30 Hz tick at the threshold.
   // Never show a waiting egg while the simulation still has time left.
@@ -72,7 +73,7 @@ export function eggWindow(s){
   const clock=ready?'Egg delayed '+wait+'s':'Egg due in '+due+'s'
   const expandable=full&&s.rooms<4
   const label=places+(full?' · '+(expandable?clock:'Nest full'):' spaces')
-  const plan=active?'Digging · '+dig+'.':walking?'On the way to dig.':queued?'Dig after delivery.':afterMeal?'Dig after feeding.':'Press K in nest view (Tab). Dig takes 30s plus travel.'
+  const plan=active?'Digging · '+dig+'.':walking?'On the way to dig.':queued?'Dig after delivery.':afterMeal?'Dig after feeding.':'Press K in nest view (Tab). Dig takes '+seconds+'s plus travel.'
   let tip
   if(!s.sugar)tip='Bring sugar so the queen can lay.'
   else if(expandable)tip=clock+' · no space. '+plan+(s.sugar===1?' Bring more sugar.':'')

@@ -1,5 +1,6 @@
 """One accepted scent must reach the pantry even when we visit another nest."""
 from pathlib import Path
+from earned_tools import single_trip
 from shutil import which
 
 from playwright.sync_api import expect, sync_playwright
@@ -40,7 +41,7 @@ def run(browser):
     key("Space")
     page.wait_for_selector("#pauseLabel")
     assert not page.evaluate("debugGame().foods[1].seen")
-    page.mouse.click(368, 210)  # NW savory scent label, the undiscovered Moth
+    single_trip(page, 368, 210)  # NW savory scent label, the undiscovered Moth
     expect(page.locator("#toast")).to_contain_text("savory scent")
     key("Escape")
     page.locator('#panel [data-act="save"]').click()
