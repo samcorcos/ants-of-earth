@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:16:27 UTC on 16 December, allowing for the 56-second reconnect at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Count further interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **07:16 UTC, eight active hours.** Master and the private web preview both carry 65b0720, web build `49b8a4a67606c85fc476`. Confirmed the served page, app manifest and worker match the clean build. GitHub passed this build in [run 49742024599](https://github.com/samcorcos/ants-of-earth/actions/runs/49742024599). Archive and write-failure checks passed again. A broad local rerun remains open. No issue changes at 07:20:06. See [the report](PLAYTESTS.md#eight-active-hours) for the next work and missing evidence.
 
 - **07:14 UTC.** About 477 active minutes. [Teach a stop and walk away](PLAYTESTS.md#teach-a-stop-and-walk-away) covers the new v8 migration, reversible nursery lesson, leaving Peach to scout and what lives on after a site falls. GitHub passed 6b6446e and the issue check at 07:12:46 found no changes. Keep #17 open for normal-speed stalls and the full five minutes. Check the clean run, the incoming raid on release and stale intelligence on supply lines.
 
