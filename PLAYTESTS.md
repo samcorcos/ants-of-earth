@@ -945,3 +945,23 @@ From one database at tick 300, use authenticated local HTTP clients to attack ne
 * **Two separate decisions.** Run `python3 tests/frontier-assignment.py` and `python3 tests/frontier-aid.py` after building. In the first I kept [Verge’s Worker 2](research/frontier-assignment.md) with a click at 1366 and switched to Worker 3 with Enter at 1024. A different birth time reversed which worker could win the race. In the second an evicted colony chose [East bank](research/frontier-aid.md) near a partner. Five guards got there in time and the gate still had 29 stock at 600. The partner can lose its own home. These were agent-run browser checks, with the last assignment labels rechecked separately.
 
 Next, interrupt the learned trip during a server restart, challenge the distant AI approximation at first contact and compare turn latency while many fields compete.
+
+## Paying for an orchard during a siege
+
+16 December 2026, 05:04 UTC. The [GitHub run for 1c91dbf](https://github.com/samcorcos/ants-of-earth/actions/runs/49720638471) failed before browser results. Its log download returned 403. I had tested 210 cases by filename and missed an importer. In a clean export, 70 of 71 additional cases passed. The failure was in `tests/orchard.test.js`. With the stronger neighboring foragers none of the original seven worlds gave Exchange a gain of **more than** 300 s. Seed 92 tied that threshold. No assertion was loosened.
+
+Run `node tests/orchard-pairs.js` with resident AI and synthetic players. Each side qualified, held one side of the crossing and renewed the pact every 300 s. Sample every 15 s until one bank falls or at 3,600 s. The 35 seeds are 42, 52, …, 382. Rest and Exchange get exactly the same opportunities. The ceiling hides what happens later. The seven original cases helped tune the change.
+
+| Exchange relative to Rest | Earlier loss | Same endpoint | Later loss | Median difference | Both banks still held at 3,600 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1c91dbf | 31 | 1 | 3 | −1,440 s | 1 vs 13 |
+| Pause exposed labor and use food when first besieged | 26 | 4 | 5 | −1,080 s | 4 vs 13 |
+
+Keeping five guards in reserve gave exactly the old result in the first seven pairs. Holding back the last complementary load did not restore a large gain either. Instead, Exchange pauses new shipments during a siege. The attacked bank keeps its tenders at home. The other bank can still harvest. A player can insist on Tend or pay for a sprint. A new siege can consume one pair of foods already at the gate. Later hits in that siege wait for the ordinary meal clock.
+
+* Seed 42 still favors resting, 2,355 to 1,155 s. Seed 82 favors exchanging, 3,045 to 1,815 s. Only 82 and 312 gained more than 300 s. Rest remains far stronger in this sample. Next, test a player who stops exporting after a shipment reaches the exposed gate.
+* In a controlled attack from site 14, two claims land at Bluff at 86. A sprint from Mill pond puts honeydew there at 80. The gate has five guards after the attack instead of two, before the next common harvest. See `node --test tests/orchard.test.js` for the same sprint exposing the donor and a saved replay. The scenario is synthetic.
+
+### Repeated turns on a busy field
+
+[The paired pressure run](research/frontier-tiles.md) compared response bodies, committed worlds, a restored server and retries. Reusing the same membership lists during local turns still reads the live sites. In two runs at 128 profiles, with 32 AI, 15 districts and a new wave every 75 ms, transaction CPU fell from 4,569 and 4,699 ms to 1,768 and 1,483 ms. Active p99 fell from 14.32 to 2.59 s. Both missed **all 16 scheduled waves**. At 64 profiles the active median got worse. This is an overload result on a shared machine. It establishes no operating capacity.

@@ -40,8 +40,8 @@ test('switching viewers shares no sight, including same-second access changes, e
     assert.deepEqual(s,JSON.parse(JSON.stringify(expected)))
     return s
   }
-  const a={},b={},rival={}
-  for(const [c,to] of [[a,2],[b,13],[rival,7]]){
+  const a={},b={},rival={},neighbor={}
+  for(const [c,to] of [[a,2],[b,13],[rival,7],[neighbor,14]]){
     await request(c,{})
     for(const action of ['forage','defend','defend','nurse','nurse','nurse'])
       await request(c,{type:'yard',action})
@@ -54,6 +54,31 @@ test('switching viewers shares no sight, including same-second access changes, e
   assert.equal(guard(await request(a,null,1)),5)
   assert.equal(guard(await request(rival,null,1)),undefined)
   const original=read()
+  // Same tick and same index, four kinds of sight. Compare every HTTP
+  // response with an independent snapshot of the actual committed row.
+  const local=s=>s.grounds.find(f=>f.sites.includes(13))
+  const ground=local(await request(b)).id
+  const seed={type:'forage',action:'move',ground,to:13,x:188,y:205}
+  const left=await request(b,seed)
+  assert.equal(guard(left),4)
+  assert.equal(local(left).workers[0].auto,false)
+  assert.equal(guard(await request(a,null,1)),4)
+  const far=await request(rival,null,1)
+  assert.equal(guard(far),undefined)
+  assert.equal(far.grounds,undefined)
+  assert.equal((await request(b,null,0)).nodes.find(o=>o.id===13).post.away,true)
+  const right=await request(neighbor,{...seed,to:14,x:712})
+  assert.equal(guard(right),4)
+  assert.equal(local(right).workers[0].away,true)
+  assert.equal(local(right).workers[0].auto,undefined)
+  assert.equal(local(right).workers[1].auto,false)
+  now+=10
+  assert.equal(guard(await request(a,null,1)),5)
+  const trained=await request(b,{type:'forage',action:'teach',to:13,ground})
+  assert.equal(local(trained).workers[0].auto,true)
+  const seen=local(await request(neighbor)).workers[0]
+  assert.equal(seen.auto,undefined)
+  assert.equal(seen.route,undefined)
   await request(b,{type:'policy',policy:'harvest'})
   await request(a,null,null)
   now+=300

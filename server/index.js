@@ -125,11 +125,12 @@ export function createFrontier({
         if(prior.command!==signature)return {error:new HTTPError(409,'Another order already used this key. Review the refreshed state.','stale_order')}
       } else {
         if(key!==next)return {error:new HTTPError(409,'Order expired. Review the refreshed state before ordering again.','stale_order')}
-        // An accepted policy toggle cannot change land, pacts or offers.
-        // Invalidate conservatively for all other commands, even in a batch.
+        // Policies and local worker orders change live guards and trails,
+        // not land ownership, pacts or AI resettlement offers. Share only
+        // membership within a tick. Every response still reads live sites.
         const rejected=attempt(world,p,cmd)
         if(rejected)return {error:rejected}
-        if(cmd.type!=='policy')cached.index=null
+        if(cmd.type!=='policy'&&cmd.type!=='forage')cached.index=null
         receipt.run(id,key,signature)
         trim.run(id)
         next=issue(id,key)
