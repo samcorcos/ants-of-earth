@@ -5,7 +5,7 @@ from pathlib import Path
 from shutil import which
 
 from playwright.sync_api import expect, sync_playwright
-from browser_server import fixture_origin
+from browser_server import fixture_origin, serve_fixture
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('save', type=Path)
@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which('chromium'), timeout=180000)
     page = browser.new_page(viewport={'width': 1024, 'height': 768}, storage_state=storage, reduced_motion='reduce')
     page.set_default_timeout(240000)
-    page.route(fixture_origin + '/', lambda route: route.fulfill(path=args.build))
+    serve_fixture(page, args.build)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     press = page.keyboard.press

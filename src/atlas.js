@@ -1,6 +1,6 @@
 import {learnedWalk} from './trail-origin.js'
 import {drawShelter} from './resettle.js'
-import { drawYard } from './yard.js'
+import { drawYard, whenDetailed } from './yard.js'
 
 const ink='#132119', cream='#fff6d9'
 const tau=2*Math.PI
@@ -30,7 +30,7 @@ function background(canvas,s){
   const c=layer.getContext('2d')
   c.imageSmoothingQuality='high'
   c.scale(canvas.width/3200,canvas.height/2200)
-  drawYard(c,s)
+  drawYard(c,s,true,true)
   const vignette=c.createRadialGradient(1600,1100,300,1600,1100,1950)
   vignette.addColorStop(0,'#16271948')
   vignette.addColorStop(1,'#101b13a8')
@@ -43,6 +43,12 @@ function background(canvas,s){
   for(let y=300;y<2200;y+=400){c.moveTo(0,y);c.lineTo(3200,y)}
   c.stroke()
   cache.set(canvas,{key,layer})
+  whenDetailed(s,layer,()=>{
+    const prev=cache.get(canvas)
+    if(!canvas.isConnected||prev?.layer!==layer)return
+    cache.delete(canvas)
+    drawAtlas(canvas,s,prev.highlightId)
+  })
   return layer
 }
 
@@ -51,6 +57,7 @@ export function drawAtlas(canvas,s,highlightId){
   c.save()
   c.resetTransform()
   c.drawImage(background(canvas,s),0,0)
+  cache.get(canvas).highlightId=highlightId
   c.scale(canvas.width/3200,canvas.height/2200)
   c.lineCap='round'
   c.lineJoin='round'

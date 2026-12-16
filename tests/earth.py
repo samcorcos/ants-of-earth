@@ -8,10 +8,33 @@ from browser_server import game_origin
 from earned_tools import show_all
 import json
 import re
+from time import monotonic
 from pathlib import Path
 from shutil import which
 from subprocess import check_output
 from playwright.sync_api import expect, sync_playwright
+
+# Watch the actual source canvas painted into the paused Atlas preview.
+# Layer identity keeps a completed job for a different site from passing.
+TRACE = """
+const atlasPaint=globalThis.atlasPaint={layers:[],log:[],shown:[]}
+const drawImage=CanvasRenderingContext2D.prototype.drawImage
+CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+    const result=drawImage.call(this,image,...args)
+    const {layers,log,shown}=atlasPaint
+    if(this.canvas.width===3200 && this.canvas.height===2200 && args.length===4 &&
+       args[2]===3200 && args[3]===2200 && (image.width===800||image.width===3200)){
+        if(!layers.includes(this.canvas))layers.push(this.canvas)
+        const index=layers.indexOf(this.canvas)
+        log.push([index,image.width,Math.round(performance.now())])
+    }
+    if(this.canvas.id==='earth' && layers.includes(image)){
+        const index=layers.indexOf(image)
+        shown[index]=log.filter(e=>e[0]===index).at(-1)[1]
+    }
+    return result
+}
+"""
 
 ROOT=Path(__file__).resolve().parents[1]
 fixture="""
@@ -67,7 +90,8 @@ with game_origin(args.dist) as origin, sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1024,'height':640},storage_state=state)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto(origin+'/Ants-of-Earth.html')
+    page.add_init_script(TRACE)
+    page.goto(origin+'/Ants-of-Earth.html',timeout=90000)
     show_all(page)
     page.keyboard.press('b')
     atlas=page.locator('#earth')
@@ -124,9 +148,11 @@ with game_origin(args.dist) as origin, sync_playwright() as pw:
     assert 'Supply schematic' in atlas.get_attribute('aria-label')
     assert before==page.evaluate('debugWorld()')
     click(292,190)
+    started=monotonic()
     click(75,427)
     expect(atlas).to_have_attribute('aria-label',re.compile('Willow Creek ground'))
     assert 'Worker 2' in atlas.get_attribute('aria-label')
+    print('Willow Creek first view',round(monotonic()-started,3),page.evaluate('atlasPaint.log'),flush=True)
     capture('creek-1440')
     atlas.press('r')
     assert 'Explore the south bank' in atlas.get_attribute('aria-label')
@@ -141,6 +167,12 @@ with game_origin(args.dist) as origin, sync_playwright() as pw:
     capture('worker-1440')
     atlas.press('+')
     atlas.press('+')
+    page.wait_for_function('atlasPaint.shown.some(width=>width===3200)',timeout=120000)
+    draws=page.evaluate('atlasPaint.log')
+    print('Willow Creek detail',draws,flush=True)
+    assert [width for i,width,_ in draws if i==0]==[800,3200],draws
+    assert 'Willow Creek ground' in atlas.get_attribute('aria-label')
+    assert 'Worker 2' in atlas.get_attribute('aria-label')
     capture('detail-1440')
     atlas.press('-')
     atlas.press('g')

@@ -6,7 +6,7 @@ import subprocess
 from playwright.sync_api import expect, sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-from browser_server import fixture_origin as ORIGIN
+from browser_server import fixture_origin as ORIGIN, serve_fixture
 
 
 def play(browser, screenshots, race):
@@ -14,7 +14,7 @@ def play(browser, screenshots, race):
     storage={'cookies':[], 'origins':[{'origin':ORIGIN,'localStorage':[
         {'name':'ants-of-earth.1','value':fixture}]}]}
     p=browser.new_page(storage_state=storage,viewport={'width':1280,'height':720})
-    p.route(ORIGIN+'/',lambda r:r.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    serve_fixture(p, ROOT/'dist/Ants-of-Earth.html')
     errors=[]
     p.on('pageerror',lambda err:errors.append(str(err)))
 

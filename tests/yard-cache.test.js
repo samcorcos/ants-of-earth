@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame} from '../src/sim.js'
-import {groundKey,recentGround} from '../src/yard-cache.js'
+import {groundKey,recentGround,watchGround,refreshViews} from '../src/yard-cache.js'
 
 test('a round trip reuses two static yards and a third evicts the least recent',()=>{
   let baked=0
@@ -33,4 +33,20 @@ test('a relocated gate, an opened pass or a geographic overlay also changes the 
   assert.notEqual(groundKey({...s,mode:'park'}),key)
   assert.notEqual(groundKey({...s,mode:'natoma'}),key)
   assert.equal(groundKey({...s,seed:12,groundSeed:s.seed}),key)
+})
+
+test('finished soil improves the paused map once and ignores an old entrance',()=>{
+  const stayed=createGame(42),moved=structuredClone(stayed)
+  const pending={worker:{}},current={},obsolete={},counts=[0,0]
+  watchGround(pending,stayed,current,()=>counts[0]++)
+  watchGround(pending,moved,obsolete,()=>counts[1]++)
+  moved.home.x+=150
+  stayed.time+=1
+  pending.worker=null
+  refreshViews(pending)
+  refreshViews(pending)
+  assert.deepEqual(counts,[1,0])
+  assert.equal(pending.views,null)
+  watchGround(pending,stayed,current,()=>assert.fail('already complete'))
+  assert.equal(pending.views,null)
 })

@@ -21,8 +21,18 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p=context.new_page()
     errors=[]
     requests=[]
+    painters=set()
+    def watch(page):
+        page.on('request',lambda r:requests.append(r.url))
+        page.on('worker',lambda w:painters.add(w.url))
+    def local(x):
+        # The bundled terrain painter runs from an object URL. It belongs
+        # to this exact origin and must be an actual observed web worker.
+        return x.startswith((url,'data:')) or x.startswith('blob:'+origin+'/') and x in painters
+    assert not any(local(x) for x in (origin+'/api/state','https://outside.invalid/', 'blob:'+origin+'/unknown'))
+
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.on('request',lambda r:requests.append(r.url))
+    watch(p)
     p.goto(url,timeout=90000)
     expect(p.locator('#goal')).to_be_visible()
     p.wait_for_function('navigator.serviceWorker.controller && document.documentElement.dataset.offlineReady==="yes"')
@@ -49,12 +59,12 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.keyboard.press('b')
     expect(p.locator('#earth')).to_be_visible()
     assert p.evaluate('fetch("/api/state").then(()=>false,()=>true)')
-    assert all(x.startswith(url) or x.startswith('data:') for x in requests),requests
+    assert all(map(local,requests)),requests
     assert not errors,errors
     # A returning summer winner used to see a flight into a nonexistent
     # shared world on static hosting, even with the menu hidden by CSS.
     veteran=b.new_page(viewport={'width':1280,'height':720})
-    veteran.on('request',lambda r:requests.append(r.url))
+    watch(veteran)
     prepare_yard(veteran)
     veteran.goto(url,timeout=90000)
     veteran.wait_for_function('debugGame().history.won')
@@ -65,7 +75,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     veteran.keyboard.press('b')
     expect(veteran.locator('#earth')).to_be_visible()
     expect(veteran.locator('[data-act="frontier"],[data-act="sharedFlight"]')).to_have_count(0)
-    assert all(x.startswith(url) or x.startswith('data:') for x in requests),requests
+    assert all(map(local,requests)),requests
     assert (game/'LICENSE').read_bytes()==(root/'LICENSE').read_bytes()
     b.close()
     http.shutdown()

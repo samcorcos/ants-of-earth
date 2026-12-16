@@ -57,7 +57,7 @@ function film(ctx,s,a){
   }else{
     ctx.scale(2.1,2.1)
     ctx.translate(-a.x,-a.y)
-    drawYard(ctx,s)
+    drawYard(ctx,s,true,true)
     for(const f of s.foods)if(f.seen&&Math.hypot(a.x-f.x,a.y-f.y)<195)drawFood(ctx,f,s.time)
     for(const b of s.ants){
       if(b===a||b.inside||(b.rival&&!b.visible)||Math.hypot(a.x-b.x,a.y-b.y)>155)continue

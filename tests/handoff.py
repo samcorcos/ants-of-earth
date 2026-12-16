@@ -6,7 +6,7 @@ import subprocess
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-from browser_server import fixture_origin as ORIGIN
+from browser_server import fixture_origin as ORIGIN, serve_fixture
 FIXTURE = """
 import {createGame,step} from './src/sim.js'
 import {initHistory,recordHistory} from './src/history.js'
@@ -24,7 +24,7 @@ def play(browser, screenshots):
 
     def fresh():
         page = browser.new_page(storage_state=storage,viewport={'width':1280,'height':720})
-        page.route(ORIGIN+'/',lambda r:r.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+        serve_fixture(page, ROOT/'dist/Ants-of-Earth.html')
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto(ORIGIN)
         expect(page.locator('#pauseLabel')).to_be_visible()

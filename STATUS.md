@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **07:54 UTC.** About 517 active minutes. [The map and the return after three days](PLAYTESTS.md#the-map-and-the-return-after-three-days) records the draft, full terrain, offline return and a lost colony rebuilt two ways with different winners. The old daily report was stale. Twenty-six-second daily polls under load remain a problem. GitHub showed the same six open tickets and no PR at 07:50. Keep #17 open for idle time, #10 for combined browser evidence and #14 for the wider strategy challenge. No human outcome or production capacity inferred.
+
 - **07:34 UTC.** About 498 active minutes. [The message reaches the gate](PLAYTESTS.md#the-message-reaches-the-gate) covers an autonomous worker reconsidering an export, a raid that survives independence, a choice of party size, and a public landing held or lost by one action. The private preview is still 65b0720. GitHub showed no changes to open issues at 07:29:40. Verify the altered return after three server days, fix interruptions on Repeat and finish the offline and browser reruns.
 
 - **07:16 UTC, eight active hours.** Master and the private web preview both carry 65b0720, web build `49b8a4a67606c85fc476`. Confirmed the served page, app manifest and worker match the clean build. GitHub passed this build in [run 49742024599](https://github.com/samcorcos/ants-of-earth/actions/runs/49742024599). Archive and write-failure checks passed again. A broad local rerun remains open. No issue changes at 07:20:06. See [the report](PLAYTESTS.md#eight-active-hours) for the next work and missing evidence.

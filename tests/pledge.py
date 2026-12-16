@@ -17,7 +17,7 @@ args.add_argument('--fixture',type=Path)
 args.add_argument('--screenshots',type=Path)
 opt=args.parse_args()
 if opt.screenshots: opt.screenshots.mkdir(exist_ok=True,parents=True)
-from browser_server import fixture_origin as origin
+from browser_server import fixture_origin as origin, serve_fixture
 with TemporaryDirectory() as d, sync_playwright() as pw:
     save=opt.fixture or Path(d)/'save.json'
     if not opt.fixture:
@@ -43,7 +43,7 @@ with TemporaryDirectory() as d, sync_playwright() as pw:
     p=browser.new_page(viewport={'width':1280,'height':800},storage_state=storage)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.route(origin+'/',lambda r:r.fulfill(body=(root/'dist/Ants-of-Earth.html').read_bytes(),content_type='text/html'))
+    serve_fixture(p, root/'dist/Ants-of-Earth.html')
     # A saved seven-nest campaign can spend several seconds painting the
     # atlas on a busy runner. The in-game deadlines below are unchanged.
     p.set_default_timeout(30000)

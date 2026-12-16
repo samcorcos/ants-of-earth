@@ -5,7 +5,7 @@ from shutil import which
 from subprocess import check_output
 
 from playwright.sync_api import expect, sync_playwright
-from browser_server import fixture_origin
+from browser_server import fixture_origin, serve_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,7 +38,7 @@ def exercise(browser, seed, build, screenshots):
     storage = {'cookies': [], 'origins': [{'origin': fixture_origin, 'localStorage': [
         {'name': 'ants-of-earth.1', 'value': setup(seed)}]}]}
     page = browser.new_page(viewport={'width': 1366, 'height': 768}, storage_state=storage)
-    page.route(fixture_origin + '/', lambda route: route.fulfill(path=build))
+    serve_fixture(page, build)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     press = page.keyboard.press

@@ -22,7 +22,7 @@ import {islandReady as pacificReady} from './pacific-world.js'
 // Natural Earth and NHD are public domain. Offline data and projections
 // are documented in research/earth.md. Supply is a schematic view.
 import {americanRiver,lakeNatoma,globeRelief,stateRelief} from './geography.js'
-import {drawYard} from './yard.js'
+import {yardLayer} from './yard.js'
 import {drawBiome} from './biomes.js'
 import {drawHabitat} from './habitat-view.js'
 import {drawShaft} from './entrances.js'
@@ -462,16 +462,21 @@ function remembered(site){
   return a&&site.sim.ants.includes(a)&&!a.rival?a:null
 }
 const validWorkers=s=>s.ants.filter(a=>!a.rival)
-function groundLayer(s){
-  const b=document.createElement('canvas')
-  b.width=3200;b.height=2200
-  const c=b.getContext('2d')
-  drawYard(c,s)
-  drawBiome(c,s)
-  drawShaft(c,s)
-  if(s.ecology)drawHabitat(c,s,p=>p,1)
-  for(const f of s.foods)if(f.seen&&f.amount&&!(s.habitat==='garden'&&f.id===3))drawFood(c,f,s.time)
-  return b
+function detailReady(ui,layer){
+  if(!ui.canvas.isConnected)return
+  const active=ui.sun?ui.sun.ground:ui.history?ui.history.image:ui.ground?.layer
+  if(active!==layer)return
+  // A flight blends snapshots. Refresh the destination when it lands.
+  if(ui.flying)ui.finer=true
+  else draw(ui)
+}
+function groundLayer(ui,s){
+  return yardLayer(s,c=>{
+    drawBiome(c,s)
+    drawShaft(c,s)
+    if(s.ecology)drawHabitat(c,s,p=>p,1)
+    for(const f of s.foods)if(f.seen&&f.amount&&!(s.habitat==='garden'&&f.id===3))drawFood(c,f,s.time)
+  },layer=>detailReady(ui,layer))
 }
 function workerSpot(s,a){
   return a?.inside||!a?s.home:a
@@ -510,7 +515,7 @@ function openGround(ui,closeUp=false){
   if(a)tracked.set(s,a)
   const point=workerSpot(s,a)
   ui.ocean=null
-  ui.ground={site:n,layer:groundLayer(s),focus:a?.id,x:point.x,y:point.y,step:closeUp?2:0}
+  ui.ground={site:n,layer:groundLayer(ui,s),focus:a?.id,x:point.x,y:point.y,step:closeUp?2:0}
   fly(ui,from)
 }
 function groundZoom(ui,dir,at){
@@ -829,7 +834,7 @@ function historicalAnchor(ui){
   const map=r.mode==='natoma'?lakeFrame:id==='creek'?fairOaks:null
   const p=r.path[0]
   if(level===-1){
-    h.image??=snapshot(r)
+    h.image??=snapshot(r,layer=>detailReady(ui,layer))
     const xx=r.path.map(p=>p.x),yy=r.path.map(p=>p.y)
     const left=Math.min(...xx),right=Math.max(...xx),top=Math.min(...yy),bottom=Math.max(...yy)
     const k=Math.max(.21,Math.min(1.6,540/(right-left+90),(h.water?215:245)/(bottom-top+90)))
@@ -947,7 +952,7 @@ export function returnSunrise(canvas,worker){
   const n=siteTarget(ui)
   if(!owned(n)||!n.sim.sunrise||!validWorkers(n.sim).includes(worker))return
   tracked.set(n.sim,worker)
-  ui.sun={p:1,ground:groundLayer(n.sim)}
+  ui.sun={p:1,ground:groundLayer(ui,n.sim)}
   draw(ui)
   canvas.focus({preventScroll:true})
 }
@@ -971,7 +976,7 @@ function sunTravel(ui,to){
   const z=ui.sun
   if(to===2){
     if(!s)return ui.onSelect('creek')
-    z.ground=groundLayer(s)
+    z.ground=groundLayer(ui,s)
     return fly(ui,from)
   }
   if(z.ground){
@@ -1153,6 +1158,7 @@ function fly(ui,from){
   const soft=softenMap(closer.image)
   const start=performance.now()
   const duration=420+Math.min(200,Math.abs(Math.log(factor))*40)
+  ui.flying=true
   function frameAt(now){
     if(!ui.canvas.isConnected)return
     const ratio=Math.max(0,Math.min(1,(now-start)/duration))
@@ -1180,6 +1186,10 @@ function fly(ui,from){
     c.drawImage(t<.5?first:last,0,0,650,460)
     c.restore()
     if(ratio<1)ui.flight=requestAnimationFrame(frameAt)
+    else{
+      ui.flying=false
+      if(ui.finer)draw(ui)
+    }
   }
   frameAt(start)
 }
@@ -1247,6 +1257,7 @@ function oceanControls(ui,c,action){
 
 function draw(ui,pose){
   cancelAnimationFrame(ui.flight)
+  ui.flying=ui.finer=false
   const {canvas,level,world,selected,onSelect}=ui
   const c=canvas.getContext('2d')
   if(canvas.width!==1300||canvas.height!==920){canvas.width=1300;canvas.height=920}

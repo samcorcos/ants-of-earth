@@ -4,7 +4,7 @@ from pathlib import Path
 from shutil import which
 from subprocess import check_output
 from playwright.sync_api import sync_playwright, expect
-from browser_server import fixture_origin as origin
+from browser_server import fixture_origin as origin, serve_fixture
 
 root = Path(__file__).resolve().parents[1]
 parser = ArgumentParser()
@@ -13,7 +13,7 @@ parser.add_argument('--screenshots', type=Path)
 args = parser.parse_args()
 if args.screenshots:
     args.screenshots.mkdir(parents=True, exist_ok=True)
-body = (args.dist / 'Ants-of-Earth.html').read_bytes()
+build = (args.dist / 'Ants-of-Earth.html')
 save = check_output(['node', 'tests/greenways-run.js', '--fixture'], cwd=root, text=True)
 state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [
     {'name': 'ants-of-earth.1', 'value': save}]}]}
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     for role, trail, eta in [('scout', 'Short', 52), ('carrier', 'Cover', 38)]:
         p = browser.new_page(viewport={'width': 1280, 'height': 800}, storage_state=state)
         p.on('pageerror', lambda error: errors.append(str(error)))
-        p.route(origin+'/', lambda r: r.fulfill(body=body, content_type='text/html'))
+        serve_fixture(p, build)
         p.set_default_timeout(90000)
         p.goto(origin+'/')
         press = p.keyboard.press

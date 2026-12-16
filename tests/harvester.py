@@ -11,9 +11,9 @@ parser.add_argument('--speed',choices=(1,2,4,8),type=int,default=8)
 parser.add_argument('--evidence',type=Path)
 args=parser.parse_args()
 if args.evidence:args.evidence.mkdir(exist_ok=True,parents=True)
-build=(Path(__file__).resolve().parents[1]/'dist/Ants-of-Earth.html').read_bytes()
+build=(Path(__file__).resolve().parents[1]/'dist/Ants-of-Earth.html')
 print('Build',sha256(build).hexdigest(),flush=True)
-from browser_server import fixture_origin as origin
+from browser_server import fixture_origin as origin, serve_fixture
 storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':args.save.read_text()}]}]}
 errors=[]
 def snap(page,key):
@@ -21,7 +21,7 @@ def snap(page,key):
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=which('chromium'),args=['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding'])
     p=b.new_page(storage_state=storage,viewport={'width':1280,'height':800})
-    p.route(origin+'/',lambda route:route.fulfill(body=build,content_type='text/html'))
+    serve_fixture(p, build)
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(origin)
     p.set_default_timeout(20000)

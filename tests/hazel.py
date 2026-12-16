@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 from shutil import which
 from playwright.sync_api import expect, sync_playwright
-from browser_server import fixture_origin as origin
+from browser_server import fixture_origin as origin, serve_fixture
 
 root = Path(__file__).resolve().parents[1]
 parser = ArgumentParser()
@@ -16,7 +16,7 @@ parser.add_argument('--sites', nargs='+', choices=['north', 'south', 'canal'])
 args = parser.parse_args()
 if args.screenshots:
     args.screenshots.mkdir(parents=True, exist_ok=True)
-body = (args.dist/'Ants-of-Earth.html').read_bytes()
+build = (args.dist/'Ants-of-Earth.html')
 
 with sync_playwright() as pw:
     flags = ['--enable-unsafe-swiftshader'] if args.macro else []
@@ -29,7 +29,7 @@ with sync_playwright() as pw:
             continue
         p = browser.new_page(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
         p.on('pageerror', lambda error: errors.append(str(error)))
-        p.route(origin+'/', lambda r: r.fulfill(body=body, content_type='text/html'))
+        serve_fixture(p, build)
         p.set_default_timeout(90000)
         p.goto(origin+'/')
         press = p.keyboard.press

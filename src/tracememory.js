@@ -11,7 +11,7 @@ import {addPoint,loss} from './return-path.js'
 // Sparse, serializable return journeys. A snapshot belongs to the site, even
 // after abandonment, succession or refounding. No artist's route is invented.
 import {terrain} from './terrain.js'
-import {drawYard} from './yard.js'
+import {yardLayer} from './yard.js'
 import {drawBiome} from './biomes.js'
 import {drawShaft} from './entrances.js'
 import {drawFood,drawAnt} from './art.js'
@@ -218,24 +218,21 @@ export function traceHTML(w,id,inspected){
       '<button data-act="site:'+escape(n.id)+'">Back to '+escape(n.name)+'</button>')+'</section>'
 }
 
-export function snapshot(r){
+export function snapshot(r,changed){
   const s={...terrain(r.groundSeed??r.seed),...r,ants:[],time:0,heat:0}
   if(r.mode==='natoma')prepareNatoma(s)
   if(r.mode==='park')preparePark(s)
-  const image=document.createElement('canvas')
-  image.width=3200;image.height=2200
-  const c=image.getContext('2d')
-  drawYard(c,s)
-  drawBiome(c,s)
-  if(r.rise!=null){
-    drawRiver(c,s,r.rise)
-    drawSunrise(c)
-  }
-  drawShaft(c,s)
-  if(!r.fromCache)drawFood(c,{...r.source,name:r.name,amount:1,max:1,kind:r.cargo,id:0})
-  if(r.fromCache||r.fate==='Cached')
-    drawSatellite(c,{satellite:{cache:r.fromCache?r.source:r.path.at(-1),loads:[1]}},1)
-  return image
+  return yardLayer(s,c=>{
+    drawBiome(c,s)
+    if(r.rise!=null){
+      drawRiver(c,s,r.rise)
+      drawSunrise(c)
+    }
+    drawShaft(c,s)
+    if(!r.fromCache)drawFood(c,{...r.source,name:r.name,amount:1,max:1,kind:r.cargo,id:0})
+    if(r.fromCache||r.fate==='Cached')
+      drawSatellite(c,{satellite:{cache:r.fromCache?r.source:r.path.at(-1),loads:[1]}},1)
+  },changed)
 }
 
 // Render a replay without moving the live camera or ticking the simulation.
@@ -345,7 +342,9 @@ export function mountTrace(panel,w,id,interruption=false){
       edit.textContent='Send two to recover it'
       edit.dataset.act='drag:rescue'
     }
-    image=snapshot(r)
+    image=snapshot(r,layer=>{
+      if(image===layer&&!walking&&root.isConnected)redraw()
+    })
     total=0;steps=[0]
     const xx=r.path.map(p=>p.x),yy=r.path.map(p=>p.y)
     for(let i=1;i<r.path.length;i++){

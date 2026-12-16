@@ -1,4 +1,4 @@
-import {recentGround} from './yard-cache.js'
+import {recentGround,watchGround,refreshViews} from './yard-cache.js'
 import {advance,noiseRows,soilPixels} from './soil.js'
 import {groundPark,parkSky} from './mechanics/park.view.js'
 import {drawSilt} from './mechanics/natoma.view.js'
@@ -13,6 +13,10 @@ const terrain=recentGround(()=>({}),entry=>{
   else if(entry.image)entry.image.width=0
 })
 
+export function whenDetailed(s,layer,render){
+  watchGround(terrain(s),s,layer,render)
+}
+
 function canvas(w,h){
   if(typeof document==='undefined')return new OffscreenCanvas(w,h)
   const c=document.createElement('canvas')
@@ -24,7 +28,7 @@ function canvas(w,h){
 // An old or evicted job must never replace a different colony's bitmap.
 function start(entry,s){
   if(typeof __YARD_WORKER__==='undefined'||typeof Worker==='undefined'||
-    !globalThis.OffscreenCanvas?.prototype.transferToImageBitmap)return false
+    typeof WeakRef==='undefined'||!globalThis.OffscreenCanvas?.prototype.transferToImageBitmap)return false
   let url
   try{
     url=URL.createObjectURL(new Blob([__YARD_WORKER__],{type:'text/javascript'}))
@@ -34,11 +38,12 @@ function start(entry,s){
       worker.terminate()
       entry.worker=null
       entry.image=data
+      refreshViews(entry)
     }
     worker.onerror=worker.onmessageerror=e=>{
       e.preventDefault()
       worker.terminate()
-      if(entry.worker===worker){entry.image=null;entry.worker=null;entry.failed=true}
+      if(entry.worker===worker){entry.image=null;entry.worker=null;entry.failed=true;refreshViews(entry)}
     }
     const {seed,groundSeed,mode,home:{x,y},relocated,obstacles}=s
     worker.postMessage({seed,groundSeed,mode,home:{x,y},relocated:!!relocated,
@@ -67,12 +72,13 @@ export function yardGround(s,live=false){
     const image=canvas(sketch?W/4:W,sketch?H/4:H)
     paint(image.getContext('2d',{alpha:false}),s,sketch)
     entry.image=image
+    if(!sketch)refreshViews(entry)
   }
   return entry.image
 }
 
-export function drawYard(ctx, s, clouds=true) {
-  ctx.drawImage(yardGround(s,ctx.canvas.id==='game'),0,0,W,H)
+export function drawYard(ctx, s, clouds=true, live=ctx.canvas.id==='game') {
+  ctx.drawImage(yardGround(s,live),0,0,W,H)
   if (s.rival) {
     drawHeat(ctx,s)
     if(clouds&&s.mode==='park')parkSky(ctx,s)
@@ -84,6 +90,22 @@ export function drawYard(ctx, s, clouds=true) {
     entrance(ctx, true)
     ctx.restore()
   }
+}
+
+// A paused map keeps one composited layer. Keep the exact same canvas
+// when replacing a draft, so transitions can continue using it.
+export function yardLayer(s,overlay,changed){
+  const layer=canvas(W,H)
+  const c=layer.getContext('2d')
+  function compose(){
+    c.save()
+    drawYard(c,s,true,!!changed)
+    overlay(c)
+    c.restore()
+  }
+  compose()
+  if(changed)whenDetailed(s,layer,()=>{compose();changed(layer)})
+  return layer
 }
 
 function entrance(c, rival) {

@@ -4,7 +4,7 @@ from gzip import decompress
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import expect, sync_playwright
-from browser_server import fixture_origin
+from browser_server import fixture_origin, serve_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,7 +16,7 @@ def exercise(browser, options, choice):
         {'name': 'ants-of-earth.1', 'value': save}]}]}
     page = browser.new_page(viewport={'width': 1280, 'height': 800},
                             reduced_motion='reduce', storage_state=state)
-    page.route(fixture_origin + '/', lambda route: route.fulfill(path=options.build))
+    serve_fixture(page, options.build)
     page.set_default_timeout(180000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))

@@ -29,3 +29,26 @@ export function recentGround(paint,discard){
     return canvas
   }
 }
+
+// A side view can close while the yard is being painted. Retain only
+// weak references to those views until this particular job finishes.
+const repaint=new WeakMap()
+export function watchGround(entry,s,layer,render){
+  if(!entry.worker)return
+  const key=groundKey(s)
+  repaint.set(layer,()=>{
+    // A live colony may move its entrance before the worker returns.
+    if(groundKey(s)===key)render()
+  })
+  ;(entry.views??=[]).push(new WeakRef(layer))
+}
+export function refreshViews(entry){
+  for(const ref of entry.views||[]){
+    const layer=ref.deref()
+    if(!layer)continue
+    const draw=repaint.get(layer)
+    repaint.delete(layer)
+    draw?.()
+  }
+  entry.views=null
+}

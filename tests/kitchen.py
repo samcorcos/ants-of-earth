@@ -33,13 +33,13 @@ save=check_output(['node','--input-type=module','-e',"""
 """],text=True,cwd=root)
 
 with sync_playwright() as pw:
-    from browser_server import fixture_origin as origin
+    from browser_server import fixture_origin as origin, serve_fixture
     storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':save}]}]}
     browser=pw.chromium.launch(executable_path=which('chromium'))
     p=browser.new_page(viewport={'width':1280,'height':800},storage_state=storage)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.route(origin+'/',lambda r:r.fulfill(body=(opt.dist/'Ants-of-Earth.html').read_bytes(),content_type='text/html'))
+    serve_fixture(p, opt.dist/'Ants-of-Earth.html')
     p.goto(origin)
     def snap(name):
         if opt.screenshots:p.screenshot(path=opt.screenshots/(name+'.png'))

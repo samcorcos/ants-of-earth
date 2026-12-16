@@ -5,7 +5,7 @@ from shutil import which
 from subprocess import check_output
 
 from playwright.sync_api import expect, sync_playwright
-from browser_server import fixture_origin as origin
+from browser_server import fixture_origin as origin, serve_fixture
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -25,8 +25,7 @@ with sync_playwright() as pw:
     p = browser.new_page(viewport={'width':1280,'height':800}, storage_state=storage)
     errors = []
     p.on('pageerror', lambda e:errors.append(str(e)))
-    p.route(origin+'/', lambda r:r.fulfill(body=(args.dist/'Ants-of-Earth.html').read_bytes(),
-        content_type='text/html'))
+    serve_fixture(p, args.dist/'Ants-of-Earth.html')
     p.goto(origin, timeout=120000)
     panel = p.locator('#panel')
     press = p.keyboard.press

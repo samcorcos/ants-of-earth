@@ -5,7 +5,7 @@ from shutil import which
 from subprocess import run
 from tempfile import TemporaryDirectory
 from playwright.sync_api import expect, sync_playwright
-from browser_server import fixture_origin as origin
+from browser_server import fixture_origin as origin, serve_fixture
 
 root = Path(__file__).resolve().parents[1]
 parser = ArgumentParser()
@@ -16,7 +16,7 @@ parser.add_argument('--challenge', action='store_true', help='Take the exposed r
 args = parser.parse_args()
 if args.screenshots:
     args.screenshots.mkdir(parents=True, exist_ok=True)
-body = (args.dist/'Ants-of-Earth.html').read_bytes()
+build = (args.dist/'Ants-of-Earth.html')
 
 with TemporaryDirectory() as directory, sync_playwright() as pw:
     saves = args.saves or Path(directory)
@@ -34,7 +34,7 @@ with TemporaryDirectory() as directory, sync_playwright() as pw:
         p = browser.new_page(storage_state=state, viewport={'width': 1280, 'height': 800},
                              reduced_motion='reduce' if age == 200 else 'no-preference')
         p.on('pageerror', lambda error: errors.append(str(error)))
-        p.route(origin+'/', lambda r: r.fulfill(body=body, content_type='text/html'))
+        serve_fixture(p, build)
         p.set_default_timeout(90000)
         p.goto(origin+'/')
         press = p.keyboard.press
