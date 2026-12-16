@@ -1,3 +1,4 @@
+import {carry,arriveCarrier,repeat,extraUntil} from './carrier.js'
 import {yardRun} from './yard-run.js'
 import {endHarvest,harvestOrder,harvestView,arriveTeam,defendWatch,reliefWatch} from './harvest.js'
 import {footing} from './habitat.js'
@@ -176,12 +177,13 @@ function openRoom(w) {
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
-export const VERSION=4
+export const VERSION=5
 export function migrate(w,seed=42) {
   if (w.version===VERSION) return w
   // A stationary leg can now represent waiting at a crop. Preserve old
   // journeys and leave every existing trail on its original schedule.
-  if (w.version===3) {
+  // v5 adds an opt-in timed supply trip. Existing detours remain instant.
+  if (w.version===3||w.version===4) {
     w.version=VERSION
     return w
   }
@@ -512,7 +514,7 @@ function rootClosedUntil(w,n){
 }
 function deliverRelief(w,n) {
   const trail=n.detour
-  if(!trail?.taught || trail.readyAt>w.tick || !(n.siegeUntil>w.tick) || n.guard>=5) return
+  if(!trail?.taught || trail.freight?.run || trail.freight?.auto || trail.readyAt>w.tick || !(n.siegeUntil>w.tick) || n.guard>=5) return
   if(trail.path[1]===4&&rootClosedUntil(w,n))return
   const p=w.players[n.owner-1]
   const {guards,cost}=terms(trail)
@@ -528,6 +530,7 @@ function deliverRelief(w,n) {
 function scout(w,p,n,c) {
   requireRule(n.owner===p.id,'Choose your own nest to lead a scout.')
   const trail=n.detour??newTrail()
+  requireRule(!trail.freight?.run&&!trail.freight?.auto,'Finish the supply trip and stop repeats first.')
   const path=trail.path
   if(c.type==='recall') {
     // Reassigning a scout cannot bypass a delivery cooldown.
@@ -908,6 +911,7 @@ function planOrder(w,p,c){
   if(c.type==='resettle')return ()=>resettle(w,p,c,target)
   if(c.type==='rear')return ()=>rear(w,p,target,c)
   if(c.type==='duty') return ()=>changeDuty(w,p,target,c.action)
+  if(c.type==='carrier')return ()=>carry(w,target,p,c,requireRule,newTrail)
   if(c.type==='sweep') return ()=>sweep(w,p,target)
   if(c.type==='forage') {
     requireRule(target.owner===p.id,'Choose a nest you own.')
@@ -1106,7 +1110,7 @@ function arrive(w,r) {
       const last=!w.nodes.some(o=>o!==n && o.owner===n.owner)
       if(last) defeated.recovering=true
       const cut=n.detour?.taught&&n.detour.path[1]===4&&rootClosedUntil(w,n)
-      const advice=cut?' A scout blocked Root. Teach the covered Moss trail or clear the scout next time.':''
+      const advice=n.detour?.freight?.run?' Your worker was still away. Bring relief home before their claim arrives.':cut?' A scout blocked Root. Teach the covered Moss trail or clear the scout next time.':''
       remember(w,defeated,last?'defeat':'loss',p.name+' took '+n.name+(last?', your last nest.':'.')+advice,n)
     }
     remember(w,p,'capture','Took '+n.name+' from '+defeated.name+'.',n)
@@ -1373,6 +1377,7 @@ export function advance(w,seconds,aiCount) {
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
   const jobs=w.players.filter(p=>p.job)
   const colonies=w.players.filter(p=>p.outpost)
+  const carriers=w.nodes.filter(n=>n.detour?.freight)
   const end=w.tick+seconds
   const deadlines=w.players.filter(p=>p.duty && p.duty.until<=end)
     .map(p=>({p,until:p.duty.until})).sort((a,b)=>b.until-a.until)
@@ -1382,6 +1387,10 @@ export function advance(w,seconds,aiCount) {
     w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity)
     for(const r of w.routes)if(r.arrival<w.tick)w.tick=r.arrival
     for(const d of w.deals)if(d.expires<w.tick)w.tick=d.expires
+    for(const n of carriers){
+      const arrival=n.detour?.freight?.run?.end
+      if(arrival<w.tick)w.tick=arrival
+    }
     if(w.corridors?.length) for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
     if(w.harvests?.length) {
       for(const h of w.harvests)if(h.until<w.tick)w.tick=h.until
@@ -1399,9 +1408,12 @@ export function advance(w,seconds,aiCount) {
     w.deals=w.deals.filter(d=>d.expires>w.tick)
     for(const r of w.routes) if(r.arrival===w.tick) arrive(w,r)
     w.routes=w.routes.filter(r=>r.arrival>w.tick)
+    // Regional claims and arriving scouts win exact ties with the carrier.
+    for(const n of carriers)arriveCarrier(w,n,rootClosedUntil,log)
     if(w.field||w.shore||w.grounds) advanceField(w,log,remember,clock)
     if(w.tick===cycle) {
       income(w)
+      for(const n of carriers)repeat(w,n,rootClosedUntil)
       // Each region has two AI founders. Benchmarks can also delegate
       // additional simulated colonies, split across the same two phases.
       if (w.tick%30===0) {
@@ -1573,6 +1585,8 @@ export function snapshot(w,p,scope,index=indexRegion(w)) {
     if(exposed.has(n.id)) site.watched=true
     if(orchard) site.orchard=orchardView(w,n)
     site.detour={...detour,...terms(detour),points:checkpoints}
+    const bonusUntil=extraUntil(w,n)
+    if(bonusUntil)site.detour.bonusUntil=bonusUntil
     if(site.watched){
       const until=rootClosedUntil(w,n)
       if(until)site.detour.rootClosedUntil=until

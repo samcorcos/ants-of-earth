@@ -71,3 +71,6 @@
   max-width:max(480px,calc((100dvh - 355px)*2.195));
   margin-inline:auto;
 }
+#frontier .ff-switch{width:100%;margin-top:12px;color:var(--leaf)}
+.ff-live .ff-buttons button{flex-basis:100%}
+.ff-live[hidden],.ff-quick[hidden],#frontier .ff-switch[hidden]{display:none}

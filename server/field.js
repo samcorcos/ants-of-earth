@@ -56,7 +56,7 @@ export function loseField(w,n) {
   if(w.shore) for(const r of w.routes) if(r.berryUntil && (r.from===n.id||r.to===n.id)) r.broken=true
 }
 export function fieldLimit(w,n) {
-  return (w.field||w.shore||w.grounds)&&worker(w,n)?.away?11:12
+  return (n.detour?.freight?.run?11:12)-((w.field||w.shore||w.grounds)&&worker(w,n)?.away?1:0)
 }
 
 function position(a,tick) {
@@ -345,7 +345,7 @@ function arrive(w,f,a,log,remember) {
   if(a.returning) {
     a.returning=false
     a.away=false
-    n.guard=Math.min(12,n.guard+1)
+    n.guard=Math.min(fieldLimit(w,n),n.guard+1)
     if(n.guard===12) n.mustered=true
     if(a.recalled) {
       a.report='Returned to defend. The taught route is saved.'

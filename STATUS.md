@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **00:56 UTC.** Roughly 100 active minutes. In [the carrier experiment](PLAYTESTS.md#when-to-abandon-a-load) three Chromium profiles changed the fate of Rose gate and preserved a taught route over restart. All 151 server checks passed, including the old world upgrade. GitHub Actions failed in the Node step on `e38f732`. A local replay exposed an outdated excavation check. The revised handoff passed in Node and Chromium. The full rerun is still in progress. Issue check at 00:49 found no new reports.
+
 - **00:44 UTC.** About 88 active minutes. The [owner’s opening feedback](PLAYTESTS.md#first-account-from-the-owner) is addressed in private web build `03b9b4618c94004ccdd7`. One field click repeats safe solo trips. Shift-click makes one. A labeled bar tracks unloading and digging. The first home excavation takes five seconds plus travel. A real Chromium click delivered all three moth loads. Both timing-sensitive cases that failed during the parallel run passed on replay. GitHub Actions passed on the previous push `e63661f`. No new tickets at 00:27 or 00:37.
 
 - **00:21 UTC.** About 65 active minutes. The private site is live on port 3000, with opt-in voice feedback. [Two rivals at Rose gate](PLAYTESTS.md#a-path-through-the-blockade) replayed the same loss and an intervention across a restart. The 72-hour reconnect failure reproduced, then both recovery branches passed with a longer opening deadline. [Full-day load results](research/frontier-capacity.md) still show real stalls. Last issue sweep 00:12 UTC. The combined desktop suite still needs a fresh run after the environment reconnect.
@@ -44,4 +46,4 @@ Human play and retention remain unverified. The [time horizon comparisons](docs/
 
 ## Next experiment
 
-Try taking the first worker off the moth to nurse, then replay with a second scout. Check whether the first missed choice is legible during Repeat. Replace the stale 50-second Red flight notice with the real launch deadline, challenge the last possible flight, and finish the versioned save checks for the entrance watch, shared harvest and witness reports.
+Compare taught trips with keeping a guard at the gate when an attack arrives early. Measure first contact after 24 hours away on a busy world and make the result safe to resume. In solo play check the 1× opening, unintended cancellations on worker clicks, a second entrance watch, and the last possible flight to the pantry from saved colonies. Repeat the combined suite with all older saves.

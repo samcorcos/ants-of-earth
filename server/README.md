@@ -1,6 +1,6 @@
 # Shared frontier on one computer
 
-Use Node.js 24 or newer. In the extracted game folder, run `node server/index.js` and open the loopback address it prints. In a source checkout, first run `npm ci` and `npm run build`. The server looks for the game in dist and falls back to Ants-of-Earth.html beside the server folder. No separate database service is needed.
+Use Node.js 24 or newer. In a source checkout, run `npm ci` and `npm start`, then open the printed loopback address. The server looks for the game in dist and falls back to Ants-of-Earth.html beside the server folder. No separate database service is needed.
 
 Open the game menu and enter the frontier. To play two colonies, use two separate browser profiles. Tabs of one profile share a session. Keep the same browser profile and hostname for later sessions. Different ports on that hostname share cookies, so use separate profiles for separate databases too. Losing the cookie loses access to this local identity.
 
@@ -167,6 +167,12 @@ A hostile scout watching the nest keeps relief carriers off the exposed Root tra
 Clearing scouts costs **one guard and one stock**. Leave at least one guard home. If the taught Root trail is ready and the nest needs relief, clearing checks immediately for a delivery costing another six stock. An expiring watch releases the trail for the next ordinary relief check. Switching paths preserves the original cooldown. If a scout and claims arrive together the server resolves them in dispatch order, so send the scout first.
 
 Try `python3 tests/frontier-blockade.py` after building. Two players teach private workers, then contest Rose gate. One can rejoin after losing the nest and spend 20 stock on an immediate return with relief. Another option is to teach Moss while the rival watches Root, then prepare Root for the next attack. See the [paired replay](../research/frontier-blockade.md).
+
+### Bring a supply party home
+
+Choose **Lead a worker → Lead a supply run** at your nest. Send one guard with eight stock. The clock continues while you choose. Root is quicker and an enemy scout can intercept her. Moss takes longer under cover. Set a return before she reaches Stores, or choose there within 20 seconds. A successful trade along this nest’s active route can provide an extra guard if it is still valid at pickup. Check the warning before sending her. A claim arriving at the same instant wins the tie.
+
+A completed run can teach a repeat trip after harvest. It needs 20 stock in reserve before launch and two to six guards at the nest. One guard will be away on every repeat. Stop repeats to use quick relief again, or drop the load to get the worker back sooner at the cost of the food. Compare [the three timing decisions](../research/frontier-carrier.md) with `python3 tests/frontier-carrier.py` after building.
 
 ## Lineage charters
 

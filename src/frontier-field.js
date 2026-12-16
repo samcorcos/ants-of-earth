@@ -1,3 +1,4 @@
+import {carrierPanel,liveRoad} from './frontier-carrier.js'
 // A scout advances by one server-confirmed landmark at a time. The walk
 // between markers is an illustration of that move, never a client-side order.
 import {drawAnt} from './art.js'
@@ -133,7 +134,7 @@ function paint(view,now){
     line(c,path,14,'#43220e52')
     line(c,path,3,'#ffe5b696',[3,9])
   }
-  const path=d.path.map(i=>points[i])
+  const path=(view.live?liveRoad(d):d.path).map(i=>points[i])
   if(path.length>1){
     line(c,path,12,'#2c210ccd')
     line(c,path,5,d.taught?'#bcf88f':'#ffcf60')
@@ -147,14 +148,18 @@ function paint(view,now){
   }
   if(view.siege)for(let i=0;i<4;i++)drawAnt(c,{x:352+i*84,y:214+48*(i%2),angle:2*i+1,id:-12-i,rival:true},now*.001)
   if(view.replay&&now-view.replay>=5000)view.replay=0
-  const pose=view.replay?pointOn(view.roundTrip,(now-view.replay)/5000):pointOn(view.walk,dt/duration)
-  const walking=!!view.replay||(dt<duration&&from!==to)
-  if(!walking)pose.angle=view.facing
+  const r=view.live&&d.freight?.run
+  const time=view.tick+(now-view.anchor)/1000
+  const pose=r&&r.from!==r.to?
+    pointOn([points[r.from],points[r.to]],(time-r.start)/(r.end-r.start)):
+    view.live?{...points[r?.from??0],angle:0}:view.replay?pointOn(view.roundTrip,(now-view.replay)/5000):pointOn(view.walk,dt/duration)
+  const walking=view.live?r&&r.from!==r.to&&time<r.end:!!view.replay||(dt<duration&&from!==to)
+  if(!walking&&!view.live)pose.angle=view.facing
   oval(c,pose.x,pose.y,26,26,0,'#ffdd702c')
   c.beginPath();c.arc(pose.x,pose.y,26,0,Math.PI*2)
   c.strokeStyle='#fff8bd';c.lineWidth=2;c.stroke()
-  drawAnt(c,{...pose,id:-20,moving:walking},now*.0025)
-  if(view.relief&&d.taught){
+  drawAnt(c,{...pose,id:-20,moving:walking,load:r?.load&&!r.drop?'sugar':null},now*.0025)
+  if(!view.live&&view.relief&&d.taught){
     const carriers=path.slice().reverse()
     for(let i=0;i<d.guards;i++){
       const t=(now-view.relief-170*i)/2300
@@ -194,10 +199,11 @@ function startField(content,n,esc){
       </div>
       <div class="ff-instructions">Select a lit stop or use WASD or arrow keys. Return to the previous stop to backtrack.</div>
     </div>
-    <aside><div class="ff-status" aria-live="polite"></div>
+    <aside><div class="ff-live" aria-live="polite" hidden></div><div class="ff-quick"><div class="ff-status" aria-live="polite"></div>
       <div class="ff-buttons"><button class="f-primary" data-front="teach">Teach the detour</button><button class="f-primary" data-replay hidden>Replay scout</button>
       <button data-front="recall">Recall scout</button></div>
-      <div class="ff-body"></div></aside></div>
+      <div class="ff-body"></div></div>
+      <button class="ff-switch" data-front="switchTrip">Lead a supply run</button></aside></div>
     </article>`
   const stage=content.querySelector('.ff-stage')
   const [ground,camera]=stage.querySelectorAll('canvas')
@@ -263,6 +269,23 @@ export function fieldView(content,s,n,view,esc,travel){
   if(!view?.stage.isConnected)view=startField(content,n,esc)
   const d=n.detour
   const previous=view.d
+  const forced=d.freight?.run||d.freight?.auto
+  if(forced||view.live===undefined)view.live=!!d.freight
+  content.querySelector('.ff-live').hidden=!view.live
+  content.querySelector('.ff-quick').hidden=!!view.live
+  const toggle=content.querySelector('.ff-switch')
+  toggle.hidden=!!forced
+  toggle.textContent=view.live?'Back to quick trail':'Lead a supply run · up to 8 guards'
+  if(view.live){
+    if(view.tick!==s.tick){view.tick=s.tick;view.anchor=performance.now()}
+    view.replay=view.relief=0
+    view.d=d
+    view.siege=n.siegeUntil>s.tick
+    carrierPanel(content,s,n,view,esc)
+    cancelAnimationFrame(view.frame)
+    paint(view,performance.now())
+    return view
+  }
   const siege=Math.max(0,(n.siegeUntil||0)-s.tick)
   const cooldown=Math.max(0,(d.readyAt||0)-s.tick)
   const needs=n.guard<5&&siege>0

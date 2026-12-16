@@ -1,3 +1,4 @@
+import {carrierChoice,carrierKey} from './frontier-carrier.js'
 import {showTrial} from './frontier-trial.js'
 import {cropSight} from './frontier-sight.js'
 import {land} from './data/atlas-paths.js'
@@ -135,7 +136,7 @@ function planScout(s,n){
 }
 function scoutButton(n){
   if(!n?.detour)return ''
-  const action=n.detour.rootClosedUntil>n.detour.readyAt&&n.detour.taught&&n.detour.path[1]===4?'Root blocked · Scout Moss':
+  const action=n.detour.freight?.run?'Guide the carrier':n.detour.freight?.auto?'View repeat trips':n.detour.rootClosedUntil>n.detour.readyAt&&n.detour.taught&&n.detour.path[1]===4?'Root blocked · Scout Moss':
     n.detour.taught?'View taught trail':n.detour.path.length>1?'Resume scouting':'Lead a worker'
   return button('field:'+n.id,icon('ant')+action,true)
 }
@@ -163,7 +164,7 @@ function scoutReport(s){
   let body=rival.map(n=>{
     const d=n.detour
     const closed=d?.rootClosedUntil>s.tick
-    const aid=closed&&d.taught&&d.path[1]===4&&d.readyAt<=s.tick&&n.siegeUntil>s.tick&&n.guard<=5&&n.guard>1
+    const aid=closed&&!d.freight?.auto&&!d.freight?.run&&d.taught&&d.path[1]===4&&d.readyAt<=s.tick&&n.siegeUntil>s.tick&&n.guard<=5&&n.guard>1
     const note=aid?(s.me.stock>=7?' Clearing sends five guards immediately for six more stock.':
       ' Root relief needs another six stock after clearing.'):''
     return '<p class="f-caution">A scout can see traffic at '+esc(n.name)+' and count guards one trail beyond.'+
@@ -172,7 +173,7 @@ function scoutReport(s){
   }).join('')
   for(const r of s.routes)if(r.type==='watch'&&r.owner!==s.me.id&&!r.cut&&!ally(s,r.owner)){
     const nest=node(s,r.to)
-    if(nest?.owner===s.me.id&&nest.detour?.path[1]===4)
+    if(nest?.owner===s.me.id&&(nest.detour?.path[1]===4||nest.detour?.freight?.run))
       body+='<p class="f-caution">Scout approaching '+esc(nest.name)+' in '+routeETA(s,r)+'s. A rival on Root can stop relief. Moss stays open.</p>'
   }
   if(pending)body+='<p>Scout heading to '+esc(node(s,pending.to).name)+' · '+routeETA(s,pending)+'s</p>'
@@ -796,7 +797,8 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
     if(global==='forage' && sharedKey(field,e.key)) e.preventDefault()
     if(global!=='field')return
-    const step=fieldKey(node(s,fieldId)?.detour,e.key)
+    const d=node(s,fieldId)?.detour
+    const step=field?.live?carrierKey(d?.freight?.run,e.key):fieldKey(d,e.key)
     if(step!=null){
       e.preventDefault()
       content.querySelector('[data-front="scout:'+step+'"]')?.click()
@@ -949,7 +951,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         else if(request?.type==='practice')notice.textContent=s.me.job?'Shift started. Switching replaces it.':'Shift stopped. Trips already underway will finish.'
         else if(request?.type==='tend')notice.textContent='Worker sent. Spent 1 guard and 5 stock.'
         else if(request?.type==='found')notice.textContent='Nest established. Connect a second site or protect your foothold.'
-        else if(['scout','teach','recall','orchard','forage','rear'].includes(request?.type))notice.textContent=''
+        else if(['scout','teach','recall','orchard','forage','rear','carrier'].includes(request?.type))notice.textContent=''
         else if(request?.type==='compact'&&request.action==='keep')notice.textContent='You will keep the fig if it reaches your nest.'
         else if(request?.type==='harvestWatch')notice.textContent=s.me.harvest?.signed!=null?'Harvest watch active.':s.me.harvest?'Waiting for three signatures.':'Watch closed.'
         else if(request?.type==='corridor'||request?.type==='compact')notice.textContent=s.me.chronicle[0]||''
@@ -1020,7 +1022,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         const next=queued
         queued=null
         if(s&&!done)update(next)
-      }else if(s&&!done)timer=setTimeout(()=>update(pending),refresh || switching && status.textContent!=='Disconnected'?0:global==='forage'&&!pending?750:2000)
+      }else if(s&&!done)timer=setTimeout(()=>update(pending),refresh || switching && status.textContent!=='Disconnected'?0:(global==='forage'||global==='field'&&field?.d?.freight?.run)&&!pending?750:2000)
     }
   }
   popup.addEventListener('click',e=>{
@@ -1104,6 +1106,10 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       notice.textContent='Waiting for the server. Try again when connected.'
       return
     }
+    if(type==='switchTrip'&&field){
+      field.live=!field.live
+      return render()
+    }
     if(type==='trial'||type==='nursery'||type==='stride'){
       if(!s||s.me.qualified||s.me.home.turn)return
       global=type==='nursery'?false:'trial'
@@ -1124,6 +1130,14 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(['scout','teach','recall'].includes(type)){
       order.to=fieldId
       if(type==='scout')order.step=Number(arg)
+    }
+    if(type==='carrier')Object.assign(order,{to:fieldId,action:arg,road:extra})
+    if(type==='scout'&&field?.live){
+      const run=field.d.freight?.run
+      const road=carrierChoice(run,Number(arg))
+      if(!road)return
+      Object.assign(order,{type:'carrier',action:run?'return':'leave',road})
+      delete order.step
     }
     if(type==='practice'){
       const choice=optIn(s.me,arg)
