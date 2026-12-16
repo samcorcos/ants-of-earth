@@ -41,7 +41,9 @@ export function recruitOrder(s,mode){
 // The map belongs to the player. Scout reports encode only a rough
 // opportunity. No one sends an exact supply count from across the yard.
 const reportAmount=(f,n)=>n===0?0:Math.max(f.heavy?2:1,n>=4?3:1)
-const atSource=(a,f)=>!a.inside&&close(a,f,180)
+// A forager can use her own eyes between scent samples. Stock-driven
+// choices must use the same reach as her next inspection.
+export const canInspect=(s,a,f)=>!a.inside&&close(a,f,s.recruit?.mode==='gate'?180:96)
 
 // Corroboration and warnings last two scent half-lives from inspection,
 // including the trip back. A worker can't confirm her own report.
@@ -181,7 +183,7 @@ export function sampleTrails(s,surface){
     const notes=memory[a.id]??={}
     if(!a.inside){
       for(const f of s.foods){
-        if(!f.seen||!close(a,f,mode==='gate'?180:96))continue
+        if(!f.seen||!canInspect(s,a,f))continue
         const old=notes[f.id]
         const note={amount:f.amount,time:s.time}
         if(f.amount===1&&f.clutch?.at>s.time)note.restUntil=f.clutch.at
@@ -287,7 +289,7 @@ export function recruitSense(s,a){
     const own=recent(s,f,memory[a.id]?.[f.id])
     const shared=here&&recent(s,f,reports[f.id])
     const note=shared&&(!own||shared.time>own.time)?shared:own
-    const local=mode==='gate'?atSource(a,f):!a.inside&&close(a,f,96)
+    const local=canInspect(s,a,f)
     const signal=signals.get(f.id)||0
     if(mode==='gate'&&!local&&!note&&!signal&&s.pledge?.source!==f.id){
       // A previously sampled route may be rechecked after its count fades.

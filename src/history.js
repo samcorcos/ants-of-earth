@@ -140,7 +140,9 @@ export function lateObjective(s) {
   if (n < 4 && !h?.firsts.pair && !h?.firsts.soloLift && s.foods.some(f => f.seen && f.heavy && f.amount))
     return ['Two sets of jaws','Try calling a helper at a beetle, or keep a carrier on fruit and seek smaller prey.']
   if (n < 4 && !s.contact)
-    return ['Beyond the stones','Leave the trail to your sisters. Scout east across the slab or search nearby for protein.']
+    return ['Beyond the stones',s.habitat==='home'&&hot(s)?
+      'Scout east through the shaded crack. Hot pavement slows you. Or hunt for protein near home.':
+      'Leave the trail to your sisters. Scout east across the slab or search nearby for protein.']
   const title='Grow the colony · '+n+'/8'
   const fruit=s.foods.filter(f=>f.seen&&f.kind==='sugar'&&f.amount)
   if(!fruit.length)return [title,'Scout for a sweet scent. Your workers need another supply of sugar.']

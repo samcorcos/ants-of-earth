@@ -116,7 +116,7 @@ export function eggWindow(s){
   const caution=afterDig<120?free+' free · save sugar':''
   const detail=tip+(caution?' You have '+free+' free spaces. After digging, current stores cover about '+afterDig+'s at this size.':'')+(held?' Places reserved · '+held+'.':'')+
     (expandable?' Allow about five minutes from egg to worker with prompt feeding.':'')
-  return {label,tip,dig,detail,full,working,caution}
+  return {label,tip,dig,detail,full,free,working,caution}
 }
 
 // Count emergence events, not today's roster. Migration, losses and a

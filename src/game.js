@@ -22,6 +22,7 @@ import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {releaseRisk} from './kin-journey.js'
+import {careOnReturn} from './kin-trade.js'
 import {lastShiftGoal} from './last-shift.js'
 import {releaseAdvice} from './caretaker.js'
 import {veterans} from './founding-plan.js'
@@ -45,6 +46,7 @@ import {seasonOrder} from './seasons-long.js'
 import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distressQueue,distressHTML,respond} from './distress.js'
 import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {lastLoadGoal} from './first-reserve.js'
+import {scentOrder} from './scent-order.js'
 import {mealScent} from './meal-scent.js'
 import {atFood,pickupGoal,clearWorkerLabel} from './approach.js'
 import {fruitJob} from './fruit-job.js'
@@ -980,6 +982,8 @@ function objective(a){
   if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
   const next=queuedPatch(a)
   if(next)return ['Next · '+patchLabel(s,next),'Finish delivering '+a.load+', then '+(next.repeat?'repeat this trail if safe.':'make one trip.')+' Click another patch to change it.']
+  const scent=scentOrder(s,a,scents,inside)
+  if(scent)return scent
   const firstJob=firstWorkerGoal(s,a,scents,a.scentId)
   if(firstJob)return firstJob
   const pickup=!inside&&pickupGoal(s,a)
@@ -1012,7 +1016,8 @@ function objective(a){
   if(a.haul&&a.load==='sugar'&&!a.haul.loads&&!s.stats.delivered&&s.issued===1&&s.mode==='oak'&&!a.inside&&canBend(s,a))
     return ['Choose your route','Right-click a bend to guide this load. Finish the trip to teach a trail to your sister.']
   if(!a.auto&&canBend(s,a))return ['Carry it home','Right-click a detour or press Shift + WASD to skirt Red. H goes straight home.']
-  if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. Bring a load home to teach your sisters the outward path.']
+  if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+
+    (s.foods[a.source]?.taught?'. Your sisters already know this trail.':'. Bring a load home to teach your sisters the outward path.')]
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
   if(!s.stats.delivered&&s.mode==='crossing')return ['At the crossing','Follow the sweet scent. Another colony is foraging near the slab.']
   if(scents&&!s.stats.delivered&&a.task==='idle'&&dist(a,s.home)<50&&s.foods[a.source]?.heavy)return ['Back at the entrance','Choose another savory scent for protein or a gold one for sugar.']
@@ -1291,7 +1296,7 @@ function openPanel(name,interruption=false){
       const from=site(realm),to=site(realm,selected)
       title='Back '+to.name+'?'
       body='<p>Take charge of '+to.name+' and let '+from.name+' govern itself. Its workers continue foraging and choosing local successors. Its relief orders and supply lines close, including active routes through it. Other managed nests stay yours.</p>'+relayNotice(realm,from,true)+
-        '<p>No sugar changes hands. You can later return by exchanging stewardship again or send a reunion party for 12 sugar along an open supply route.</p>'+
+        '<p>No sugar changes hands. You can later return by exchanging stewardship again or send a reunion party for 12 sugar along an open supply route.'+careOnReturn(from)+'</p>'+
         releaseAdvice(realm,from)+btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
       break
     }
@@ -1305,7 +1310,7 @@ function openPanel(name,interruption=false){
       const destination=here?'You return to '+route.home.name+'.':
         'You stay at '+site(realm).name+'.'+(selected==='home'?' This releases your original nest.':'')
       body='<p><strong>'+destination+'</strong> '+nest.name+' will govern itself and can found independent nests nearby. Pledges and relief orders end. Convoys can lose their route. Flight settings stay in place.</p>'+
-        '<p>You can switch which branch you lead for free. To lead both again, send 12 sugar along an open supply route. You can also trade for protein or invite a son at succession if their flights overlap. If all your colonies fall, surviving kin will take you in.</p>'+
+        '<p>You can switch which branch you lead for free. To lead both again, send 12 sugar along an open supply route.'+careOnReturn(nest)+' You can also trade for protein or invite a son at succession if their flights overlap. If all your colonies fall, surviving kin will take you in.</p>'+
         releaseRisk(realm,nest)+relayNotice(realm,nest,true)+releaseAdvice(realm,nest)+
         btn(here?'releaseHere:'+selected:'split:'+selected,'Grant independence to '+nest.name)+btn('campaign','Keep control')
       break

@@ -1,4 +1,4 @@
-import {farSweet,openingFork,passText} from '../border.js'
+import {farSweet,openingFork,passText,pantryStep} from '../border.js'
 
 export function markRing(ctx,s,z){
   const b=s.border
@@ -33,14 +33,18 @@ export default {
   },
   carried(s,a){
     if(a.load&&s.border&&!s.stats.delivered){
-      if(a.source===s.border.food)return ['Your first plum','Your sisters learn this trail when you return. Three marks can open an early queen flight.']
+      if(a.source===s.border.food){
+        const guide=!a.inside&&!a.errand&&s.satellite?.outer!==a.id&&!globalThis.matchMedia?.('(pointer:coarse)').matches?
+          'Right-click to steer this load. ':'Return to teach this trail. '
+        return ['Your first plum',guide+'Pantry Lane takes 3 marks, 4 workers, 10 sugar and 2 protein.']
+      }
       if(a.source===0&&!a.inside)return ['Teach a trail','Right-click a bend to steer this load. Once she delivers it, you can teach her sister the route.']
     }
   },
   scentHint(s,a){
     if(openingFork(s,a))return ['Find the first meal',
-      matchMedia('(pointer:coarse)').matches?'Tap gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.':
-        'WASD to walk, E at food for one load. Click gold to repeat. Near is quick. Far can open a shortcut.']
+      matchMedia('(pointer:coarse)').matches?'Tap gold for sugar. Near gets you back to the brood sooner. Far prepares a shortcut at 4 workers.':
+        'WASD to walk, E at food for one load. Click gold to repeat. Near is quick. Far prepares a shortcut at 4 workers.']
   },
   label(s,badge,zoom){
     const text=passText(s)
@@ -49,7 +53,7 @@ export default {
   fieldOrder(s,type){
     const b=s.border
     if(!b||b.done||!['pass','seePass','hidePass'].includes(type))return
-    if(type==='pass'&&b.ours?.strength===3)return {action:'site:house'}
+    if(type==='pass'&&b.ours?.strength===3)return {action:pantryStep(s)?.action??'site:house'}
     if(type==='hidePass'){b.hidden=true;return {}}
     if(type==='seePass'){
       b.shown=true

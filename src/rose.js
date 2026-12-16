@@ -3,7 +3,7 @@
 // for the cues an aphid aggregation leaves on a plant.
 import {holdPair,repelPair} from './wood-path.js'
 import {dist} from './terrain.js'
-import {stepWeb,guardPost} from './webs.js'
+import {stepWeb,guardPost,avoidsSilk} from './webs.js'
 import {traceSugar} from './rose-trace.js'
 import {crowdedDew,dewNews} from './recruit.js'
 const capacity=6
@@ -237,7 +237,8 @@ export default {
   discard(s,a){
     if(a.roseDrop)delete a.roseDrop
   },
-  foodPriority(s,f,routes,carriers,clue){
+  foodPriority(s,f,routes,carriers,clue,a){
+    if(avoidsSilk(s,a,f))return 'avoid'
     if(s.focus<0&&s.ecology?.rose?.thin&&f.id===3&&crowdedDew(s,f,clue)&&
       !routes.get(f.id)&&!(f.alarm>s.time))return 'focus'
   },

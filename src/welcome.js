@@ -6,6 +6,7 @@ import {raidFor,raiding,raidClock,timeLeft} from './raids.js'
 // ordinary expedition rules. Opening this panel never changes either worker.
 import {adjacent,site,order,workers} from './campaign.js'
 import {freeSpaces,readiness} from './migration.js'
+import {eggWindow} from './brood.js'
 import {icon} from './icons.js'
 
 const esc = text=>String(text??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -62,8 +63,15 @@ function choice(a,n,amount){
   const left=workers(a.sim)-amount, sugar=a.sim.sugar-amount
   const projected=workers(n.sim)+(n.sim.incoming||0)+amount
   const opportunity=projected>=6?' · enough workers to found':projected>=4?' · enough workers to raid':''
-  const gain='<span class="welcome-gain">'+projected+' here'+opportunity+'</span>'
   const threats=[]
+  // The place is reserved now, even if the worker arrives after laying.
+  let space=''
+  if(!reason&&n.sim.firstClutch&&!n.sim.firstClutch.batch){
+    const free=eggWindow(n.sim).free-amount
+    if(free>=3)space=' · room for 3 eggs'
+    else threats.push(free<1?'No space left for eggs':'Room left for '+free+(free===1?' egg':' eggs'))
+  }
+  const gain='<span class="welcome-gain">'+projected+' here'+opportunity+space+'</span>'
   if(left<4)threats.push('Raids need 4 workers')
   else if(sugar<5)threats.push('Raids need 5 sugar')
   if(left<6)threats.push('Founding needs 6 workers')

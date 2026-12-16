@@ -34,6 +34,14 @@ function check(s,a,scents){
 }
 function goal(s,a,scents){
   check(s,a,scents)
+  // Teaching while idle at the gate leaves no current haul to trade.
+  // Offer only a northwest cue this worker can still smell in the yard.
+  if(trace&&!a.haul&&a.task==='idle'&&!a.inside&&!a.auto&&!a.afterDrop&&!a.nextJob&&
+    s.sugar>1&&s.firstTrip?.repeat&&!tripNotice(s)&&s.foods[s.firstTrip.source]?.kind==='sugar'&&
+    dist(a,s.home)<60&&dist(a,trace.f)<530&&a.health>=.8&&!a.visiting&&!a.inspecting&&!a.errand&&!a.grip)
+    return ['02 will repeat '+s.firstTrip.name,
+      'Pick a savory scent northwest of the nest for protein. This leaves the fruit run to your sister when she emerges.',
+      'mealScent:'+trace.id]
   if(!trace?.route||!a.haul.loads||!s.firstTrip?.repeat||
     s.firstTrip.source!==a.haul.source||tripNotice(s)||s.sugar<=1||
     a.haul.feedOnce||a.haul.nurseTrip||a.nextJob||a.afterDrop||a.errand||

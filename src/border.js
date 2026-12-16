@@ -75,10 +75,26 @@ export function trailPermit(w){
     w.nodes.find(m=>m.id==='house').owner==='wild'
 }
 
+// Three returned marks preserve the option. A small nest can still use
+// this visit to prepare the workers and stores needed for an actual flight.
+// Only use the local roster and pantry, never the hidden ring or rival.
+export function pantryStep(s){
+  if(s.border?.ours?.strength!==3||s.border.done)return
+  const short=roster(s)<4
+  const brood={action:'stores',label:'Check brood',chip:'3/3 · Brood'}
+  const food=s.rooms?{action:'orders',label:'Open Orders',chip:'3/3 · Orders'}:brood
+  if(short&&s.larvae)return s.protein?
+    {...brood,tip:'Feed a larva to raise another worker.'}:
+    {...food,tip:'Find protein to feed a larva.'}
+  if(s.sugar<10)return {...food,tip:'Bring sugar home for the flight.'}
+  if(s.protein<2)return {...food,tip:'Bring home protein for the flight.'}
+  if(short)return {...brood,tip:'Check when your next worker emerges.'}
+}
+
 export function passText(s){
   const b=s.border
   if(!b?.view||b.done||busy(s))return
-  if(b.ours?.strength===3)return 'Review Pantry flight'
+  if(b.ours?.strength===3)return pantryStep(s)?.chip??'Review Pantry flight'
   if(!s.foods[b.food].amount)return
   const c=b.view.marks
   const where=s.time-b.view.at>2?'Last seen · ':''
@@ -95,14 +111,17 @@ export function plumReport(s){
   const marks=(count<0?'Red ':'')+Math.abs(count)+'/3'
   const title='Border plum #'+(b.food+1)
   let next
-  if(flight)next='Flight needs 4 workers, 10 sugar, 2 protein.'
+  if(flight){
+    const step=pantryStep(s)
+    next='Flight needs 4 workers, 10 sugar, 2 protein.'+(step?' '+step.tip:'')
+  }
   else if(s.ants.some(a=>!a.rival&&a.load==='sugar'&&a.crossed?.strength===3))
     next='Bring the marked load home to open the Pantry Lane shortcut.'
   else if(!s.foods[b.food].amount)
     next='Picked clean. The regular queen flight is still possible.'
   else if(count<0)next='Each pickup erases one Red mark. Then build three of yours.'
   else if(count===3)next='Bring a load home with all three marks for the shortcut.'
-  else next=(count===2?'One more pickup':'Pick this plum '+(count?'twice more':'three times'))+' for the Pantry Lane flight.'
+  else next=(count===2?'One more pickup':'Pick this plum '+(count?'twice more':'three times'))+' for a Pantry Lane shortcut at 4 workers.'
   return {food:b.food,title,marks,next,flight}
 }
 
@@ -121,13 +140,18 @@ export function borderCard(s){
         '<button data-act="orders">Orders → Send me #'+(b.food+1)+'</button>')
     }
   }
-  if(b.ours?.strength===3&&s.time-b.review<(b.shown?120:75))
+  if(b.ours?.strength===3&&s.time-b.review<(b.shown?120:75)){
+    const step=pantryStep(s)
+    if(step)return '<small>Pantry Lane · 3/3 marks</small>'+close+
+      '<p>'+step.tip+' Flight needs 4 workers, 10 sugar and 2 protein.</p>'+
+      '<button data-act="'+step.action+'">'+step.label+'</button>'
     return '<small>Pantry Lane · 26s</small>'+close+
       '<p>A carrier reported three marks. Fly with four workers at home for 10 sugar and 2 protein.</p>'+
       '<button data-act="site:house">Review flight</button>'
+  }
   if(!b.shown&&s.time-b.intro<55&&s.foods[b.food].amount)
     return '<small>Border plum #'+(b.food+1)+'</small>'+close+
-      '<p>Each pickup erases one rival mark or adds yours. Bring three home for a shortcut to Pantry Lane. Red can too.</p>'+
+      '<p>Each pickup erases one rival mark or adds yours. Bring three home for a Pantry Lane shortcut at 4 workers. Red can too.</p>'+
       '<button data-act="seePass">See plum</button>'
   return ''
 }

@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. A later reconnect at 08:02:02–08:02:14 took 12 seconds. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **08:13 UTC.** About 536 active minutes. [Following the first scent](PLAYTESTS.md#following-the-first-scent-and-paying-for-a-detour) covers first-click feedback, a real cost of breaking a pair, reserved space for eggs and a worker that can stop losing the same load to silk. The previous checkpoint 9376f01 passed [GitHub run 49748124806](https://github.com/samcorcos/ants-of-earth/actions/runs/49748124806) and the owner preview check. No issue or PR changes at 08:09:25. Next, protect the departing queen’s original deadline through a paused reversal, offer a beetle call after unloading, validate old and broken saves and replay the relay near silk.
 
 - **07:54 UTC.** About 517 active minutes. [The map and the return after three days](PLAYTESTS.md#the-map-and-the-return-after-three-days) records the draft, full terrain, offline return and a lost colony rebuilt two ways with different winners. The old daily report was stale. Twenty-six-second daily polls under load remain a problem. GitHub showed the same six open tickets and no PR at 07:50. Keep #17 open for idle time, #10 for combined browser evidence and #14 for the wider strategy challenge. No human outcome or production capacity inferred.
 

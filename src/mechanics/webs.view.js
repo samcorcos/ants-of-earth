@@ -7,14 +7,17 @@ import {planRoute} from '../trail.js'
 const atRisk=(s,f)=>f?.seen&&f.amount&&webRisk(s,planRoute(s,f,f.planned?.points).path)
 function crossing(s,w){
   if(!s.foods[w.source]?.seen)return
-  const canGuide=a=>!a.rival&&!a.visiting&&!a.inside&&!a.errand&&a.id!==s.satellite?.outer&&a.source!==w.source
+  const canGuide=a=>!a.rival&&!a.visiting&&!a.inside&&!a.errand&&a.id!==s.satellite?.outer
+  // Taking the final drop removes the planning button. Changing a
+  // Repeat plan also leaves the carrier's current return untouched.
   const loaded=s.ants.find(a=>canGuide(a)&&a.load&&a.task==='home'&&s.foods[a.source]?.seen&&
+    (a.source!==w.source||a.haul?.source===w.source||!s.foods[w.source].amount)&&
     a.path?.length&&webRisk(s,[a,...a.path]))
   if(loaded)return loaded
   // A crowd heading for the same fruit shares a single preview.
   const checked=new Set()
   for(const a of s.ants){
-    if(!canGuide(a)||a.load||a.task!=='forage'||checked.has(a.source))continue
+    if(!canGuide(a)||a.source===w.source||a.load||a.task!=='forage'||checked.has(a.source))continue
     checked.add(a.source)
     if(atRisk(s,s.foods[a.source]))return a
   }
@@ -77,12 +80,13 @@ export function webHTML(s){
   const watch=carrier?'<button data-act="watch:'+carrier.id+'">Follow '+workerName(carrier)+'</button>':''
   const options=s.foods.filter(f=>atRisk(s,f))
   const duty=homeWeb(s,w)?'A roving Guard here can clear the silk while her escort is safe. This helps Red too.':'A passing guard protects both sides.'
+  const run=carrier?.haul&&carrier.haul.source===carrier.source?' A snag ends her Repeat.':''
   const label=origin?.seen?' · Spun over '+origin.name:''
   const orders=options.map(f=>'<button data-act="plan:'+f.id+'">Reroute '+f.name+' #'+(f.id+1)+'</button>').join('')
   const caution=options.length>1?'Several routes cross. A mark changes one trail from the next pickup. Clearing protects all of them. ':
     options.length?'One route in the planner crosses here. ':''
   return '<div class="web"><div class="row"><strong>'+title+label+'</strong>'+watch+orders+'</div>'+
-    '<p class="detail">'+caution+detail+'</p>'+
+    '<p class="detail">'+caution+detail+run+'</p>'+
     '<p class="detail">'+passages+' or more loaded crossings draw a spider. A snag costs the load and 15% health. '+duty+' A snagged Red carrier can warn her nest off the route for 35s. Empty trails clear in '+empty+'s. Rain breaks silk.</p></div>'
 }
 

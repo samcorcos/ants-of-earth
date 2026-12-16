@@ -1,4 +1,7 @@
-import {dist,point} from './terrain.js'
+import {dist,point,route,shadedRoute} from './terrain.js'
+import {gate} from './entrances.js'
+import {atGate} from './search.js'
+import {releaseRoute} from './haul.js'
 import {rivalSnagged} from './rival.js'
 import {recordLoss,loss} from './return-path.js'
 
@@ -7,7 +10,8 @@ import {recordLoss,loss} from './return-path.js'
 // needed to break silk are compressed game rules, not measured rates.
 export const radius=56, warning=16, empty=28, clear=5, passages=4
 export const redLoss='Red lost a load in the silk'
-const sampleLife=85,nearGate=240,guardReach=90
+const sampleLife=85,nearGate=240,guardReach=90,reset=18,life=86
+const snaggedRun='Silk caught the load · Repeat ended'
 const gateDistance=(s,p)=>Math.min(dist(p,s.home),s.shaft?dist(p,s.shaft):Infinity)
 export const homeWeb=(s,w)=>gateDistance(s,w)<=nearGate
 const brushing=(a,w)=>!a.rival&&!a.inside&&!a.load&&a.task!=='flee'&&
@@ -43,9 +47,12 @@ export function guardPost(s,a,ward){
 
 // Use worker sight, never the camera. The resetting spinner and the
 // disappearance of a neglected web can both give away distant traffic.
-export function visibleWeb(s){
+// A worker using local reports can consult a witness at either entrance
+// while at the nest. Elsewhere she has only her own view of the ground.
+export function visibleWeb(s,worker){
   const w=s.web
-  if(w&&s.ants.some(a=>!a.rival&&!a.inside&&dist(a,w)<380-radius))return w
+  if(w&&s.ants.some(a=>!a.rival&&!a.inside&&dist(a,w)<380-radius&&
+    (!worker||a===worker||!a.visiting&&atGate(s,worker)&&atGate(s,a))))return w
 }
 
 function report(s,text,kind='info'){
@@ -79,14 +86,15 @@ function build(s,p){
   // converging food lines can share this vulnerability.
   let best,visits=passages-1
   for(const a of p.traces){
-    if(!s.foods[a.source]?.amount)continue
+    // Taking the final drop leaves the same local footsteps as any other load.
+    if(!s.foods[a.source])continue
     const traffic=p.traces.filter(b=>dist(a,b)<=radius).length
     if(traffic>visits){best=a;visits=traffic}
   }
   if(!best)return
   const now=s.time
   s.web={...point(best),source:best.source,angle:best.angle,visits,
-    born:now,ready:now+warning,ends:now+86,last:now,losses:0,clearing:0}
+    born:now,ready:now+warning,ends:now+life,last:now,losses:0,clearing:0}
   p.traces=[]
   for(const a of s.ants)delete a.webLogged
   p.built++
@@ -108,6 +116,8 @@ function snag(s,p,w,a){
   // No change to a player's chosen route. The carrier escapes by dropping
   // her load. Returning empty cannot count as a delivery or teach a route.
   const load=a.load
+  const repeat=!a.rival&&!a.visiting&&a.haul&&a.haul.source===a.source
+  if(repeat)releaseRoute(s,a,snaggedRun)
   recordLoss(s,a,loss.silk)
   a.load=null
   if(a.roseDrop)delete a.roseDrop
@@ -118,9 +128,10 @@ function snag(s,p,w,a){
   if(a.rival)rivalSnagged(s,a)
   else p.lost++
   w.losses++
-  w.ready=s.time+18
+  w.ready=s.time+reset
   w.strike=s.time
-  if(!a.rival)report(s,'Silk snagged a carrier · '+load+' lost. Bend the trail or stand on the web.','alarm')
+  if(repeat)report(s,'Worker '+String(a.number).padStart(2,'0')+' lost '+load+' to silk · Repeat ended. Mark a detour or risk another trip.','alarm')
+  else if(!a.rival)report(s,'Silk snagged a carrier · '+load+' lost. Bend the trail or stand on the web.','alarm')
   else if(a.visible&&!a.visiting&&visibleWeb(s))report(s,redLoss)
 }
 
@@ -172,4 +183,25 @@ export function webRisk(s,path){
     const t=Math.max(0,Math.min(1,((w.x-a.x)*dx+(w.y-a.y)*dy)/(dx*dx+dy*dy||1)))
     return Math.hypot(a.x+t*dx-w.x,a.y+t*dy-w.y)<=radius
   })
+}
+
+// Only the worker whose Repeat just failed changes her automatic choices.
+// A new hand order or Repeat goes straight to its usual handler. Focus is
+// the colony-wide override. A forgotten or superseded loss has no effect.
+export function avoidsSilk(s,a,f){
+  const last=s.lastHaul
+  if(last?.reason!==snaggedRun||!a||a.rival||a.visiting||a.number!==last.worker||
+     s.focus===f.id||last.time+life<=s.time)return false
+  const w=visibleWeb(s,s.recruit?a:undefined)
+  if(!w){
+    // Out of sight she remembers just the failed line for one reset.
+    // Clearing an unseen web cannot change her choice.
+    return f.id===last.source&&last.time+reset>s.time&&!(f.planned?.placed>=last.time)
+  }
+  if(w.born>last.time)return false
+  // A second source can cross the very same silk. Check a marked return
+  // or the automatic route to the nearer usable entrance.
+  if(f.planned?.placed>=(f.fell||0))return webRisk(s,f.planned.path)
+  const door=gate(s,a,f)
+  return webRisk(s,[f,...shadedRoute(s,f,door,route(s,f,door))])
 }

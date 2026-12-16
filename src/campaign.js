@@ -181,7 +181,7 @@ function independent(w,n){
 }
 // Changing which nest you control cannot abandon a party mid-journey.
 // Granting independence from another nest remains a separate choice.
-function leavingBlock(w,n){
+export function leavingBlock(w,n){
   if(w.journey||n.sim.incursion||n.sim.reclaim||
       w.trips.some(t=>t.from===n.id||t.to===n.id||t.route?.includes(n.id)))
     return 'Wait for departing parties, convoys and threats here to resolve first'

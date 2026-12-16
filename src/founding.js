@@ -2,6 +2,7 @@ import {digTime} from './tunnels.js'
 import {handOff} from './hand-off.js'
 import {upkeepDue} from './economy.js'
 import {spentSugar} from './sugar.js'
+import {eggWindow} from './brood.js'
 
 // Guided regular flights use the same cost, family roll and contested
 // arrival as a delegated flight. The entrance belongs to the winner before
@@ -123,6 +124,18 @@ export function clutchHint(s,a){
   if(!c.protein)return [title,a.load==='protein'?'Return to feed your larva. One meal and a chamber can earn a second egg.':'Find protein. A meal and a chamber earn a second egg. Bring sugar too for a third.']
   if(!s.stats.fed)return [title,'Feed the hungry larva in the nursery. Press N to send her now.']
   if(!s.rooms)return [title,'Dig a chamber for the extra eggs · 1 sugar, '+digTime(s)+'s.']
+  const room=eggWindow(s)
+  if(room.free<3){
+    const held=s.incoming?'Arrivals hold '+s.incoming+(s.incoming===1?' place. ':' places. '):''
+    const space=room.full?'No egg space. ':'Room for '+room.free+(room.free===1?' egg. ':' eggs. ')
+    const need=!s.sugar?'Bring sugar so the queen can lay.':
+      room.working?'Chamber underway · '+room.dig+'.':
+      s.rooms===4?'All chambers open. Brood and workers share the nest.':
+      !room.full&&clutchTime-s.time<digTime(s)?'Too late to start another dig before laying.':
+      s.sugar===1?'A dig takes your last sugar. Bring more for the queen.':
+      'Dig for more space · 1 sugar, '+digTime(s)+'s plus travel.'
+    return [title,held+space+need]
+  }
   if(!c.sugar)return [title,digChoice(s,a)||'Bring sugar home before laying for a third egg.']
   return [title,'Keep three sugar in reserve. Each extra egg costs one.']
 }

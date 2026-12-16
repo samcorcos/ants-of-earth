@@ -6,6 +6,7 @@ import {scentBarrier} from './scent.js'
 import {endCaretaking} from './caretaker.js'
 import {turnedAway} from './estrangement.js'
 import {kinTarget,flightForecast} from './kin-flight.js'
+import {leavingBlock} from './campaign.js'
 
 const cargo=(kind,barrier)=>kind==='kinReturn'?(barrier?1:2):(barrier?4:6)
 const name=(w,id)=>w.nodes.find(n=>n.id===id).name
@@ -63,6 +64,21 @@ export function kinArrival(w,t,n,log){
   return log(w,n.name+(t.kind==='reunite'?' rejoined · ':' received ')+amount+' '+what+(t.barrier?' after a scent refusal':''),n.id)
 }
 
+export const careOnReturn=n=>n.delegated?
+  ' After reunion, choose Delegate care again at '+n.name+' for free.':''
+
+function backingAdvice(w,a,n){
+  if(a.id!==w.active)return
+  if(leavingBlock(w,a))return 'You cannot switch branches until travel and threats at '+a.name+' clear.'
+  if(n.sim.sugar<12||a.sim.sugar>=12)return
+  // After a switch the kin endpoint changes. A relay's familiar worker
+  // may only be able to guide the original owner through the gap.
+  const swapped={...w,active:n.id,nodes:w.nodes.map(b=>b.id===a.id?{...b,owner:'kin'}:
+    b.id===n.id?{...b,owner:'us'}:b)}
+  if(!supplyRoute(swapped,n.id,a.id,a.id))return
+  return 'Back '+n.name+' to stop this flight. Then '+n.name+' can pay 12 sugar to reunite '+a.name+'.'
+}
+
 export function kinHTML(w,a,n,button,cost){
   const {reason,out,back,reserve,eta,sugar,protein}=kinTerms(w,a,n,cost)
   const target=kinTarget(w,n)
@@ -72,7 +88,7 @@ export function kinHTML(w,a,n,button,cost){
     const party=w.trips.find(t=>t.kind==='reunite'&&t.kinEndpoint===n.id&&!t.interrupted)
     const response=party?((1-party.progress)*party.duration<=left+1e-5?'Reunion due before departure.':'Reunion due after departure.'):
       !reason&&left+1e-5>=eta&&a.sim.sugar>=12?'Reunite now to stop this flight.':
-      'Reunion cannot stop her from here right now. Back this branch from a free nest or let her fly.'
+      (!reason&&backingAdvice(w,a,n))||'Reunion cannot stop her from here right now. Back this branch from a free nest or let her fly.'
     warning='<p class="alarm">Queen for '+target.name+' in '+Math.max(0,Math.ceil(left-1e-5))+'s. '+
       flightForecast(w,n,target)+' '+response+'</p>'
   }

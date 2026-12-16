@@ -15,6 +15,7 @@ import {drawAtlas,atlasHit} from './atlas.js'
 import {learnedCircuit,planRoute} from './trail.js'
 import {searchHTML as relocateHTML} from './resettle.js'
 import {satelliteHTML} from './satellite.js'
+import {inboundLift} from './opening.js'
 import {autoForager,roseCost} from './staffing.js'
 
 function searchHint(s,hands){
@@ -63,6 +64,16 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
   const fuel=pantryTime(s,workers.length)
   const current=workers.find(a=>a.id===s.player)
   const hands=workers.filter(autoForager)
+  // Assign can interrupt either half of an approaching lift. If only
+  // one can be recalled she may choose the same partner on her next step.
+  const lifts=[]
+  for(const a of workers){
+    if(a.task!=='waiting'||a.load||a.visiting)continue
+    const f=s.foods[a.source],b=inboundLift(s,a)
+    if(!f?.seen||!f.heavy||!f.amount||!b||b.visiting)continue
+    const waiter=hands.includes(a),helper=b.task==='forage'&&hands.includes(b)
+    if(waiter||helper)lifts.push({source:a.source,verb:waiter&&helper?'Breaks':'Risks'})
+  }
   // Digging can unlock Orders before the first sister and the Auto control.
   // A lone survivor later in the game can still use Auto immediately.
   const queue=!view.workers&&!hands.length&&s.issued===1&&s.brood.some(b=>b.stage==='pupa')
@@ -104,13 +115,16 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
       '<div class="dispatchChoice" role="group" aria-label="Send me to '+f.name+' #'+(f.id+1)+'"><span>Send me</span>'+
         button('repeat:'+f.id,'Repeat',null,'dispatchAgain')+once+'</div>'
     const edit=f.planned?'Edit trail':'Plan trail'
+    const lift=f.id!==s.focus&&lifts.find(l=>l.source!==f.id)
+    const cost=f.id===s.focus?'Restore balance':paused?'Starts at 115s':focusCost
     const command=f.id===s.focus?'Release focus':queue?'Queue colony':'Send colony'
     return '<div class="site list" data-site="'+f.id+'">'+number+
       '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+'</b> · '+f.amount+
       '<span class="detail"'+title+'>'+time+warning+(helper?' · Pair for you':partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
       '<button class="editTrail'+(f.planned?' marked':'')+'" data-act="plan:'+f.id+'" title="'+edit+'" aria-label="'+edit+' for '+f.name+'">'+icon('map')+'</button>'+
       self+
-      button(f.id===s.focus?'balance':'focus:'+f.id,command+'<span>'+(f.id===s.focus?'Restore balance':paused?'Starts at 115s':focusCost)+'</span>',null,'dispatchColony'+(f.id===s.focus?' active':''))+'</div>'
+      button(f.id===s.focus?'balance':'focus:'+f.id,command+'<span>'+cost+'</span>'+
+        (lift?'<span>'+lift.verb+' #'+(lift.source+1)+' pair</span>':''),null,'dispatchColony'+(f.id===s.focus?' active':''))+'</div>'
   }
   const available=sites.length?sites.map(site).join(''):'<p>Follow a gold or coral scent outside the nest to find food.</p>'
   const advice=plum?'<div class="detail"><b>'+plum.title+' · Last seen '+plum.marks+'</b><br>'+plum.next+

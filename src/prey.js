@@ -1,6 +1,7 @@
 import {pantryTime} from './economy.js'
 import {dist,point} from './terrain.js'
 import {autoForager} from './staffing.js'
+import {canInspect} from './recruit.js'
 // After the opening, a small group of insects colonizes fallen fruit. If
 // at least one remains with the same fermenting host a second group emerges.
 // Game clocks and yields stand in for many insect lifecycles. Use the
@@ -68,7 +69,7 @@ export function restPrey(s,f,crew,a,clue){
   if(s.hunt?.strategy!=='circuit'||s.protein<2||f.kind!=='protein')return false
   // A remote hunt uses the same evidence as the rest of recruitment.
   // Colony map, or a worker on scene, can still count actual insects.
-  if(clue&&(a.inside||dist(a,f)>=180))return clue.restUntil>s.time
+  if(clue&&!canInspect(s,a,f))return clue.restUntil>s.time
   return f.clutch?.at>s.time&&f.amount<=1+crew
 }
 
