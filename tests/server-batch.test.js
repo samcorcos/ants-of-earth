@@ -26,13 +26,13 @@ async function group(t,now=()=>100) {
     rmSync(dir,{recursive:true})
   })
   const clients={a:{},b:{},c:{}}
-  function post(action,client) {
+  function post(action,client,rejoin=false) {
     const session=clients[client]??={}
     const key=session.key
     return new Promise(resolve=>{
       const cmd=typeof action==='string'?{type:'yard',action}:action
       const req=Readable.from([JSON.stringify(cmd?{...cmd,key}:{})])
-      req.url=action?'/api/order':session.cookie?'/api/state':'/api/join'
+      req.url=action?'/api/order':session.cookie&&!rejoin?'/api/state':'/api/join'
       req.method=req.url==='/api/state'?'GET':'POST'
       req.headers={host:'localhost',cookie:session.cookie,'content-type':'application/json'}
       app.server.emit('request',req,{
@@ -347,4 +347,53 @@ test('two yard orders and the final admission commit together despite later refu
   assert.deepEqual(state(),committed)
   assert.equal(sessions(),4)
   assert.equal((await post(null,'d')).data.tick,60)
+})
+
+test('two lessons and a colliding manual choice pay once each in one committed group',async t=>{
+  const {post,db}=await group(t)
+  const actions=['forage','defend','defend','nurse','nurse','nurse']
+  const lesson={type:'lesson',actions,species:'trail'}
+  const replies=await Promise.all([
+    post(lesson,'a'),post('defend','a'),
+    post({...lesson,actions:[...actions.slice(0,5),'forage']},'b'),
+    post(lesson,'c'),post(lesson,'a')
+  ])
+  assert.deepEqual(replies.map(r=>r.status),[200,409,409,200,200])
+  assert.equal(replies[1].data.code,'stale_order')
+  assert.equal(db.prepare('SELECT count(*) n FROM writes').get().n,1)
+  assert.equal(db.prepare('SELECT count(*) n FROM receipts').get().n,2)
+  const w=JSON.parse(db.prepare('SELECT data FROM region').get().data)
+  assert.deepEqual(w.players.slice(-3).map(p=>[p.home.turn,p.stock,p.charter]),[[6,20,'trail'],[0,0,undefined],[6,20,'trail']])
+})
+
+test('a returning profile and an old receipt read the current state without rewriting settled time',async t=>{
+  let time=100
+  const {post,db}=await group(t,()=>time)
+  const writes=()=>db.prepare('SELECT count(*) n FROM writes').get().n
+  const receipts=()=>db.prepare('SELECT count(*) n FROM receipts').get().n
+  const send=()=>post('forage','a')
+  const first=await send()
+  assert.equal(first.status,200)
+  assert.equal(writes(),1)
+  assert.deepEqual(await send(),first)
+  const known=await post(null,'b',true)
+  assert.equal(known.status,200)
+  assert.equal(known.data.me.home.turn,0)
+  assert.equal(writes(),1)
+  time+=15
+  const late=await send()
+  assert.equal(late.data.tick,15)
+  assert.equal(late.data.me.home.turn,1)
+  assert.equal(writes(),2)
+  assert.equal(receipts(),1)
+  time+=1
+  assert.equal((await post(null,'b',true)).data.tick,16)
+  assert.equal(writes(),3)
+  const turns=await Promise.all([post(null,'b',true),post('defend','b'),post(null,'b',true),send()])
+  assert.deepEqual(turns.map(r=>r.data.me.home.turn),[0,1,1,1])
+  assert.equal(writes(),4)
+  assert.equal(receipts(),2)
+  assert.equal((await post(null,'new')).status,200)
+  assert.equal(writes(),5)
+  assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,4)
 })

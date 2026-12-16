@@ -25,14 +25,14 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         order(p,'manual')
         expect(control(p,'mentor')).to_be_visible()
         if len(argv)>2:p.screenshot(path=argv[2])
-        with p.expect_response(lambda r:r.url.endswith('/api/order') and r.request.post_data_json['type']=='charter') as end:
+        with p.expect_response(lambda r:r.url.endswith('/api/order') and r.request.post_data_json['type']=='lesson') as end:
             control(p,'mentor').click()
         assert end.value.ok
         me=end.value.json()['me']
         assert me['stock']==20 and me['qualified'] and me['charter']=='trail'
-        assert [cmd.get('action') for cmd in commands]==['forage','defend','defend','nurse','nurse','nurse',None]
-        assert all(sorted(cmd)==['action','key','type'] for cmd in commands[:-1])
-        assert sorted(commands[-1])==['key','species','type']
+        assert len(commands)==1 and sorted(commands[0])==['actions','key','species','type']
+        assert commands[0]['actions']==['forage','defend','defend','nurse','nurse','nurse']
+        assert commands[0]['species']=='trail'
         control(p,'site:3').click()
         assert order(p,'found')['me']['stock']==12
         control(p,'leave').click()

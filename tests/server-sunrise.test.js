@@ -275,7 +275,12 @@ test('the experienced worker reaches high water too soon but wins a real seed ra
   const family=base.nodes[27].family
   assert.match(seedHandoff(field(base),1,post(base),family.brood),/Worker 1 reaches.*Worker 2’s later crossing/)
   assert.equal(seedHandoff(field(base),3,post(base),family.brood),'')
-  assert.equal(seedHandoff(field(base),1,{...post(base),route:[turn,seed]},family.brood),'')
+  const bent=(route,brood=family.brood)=>seedHandoff(field(base),1,{...post(base),route},brood)
+  assert.match(bent([turn,seed]),/Worker 2 by 1s in Dry · tied in Wet/)
+  assert.match(bent([turn,seed],{...family.brood,bias:-52}),/tied in Dry · Worker 2 by 1s in Wet/)
+  assert.equal(bent([turn,seed],{...family.brood,bias:0}),'')
+  assert.equal(bent([{...turn,x:turn.x+10},seed]),'')
+  assert.equal(bent([turn,{...seed,x:188}]),'')
   for(const keep of [true,false]){
     const branch=reload(base)
     if(keep)act(branch,{action:'retain',generation:1,occupation:0,enabled:true})
@@ -557,4 +562,20 @@ test('a scout hint needs a visible route and time for a first paid return before
   assert.equal(fordReturn(s,n,f,{...a,away:true},raid),undefined)
   const crops=f.crops.with(2,{...f.crops[2],ready:89096})
   assert.match(fordReturn({...s,me:{...me,stock:68}},n,{...f,crops},a,raid),/East seed in 11s/)
+})
+
+test('Laurel can retry on its west bank after a missed pickup while the seed is still available',()=>{
+  const w=open(),f=field(w),n={name:'Laurel',guard:4,ground:{base:3}}
+  const a={report:'Another worker got there first.',scatter:true}
+  const show=(site={},worker={},west={},ready=30)=>{
+    const crops=[f.crops[0],{...f.crops[1],ready:0,...west},{...f.crops[2],ready}]
+    return riverAdvice({querySelector:()=>null},{f:{...f,crops},tick:20},{...n,...site},{...a,...worker})
+  }
+  assert.match(show(),/west seed is ready/)
+  for(const site of [{guard:1},{name:'Brook'},{ground:null},{ground:{sown:true}}])assert.equal(show(site),undefined)
+  for(const worker of [{away:true},{scatter:false},{auto:true},{report:'Guard duty.'}])assert.equal(show({},worker),undefined)
+  assert.equal(show({},{},{until:42}),undefined)
+  assert.equal(show({},{},{ready:21}),undefined)
+  assert.equal(show({},{},{},20),undefined)
+  assert.match(show({},{report:'Viable seed scattered. Waiting for water.'}),/Another layer/)
 })

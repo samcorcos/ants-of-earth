@@ -1,4 +1,4 @@
-// Node 24. node tests/load-local.js active arrivals spacing-ms duration-s [paced|burst]
+// Node 24. node tests/load-local.js active arrivals spacing-ms duration-s [paced|burst] [manual|serial|lesson|established]
 // One process, real loopback sockets, synthetic profiles, temporary SQLite.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -15,12 +15,16 @@ import {ordinary,spot,habitat} from '../server/habitat.js'
 
 const [n=4,m=4,spacing=1000,seconds=16]=process.argv.slice(2,6).map(Number)
 const mode=process.argv[6]??'paced'
+const nursery=process.argv[7]??'manual'
+assert.ok(['manual','serial','lesson','established'].includes(nursery))
 export let passed=false
 assert.ok([n,m,spacing,seconds].every(Number.isInteger)&&n>=2&&n%2===0&&m>=0&&m%2===0&&n+m<=128)
 assert.ok(['paced','burst'].includes(mode)&&spacing>=0&&seconds>=8&&seconds<=180)
 assert.ok((m-1)*spacing+3500<seconds*1000)
 assert.ok(mode!=='burst'||spacing===0)
-const steady=m?(m-1)*spacing+2400:0
+const established=nursery==='established'
+const residents=established?n+m:n
+const steady=m&&!established?(m-1)*spacing+2400:0
 const yard=['defend','defend','forage','nurse','nurse','nurse']
 const clock=()=>performance.now()
 const ms=t=>Math.round(t*10)/10
@@ -38,11 +42,12 @@ for(let j=0;j<n+m;j++){
   occupancy[site.region]++
   const {local,i}=spot(world,site),gate=habitat(local.code).gates[i]
   const worker={type:'forage',to:site.id,ground:local.id}
-  const c={j,worker,gate,i,lag:j%4>=2?160:0,active:j%2===0,area:site.region}
+  const c={j,worker,gate,i,lag:j%4>=2?160:0,active:(!established||j<n)&&j%2===0,area:site.region}
   clients.push(c)
-  if(j>=n)continue
+  if(j>=residents)continue
   const p=register(world)
-  for(const action of yard)apply(world,p,{type:'yard',action})
+  if(established)apply(world,p,{type:'lesson',actions:['forage','defend','defend','nurse','nurse','nurse'],species:'trail'})
+  else for(const action of yard)apply(world,p,{type:'yard',action})
   apply(world,p,{type:'found',to:site.id})
   if(!c.active)apply(world,p,{...worker,action:'move',x:i%2?712:188,y:205})
   c.id=p.id
@@ -50,7 +55,7 @@ for(let j=0;j<n+m;j++){
 }
 advance(world,10)
 let taught=0
-for(const c of clients.slice(0,n))if(!c.active){
+for(const c of clients.slice(0,residents))if(!c.active){
   const a=world.grounds[c.worker.ground].workers[c.i]
   if(!a.away&&a.route.length){
     apply(world,world.players[c.id-1],{...c.worker,action:'teach'})
@@ -101,7 +106,7 @@ const saved=path=>withDB(path,db=>({
 function send(c,kind,cmd,scope='home',due=elapsed()){
   const e={c,kind,phase,scope,cmd,due,sent:elapsed()}
   const id=entries.push(e)-1
-  const route=kind==='join'?'join':cmd?'order':'state'
+  const route=kind==='join'||kind==='resume'?'join':cmd?'order':'state'
   return new Promise((resolve,reject)=>{
     const headers={'X-Ants-Region':scope,'X-Local-Trial':id,'Content-Type':'application/json'}
     if(c.token)headers.Cookie='ants_session='+c.token
@@ -116,7 +121,7 @@ function send(c,kind,cmd,scope='home',due=elapsed()){
           e.received=elapsed()
           e.status=res.statusCode
           if(e.status===200){
-            if(route==='join')c.token=res.headers['set-cookie'][0].split(';')[0].split('=')[1]
+            if(route==='join'&&!c.token)c.token=res.headers['set-cookie'][0].split(';')[0].split('=')[1]
             c.id??=data.me.id
             assert.equal(data.me.id,c.id)
             c.key=data.me.orderKey
@@ -138,9 +143,31 @@ function plan(c){
   const schedule=[]
   const arrival=c.j>=n
   const origin=arrival?(c.j-n)*spacing:0
+  if(arrival&&established){
+    // Existing profiles reconnect with their own cookies. They view home,
+    // inspect another region, then go quiet until their next visit.
+    for(let due=origin;due<seconds*1000;due+=12000){
+      schedule.push([due,'resume'])
+      if(due+750<seconds*1000)schedule.push([due+750,'read'])
+      if(due+2000<seconds*1000)schedule.push([due+2000,'visit',null,(c.area+1)%regions])
+    }
+    return schedule
+  }
   if(arrival){
     schedule.push([origin,'join'])
-    yard.forEach((action,k)=>schedule.push([origin+(k+1)*300,'yard',{type:'yard',action}]))
+    // Compare identical automatic plans, sent on each acknowledgement.
+    // Keep the human landing decision and every worker input at fixed times.
+    if(nursery==='manual'){
+      yard.forEach((action,k)=>schedule.push([origin+(k+1)*300,'yard',{type:'yard',action}]))
+    }else{
+      const actions=['forage','defend','defend','nurse','nurse','nurse']
+      const species='trail'
+      if(nursery==='lesson')schedule.push([origin,'yard',{type:'lesson',actions,species}])
+      else{
+        for(const action of actions)schedule.push([origin,'yard',{type:'yard',action}])
+        schedule.push([origin,'yard',{type:'charter',species}])
+      }
+    }
     schedule.push([origin+2100,'found',{type:'found',to:c.worker.to}])
   }
   const period=c.active?750:2000
@@ -201,7 +228,7 @@ function quality(savedState){
   const ideal=JSON.parse(initial),actual=JSON.parse(savedState.data)
   const mapping=new Map(),jobs=[]
   for(const c of clients){
-    if(c.j<n)mapping.set(c,c.id)
+    if(c.j<residents)mapping.set(c,c.id)
     for(const [due,kind,body] of plan(c))jobs.push({c,due,kind,body})
   }
   let rejected=0
@@ -238,8 +265,9 @@ function metrics(cpu,wall){
   const worker=e=>['steer','recall'].includes(e.kind)
   const joined=ok.filter(e=>e.kind==='join'),founded=ok.filter(e=>e.kind==='found')
   const action=summary(events.filter(worker)),read=summary(events.filter(e=>['read','visit'].includes(e.kind)))
-  const admission=summary(joined)
+  const admission=summary(established?ok.filter(e=>e.kind==='resume'):joined)
   const setup=summary(founded,e=>e.ready-joined.find(r=>r.c===e.c).due)
+  const qualified=summary(ok.filter(e=>['lesson','charter'].includes(e.cmd?.type)))
   const tickLag=summary(ok,e=>e.lag)
   const expected=clients.reduce((sum,c)=>sum+plan(c).length,0)
   const missing=expected-events.length
@@ -249,6 +277,7 @@ function metrics(cpu,wall){
   const deadline=events.filter(e=>e.delay>(e.c.active&&!['join','yard','found'].includes(e.kind)?750:2000)).length
   const stable=events.filter(e=>e.due>=seconds*500)
   const windows=[events.filter(e=>e.due<seconds*500),stable].map(rows=>summary(rows,e=>e.sent-e.due))
+  const resident=summary(events.filter(e=>e.c.j<n)),visitor=summary(events.filter(e=>e.c.j>=n))
   const fairness=clients.map(c=>summary(events.filter(e=>e.c===c)).p95)
   const count=ok.filter(worker).length
   const allIn=events.filter(e=>e.due>=steady)
@@ -259,12 +288,12 @@ function metrics(cpu,wall){
     hz:ms(states.filter(e=>e.ready<=seconds*1000).length/tempo),worker:summary(late),read:summary(allIn.filter(e=>!worker(e))),
     offeredInputsPerSec:ms(late.length/tempo),usableInputsPerSec:ms(late.filter(e=>e.status===200&&e.delay<=750).length/tempo)}
   const limits={action:action.p95<=375&&action.p99<=750,read:read.p95<=750&&read.p99<=2000,
-    join:!m||admission.p99<=2000&&setup.p99<=3500&&founded.length===m,
+    join:!m||admission.p99<=2000&&(established||setup.p99<=3500&&founded.length===m),
     lag:tickLag.p99<=1,delivery:!missing&&!failures.length&&!deadline,drain:wall<=seconds*1000+750}
-  return {steadyState,jitterMs:summary(jitter,v=>v),expected,offered:events.length,missing,rejected,deadline,joins:joined.length,founded:founded.length,
+  return {steadyState,resident,visitor,jitterMs:summary(jitter,v=>v),expected,offered:events.length,missing,rejected,deadline,joins:joined.length,founded:founded.length,
     workerOrders:count,wallMs:ms(wall),cpuMs:ms((cpu.user+cpu.system)/1000),
     deliveredPerSec:ms(ok.length*1000/wall),workerOrdersPerSec:ms(count*1000/wall),
-    action,read,admission,setup,tickLag,slow:summary(events.filter(e=>e.c.lag)),fast:summary(events.filter(e=>!e.c.lag)),
+    action,read,admission,setup,qualified,tickLag,slow:summary(events.filter(e=>e.c.lag)),fast:summary(events.filter(e=>!e.c.lag)),
     worstProfileP95:Math.max(...fairness),dispatchLagByHalf:windows,
     http:summary(events,e=>e.received-e.sent),atServer:summary(events,e=>e.answered-e.arrived),limits}
 }
@@ -315,11 +344,11 @@ try{
     db.exec('BEGIN')
     db.prepare('UPDATE region SET data=?').run(initial)
     const add=db.prepare('INSERT INTO sessions VALUES(?,?)')
-    for(const c of clients.slice(0,n))add.run(hash(c.token),c.id)
+    for(const c of clients.slice(0,residents))add.run(hash(c.token),c.id)
     db.exec('COMMIT')
   })
-  for(const r of await Promise.all(clients.slice(0,n).map(c=>send(c,'read'))))assert.equal(r.status,200)
-  console.log(JSON.stringify({load:loadavg(),node:process.version,n,m,spacing,seconds,mode,taught,seed:42,world:hash(initial).slice(0,16)}))
+  for(const r of await Promise.all(clients.slice(0,residents).map(c=>send(c,'read'))))assert.equal(r.status,200)
+  console.log(JSON.stringify({load:loadavg(),node:process.version,n,m,spacing,seconds,mode,nursery,taught,seed:42,world:hash(initial).slice(0,16)}))
   phase='play'
   const usage=process.cpuUsage()
   start=clock()

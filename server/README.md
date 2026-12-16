@@ -229,6 +229,8 @@ Long replays write optional checkpoints beside the database. Protect these tempo
 
 Use the private `me.orderKey` from your latest authenticated snapshot as `key` on exactly one order. Send commands in sequence. Retry a dropped reply with the identical payload and key. The last 32 successful orders per player have durable receipts. Repeating one returns the current state without spending again, even after a restart. A rejected game action leaves its key available. Other players' public records never include this key.
 
+On an untouched nursery, choosing to delegate all six turns and a charter sends one `lesson` order. Its `actions` array contains six explicit yard actions. Its `species` is the chosen charter. The server plays all six turns at the same world second, including both raids. A failed plan spends nothing. Success gives the ordinary 20 stock and consumes one receipt. The landing still needs a separate choice. Manual turns and partially completed nurseries use individual commands.
+
 Two tabs may see the same next key. Identical orders count once. If they differ, the first accepted command wins. An older request outside the window, a conflicting payload or an unknown key from a previous server process gets HTTP 409 and `stale_order`. The browser refreshes the state and leaves the next decision to the player. Reload any tabs running a build from before the upgrade.
 
 Each next key depends on a private process secret, player ID and last successful key. A restart or external SQLite write changes the secret. This keeps an unrecorded order from executing silently after a restore. A vanished response from outside the receipt window cannot tell you if that order was applied. Check your holdings before issuing another.

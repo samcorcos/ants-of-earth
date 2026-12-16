@@ -2,6 +2,7 @@
 from pathlib import Path
 from browser_server import game_origin
 from sys import argv
+from time import monotonic
 from tempfile import TemporaryDirectory
 from shutil import which
 from playwright.sync_api import expect,sync_playwright
@@ -36,14 +37,15 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         control(p,'leave').click()
         assert not commands
         flight.click()
-        with p.expect_response(lambda r:r.url.endswith('/api/order') and r.request.post_data_json['type']=='charter') as end:
+        with p.expect_response(lambda r:r.url.endswith('/api/order') and r.request.post_data_json['type']=='lesson') as end:
             control(p,'join').click()
         assert end.value.ok
         me=end.value.json()['me']
         assert me['stock']==20 and me['qualified'] and me['charter']=='trail'
-        assert commands[0]=={} and len(commands)==8
-        assert all(sorted(cmd)==['action','key','type'] for cmd in commands[1:-1])
-        assert sorted(commands[-1])==['key','species','type']
+        assert commands[0]=={} and len(commands)==2
+        assert sorted(commands[1])==['actions','key','species','type']
+        assert commands[1]['actions']==['forage','defend','defend','nurse','nurse','nurse']
+        assert commands[1]['species']=='trail'
         expect(control(p,'settle:6')).to_be_visible()
         if len(argv)>2:p.screenshot(path=argv[2])
         assert p.locator('#frontier').evaluate('e=>e.scrollWidth<=e.clientWidth')
@@ -79,9 +81,14 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     with server(late, seed=72) as port:
         base=f'http://127.0.0.1:{port}'
         (late/'clock').write_text(str(1000000+86400))
-        for _ in range(12):
+        # The first request also settles 24 hours of absent AI. Record
+        # that cost, and keep the short deadline for all subsequent turns.
+        for i in range(12):
             client=pw.request.new_context()
-            land(client,base)
+            start=monotonic()
+            land(client,base,join_timeout=240_000 if i==0 else 30_000)
+            if i==0:
+                print(f'24h cold landing took {monotonic()-start:.2f} wall seconds',flush=True)
             client.dispose()
         storage['origins'][0]['origin']=base
         context=b.new_context(storage_state=storage,viewport={'width':1280,'height':720})

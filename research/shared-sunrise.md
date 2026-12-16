@@ -124,3 +124,22 @@ The raid creates a one-second boundary. Teach at +3 and send the scout at +44. T
 After the +0 delivery it is still possible to switch plans. Call nurses at +46. There are 11 seconds left until the next seed, then the raid delays departure until +135. Worker 1 earns the qualification on her fifth automatic delivery at +148.
 
 All three daughters had the same Sun bias of 48. The experiment checked both clients through maturity and the local advice generated from actual server responses. These were HTTP orders with a controlled clock and a passive second client. The exercise leaves open whether people notice the block or value rearing more than keeping guards. A different raid, harvest balance or competing forager can change the result.
+
+### A new neighbor at the crossing
+
+Run `node tests/ford-lease.js --neighbors`. This time the second local client acts. Both clients start from the one-off rescue at 89070. Times below are seconds after that return. The clock, world and two accounts are the same as above. The evidence comes from private loopback orders, cold restarts and what each client receives. We have no observation of human play.
+
+- Ford teaches at +3, sends the scout at +20 and raises a Sun daughter at +50. The assignment panel used to compare only the main crop on this trail. Now it also compares the learned ledge. In steady Dry, Worker 2 takes five seconds to reach the east seed against Worker 1’s six. In Wet, they tie. The player can retain Worker 1 at +54. Nobody at Ford can yet know what the other player will choose.
+- The second player accepts Mallow’s offer of Moss at +60. Take the east seed at +63 and turn on scattering at +65 to plant at +73. The second player can see twelve guards at neighboring Laurel. Send a scout there at +140. A claim from Ford is still hidden at +150. At +152 the scout shows five guards due at +161. Send two claims from Moss at +155 and +159. The three waves leave Laurel with three of the second player’s guards at +170. The first attack helps the second player win. Neither player has signed an agreement.
+- At +230 Ford calls nurses. The 12 stock plus another five for a reserve call create room for another seed. Laurel has yield 1 of 3 and a viable west seed nearby. Either take that seed directly or head above the ledge to (712, 56) at +234, then set **Scatter seeds** at +237. The long approach reaches that turn at +248. At +256 on a contested crossing, Laurel sees Ford’s worker heading for the ledge. Ford sees a worker above it. Neither gets the other’s private route, assignment or planting order.
+
+| Ford assignment | Laurel’s choice | Result |
+| --- | --- | --- |
+| Keep Worker 1 | Leave the turn at +257 | Both reach the seed at +261. Rotating priority favors Laurel. She plants at +285. |
+| Give Worker 2 the same trail | Leave at +257 | Worker 2 gets the seed at +260. Ford stores one stock. Laurel misses the planting. |
+| Keep Worker 1 | Leave at +258 | Even Worker 1 reaches it first. |
+| Give Worker 2 the trail | Leave at +250 or +256 | Laurel takes the seed. The +256 departure ties at pickup. |
+| Give Worker 2 the trail | Take the west seed at +234 | Both gates succeed. Laurel’s yield rises to 2 at +270. |
+| Give Worker 2 the trail | Lose at +261, use **Seed** at +280 | The worker report points out a viable west seed at her gate. Yield rises to 2 at +390. |
+
+The missed eastern planting alone leaves Laurel at yield 1 until +1590. Getting the west seed after the loss brings that first layer forward 1,200 seconds. A second layer still needs work. Both clients see the same yield after a cold restart at +391. The one-second tie is a diagnostic boundary. A player has much more room to choose the near seed or leave the turn early. This test found no competitive reason to travel farther while both seeds are available.

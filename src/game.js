@@ -4,12 +4,13 @@ import {digTime,pantryPath} from './tunnels.js'
 import {mountNarration} from './narration.js'
 import {raiding,raidFor,gateStatus} from './raids.js'
 import {sugarLabel,sugarHTML} from './sugar.js'
+import {waitForHelp} from './staffing.js'
 import {drawPiece,teamReady} from './drag.js'
 import {study,studyHTML,studyControl} from './playtest.js'
 import {leadFlight} from './campaign.js'
 import {leaveJourney,clutchHint} from './founding.js'
 import {journeyView} from './founder-view.js'
-import {firstWorkerGoal,lockedHint,unlocks,initLessons,lessons,habitatGoal,goalText,atlasView} from './unlocks.js'
+import {firstWorkerGoal,lockedHint,unlocks,initLessons,lessons,lessonFor,habitatGoal,goalText,atlasView} from './unlocks.js'
 import {activeMarker,markerGoal,drawMarkers,markerOrder} from './markers.js'
 import {choosePath} from './paths.js'
 import {mealPortions,feedCrop} from './mechanics/index.js'
@@ -44,6 +45,7 @@ import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
 import {lastLoadGoal} from './first-reserve.js'
 import {mealScent} from './meal-scent.js'
 import {atFood,pickupGoal,clearWorkerLabel} from './approach.js'
+import {fruitJob} from './fruit-job.js'
 import {chamberGoal,earlyMealGoal,nurseryReadout} from './early-nursery.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
@@ -66,7 +68,7 @@ import {moveHint,drawExodus} from './exodus.js'
 import {groupHTML,groupOrder,drawGroup} from './groups.js'
 import {gate,drawShaft} from './entrances.js'
 import {drawBiome} from './biomes.js'
-import {campaign,site,advance,visit,order,launch,blocked,adjacent,cost} from './campaign.js'
+import {campaign,site,advance,visit,order,launch,blocked,adjacent,cost,releaseDestination} from './campaign.js'
 import {expeditionHTML,bloodlineHTML,missionsHTML,restartHTML} from './expedition.js'
 import {startMapHTML,bindLand} from './start-map.js'
 import {drawEarth} from './earth.js'
@@ -167,12 +169,12 @@ function teach(view){
   // A plum flight can open Atlas before the sixth worker emerges.
   if(realm.achieved.flight||realm.trips.some(t=>t.kind==='found'))realm.lessons.atlas=true
   if(modal||lens||editing||s.incursion||performance.now()<birthUntil)return
-  for(const [id,lesson] of Object.entries(lessons)){
+  for(const id of Object.keys(lessons)){
     if(!view.earned[id]||realm.lessons[id])continue
     if(id==='network'&&!view.atlas)continue
     if(id==='orders'&&(s.history.handoff&&!s.history.handoff.dismissed||!$('opening').hidden))continue
     realm.lessons[id]=true
-    report(...lesson,15000,1)
+    report(...lessonFor(realm,id),15000,1)
     save()
     break
   }
@@ -930,9 +932,8 @@ function objective(a){
       ['A sister is coming',hint+' O to pull three portions instead.','orders']:
       ['A heavy find','C calls a sister for two quick portions. Open Orders (O) to pull three together.','orders']
     if(hint)return ['A sister is coming',hint]
-    const crew=sisters()
-    const helper=crew.length===2&&crew.find(b=>b!==a&&b.auto&&!b.haul&&b.load)
-    if(helper)return ['A heavy find',statusName(helper)+' is carrying '+helper.load+'. Try C after she unloads or leave the beetle for later.']
+    const waiting=waitForHelp(s,a)
+    if(waiting)return waiting
   }
   if(soloLift(a))return ['It takes two','Backtrack (C) to the entrance for another scent. Come back with a sister.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
@@ -977,6 +978,8 @@ function objective(a){
   if(firstJob)return firstJob
   const pickup=!inside&&pickupGoal(s,a)
   if(pickup)return pickup
+  const spend=fruitJob(s,a,inside)
+  if(spend)return spend
   const carried=habitatView(s)?.carried?.(s,a)
   if(carried)return carried
   const jobs=nurseryRuns(s,a)
@@ -1144,6 +1147,7 @@ function hud(){
       goalAction?.startsWith('opening:early-')?'SCOUT · 2 MIN '+icon('map'):
       goalAction==='opening:end'?'END SHIFT '+icon('close'):
       goalAction?.startsWith('mealScent:')?'FOLLOW NORTHWEST '+icon('scent'):
+      goalAction?.startsWith('take:')?'TAKE OVER · T '+icon('ant'):
       goalAction?.startsWith('pickupOnce:')?'TAKE ONE · E '+icon('ant'):
       goalAction?.startsWith('teachFirst:')?'TEACH ROUTE '+icon('order'):
       goalAction==='groupPanel'?'FIELD PARTY · P '+icon('workers'):
@@ -1281,11 +1285,21 @@ function openPanel(name,interruption=false){
         releaseAdvice(realm,from)+btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
       break
     }
-    case 'branch':
-      title='Release '+site(realm,selected).name+'?'
-      body='<p>This branch can found independent nests on neighboring open ground. Its standing orders and convoys end. Flight settings stay in place. If this branch can fly with neighbors, you may invite one of its sons at succession. An open supply route lets you trade for protein or reunite for twelve sugar. If all your colonies fall, surviving kin will take you in.</p>'+relayNotice(realm,site(realm,selected),true)+
-        releaseAdvice(realm,site(realm,selected))+btn('split:'+selected,'Grant independence')+btn('campaign','Keep control')
+    case 'branch':{
+      const nest=site(realm,selected),here=nest===site(realm),route=releaseDestination(realm,nest)
+      title='Release '+nest.name+'?'
+      if(here&&(!route||route.blocked)){
+        body='<p>'+(route?.blocked||'No managed home to return to')+'</p>'+btn('campaign','Keep control')
+        break
+      }
+      const destination=here?'You return to '+route.home.name+'.':
+        'You stay at '+site(realm).name+'.'+(selected==='home'?' This releases your original nest.':'')
+      body='<p><strong>'+destination+'</strong> '+nest.name+' will govern itself and can found independent nests nearby. Pledges and relief orders end. Convoys can lose their route. Flight settings stay in place.</p>'+
+        '<p>You can switch which branch you lead for free. To lead both again, send 12 sugar along an open supply route. You can also trade for protein or invite a son at succession if their flights overlap. If all your colonies fall, surviving kin will take you in.</p>'+
+        relayNotice(realm,nest,true)+releaseAdvice(realm,nest)+
+        btn(here?'releaseHere:'+selected:'split:'+selected,'Grant independence to '+nest.name)+btn('campaign','Keep control')
       break
+    }
     case 'notes':
       title='Field notes'
       body=notesHTML(s,realm)
@@ -1766,6 +1780,18 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
+  if(type==='releaseHere'){
+    if(modal!=='branch'||selected!==arg||realm.active!==arg)return
+    notice=order(realm,type,arg)
+    if(realm.active!==arg){
+      // Switch the foreground sim before saving. Keep the released nest
+      // selected so backing it or paying for reunion is immediately visible.
+      inhabit()
+      selected=arg
+    }
+    openPanel('campaign')
+    return
+  }
   if(type==='mealScent')return mealScent.take(s,player(),scents,id,act,toast)
   if(type==='pickupOnce'){
     if(!inside&&pickupGoal(s,player())?.[2]===key)return selectFood(id)

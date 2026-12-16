@@ -1,5 +1,8 @@
 import {lidRisk} from './kitchen.js'
 import {visibleWeb} from './webs.js'
+import {raiding,inField} from './raids.js'
+
+const linked=n=>n.id!=='home'&&n.owner==='us'&&n.sim?.rooms
 
 // Share the same milestones between controls and shortcuts.
 // Record milestones on the campaign so a death or a visit can't take tools away.
@@ -13,7 +16,7 @@ export function unlocks(s,w){
     orders:!!(seen.orders||home?.rooms||s.rooms),
     rival:!!(seen.rival||home?.contact||s.contact||s.sighting||s.rival?.seen||s.clash||s.incursion),
     atlas:!!w.unlocked,
-    network:!!(seen.network||w.nodes.some(n=>n.id!=='home'&&n.owner==='us'&&n.sim?.rooms)),
+    network:!!(seen.network||w.nodes.some(linked)),
     summer:!!(seen.summer||frontier||s.history?.won),
     frontier:frontier&&!globalThis.document?.documentElement?.hasAttribute('data-solo')
   }
@@ -37,18 +40,33 @@ export function initLessons(s,w){
 
 export const lessons={
   atlas:['ATLAS OPEN','Six workers can support a queen’s flight to a neighboring site.','campaign','Compare sites','map'],
-  network:['SUPPLY ROUTES','A daughter dug her first chamber, so you can now move food and workers.','campaign','View routes','map'],
+  network:['SUPPLY ROUTES','A daughter dug her first chamber. Send food, move workers or grant independence.','campaign','View routes','map'],
   orders:['FIRST CHAMBER','The map icon in Orders sets the path for everyone’s future trips.','orders','Open Orders','order'],
   frontier:['SHARED FRONTIER','Try experimental site-level play from the menu.','frontier','Explore','map']
+}
+
+// Auto can finish the first room while the player is still at home.
+// Open that daughter's page without changing who the player controls.
+export function lessonFor(w,id){
+  const lesson=lessons[id]
+  if(id!=='network')return lesson
+  const daughters=w.nodes.filter(linked)
+  const n=daughters.find(n=>n.id===w.active)??daughters[0]
+  if(!n)return lesson
+  const [title,text,,label,icon]=lesson
+  return [title,text,'site:'+n.id,label,icon]
 }
 
 // Local site pins, flight traffic and dispatch list all use the same view.
 // Never mutate the campaign or hide an occupied settlement that needs help.
 export function atlasView(w,view){
-  if(view.network)return w
+  // A canceled theft can stay on the campaign clock until withdrawal.
+  // Only live attackers or the surviving visitors warrant a warning.
+  const trips=w.trips.filter(t=>t.kind!=='theft'||t.progress<1&&(raiding(w,t)||inField(w,t)))
+  if(view.network)return trips.length===w.trips.length?w:{...w,trips}
   const nodes=w.nodes.filter(n=>n.index<3||n.owner==='us'||n.owner==='kin')
   const shown=id=>nodes.some(n=>n.id===id)
-  return {...w,localOnly:true,nodes,trips:w.trips.filter(t=>shown(t.from)&&shown(t.to))}
+  return {...w,localOnly:true,nodes,trips:trips.filter(t=>shown(t.from)&&shown(t.to))}
 }
 
 // Counters, deadlines and alternative methods stay in Habitat orders.

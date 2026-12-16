@@ -174,6 +174,19 @@ function independent(w,n){
   // independent nest. Her existing path and any cargo remain intact.
   for(const a of n.sim.ants)if(!a.rival&&!a.grip)a.auto=true
 }
+// Changing which nest you control cannot abandon a party mid-journey.
+// Granting independence from another nest remains a separate choice.
+function leavingBlock(w,n){
+  if(w.journey||n.sim.incursion||n.sim.reclaim||
+      w.trips.some(t=>t.from===n.id||t.to===n.id||t.route?.includes(n.id)))
+    return 'Wait for departing parties, convoys and threats here to resolve first'
+}
+export function releaseDestination(w,n){
+  const home=site(w,'home')
+  if(!home||n!==site(w)||n===home)return
+  if([n,home].some(b=>b.owner!=='us'||!b.sim||b.sim.over||b.sim.incubation))return
+  return {home,blocked:leavingBlock(w,n)}
+}
 export const convoyMin=7
 export function packing(s,route){
   const rush=rushAvailable(s)
@@ -262,13 +275,22 @@ export function order(w,kind,id,pick){
     send(w,a,n,'raid',22,team)
     return log(w,partyNames(team.party)+' contesting '+n.name+' · strength '+team.power,id)
   }
+  if(kind==='releaseHere'){
+    const route=releaseDestination(w,n)
+    if(!route)return 'No managed home to return to'
+    if(route.blocked)return route.blocked
+    // Resolve this as the same two orders under a paused Atlas. Check
+    // the destination before handing off the current worker or her nest.
+    if(!visit(w,route.home.id))return 'Cannot return home'
+    return order(w,'split',id)
+  }
   if(kind==='split'&&a!==n&&n.owner==='us'){
     independent(w,n)
     return log(w,n.name+' now follows its own lineage. Check local care in the Atlas.',id)
   }
   if(kind==='steward'&&n.owner==='kin'&&!n.sim.over&&a.owner==='us'&&!s.over){
-    if(w.trips.some(t=>t.from===a.id||t.to===a.id||t.route?.includes(a.id))||s.incursion||s.reclaim)
-      return 'Wait for departing parties, convoys and threats here to resolve first'
+    const blocked=leavingBlock(w,a)
+    if(blocked)return blocked
     endCaretaking(n)
     delete n.intent
     n.owner='us'

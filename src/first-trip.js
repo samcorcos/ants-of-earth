@@ -50,6 +50,8 @@ function running(s){
   if(safe(s,f)&&f.amount>=2)return f
 }
 
+export {running as teachingSource}
+
 export function chooseTrip(s,id,repeat=false){
   if(!available(s))return 'Worker 02 is unavailable'
   if(id===-1){

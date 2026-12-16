@@ -10,7 +10,7 @@ import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
 import {conditions,invitation,landings,firstTrip,cropRace} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
-import {mentorHTML,nextLesson} from './founding-plan.js'
+import {mentorHTML,nextLesson,firstLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
 // never cross the frontier boundary. The server decides every order.
 import {corridorCard} from './frontier-corridor.js'
@@ -841,7 +841,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     const expanded=content.querySelector('details')?.open
     if(global==='trial'&&(s?.me.qualified||s?.me.home.turn||!s)){global=false;practice=''}
     if(!s)content.innerHTML=flight?invitation(flight,landscape+icon('ant'),button):welcome()
-    else if(flight && lesson!==null)content.innerHTML='<article class="f-intro"><h2>Preparing the flight</h2><p>'+s.me.home.turn+' of 6 nursery orders confirmed.</p></article>'
+    else if(flight && lesson!==null)content.innerHTML='<article class="f-intro"><h2>Preparing the flight</h2><p>'+(lesson?s.me.home.turn+' of 6 nursery orders confirmed.':'Checking six nursery actions and the charter.')+'</p></article>'
     else if(choosing && s.me.qualified && !s.me.recovering && !holdings(s).length)
       content.innerHTML=landings(s,esc,button,flight?.role)
     else if(global==='trial')showTrial(content,s.me.id,practice)
@@ -1050,11 +1050,11 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       }
       if(s.me.qualified&&(request?.type==='found'||request?.type==='claim'))target=null
       if(join && flight && !manual && !s.me.qualified){
-        queued=nextLesson(flight,s.me,s.me.home.turn)
+        queued=s.me.home.turn?nextLesson(flight,s.me,s.me.home.turn):firstLesson(flight,s.me)
         if(queued)lesson=s.me.home.turn
         else notice.textContent='Different nursery orders are in progress. Finish them here.'
       }else if(lesson!==null&&request){
-        const next=nextLesson(flight||mentor,s.me,++lesson)
+        const next=request.type==='lesson'?null:nextLesson(flight||mentor,s.me,++lesson)
         if(next)queued=next
         else{
           if(!s.me.qualified)notice.textContent='Nursery orders changed. Finish the remaining turns here.'
@@ -1191,7 +1191,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       return render()
     }
     if(type==='mentor'){
-      const first=nextLesson(mentor,s?.me,0)
+      const first=firstLesson(mentor,s?.me)
       if(first){
         lesson=0
         if(busy)queued=first

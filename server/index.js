@@ -105,7 +105,7 @@ export function createFrontier({
   function execute(world,{route,token,cmd,scope}) {
     if(scope!==undefined && scope!=='home' && !world.regions[scope]) throw new HTTPError(400,'Unknown region.')
     let id=token && lookup.get(hash(token))?.player
-    let cookie
+    let cookie,accepted=false
     if(!id && route==='/api/join') {
       // Capacity is checked before assigning a slot. Hold a refusal until
       // the preceding admissions have actually committed.
@@ -133,6 +133,7 @@ export function createFrontier({
         const rejected=attempt(world,p,cmd)
         if(rejected)return {error:rejected}
         if(cmd.type!=='policy'&&cmd.type!=='forage')cached.index=null
+        accepted=true
         receipt.run(id,key,signature)
         trim.run(id)
         next=issue(id,key)
@@ -141,7 +142,7 @@ export function createFrontier({
     // Freeze this exact response before the next order changes its objects.
     const state=snapshot(world,p,scope,cached.index??=indexRegion(world))
     state.me.orderKey=next
-    return {cookie,body:JSON.stringify(state)}
+    return {cookie,changed:accepted||!!cookie,body:JSON.stringify(state)}
   }
 
   // Coalesce only requests already received in this event-loop turn. One
@@ -192,7 +193,10 @@ export function createFrontier({
         if(current>stamp)cached=null
         return responses
       }
-      if(current>stamp || batch.some((r,i)=>!responses[i].error&&r.route!=='/api/state')) write.run(JSON.stringify(world),current)
+      // An authenticated rejoin and an acknowledged retry need a fresh
+      // view, but neither changes a settled world. A clock advance, new
+      // profile or newly accepted order still commits before all replies.
+      if(current>stamp || responses.some(r=>r.changed)) write.run(JSON.stringify(world),current)
       db.exec('COMMIT')
       clearCheckpoint(replay?.file,replay?.base)
       replay=undefined

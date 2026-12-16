@@ -57,3 +57,13 @@ All rotations repelled Red with eight sugar left at +36s. The two losses came la
 A player using the **heat forecast** can hold without a party. At +23s the colony needs four loads by cooling. Two are on the way. With no safer fruit, keep Peach despite the alarm. This rule releases it at +25s. Those two seconds changed the outcome even though Forecast and Rotate both finished with ten adults, 13 sugar, seven protein and 83 deliveries.
 
 These are deliberately selected simulation forks. Their reversals depend on what the player notices and how often they can act. The advantage of rotating Focus in ordinary yards remains open. See [what changes while following one worker at another nest](regroup.md).
+
+### Should a party match the defense at Rose Garden?
+
+Replay **Three plums before the raid**. Leave the opening orders alone. At the chosen second, pause and open Atlas. Post guards at Oak Hollow, then select Rose Garden to contest. Rose has four defense. Red can add a defense with three workers and ten sugar. The party takes 22 seconds to arrive.
+
+* At +51s only Workers 06 and 11 can leave. Two posts and the party cost 13 of Oak’s 14 sugar. Red has ten sugar. Four strength clears Rose by +74s.
+* Rewind and wait until +68s. Oak has 20 sugar. Workers 03, 05 and 06 can leave. One post and the party cost nine sugar. Red has nine sugar but brings more home and repairs before the party arrives. At +91s Rose holds one defense and Oak has nine sugar.
+* Buy the second post at that same +68s pause. The same three workers clear Rose with five strength. Oak has five sugar at +91s.
+
+All three choices jeopardize the heat watch. The early launch leaves one sugar until the next delivery. Both later launches leave seven workers, ending the watch on the next tick. To hold through cooling, keep eight workers home and three sugar in the pantry.

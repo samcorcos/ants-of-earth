@@ -11,6 +11,7 @@ import {distressQueue,respond} from '../src/distress.js'
 import {raiding,raidFor} from '../src/raids.js'
 import {ordersHTML} from '../src/orders.js'
 import {expeditionHTML} from '../src/expedition.js'
+import {atlasView} from '../src/unlocks.js'
 
 function restore(raw){
   const {s,realm:w}=load(raw)
@@ -67,6 +68,13 @@ test('arriving one tick before Red enters stops the raid but a tied arrival does
   }
   assert.equal(site(early).sim.incursion,undefined)
   assert.equal(raidFor(early),undefined)
+  assert.ok(early.trips.some(t=>t.kind==='theft'),'the withdrawal is still scheduled')
+  for(const network of [true,false]){
+    assert.ok(!atlasView(early,{network}).trips.some(t=>t.kind==='theft'))
+    assert.ok(atlasView(w,{network}).trips.includes(raidFor(w)))
+  }
+  assert.doesNotMatch(atlas(early),/Red raid → Oak Hollow/)
+  assert.match(atlas(w),/Red raid → Oak Hollow/)
   assert.equal(raidFor(w)?.raiders.length,3)
   assert.ok(site(w).sim.incursion)
 })
@@ -79,6 +87,7 @@ test('taking Rose Garden stops theft but an assigned defense must still face Red
   assert.equal(site(copy,'garden').owner,'wild')
   assert.ok(t&&t.raiders.length===3)
   assert.equal(raiding(copy,t),false)
+  assert.ok(atlasView(copy,{network:true}).trips.includes(t))
   assert.equal(yard.group?.mode,'gate')
   const alert=distressQueue(copy).find(a=>a.kind==='raid')
   assert.ok(alert.live&&alert.stranded)
@@ -89,6 +98,7 @@ test('taking Rose Garden stops theft but an assigned defense must still face Red
   assert.equal(yard.stats.lost,0)
   assert.equal(yard.group,null)
   assert.ok(!yard.incursion&&!raidFor(copy))
+  assert.ok(!atlasView(copy,{network:true}).trips.some(t=>t.kind==='theft'))
   assert.equal(site(copy).defense,2)
   assert.equal(yard.stats.delivered,107)
 })

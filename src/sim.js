@@ -1,5 +1,5 @@
 import {spentSugar} from './sugar.js'
-import {autoForager,helpResponder} from './staffing.js'
+import {autoForager,helpResponder,liftBlock} from './staffing.js'
 import {handOff,finishHandOff} from './hand-off.js'
 import {pioneerReceipt,layClutch,clutchTime} from './founding.js'
 import {dragOrder,dragStep,scrapStep,takeScrap,dropGrip} from './drag.js'
@@ -872,10 +872,11 @@ function arrive(s,a){
           if(a.task!=='waiting'){
             const alone=!a.rival&&!s.ants.some(b=>b!==a&&!b.rival)
             const incoming=!a.rival&&inboundLift(s,a)
+            const busy=!alone&&!incoming&&liftBlock(s,a)
             reset(a,'waiting',alone?'Too heavy alone · backtrack for another scent':
-              incoming?'Waiting for Worker '+incoming.number:'Heavy prey · call a second worker')
+              incoming?'Waiting for Worker '+incoming.number:busy?'Heavy prey · needs a partner':'Heavy prey · call a second worker')
             a.wait=60
-            if(!a.rival) notify(s,a.reason)
+            if(!a.rival)notify(s,busy||a.reason)
           }
           // A missing partner may have been reassigned or ambushed.
           // Don't hold a solo carrier forever at an impossible pickup.

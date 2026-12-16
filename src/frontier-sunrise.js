@@ -102,23 +102,46 @@ export function seedForecast(f,tick,bias=0){
 
 const direct=(a,cache)=>a?.route?.length===1&&a.route[0].x===cache.x&&a.route[0].y===cache.y
 
+const overLedge=(a,seed)=>a?.route?.length===2&&onLedge(a.route[0])&&
+  a.route[1].x===seed.x&&a.route[1].y===seed.y
+
 // The handoff panel normally compares the main crop. At Ford, a slower
 // pickup can also be useful on the learned shortcut as water recedes.
 export function seedHandoff(f,i,a,brood){
-  if(i!==1||!atRiver(f)||!brood||!direct(a,f.crops[2]))return ''
+  if(i!==1||!atRiver(f)||!brood||!a?.route)return ''
+  const first=(a.cohort?.generation??0)+1,next=brood.generation+1
+  const seed=f.crops[2]
+  if(overLedge(a,seed)){
+    const gap=t=>seedForecast(f,t,a.cohort?.bias)[1].pickup-seedForecast(f,t,brood.bias)[1].pickup
+    const dry=gap(0),wet=gap(60)
+    if(!dry&&!wet)return ''
+    const lead=d=>d?'Worker '+(d<0?first:next)+' by '+Math.abs(d)+'s':'tied'
+    return ' East seed via the ledge in steady weather · '+lead(dry)+' in Dry · '+lead(wet)+' in Wet.'
+  }
+  if(!direct(a,seed))return ''
   const pickup=bias=>seedForecast(f,60,bias)[0].pickup
   const shift=pickup(a.cohort?.bias)-pickup(brood.bias)
   if(!shift)return ''
-  const first=(a.cohort?.generation??0)+1,next=brood.generation+1
   return ' Worker '+(shift<0?first:next)+' reaches the east seed sooner in Wet. As water falls, Worker '+
     (shift<0?next:first)+'’s later crossing may save the load.'
 }
 
 export function riverAdvice(content,v,n,a,me){
   const guide=content.querySelector('[data-river]')
-  if(!guide)return
-  const b=guide.querySelector('button'),text=guide.querySelector('span')
   const {f,tick}=v
+  // A manual planter may still have yesterday's report at the gate.
+  const sprouted=a?.report==='Viable seed scattered. Waiting for water.'&&!n.ground?.sown
+    ?n.ground?'The seed sprouted. Another layer still needs to recover.':'The seed sprouted. Forage here has recovered.':undefined
+  if(!guide){
+    if(n.name!=='Laurel')return
+    if(sprouted)return sprouted
+    const west=f.crops[1]
+    if(a?.report==='Another worker got there first.'&&a.scatter&&!a.away&&!a.auto&&n.guard>1&&
+       n.ground&&!n.ground.sown&&!west.until&&west.ready<=tick&&f.crops[2].ready>tick)
+      return 'Another worker got there first. The west seed is ready. Choose Seed for the short trip. Scattering is on.'
+    return
+  }
+  const b=guide.querySelector('button'),text=guide.querySelector('span')
   const here=a?.away&&!a.returning&&!a.leg&&onLedge(a)
   const toward=a?.leg&&!a.returning&&onLedge(a.leg.to)
   b.disabled=!!(a?.away&&!here)
@@ -153,9 +176,7 @@ export function riverAdvice(content,v,n,a,me){
     toward?'Ledge in '+(a.leg.end-tick)+'s. Turns cost time away from guard duty.':
     a?.away?'High water strips loads. In the channel the gold strip protects a carrier.':
     'East cache from here if uncontested. '+route+caution)
-  // A manual planter may stay at the gate for the rest of the day.
-  if(a?.report==='Viable seed scattered. Waiting for water.'&&!n.ground?.sown)
-    return n.ground?'The seed sprouted. Another layer still needs to recover.':'The seed sprouted. Forage here has recovered.'
+  if(sprouted)return sprouted
   // A passive report is refreshed at harvest, up to 14s after renewal.
   const last=a?.route?.at(-1)
   if(idle&&cache.ready<=tick&&last?.x===cache.x&&last.y===cache.y&&a.report==='Waiting for fresh food.')
@@ -170,8 +191,8 @@ export function fordReturn(s,n,f,a,incoming){
   if(!grant?.seeded||grant.site!==n.id||!atRiver(f)||n.name!=='Ford'||
      n.ground||n.family||n.readyAt>tick||n.guard<=5||!a?.runs||a.away||a.duty||
      a.retry>tick||me.job?.from===n.id||Object.values(me.skill??{}).some(k=>k.from===n.id))return
-  const seed=f.crops[2],path=a.route
-  if(path?.length!==2||!onLedge(path[0])||path[1].x!==seed.x||path[1].y!==seed.y)return
+  const seed=f.crops[2]
+  if(!overLedge(a,seed))return
   if(a.report==='Seed delivered · +0 stock.')
     return 'Seed delivered · +0 stock. To raise a daughter, this trail needs a delivery that adds stock.'
   if(seed.until)return

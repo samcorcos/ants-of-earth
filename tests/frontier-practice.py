@@ -94,9 +94,11 @@ def play(browser, tmp, standard, alternate, shots=None):
         order(page,'join')
         control(page,'region:4').click()
         me = order(page,'settle:50')['me']['id']
-        assert [cmd['type'] for cmd in sent]==['yard']*6+['charter','found']
-        for cmd in sent:
-            assert set(cmd).issubset({'type','action','key','species','to'})
+        assert [cmd['type'] for cmd in sent]==['lesson','found']
+        assert set(sent[0])=={'type','key','species','actions'}
+        assert sent[0]['actions']==['forage','defend','defend','nurse','nurse','nurse']
+        assert sent[0]['species']=='trail'
+        assert set(sent[1])=={'type','key','to'}
         partner=found(b,23)
         local=found(c,51)
         remote=found(d,22)

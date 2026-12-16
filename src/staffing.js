@@ -21,6 +21,28 @@ export function helpResponder(s,caller){
   return nearest
 }
 
+// Match Call's live eligibility. A sister may finish a meal just after
+// the automatic carrier would leave an unpaired beetle.
+export function liftBlock(s,a){
+  if(a.rival||a.id!==s.player||helpResponder(s,a))return
+  const others=s.ants.filter(b=>!b.rival&&b!==a)
+  if(!others.length)return
+  if(others.length>1)return 'No free sister can answer'
+  const b=others[0],job=b.task==='tunnel'||b.task==='home'?b.job:b.task
+  const why=b.haul?'on Repeat':b.load?'carrying '+b.load:job==='feed'?'feeding a larva':
+    job==='dig'||job==='shaft'?'digging':'off Auto'
+  return 'Worker '+String(b.number).padStart(2,'0')+' is '+why
+}
+
+export function waitForHelp(s,a){
+  if(a.task!=='waiting')return
+  const why=liftBlock(s,a)
+  if(!why)return
+  if(a.auto&&!a.haul&&!a.grip)return ['Wait for a partner?',
+    why+'. Auto moves on soon. Press T to wait longer. You’ll direct the next trip.','take:'+a.id]
+  return ['Waiting at the beetle',why+'. Call with C when a sister is free or leave the beetle for later.']
+}
+
 // An assigned tender keeps her underlying role. Don't count her as a
 // forager again until she is released. A new player order can supersede
 // her errand before the next habitat update clears the old assignment.

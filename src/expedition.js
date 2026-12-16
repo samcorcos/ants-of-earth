@@ -43,7 +43,7 @@ import {kinHTML} from './kin-trade.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
 import {readiness,freeSpaces,available} from './migration.js'
-import {site,ours,workers,adjacent,cost,blocked,duration,mission} from './campaign.js'
+import {site,ours,workers,adjacent,cost,blocked,duration,mission,releaseDestination} from './campaign.js'
 import {mateHTML} from './mate-choice.js'
 import {foundingStatus} from './brood.js'
 import {founders,species,lineageHTML} from './lineage.js'
@@ -147,12 +147,30 @@ function openingAtlas(w,n,next){
 // the source before entry, between entry and theft, or after both.
 const contestTime=22
 const partyAway=(w,id)=>w.trips.some(t=>t.kind==='raid'&&t.from===id||t.kind==='return'&&t.to===id)
+function repairAdvice(n,power,brief){
+  // Use the population and quiet period reported here. No prediction
+  // from the hidden repair clock or the loads coming back to Red.
+  const s=n.redNest
+  if(power!==n.defense||power>=5||!s||s.ants.length<3||s.rival.outgoing||
+      Math.ceil(s.quiet-s.time)>contestTime)return ''
+  return 'A repair before arrival could stop this party. '+(brief?'':'Red needs 3 workers and 10 sugar. ')
+}
 function counterAdvice(w,n,power,view){
   const raid=w.trips.find(t=>t.from===n.id&&t.kind==='theft'&&t.field&&t.progress<1&&
     site(w,t.to)?.owner==='us'&&raiding(w,t))
   if(!raid)return ''
   const outpost=site(w,raid.to),target=outpost.name
   const window=launchWindow(raid,contestTime+raidFieldTime)
+  // A posted party will change the defense before any new party gets
+  // there. Use its public departure receipt, not a second full budget.
+  const sent=view.network&&w.trips.find(t=>t.kind==='raid'&&t.to===n.id&&t.progress<1&&
+    t.power>0&&site(w,t.from)?.owner==='us')
+  if(sent){
+    const eta=timeLeft(sent)
+    const cover=eta+raidFieldTime>=timeLeft(raid)?' Cover the entrance.':
+      sent.power<n.defense&&power&&window?' At most '+window+'s to launch support.':''
+    return desc(site(w,sent.from).name+' sent a party · strength '+sent.power+' · arrives in '+eta+'s.'+cover)
+  }
   if(power<n.defense){
     const latest=launchWindow(raid,contestTime),here=outpost===site(w)
     if(!view.network||!latest||!adjacent(raid.to,n.id)||!outpost.sim||outpost.sim.incubation||
@@ -172,6 +190,20 @@ function counterAdvice(w,n,power,view){
   if(launchWindow(raid,contestTime))
     return desc('Red reaches '+target+' first. A win can prevent theft. Your workers still need cover.')
   return desc('The raid at '+target+' ends first. Protect the entrance now.')
+}
+
+function independence(w,n){
+  const label='Grant independence to '+n.name+'…'
+  if(n!==site(w))return releaseAdvice(w,n)+button('branch:'+n.id,label)
+  const route=releaseDestination(w,n)
+  if(!route){
+    if(n.id==='home')return ''
+    const other=w.nodes.find(b=>b!==n&&b.owner==='us'&&b.sim&&!b.sim.over&&!b.sim.incubation)
+    return other?desc('To grant independence to '+n.name+', visit '+other.name+' and select '+n.name+' in the Atlas.'):''
+  }
+  if(route.blocked)return desc('To leave this nest to its workers, wait for its parties, convoys and threats to resolve.')
+  return desc('Independence lets this colony direct its own flights. You return to '+route.home.name+'.')+
+    releaseAdvice(w,n)+button('branch:'+n.id,label)
 }
 
 function choices(w,n,next,view){
@@ -200,7 +232,7 @@ function choices(w,n,next,view){
         (early?'<details><summary>Standing orders</summary>':'<small>STANDING ORDERS</small>')+
         (s.welcome?desc('One nursery space held for a worker from '+site(w,s.welcome.from).name+'. Open Lineage to review the introduction.'):'')+
         (s.refuge?desc('Holding '+s.refuge.places+' spaces for '+site(w,s.refuge.from).name+' as the nursery empties.')+button('freeRefuge:'+a.id,'Reopen the nursery'):'')+
-        reliefHTML(w,a)+delegateHTML(w,a)+
+        reliefHTML(w,a)+delegateHTML(w,a)+independence(w,n)+
         reserveControls(a)+
         (s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar',s.buildTo>s.rooms?'active':''):'')+
         (s.buildTo>s.rooms?desc(chamberStatus(s)):'')+
@@ -212,7 +244,7 @@ function choices(w,n,next,view){
         migration(a,n)+desc('Visiting returns your current worker to colony duty.')+
         delegateHTML(w,n)+caretakerHTML(w,n)+button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
-        pledgeHTML(w,a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+releaseAdvice(w,n)+button('branch:'+n.id,'Grant independence…'))
+        pledgeHTML(w,a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+independence(w,n))
   }
   if(n.owner==='kin')return stock(n.sim)+caretakerHTML(w,n)+
     desc('This branch governs itself. With six workers, five brood meals and enough stores to keep 12 sugar and 2 protein, it can settle neighboring sites.')+relayNotice(w,n)+
@@ -229,10 +261,13 @@ function choices(w,n,next,view){
         button('orders','Fruit trails at '+a.name):''):''
     const near=adjacent(a.id,n.id)
     const timing=counterAdvice(w,n,near&&!block?power:0,view)
+    const heat=s.history?.holding&&(left<8||s.sugar-5<3)
+    const cost=heat?'Heat watch after launch · '+left+' workers (need 8) · '+(s.sugar-5)+' sugar (need 3). ':''
+    const repair=near&&!block&&!timing?repairAdvice(n,power,heat):''
     return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+redRegionHTML(n)+
-      (near?button('raid:'+n.id,block||'Contest · '+power+' strength · 5 sugar','primary',!!block)+timing+
+      (near?button('raid:'+n.id,block||'Contest · '+power+' vs '+n.defense+' · 5 sugar'+(heat?' · Heat risk':''),'primary',!!block)+timing+
         (block?'':
-        desc(partyNames(party)+' away for '+(2*contestTime)+'s · '+left+' stay'+(left<6?' · flights stop':'')+'. Arrive in '+contestTime+'s. A win brings back up to two sugar.')+
+        desc(cost+repair+partyNames(party)+' away for '+(2*contestTime)+'s'+(heat?'':' · '+left+' stay')+(left<6?' · flights stop':'')+'. Arrive in '+contestTime+'s. A win brings back up to two sugar.')+
         desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
           (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.')+timing)+refuel
   }

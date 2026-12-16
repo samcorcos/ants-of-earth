@@ -1,13 +1,15 @@
 // Reproduce the seeded Ford experiment with two local HTTP sessions.
+// Add --neighbors for a second active player at the end of the truce.
 // Add --day for 25 hours of observation or --return for the paired next orders.
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {mkdtempSync,rmSync,copyFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {fordReturn} from '../src/frontier-sunrise.js'
+import {fordReturn,riverAdvice,seedHandoff} from '../src/frontier-sunrise.js'
 import {createFrontier} from '../server/index.js'
 
+const neighbors=process.argv.includes('--neighbors')
 const returns=process.argv.includes('--return')
 const day=returns||process.argv.includes('--day')
 const folder=mkdtempSync(join(tmpdir(),'ants-ford-'))
@@ -195,6 +197,97 @@ async function nextChoice(mode,base){
   }
 }
 
+// Both people act after the truce. Their orders are ordinary HTTP orders.
+// All branches share the same stored occupation, weather and daughter.
+async function nextNeighbors(base){
+  const t=89070
+  const ground=s=>s.grounds.find(g=>g.id===27)
+  const laurel=s=>s.nodes.find(n=>n.id===27)
+  const other=s=>ground(s).workers[0]
+  const clue=s=>riverAdvice({querySelector:()=>null},{f:ground(s),tick:s.tick},laurel(s),other(s))
+  for(const keep of [false,true]){
+    const stage=keep?'keeper':'handoff',p={...base.a},q={...base.b}
+    copyFileSync(db('once'),db(stage))
+    await start(stage,t)
+    await compare(p,q,t)
+    await forage(p,t+3,'teach')
+    await send(p,t+20,{type:'watch',from:28,to:9})
+    const born=await send(p,t+50,{type:'rear',to:28,source:'sun'})
+    const n=ford(born),brood=n.family.brood
+    assert.match(seedHandoff(ground(born),1,worker(born),brood),/Worker 2 by 1s in Dry · tied in Wet/)
+    if(keep)await forage(p,t+54,'retain',{enabled:true,generation:brood.generation,occupation:n.occupation??0})
+    const grant=(await send(q,t+60)).me.grants.find(o=>o.id===26)
+    assert.equal(grant.partner,'Mallow')
+    await send(q,t+60,{type:'resettle',to:26,host:grant.host,tenure:grant.tenure})
+    await send(q,t+63,{type:'forage',ground:25,to:26,action:'move',...seed})
+    await send(q,t+65,{type:'forage',ground:25,to:26,action:'scatter',enabled:true})
+    assert.equal((await send(q,t+80)).me.returnSite.seeded,t+73)
+    // Even a neighboring player cannot see this attack until a scout arrives.
+    await send(q,t+140,{type:'watch',from:26,to:27})
+    await send(p,t+150,{type:'claim',from:28,to:27})
+    const scout=r=>r.from===28&&r.to===27&&r.type==='claim'
+    assert.ok(!(await send(q,t+150)).routes.some(scout))
+    const seen=await send(q,t+152)
+    assert.equal(seen.me.watch.to,27)
+    assert.equal(seen.routes.find(scout).arrival,t+161)
+    for(const sec of [155,159])await send(q,t+sec,{type:'claim',from:26,to:27})
+    const taken=await compare(p,q,t+170)
+    assert.equal(laurel(taken).owner,q.id)
+    assert.deepEqual(worker(taken).route,[ledge,seed])
+    assert.equal(worker(taken).cohort?.generation??0,keep?0:1)
+    const watch=await send(p,t+230,{type:'duty',action:'start',to:28})
+    assert.equal(worker(watch).earned,6)
+    await stop()
+
+    for(const path of keep?['race','late']:['race','early','tie','west','retry']){
+      const tag=stage+'-'+path,a={...p},b={...q}
+      copyFileSync(db(stage),db(tag))
+      await start(tag,t+234)
+      await compare(a,b,t+234)
+      const west={x:188,y:205}
+      const lead=(at,point)=>send(b,t+at,{type:'forage',ground:27,to:27,action:'move',...point})
+      await lead(234,path==='west'?west:{x:712,y:56})
+      await send(b,t+237,{type:'forage',ground:27,to:27,action:'scatter',enabled:true})
+      const first=await send(b,t+249)
+      assert.equal(worker(first).cohort,undefined)
+      assert.equal(worker(first).route,undefined)
+      if(path==='early')await lead(250,seed)
+      const seen=await send(b,t+256)
+      if(path!=='early'){
+        assert.deepEqual(worker(seen).leg.to,ledge)
+        const view=other(await send(a,t+256))
+        if(path!=='west')assert.deepEqual([view.x,view.y],[712,56])
+        assert.equal(view.scatter,undefined)
+        assert.equal(worker(seen).route,undefined)
+        if(path!=='west')await lead(path==='tie'?256:path==='late'?258:257,seed)
+      }
+      const picked=await compare(a,b,t+261)
+      const wins=path==='early'||path==='tie'||keep&&path==='race'
+      assert.equal(other(picked).route,undefined)
+      assert.equal(other(picked).report,undefined)
+      assert.equal(other(picked).load===3,wins)
+      assert.equal(worker(picked).load===3,!wins)
+      const missed=await send(b,t+280)
+      if(!wins&&path!=='west')assert.match(clue(missed),/west seed is ready/)
+      if(path==='retry')await lead(280,west)
+      const held=await compare(a,b,t+291)
+      const due=laurel(held).ground.until-t
+      const sown=wins||path==='retry'
+      assert.equal(due,path==='west'?43470:sown?390:1590)
+      await stop()
+      await start(tag,t+391)
+      const result=await compare(a,b,t+391),home=await send(b,t+391)
+      const layers=sown||path==='west'?2:1
+      assert.equal(laurel(result).yield,layers)
+      assert.equal(laurel(home).yield,layers)
+      if(layers===2)assert.match(clue(home),/Another layer/)
+      log('neighbors',{stage,path,seed:wins?'Laurel':'Ford',due,layers,
+        stock:[result.me.stock,home.me.stock],earned:worker(result).earned})
+      await stop()
+    }
+  }
+}
+
 async function branch(mode,base){
   // The server is closed before every file copy. The branches contain
   // identical orders through 2933, including the funded transfer.
@@ -246,7 +339,7 @@ async function branch(mode,base){
   }
   describe(mode,later)
   await stop()
-  if(day&&turn){
+  if(day&&turn||neighbors&&mode==='once'){
     // Advance with no new orders. A cold request from the observer
     // drives each replay. The recovering client then reads that result.
     for(const t of [6270,24270,45870,67470,89069,89070,89100,89129,89130,89670,92670]){
@@ -255,13 +348,14 @@ async function branch(mode,base){
       describe(mode,s)
       await stop()
       if(returns&&t===89070)await nextChoice(mode,base)
+      if(neighbors&&mode==='once'&&t===89070)await nextNeighbors(base)
     }
   }
 }
 
 try{
   const base=await open()
-  for(const mode of ['idle','scatter','manual','teach','once'])await branch(mode,base)
+  for(const mode of neighbors&&!day?['once']:['idle','scatter','manual','teach','once'])await branch(mode,base)
 }finally{
   await stop()
   rmSync(folder,{recursive:true,force:true})

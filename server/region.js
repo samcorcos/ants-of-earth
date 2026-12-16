@@ -265,14 +265,36 @@ function season(region,tick) {
   return (Math.floor(tick/300)+(region.lat<0?1:0))%2 ? 'Dry' : 'Bloom'
 }
 
-function prepareTraining(w,p,action){
+function checkTraining(p,action){
   requireRule(!p.qualified,'The sanctuary is already secure.')
   if(action==='nurse')requireRule(p.home.sugar>=2,'Collect two sugar first.')
   else if(action==='defend')requireRule(p.home.sugar>=1,'A guard needs one sugar.')
   else requireRule(action==='forage','Choose a yard action.')
+}
+function prepareTraining(w,p,action){
+  checkTraining(p,action)
   return ()=>{
     train(p,action)
     if(p.qualified) openRoom(w)
+  }
+}
+
+// One explicit delegation, one receipt. Rehearse the same six turns on a
+// private nursery. A bad late order cannot leave earlier expenses behind.
+function prepareLesson(w,p,c){
+  requireRule(!p.qualified&&p.home.turn===0,'Start from an untouched nursery.')
+  requireRule(Array.isArray(c.actions)&&c.actions.length===6,'Choose six nursery actions.')
+  requireRule(charters.some(k=>k.species===c.species),'Choose a lineage charter.')
+  const draft={...p,home:{...p.home}}
+  for(const action of c.actions){
+    checkTraining(draft,action)
+    train(draft,action)
+  }
+  requireRule(draft.qualified,'The nest needs three brood and two guards.')
+  return ()=>{
+    Object.assign(p,draft)
+    openRoom(w)
+    p.charter=c.species
   }
 }
 
@@ -858,6 +880,7 @@ function planOrder(w,p,c){
       openRoom(w)
     }
   }
+  if(c.type==='lesson')return prepareLesson(w,p,c)
   if(c.type==='yard')return prepareTraining(w,p,c.action)
   requireRule(p.qualified,'Secure the sanctuary first.')
   if(p.duty) requireRule(c.type!=='claim' && c.type!=='raid' &&
