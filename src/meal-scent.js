@@ -60,8 +60,8 @@ function goal(s,a,scents,offer=false){
     const f=trace.source
     if(s.firstTrip||a.haul.loads<2||teachingSource(s)!==f)return
     return ['Protein for the larva',
-      'Teach 02 the '+f.name.toLowerCase()+' run for when she emerges. '+(carrying?'Store this load, then turn':'Turn')+
-      ' toward the savory scent. Skip the next +'+sugarPerLoad+' sugar.',
+      'Teach 02 the '+f.name.toLowerCase()+' run for when she emerges. '+(carrying?'Store this load, then turn 01 northwest.':'Turn 01 northwest now.')+
+      ' Skip the next +'+sugarPerLoad+' sugar.',
       'teachTurn:'+f.id+':'+trace.id]
   }
   if(!s.firstTrip?.repeat||s.firstTrip.source!==a.haul.source||tripNotice(s))return

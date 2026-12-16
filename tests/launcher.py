@@ -1,5 +1,6 @@
 """Test the optional Python launcher on an OS-assigned port."""
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -19,7 +20,12 @@ def check_game(page, url):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-    assert page.goto(url).body() == HTML.read_bytes()
+    workers = []
+    page.on("worker", lambda worker: workers.append(worker.url))
+    response = page.goto(url)
+    assert response.body() == HTML.read_bytes()
+    policy = response.headers["content-security-policy"].split("; ")
+    assert {"worker-src blob:", "media-src blob:", "default-src 'none'", "script-src 'unsafe-inline'"} <= set(policy)
     for name in ("index.html", HTML.name):
         assert page.request.get(url + name).body() == HTML.read_bytes()
     for name in ("play.py", "START-HERE.txt"):
@@ -45,6 +51,20 @@ def check_game(page, url):
     page.reload()
     expect(page.locator("#pauseLabel")).to_be_visible()
     assert page.evaluate("debugGame().stats.delivered") == 1
+    assert workers and all(path.startswith("blob:") for path in workers)
+    # A clip stored in this browser must also be reviewable under the
+    # launcher's policy. Only the synthetic microphone is enabled.
+    page.context.grant_permissions(["microphone"], origin=url.rstrip("/"))
+    chip = page.locator("#voiceChip")
+    chip.click()
+    page.locator("#voiceNotes [data-voice=start]").click()
+    expect(chip).to_contain_text("Recording mic", timeout=60000)
+    expect(chip.locator("time")).to_have_text(re.compile(r"00:(?:0[2-9]|[1-5][0-9])"), timeout=30000)
+    chip.click()
+    preview = page.locator("#voiceReview video")
+    expect(preview).to_be_visible(timeout=30000)
+    preview.evaluate("v=>{v.muted=true;return v.play()}")
+    assert preview.evaluate("v=>v.videoWidth>900&&v.src.startsWith('blob:')")
     assert not errors, errors
 
 
@@ -57,7 +77,8 @@ def main():
         first_line = server.stdout.readline()
         assert first_line.startswith("Ants of Earth   http://127.0.0.1:"), first_line
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=which("chromium"))
+            browser = pw.chromium.launch(executable_path=which("chromium"),
+                                         args=["--use-fake-device-for-media-stream"])
             try:
                 page = browser.new_page(viewport={"width": 1280, "height": 720})
                 check_game(page, first_line.split()[-1])
@@ -70,7 +91,7 @@ def main():
             else:
                 server.send_signal(signal.SIGINT)
         server.communicate(timeout=5)
-    print("PASS launcher, first delivery and restored save", sha256(HTML.read_bytes()).hexdigest())
+    print("PASS launcher, yard worker, restored first delivery and synthetic video playback", sha256(HTML.read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":

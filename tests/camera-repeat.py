@@ -83,7 +83,12 @@ def play(page, origin):
       }).observe(toast,{childList:true,subtree:true,characterData:true})
       return debugGame().sugar
     }''')
+    # K keeps the job. Confirm Return empty to leave it immediately.
     key('k')
+    goal = page.locator('#goal')
+    expect(goal).to_have_attribute('data-act', 'returnDig:0')
+    assert page.evaluate("debugGame().ants[0].haul.digOnce")
+    goal.click()
     assert page.evaluate("!debugGame().ants[0].haul && debugGame().ants[0].job==='dig'")
     key('Space')
     until('s.rooms===1')

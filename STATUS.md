@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Later reconnects took 12 seconds at 08:02:02, 31 seconds at 09:11:32 and 22 seconds at 09:27:09. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Later reconnects took 12 seconds at 08:02:02, 31 seconds at 09:11:32 22 seconds at 09:27:09 and 5 seconds at 10:59:56 (151 seconds total). Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **11:12 UTC.** About 714 active minutes. [Two opening routes](PLAYTESTS.md#stay-for-the-next-peach-or-leave-now) are clickable on the ground or accessible with Y. Turning early brought 03 out 136 seconds sooner in two 1× runs. Pupa 02 is unchanged. The one-click control finished its last load at 5:59 and was still waiting at 8:26. The older full run failed nine browser cases, seven passed individually after fixes. Next, challenge idle behavior without stealing orders, reproduce the relay and harvester failures, then repeat the suite. [CI for 3de86dc](https://github.com/samcorcos/ants-of-earth/actions/runs/49779444325) passed. No change to #17, #13, #12, #10 or #7 at 11:08:45. No open PR.
 
 - **10:51 UTC.** About 693 active minutes. [Plum, lifespan and Ford replays](PLAYTESTS.md#a-missing-plum-a-returning-sister-and-one-second-at-ford) cover a theft interrupted by one worker, crossing races and a real vacancy during a move. The three failing browser cases from 8f53a91 now pass in focused replays. That full run had 91 passes and three failures by 10:51. [Living Road CI](https://github.com/samcorcos/ants-of-earth/actions/runs/49777233485) and [reserve CI](https://github.com/samcorcos/ants-of-earth/actions/runs/49778263303) passed. Closed #14 at 10:45:21. Issues #17, #13, #12, #10 and #7 remained open at 10:45:28 with no open PR. Next, test the two opening choices with a pointer and keyboard, post a guard at the cache, keep decisive routes in Atlas and measure the delay after a rejected multiplayer move.
 

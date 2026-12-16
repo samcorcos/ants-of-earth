@@ -38,8 +38,10 @@ class GamePage(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(self.server.html)))
         self.send_header("Cache-Control", "no-store")
+        # The bundled yard renderer and local voice review use object URLs.
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; script-src 'unsafe-inline'; "
+                         "worker-src blob:; media-src blob:; "
                          "style-src 'unsafe-inline'; img-src data:; "
                          "frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()

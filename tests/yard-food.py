@@ -27,6 +27,17 @@ def play(browser, origin):
             args.screenshots.mkdir(parents=True, exist_ok=True)
             p.screenshot(path=args.screenshots / (label+'.png'))
 
+    def toggle_and_list():
+        # No animation frame between these keystrokes. Changing Q and
+        # reading the previous paint used to reveal stale choices.
+        p.evaluate("""() => {
+            for(const key of ['q','y']){
+                document.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}))
+                document.dispatchEvent(new KeyboardEvent('keyup',{key,bubbles:true}))
+            }
+        }""")
+        expect(panel.get_by_role('heading',name='Food in view')).to_be_visible()
+
     def choose(name):
         target=panel.get_by_role('button',name=name,exact=True)
         expect(target).to_be_visible()
@@ -42,13 +53,10 @@ def play(browser, origin):
         wait('s.tick>0')
         press('Space')
         expect(p.get_by_role('button',name='Resume (Space)',exact=True)).to_be_visible()
-        press('q')
-        press('y')
+        toggle_and_list()
         expect(panel).to_contain_text('No food labels')
         press('Escape')
-        press('q')
-        press('y')
-        expect(panel.get_by_role('heading',name='Food in view')).to_be_visible()
+        toggle_and_list()
         print(panel.inner_text().replace('\n',' | '),flush=True)
         expect(panel).not_to_contain_text('Moth')
         shot('choices')

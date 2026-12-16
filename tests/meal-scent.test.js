@@ -4,6 +4,7 @@ import {createGame,command,step} from '../src/sim.js'
 import {campaign,site} from '../src/campaign.js'
 import {chooseTrip} from '../src/first-trip.js'
 import {mealScent as cue} from '../src/meal-scent.js'
+import {choice,forkSpace,forkMenu} from '../src/first-fork.js'
 import {dist} from '../src/terrain.js'
 import {load,dump} from '../src/save.js'
 
@@ -171,4 +172,33 @@ test('an outdated combined action cannot write half a lesson or overwrite a diff
     cue.teachTurn(s,a,true,'teachTurn:0:1',()=>assert.fail(String(expire)),()=>{})
     assert.deepEqual(s.firstTrip,before,String(expire))
   }
+})
+
+test('the on-ground choice uses the proven curve and only a bearing for the new job',()=>{
+  const {s,a,food,fruit}=twoLoads()
+  const key='teachTurn:0:1'
+  for(const k of ['name','amount','heavy'])Object.defineProperty(food,k,{get(){assert.fail(k)}})
+  const f=choice(s,a,true,key)
+  assert.deepEqual(f.points,[s.home,...fruit.line])
+  assert.equal(f.stay,'teachStay:0:1')
+  const menu=forkMenu(f,(act,label)=>act+' '+label)
+  assert.match(menu,/Teach 02 and keep hauling/)
+  assert.doesNotMatch(menu,/Moth|Beetle|heavy/)
+  chooseTrip(s,0,true)
+  assert.equal(choice(s,a,true,key),undefined)
+  const taught=choice(s,a,true,'mealScent:1')
+  assert.equal(taught.stay,null)
+  assert.doesNotMatch(forkMenu(taught,act=>act),/teachStay/)
+  assert.equal(choice(s,a,false,'mealScent:1'),undefined)
+  assert.equal(choice(s,a,true,'mealScent:1'),undefined)
+})
+
+test('the layout never puts the fork over the worker, other buttons or header',()=>{
+  const at=(x,y)=>forkSpace(x,y,120,[{x:332,y:410,width:146}],{x:683,y:384},1366,768,1.35)
+  assert.equal(at(683,384),false)
+  assert.equal(at(777,401),false)
+  assert.equal(at(440,430),false)
+  assert.equal(at(589,97),false)
+  assert.equal(at(1280,748),false)
+  assert.equal(at(844,412),true)
 })

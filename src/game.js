@@ -51,6 +51,7 @@ import {scentOrder} from './scent-order.js'
 import {foodInView,foodMenu} from './yard-food.js'
 import {nurserySeek} from './nursery-seek.js'
 import {mealScent} from './meal-scent.js'
+import {choice,drawFork,forkMenu} from './first-fork.js'
 import {atFood,pickupGoal,clearWorkerLabel} from './approach.js'
 import {fruitJob} from './fruit-job.js'
 import {returningDig,chamberGoal,earlyMealGoal,nurseryReadout} from './early-nursery.js'
@@ -761,6 +762,10 @@ function surface(){
     badge(f,f.seen?(below?1:-1)*Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
   habitatView(s)?.label?.(s,badge,zoom)
+  if(!modal&&follow&&!survey&&scents&&s.issued===1){
+    const fork=choice(s,a,scents,$('goal').dataset.act)
+    drawFork(ctx,fork,s.home,a,labels,hover,screen,zoom,w,h)
+  }
   drawMap($('map'),s,view)
 }
 function hit(p,repeat=false){
@@ -1020,7 +1025,10 @@ function objective(a){
   const digReturn=returningDig(s,a)
   if(digReturn)return digReturn
   const scent=scentOrder(s,a,scents,inside)
-  if(scent)return scent
+  // A known repeat is already on the worker card. After a handoff,
+  // keep her earned shortcut and nursery lesson within reach on reload.
+  const teachingRun=s.firstTrip?.repeat&&s.rooms&&a.haul&&s.foods[a.haul.source]?.seen
+  if(scent&&!teachingRun)return scent
   if(a.haul?.feedOnce&&!a.load&&(a.task==='dig'||a.task==='tunnel'&&a.job==='dig'))
     return ['Meal after digging','Finish the chamber, feed a larva from stores, then repeat. N skips the meal.','feed']
   if(a.haul?.feedOnce&&a.load==='sugar'&&!a.haul.digOnce)
@@ -1056,6 +1064,7 @@ function objective(a){
   if(comparison)return comparison
   const teaching=mealLesson(s,site(realm),a)
   if(teaching)return teaching
+  if(scent)return scent
   const meal=earlyMealGoal(s,a)
   if(meal)return meal
   if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
@@ -1321,7 +1330,7 @@ function openPanel(name,interruption=false){
   switch(name){
     case 'scentList':
       title='Food in view'
-      body=foodMenu(interruption,player())
+      body=foodMenu(interruption,player())+forkMenu(choice(s,player(),scents,$('goal').dataset.act),button)
       break
     case 'turns':
       title='Turning points'
@@ -1898,6 +1907,13 @@ function action(key){
     if(returningDig(s,player())?.[2]!==key)return toast('The trip changed. Check the chamber order.')
     return act('dig',{now:true})
   }
+  if(modal==='scentList'&&['teachStay','teachTurn','mealScent'].includes(type))closePanel()
+  if(type==='teachStay'){
+    const turn=key.replace('teachStay:','teachTurn:')
+    if(choice(s,player(),scents,turn)?.stay!==key)return toast('Check the current fruit run and scent first.')
+    if(firstReturn(site(realm),id))return openPanel('stores')
+    return action('teachFirst:'+id)
+  }
   if(type==='teachTurn'){
     if(firstReturn(site(realm),id))return openPanel('stores')
     mealScent.teachTurn(s,player(),scents,key,act,toast)
@@ -2127,10 +2143,9 @@ document.addEventListener('keydown',e=>{
   if(modal)return
   if(k==='y'&&s&&!lens&&!s.over){
     if(inside)return toast('Press Tab to see the yard, then Y for food.')
-    const items=foodInView(labels,screen(player()),l=>document.elementFromPoint(l.x,l.y)===canvas&&hit(l)===l.cmd)
-    openPanel('scentList',items)
-    const first=$('panel').querySelector('[data-act^="yardFood:"]')
-    if(first)first.focus()
+    // Q and Y can arrive between the same two paints. Read the
+    // newly painted badges instead of the previous scent setting.
+    foodRequest=s
     return
   }
   const link=!lens&&s&&atlasLink(s,player(),inside)
@@ -2174,7 +2189,7 @@ window.addEventListener('blur',()=>keys.clear())
 window.addEventListener('resize',size)
 window.addEventListener('pagehide',()=>{study?.save(s);backgroundSave()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){study?.save(s);backgroundSave();paused=true;sound('pause');keys.clear()}})
-let prev,acc=0,autosave=0,nextBackdropPaint=0
+let prev,acc=0,autosave=0,nextBackdropPaint=0,foodRequest
 const feedback=mountNarration(()=>keys.clear())
 function frame(now){
   try{drawFrame(now)}
@@ -2225,6 +2240,16 @@ function drawFrame(now){
   nurserySeek.finish(s,player(),scents,follow&&!lens&&!editing&&!survey,selectFood,toast)
   canvas.style.cursor=grab?'grabbing':lens?filmHover(macro,s,hover):!editing&&hit(hover)?'pointer':'crosshair'
   hud()
+  if(foodRequest){
+    const current=foodRequest===s
+    foodRequest=null
+    if(current&&!modal&&!inside&&!lens&&!editing&&!s.over){
+      const items=foodInView(labels,screen(player()),l=>document.elementFromPoint(l.x,l.y)===canvas&&hit(l)===l.cmd)
+      openPanel('scentList',items)
+      const first=$('panel').querySelector('[data-act^="yardFood:"]')
+      if(first)first.focus()
+    }
+  }
   requestAnimationFrame(frame)
 }
 size()

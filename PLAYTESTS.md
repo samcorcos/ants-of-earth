@@ -1495,3 +1495,32 @@ At 10:26:41, Chromium `python3 tests/desktop-orders.py` checked the visible cost
 - [Expired scout orders](research/frontier-sweep.md) took 17 writes instead of one for a burst across 16 regions. The planner now declines an expired sweep before charging it. Timing remains a separate problem. In a longer run at eight synthetic profiles, an order due at 3,703 ms arrived at the listener at 4,103 ms. A returning worker could no longer accept it. Two further decisions changed and all 800 replies still fell within 750 ms. Response time alone missed a real gameplay difference. Recheck through an independent listener and the browser's actual refresh cycle.
 
 The larger run on 8f53a91 exposed three failures by 10:43. A ration disappeared correctly but the old test ignored the new moving rival. The corrected check passed the contested return and restart. Biology turns canceled a new story by leaving before decompression. Verifying the actual loaded story passed normally and with an extra 850 ms per decode. At the plum, pausing for the corner card could freeze first contact over it. Waiting for the card instead missed the affordable window once in two trials. The same plum badge changed to Review Pantry flight on the real return. Clicking it worked three times and again in the staged build. That export also replayed both biology outcomes, feeding at 93 and 62 seconds.
+
+## Stay for the next peach or leave now
+
+16 Dec, agent play only. Issue [#17](https://github.com/samcorcos/ants-of-earth/issues/17) remains open. The old one-click repeat is still available. Test what a second order can buy. From a fresh Oak Hollow at 1×, click the near sweet scent at about five seconds and wait for two receipts. The green line retraces the paid walk. Choose **02 · Teach Peach** for another load with 01. Or choose **01 · Seek protein** to teach the same walk and turn 01 toward a witnessed scent, then queue a meal with N at the moth. The short coral line gives the bearing only. Y offers both choices by keyboard. If 01 is already carrying something, she delivers it first.
+
+Two uninterrupted, separate Chromium profiles at 1×, with no speed changes, on successive opening candidates. The turn used the earlier wording, the control the revised choice. Neither required a hidden source coordinate. Use `python3 tests/earned-opening.py turn /tmp/turn --seconds 324` and `python3 tests/earned-opening.py sweet /tmp/sweet --seconds 506`. Wall time 10:49:43–10:55:22 and 10:58:24–11:07:11 UTC. Times below are the game clock in seconds.
+
+| Observation | Teach and turn | One click only |
+|---|---|---|
+| First order, first receipt | 5.93, 21.53 | 5.43, 21.27 |
+| First feed | 74.7, after turn at 42.97 and N at 53.10 | 210.7 |
+| At 120 | 7 sugar, 1 protein, 4 receipts, 1 fed | 15 sugar, no protein, 6 receipts, none fed |
+| At 180 | 10 sugar, 1 protein, 7 receipts, 2 fed | 20 sugar, no protein, 9 receipts, none fed |
+| 03 emerged | 314.67 | 450.7 |
+
+Pupa 02 still emerged at 180 in both. Her first paid Peach in the turn run was at 196.30. Protein advanced **03**, the first feedable larva, by 136 seconds. The control stopped paying at 359.5 and was still at 20 receipts at 506. A choice at the gate helps. It leaves long stretches with nothing required of the player, including a 131-second gap between actions on the earlier text-only route. These observations do not establish a fun opening.
+
+`node tests/window-plan.js` (11:02:30–11:02:50) used the real controller for 48 branches. Teach after two, turn after 2/3/4/6/8/9, or teach and stay, or keep hands off. In the turn branches queue both a meal and excavation at protein. Seed 42 at 520 seconds had four adults for two loads and five for six, despite the two-load plan feeding at 71 instead of 142.2. Seed 73 reversed those counts. Seed 1234 had only two with teach-and-stay and four with hands off. This compares whole plans. It does not isolate one button.
+
+The first layout lost a compass glyph and crowded the scent with a receipt. Moved the receipt and checked the rendered choices. At 11:07:02–11:09:18, site `555e6d800270fe0e4d23`, `python3 tests/opening-split.py` used the actual painted choices and Tab/Enter at 1366×768 and 1024×640. At 4× both fed, dug and returned to the moth. Keeping load three finished with four receipts and eight sugar at 93.13, the earlier turn with three and six at 75.10. The launcher and same-frame keyboard checks also passed.
+
+### What escaped the focused runs
+
+From 10:23:36 to 11:07:41 UTC, clean install at 8f53a91, `npm run test:all -- --jobs 2 --timeout 1500` failed. Simulation passed 1,712/1,712 and Chromium passed 143/152. The following are individual follow-ups, not a green rerun.
+
+- The plum hit target, travel story timing and frontier spill text passed after the corrections recorded above.
+- The local launcher denied its own generated terrain worker and recording playback. Allowed blob URLs only for workers and media there. Replayed a restored delivery and played the actual video with synthetic microphone input. The terrain case increased 800 to 3,200 and its synchronous fallback reached 3,200.
+- A same-frame Q then Y left the wrong food menu. It now checks the current scent state. Verified a denied N and two paid loads. The camera test had assumed K abandoned a trip. Checked both queuing and choosing Return empty. The restored Peach prompt hid the route comparison and nursery. Replayed comparison, teaching, stopping, reloading, scouting and the first feed at 210.8 on the repaired candidate.
+- Two failures still under investigation at this checkpoint. Harvester tried to hash a path. The relay web timing changed with the worker lineage. Reproduce with a witnessed passage before changing the expected outcome.
