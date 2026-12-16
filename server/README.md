@@ -174,6 +174,8 @@ Choose **Lead a worker → Lead a supply run** at your nest. Send one guard with
 
 A completed run can teach a repeat trip after harvest. It needs 20 stock in reserve before launch and two to six guards at the nest. One guard will be away on every repeat. Stop repeats to use quick relief again, or drop the load to get the worker back sooner at the cost of the food. Compare [the three timing decisions](../research/frontier-carrier.md) with `python3 tests/frontier-carrier.py` after building.
 
+If a scout intercepts a loaded return on Root, **Forage as a worker** lets either side [recover a ration](../research/frontier-spill.md) from the nearby seeds. Reach it within 36 seconds, then get home to store up to three stock. Steer around the stump. Teaching a fast recovery route can win the next race, but it keeps a worker away from defense.
+
 ## Lineage charters
 
 Once the sanctuary is secure, choose a charter or keep playing without one. Switch freely. The server checks the active charter when an expedition arrives, including while you are away. Only events resolved in this shared world count. Progress and honors stay with your local identity across defeats, refoundings and restarts. Charters give no combat or income bonus.

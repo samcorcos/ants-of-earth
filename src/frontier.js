@@ -193,18 +193,23 @@ function scoutReport(s){
 
 function observedTrail(s,n,from) {
   const sight=cropSight(s,n,from)
-  if(!sight)return ''
   const own=n.owner===s.me.id
-  const inspect=own?'':button('ground:'+sight.home.id,'Forage from '+esc(sight.home.name))
-  return '<p class="f-sighting-detail">'+esc(sight.detail)+'</p>'+inspect
+  const patch=!own&&from?.owner===s.me.id?workerField(s,n.id):null
+  const spill=patch?.sites.includes(from.id)&&patch.crops.find(p=>p.until>s.tick)
+  const detail=sight?'<p class="f-sighting-detail">'+esc(sight.detail)+'</p>':''
+  if(spill)return detail+'<p class="f-caution">Spilled ration on shared ground · '+(spill.until-s.tick)+'s left</p>'+
+    button('ground:'+from.id,'Race for 3 stock from '+esc(from.name),true)
+  return detail+(sight&&!own?button('ground:'+sight.home.id,'Forage from '+esc(sight.home.name)):'')
 }
 function workerStatus(s,n){
   const worker=forager(s,n.id)
+  const spill=workerField(s,n.id)?.crops.find(p=>p.until>s.tick)
+  const race=spill?'<p class="f-caution">Spilled ration at the '+(spill.x<450?'left':'right')+' seed site · '+(spill.until-s.tick)+'s left. Forage now to race a neighbor for 3 stock.</p>':''
   const fruit=worker?.berryUntil?'<p class="f-brief">Salmonberry · '+(worker.berryUntil-s.tick)+'s of freshness. Select a friendly overseas port.</p>':''
-  if(!worker?.auto)return fruit
+  if(!worker?.auto)return race+fruit
   const duty=worker.duty&&s.me.policy==='guard'?'Recall on danger':worker.wait?'Wait beside the crop':
     worker.duty?'Harvest spare trails':'Repeat one trail'
-  return fruit+'<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
+  return race+fruit+'<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
 }
 
 function returnTerms(s){
@@ -841,8 +846,16 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       }
       else if(global==='field'){
         field=fieldView(content,s,node(s,fieldId),field,esc,distance)
-        if(field&&workerField(s,fieldId)?.cover&&!content.querySelector('[data-front^="ground:"]'))
-          content.querySelector('[data-front="fieldBack"]').insertAdjacentHTML('beforebegin',button('ground:'+fieldId,'Forage as a worker'))
+        if(field){
+          const patch=workerField(s,fieldId)
+          const spill=patch?.crops.find(p=>p.until>s.tick)
+          const go=content.querySelector('[data-front^="ground:"]')
+          if(patch?.cover||spill){
+            const action=spill?'Race for 3 stock · '+(spill.until-s.tick)+'s':'Forage as a worker'
+            if(go)go.textContent=action
+            else content.querySelector('[data-front="fieldBack"]').insertAdjacentHTML('beforebegin',button('ground:'+fieldId,action))
+          }else go?.remove()
+        }
       }
       else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
       else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global,flight?.role)

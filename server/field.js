@@ -44,6 +44,28 @@ const wet=(t,coast)=>coast?t%600<300:t%120>=60
 const change=(t,coast)=>coast?300-t%300:60-t%60
 const cropAt=(i,t,coast)=>!coast?crops[i]:i===0&&!wet(t,true)?{...berries[i],value:2,renew:120}:berries[i]
 const empty=()=>({workers:[null,null],ready:[0,0,0]})
+// One shared cache can replace a seed at a time. The seed clock continues
+// underneath it. A pickup consumes that slot and restarts seed renewal.
+export function spill(w,n){
+  const local=ordinary(n)?spot(w,n):null
+  const f=host(w,n)??empty()
+  if(f.spill?.until>w.tick)return false
+  const i=local?.i??index(n)
+  f.spill={slot:i%2+1,until:w.tick+36}
+  if(local)(w.grounds??={})[local.local.id]=f
+  else if(port(n)>=0){
+    f.ids??=ids(w,true)
+    w.shore=f
+  }else w.field=f
+  return true
+}
+const ration={name:'Spilled ration',value:3}
+const spilled=(f,i,t)=>f?.spill?.slot===i&&f.spill.until>t
+const ready=(f,i,t)=>spilled(f,i,t)?0:f.ready[i]
+function cropView(f,i,t,crop){
+  if(spilled(f,i,t))return {...crop,...ration,ready:0,until:f.spill.until}
+  return {...crop,ready:f?.ready[i]??0}
+}
 // A worker scatters viable seeds instead of bringing food into storage.
 // Seeds germinate when the hollows flood or coastal runoff returns.
 export function sow(w,n){
@@ -322,12 +344,12 @@ function delegate(w,a,f) {
   if(p.stock>=capacity(p)&&!planting&&!(needsTeam(w,n)&&!threatened(w,n))&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
-  else if(a.wait && f.ready[source]>w.tick) {
+  else if(a.wait && ready(f,source,w.tick)>w.tick) {
     start(w,n,a,a.route,f)
     a.report='Heading out early to wait beside the crop.'
   }
-  else if(f.ready[source]>w.tick) {
-    if(spare && f.ready[sourceOf(a,spare)]<=w.tick) {
+  else if(ready(f,source,w.tick)>w.tick) {
+    if(spare && ready(f,sourceOf(a,spare),w.tick)<=w.tick) {
       start(w,n,a,spare,f)
       a.report='Main source empty. Following the spare trail.'
       a.diversions=(a.diversions??0)+1
@@ -344,6 +366,7 @@ function arrive(w,f,a,log,remember) {
   a.leg=null
   if(blocked) {
     a.load=null
+    delete a.ration
     delete a.picked
     delete a.sipped
     if(a.land){
@@ -368,7 +391,7 @@ function arrive(w,f,a,log,remember) {
       delete a.recalled
     }
     if(a.load) {
-      const food=atCrop(a,a.load-1,a.picked)
+      const food=a.ration?ration:atCrop(a,a.load-1,a.picked)
       const ripe=a.coast && a.load===1 && food.value===6
       const spoiled=ripe && a.picked+240<=w.tick
       const packed=a.pack && ripe && !spoiled
@@ -382,7 +405,8 @@ function arrive(w,f,a,log,remember) {
         a.figUntil=w.tick+90
         a.reserveFig=false
       }
-      const planted=a.scatter && a.load>1 && sow(w,n)
+      const planted=!a.ration && a.scatter && a.load>1 && sow(w,n)
+      delete a.ration
       if(planted)remember(w,p,'seed',n.name+' · A worker left a viable seed. Visit the site to see who benefits at germination.',n)
       const grant=p.returnSite
       if(planted&&grant?.site===n.id&&!grant.seeded&&grant.until>w.tick){
@@ -426,9 +450,13 @@ function arrive(w,f,a,log,remember) {
     a.report='Waiting here leaves one fewer guard at home.'
     return
   }
-  if(f.ready[source]>w.tick) a.report=source===0 && f.wild?.took===f.ready[0]?
+  if(ready(f,source,w.tick)>w.tick) a.report=source===0 && f.wild?.took===f.ready[0]?
     'The beetle got the seeds.':'Another worker got there first.'
   else {
+    if(spilled(f,source,w.tick)){
+      a.ration=true
+      delete f.spill
+    }
     a.load=source+1
     if(source===0&&a.land&&f.wild?.sipUntil){
       a.sipped=sip(f,habitat(a.land),w.tick)
@@ -436,7 +464,7 @@ function arrive(w,f,a,log,remember) {
     }
     if(a.coast||a.land)a.picked=w.tick
     f.ready[source]=w.tick+atCrop(a,source,w.tick).renew
-    a.report='Carrying '+plants(a)[source].name.toLowerCase()+' home.'+
+    a.report='Carrying '+(a.ration?ration:plants(a)[source]).name.toLowerCase()+' home.'+
       (a.sipped?' A '+visitors[habitat(a.land).cover].name.toLowerCase()+' took '+a.sipped+' stock.':'')
   }
   home(w,a)
@@ -520,12 +548,13 @@ export function fieldHarvest(w) {
   for(const id in w.grounds) {
     const f=w.grounds[id],local=spot(w,w.nodes[id-1]).local
     harvest(w,f,false,local)
-    if(!f.wild?.end&&!(f.wild?.until>w.tick)&&!f.workers.some(Boolean)&&f.ready.every(t=>t<=w.tick))delete w.grounds[id]
+    if(!f.spill&&!f.wild?.end&&!(f.wild?.until>w.tick)&&!f.workers.some(Boolean)&&f.ready.every(t=>t<=w.tick))delete w.grounds[id]
     else schedule(clock,id,f)
   }
   return clock
 }
 function harvest(w,f,coast,local) {
+  if(f.spill?.until<=w.tick)delete f.spill
   const sites=local?.sites??f.ids
   let occupied=false
   if(local){
@@ -565,17 +594,19 @@ function harvest(w,f,coast,local) {
   }
 }
 
+// A neighboring colony sees the load in her jaws, never the taught route.
+function visibleWorker(a,p,tick){
+  if(!a)return null
+  const seen=a.owner===p.id?a:{owner:a.owner,leg:a.leg,away:a.away,load:a.load,...(a.ration?{ration:true}:{})}
+  return {...seen,...position(a,tick)}
+}
 export function fieldView(w,p,coast=false) {
   const f=(coast?w.shore:w.field)??empty()
   const sites=ids(w,coast)
   return {gates,sites,names:sites.map(id=>w.nodes[id-1].name),coast,
     pools:coast?channels:pools,wet:wet(w.tick,coast),changeIn:change(w.tick,coast),
-    crops:crops.map((_,i)=>({...cropAt(i,w.tick,coast),ready:f.ready[i]})),
-    workers:f.workers.map(a=>{
-      if(!a) return null
-      const visible=a.owner===p.id?a:{owner:a.owner,leg:a.leg,away:a.away,load:a.load}
-      return {...visible,...position(a,w.tick)}
-    })}
+    crops:crops.map((_,i)=>cropView(f,i,w.tick,cropAt(i,w.tick,coast))),
+    workers:f.workers.map(a=>visibleWorker(a,p,w.tick))}
 
 }
 
@@ -611,14 +642,9 @@ export function grounds(w,p,nodes,region){
       wet:land.moist(w.tick),changeIn:land.change(w.tick),
       crops:land.crops.map((_,i)=>{
         const food=land.food(i,w.tick)
-        return {...food,value:food.value-(i?0:sip(f,land,w.tick)),ready:f?.ready[i]??0}
+        return cropView(f,i,w.tick,{...food,value:food.value-(i?0:sip(f,land,w.tick))})
       }),
-      workers:sites.map((id,i)=>{
-        const a=f?.workers[i]
-        if(!a)return null
-        const v=a.owner===p.id?a:{owner:a.owner,leg:a.leg,away:a.away,load:a.load}
-        return {...v,...position(a,w.tick)}
-      })})
+      workers:sites.map((id,i)=>visibleWorker(f?.workers[i],p,w.tick))})
   }
   return views.length?views:undefined
 }

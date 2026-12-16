@@ -12,7 +12,9 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
-- **02:34 UTC.** About 198 active minutes. [The yard comparison](PLAYTESTS.md#keeping-the-yard-while-opening-it-faster) found identical full terrain pixels in Chromium and 58.4% less CPU across four soil fills. Worker 01 still emptied the moth from one click. Two reference tests passed in a clean build. A separate integration run passed 92 of 116 browser cases. Its deployment is on hold while the failures are replayed. GitHub Actions passed on `db9477e`. No issue changes at 01:27, 01:38, 01:49, 02:02, 02:12, 02:22 or 02:31.
+- **02:35 UTC.** About 199 active minutes. On the [shared recovery route](research/frontier-spill.md), a scout's interception now leaves a contestable ration for 36 seconds. Two Chromium profiles reconnected mid-carry. Racing for the second ration changed the final split from 6–0 to 3–3. The server v6 fixture, restart and replay checks passed. Build `12406e02842cf27f39b2` passed 166 Node checks covering all server test files plus the two soil tests. These are local experiments with synthetic colonies.
+
+- **02:34 UTC.** About 198 active minutes. [The yard comparison](PLAYTESTS.md#keeping-the-yard-while-opening-it-faster) found identical full terrain pixels in Chromium and 58.4% less CPU across four soil fills. Worker 01 still emptied the moth from one click. Two reference tests passed in a clean build. A separate integration run passed 92 of 116 browser cases. Replay those failures before putting that build in the preview. GitHub Actions passed on `db9477e`. No issue changes at 01:27, 01:38, 01:49, 02:02, 02:12, 02:22 or 02:31.
 
 - **01:19 UTC.** About 123 active minutes. [Resumable replay](PLAYTESTS.md#reopening-a-sleeping-world) kept one pending Chromium join alive for 49.4 seconds, recovered an interrupted operator and rejected a stale click without applying it twice. All 61 local server checks passed in the clean index build. Long waits and a small CPU regression remain. GitHub Actions passed on `0ec4278`. Issue check 01:17 found no changes. A 116-case integrated solo and frontier browser run is in progress. The first failures are a hidden shift result and timeouts under heavy load.
 
@@ -52,4 +54,4 @@ Human play and retention remain unverified. The [time horizon comparisons](docs/
 
 ## Next experiment
 
-Finish integrated checks for the nursery stop, field reports during an encounter, the watch at a remote entrance, new ecology and old saves. Repeat the opening and campaign failures in Chromium. Challenge the first successful frontier supply run by following a lost load on the ground. Continue measuring real response time under contention.
+Finish integrated checks for the nursery stop, field reports during an encounter, the watch at a remote entrance, new ecology and old saves. Repeat the opening and campaign failures in Chromium. Challenge a taught recovery by comparing a standing wait, a defending worker and a rival arriving on the same tick. Verify that a worker can inherit the opening route while her sister digs, then test when that leaves the brood hungry. Continue measuring real response time under contention.

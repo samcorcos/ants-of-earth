@@ -133,7 +133,18 @@ function terrain(f) {
 
 function food(c,p,id) {
   oval(c,p.x+5,p.y+5,24,15,'#321d1561')
-  if(id) {
+  if(p.until){
+    c.strokeStyle='#fff2b1'
+    c.lineWidth=3
+    c.beginPath()
+    c.arc(p.x,p.y,29,0,2*Math.PI)
+    c.stroke()
+    for(const [x,y] of [[-12,6],[11,5],[1,-9]]){
+      oval(c,p.x+x,p.y+y,12,10,'#8f411d')
+      oval(c,p.x+x,p.y+y-3,11,9,'#f99c32')
+      oval(c,p.x+x-3,p.y+y-5,6,4,'#ffe39a')
+    }
+  }else if(id) {
     for(let i=0;i<4;i++) {
       const x=p.x+14*Math.cos(i*1.7),y=p.y+9*Math.sin(i*1.7)
       oval(c,x,y,12,6,'#6f3510',i)
@@ -313,7 +324,7 @@ function paint(v,now) {
     c.globalAlpha=fresh?1:.3
     food(c,p,j)
     c.globalAlpha=1
-    const sowing=j && mine?.scatter && v.plots[i] && !v.plots[i].sown
+    const sowing=j && !p.until && mine?.scatter && v.plots[i] && !v.plots[i].sown
     label(c,p.name+(fresh?(sowing?' · scatter':' +'+p.value):' · '+(p.ready-v.tick)+'s'),p.x,p.y+(j?40:f.visitor?52:-42),fresh)
   })
   insect(c,v,now)
@@ -445,6 +456,7 @@ export function sharedField(content,s,id,v,esc,send) {
       <div class="f-options" data-shifts></div>
       <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. ${title?'Turn to avoid a blocked patch. Orange dots mark other colonies.':'Take a turn on dry soil to skirt a pool.'} H returns home. T teaches the last delivery.</p>
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
+      <p class="sf-spill f-caution" hidden></p>
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">${f.cover?esc(f.crops[0].name):f.coast?"Berry":"Fig"}</button><button data-food="${i%2+1}">Seed</button><button data-home>Home</button></div>
       <p class="sf-visitor ff-instructions" hidden></p>
@@ -551,6 +563,11 @@ export function sharedField(content,s,id,v,esc,send) {
   }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
     (worker?.report||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
+  const spill=f.crops.find(p=>p.until>s.tick)
+  const race=content.querySelector('.sf-spill')
+  race.hidden=!spill
+  if(spill)race.textContent='Spilled ration · '+(spill.x<450?'left':'right')+' seed site · '+(spill.until-s.tick)+'s left. First arrival takes 3 stock home. Steer around obstacles. Teaching repeats this path for ordinary seeds too.'
+  content.querySelector('[data-food="'+(i%2+1)+'"]').textContent=spill===f.crops[i%2+1]?'Ration +3':'Seed'
   const crop=f.crops[0],holders=f.workers.flatMap((a,j)=>a?.leg?.wait?[{name:f.names[j],start:a.leg.start}]:[])
   if(holders.length){
     const first=Math.min(...holders.map(a=>a.start))

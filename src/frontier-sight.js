@@ -21,9 +21,10 @@ export function cropSight(s,n,origin){
       detail:'Worker '+place+' at the '+name+'. '+left+'s until the next crop.'}
   }
   if(!leg.blocked&&leg.to.x===gate.x&&leg.to.y===gate.y){
-    const food=a.load&&f.crops[a.load-1]
-    return {home,label:'Gate · '+left+'s',detail:'Worker heading for the gate '+(food?'with '+food.name.toLowerCase():'empty-handed')+
+    const food=a.ration?'a spilled ration':a.load===1?name:a.load?'a seed':''
+    return {home,label:'Gate · '+left+'s',detail:'Worker heading for the gate '+(food?'with '+food:'empty-handed')+
       '. '+left+'s to reach home.'+(!food&&crop.ready>s.tick?' The '+name+' ripens in '+(crop.ready-s.tick)+'s.':'')}
   }
+  if(a.ration)return {home,label:'Carrying',detail:'A worker took the spilled ration. She still has to get home.'}
   if(a.load===1)return {home,label:'Carrying',detail:'A worker is carrying the '+name+'. She still has to get home.'}
 }

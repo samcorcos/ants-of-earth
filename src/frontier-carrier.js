@@ -40,7 +40,7 @@ export function carrierPanel(content,s,n,view,esc){
   const crossing=!r?4:choose?away+6:phase==='home'&&r.back==='root'&&r.to>3?until+(r.to===5?3:0):null
   const atRisk=crossing!==null&&(d.rootClosedUntil>s.tick+crossing||danger&&danger.arrival<=s.tick+crossing)
   const caution=alert?'<p class="f-caution">'+alert+(crossing===null?'':
-    ' Root '+(r?'return':'outbound')+' crosses in '+crossing+'s.'+(atRisk?' Risk of interception.':''))+'</p>':''
+    ' Root '+(r?'return':'outbound')+' crosses in '+crossing+'s.'+(atRisk?' Risk of interception.'+(r?' A lost load can leave 3 stock for a rival by the seeds.':''):''))+'</p>':''
   const light=phase==='home'?until+outward[r.back].indexOf(r.to):null
   const same=f?.auto&&f.last?.out===f.auto.out&&f.last?.back===f.auto.back
   const subtitle=!r?'Lead a supply run':stores?'Waiting at Stores':r.drop||phase==='retreat'?'Dropping the load':

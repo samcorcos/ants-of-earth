@@ -1,6 +1,6 @@
 // The optional long haul lives inside the private detour. Capturing a nest
 // destroys the worker, the prepaid load and the memory of a successful run.
-import {fieldLimit} from './field.js'
+import {fieldLimit,spill} from './field.js'
 const roads={root:[0,4,5,6],moss:[0,1,2,3,6]}
 const valid=road=>road==='root'||road==='moss'
 const name=road=>road==='root'?'Root':'Moss'
@@ -102,7 +102,8 @@ export function arriveCarrier(w,n,blocked,log){
     log(w,n.name+' · '+text,[n.owner],n.region)
   }
   if(((r.from===4&&at===5)||(r.from===5&&at===4))&&blocked(w,n))
-    return report('Scout cut Root. Lost one guard and eight stock. Try Moss or clear the scout.')
+    return report('Scout cut Root. Lost one guard and eight stock. '+
+      (r.load&&spill(w,n)?'A ration fell by the seeds.':'Try Moss or clear the scout.'))
   if(at===0){
     const supplied=r.drop?0:r.load??0
     delete f.run

@@ -177,13 +177,14 @@ function openRoom(w) {
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
-export const VERSION=5
+export const VERSION=6
 export function migrate(w,seed=42) {
   if (w.version===VERSION) return w
   // A stationary leg can now represent waiting at a crop. Preserve old
   // journeys and leave every existing trail on its original schedule.
   // v5 adds an opt-in timed supply trip. Existing detours remain instant.
-  if (w.version===3||w.version===4) {
+  // v6 records a dropped ration only after an intercepted loaded return.
+  if (w.version===3||w.version===4||w.version===5) {
     w.version=VERSION
     return w
   }
