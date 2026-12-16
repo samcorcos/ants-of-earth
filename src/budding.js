@@ -1,3 +1,4 @@
+import {onRelay,relayRelease} from './relay-duty.js'
 import {releaseShift} from './opening.js'
 import {worker} from './sim.js'
 import {starterHTML,starterProgress,starterArrival} from './cultivar.js'
@@ -10,7 +11,7 @@ import {awaitingCrop} from './garden-labor.js'
 function sisters(s){
   // A generalist can forage and feed the brood even if the other worker is
   // a specialist. Never pull a worker off a loaded trip or a field party.
-  return s.ants.filter(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&
+  return s.ants.filter(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&!onRelay(s,a)&&
     a.health>=.8&&a.cooldown<=s.time&&a.task==='idle'&&
     (a.inside||Math.hypot(a.x-s.home.x,a.y-s.home.y)<75)&&
     !s.group?.members.some(m=>m.id===a.id))
@@ -45,8 +46,9 @@ export function specialHTML(s,destination,seconds,weather){
     'Both can return if beaten to the site. 4/4 places filled. Dig for the first egg.'
   const preview=wood&&!reason?'Workers '+sisters(s).map(a=>a.number).join(' and ')+' depart · '+
     (s.ants.filter(a=>!a.rival).length-2)+' stay':wood?'Send two sisters':'Spend three leaves'
+  const duty=wood&&relayRelease(s)
   return '<hr><small>'+(wood?'COLONY BUDDING':'STARTER GARDEN')+'</small>'+
-    (wood?'<p class="detail">'+detail+'</p>':starterHTML(s,destination,weather))+
+    (wood?'<p class="detail">'+detail+'</p>':starterHTML(s,destination,weather))+(duty?'<p class="detail">'+duty+'</p>':'')+
     '<button data-act="found:3" class="flight" '+(reason?'disabled':'')+'><b>'+preview+
     '</b><span>'+(reason||founders(s,destination)[2].name+' · same sugar and protein cost')+'</span></button>'
 }

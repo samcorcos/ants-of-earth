@@ -8,3 +8,18 @@ export function relayPicker(s,a){
     a.task==='home'&&a.target!=null&&dist(a.target,r.cache)<1)
 }
 export const onRelay=(s,a)=>!!s.satellite&&(s.satellite.inner===a.id||relayPicker(s,a))
+
+// A worker can finish gathering while the stored fruit still needs a porter.
+// Her identity only applies while she actually belongs to the crew.
+export function relayRelease(s){
+  const r=s.satellite
+  if(!r)return ''
+  const find=id=>s.ants.find(a=>!a.rival&&a.id===id)
+  const a=find(r.outer),b=find(r.inner)
+  if(!b)return ''
+  const number=a=>'#'+String(Number(a.number??a.id+1)).padStart(2,'0')
+  const last='Porter '+number(b)+' finishes the cache.'
+  if(r.closing)return 'Fruit relay ending. '+(a&&relayPicker(s,a)?'Picker '+number(a)+' finishes her load. ':'')+last
+  if(a)return 'Fruit relay · Stop in Orders releases picker '+number(a)+(a.load?' after her load. ':'. ')+last
+  return ''
+}

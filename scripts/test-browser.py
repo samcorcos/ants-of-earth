@@ -25,7 +25,7 @@ field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-cor
 frontier-guard frontier-spare frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
 frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
 frontier fungus groups handoff intercept kitchen jam-rim living-road mission-tree nursery-lens
-place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
+compare-flights place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
 rose rose-trace satellite-start hazel satellite server-honeydew server-landings-browser server-return-browser
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
 sunrise ui-ladder web welcome wood-path wood launcher frontier-restart frontier-wait
@@ -40,6 +40,7 @@ GENERATED = {
     'independent-return': (['release-opportunity.js', '{tmp}'], '.'),
     'founder-link': (['release-opportunity.js', '{tmp}', '--landing'], '.'),
     'first-invitation': (['clutch-cost.js', '{tmp}', '--prepare', '--rose'], '.'),
+    'relay-defense': (['relay-defense.js', '--start', '{tmp}/oak.json'], 'oak.json'),
     'relay-cache': (['rose-spillover.js', '--save', '{tmp}/garden.json'], 'garden.json'),
     'clutch-cost': (['clutch-cost.js', '{tmp}', '--prepare', '--rose'], '.'),
     'hatch-report': (['hatch-summer.js', '--save', '{tmp}/moth.json'], 'moth.json'),
@@ -57,6 +58,7 @@ GENERATED = {
 # Deliberately separate from regressions. These are either not desktop
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
+    'policy study': ['focus-pair'],
     'saved game': '''ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
         hopper hunt kin-journey rose-silk-return kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),

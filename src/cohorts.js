@@ -106,16 +106,25 @@ export function ageWorkers(s,lose,notify){
   }
 }
 
+// Keep a post on the list until a recruit emerges. Another Auto worker
+// can cover it in the meantime, even one from a different nest.
+function posts(s,born){
+  const crew=s.ants.filter(a=>!a.rival&&a.auto&&a!==born)
+  const has=role=>crew.find(a=>a.role===role)
+  const open=s.vacancies.filter(role=>!has(role))
+  const covered=s.vacancies.map(has).filter(Boolean)
+  const i=open.findIndex(role=>
+    (has('general')||has('carrier')||role==='carrier')&&
+    (has('general')||has('nurse')||role==='nurse'))
+  return {open,covered,i}
+}
+
 // Fill a missing specialty only if independent feeding and food collection
 // will still be possible. The new recruit has to emerge from real brood.
 export function succeedWorker(s,born){
   if(born.rival||!s.vacancies?.length||s.succession==='general')return
-  const crew=s.ants.filter(a=>!a.rival&&a.auto&&a!==born)
-  const has=role=>crew.some(a=>a.role===role)
-  s.vacancies=s.vacancies.filter(role=>!has(role))
-  const i=s.vacancies.findIndex(role=>
-    (has('general')||has('carrier')||role==='carrier')&&
-    (has('general')||has('nurse')||role==='nurse'))
+  const {open,i}=posts(s,born)
+  s.vacancies=open
   if(i<0)return
   born.role=s.vacancies.splice(i,1)[0]
   born.reason='Filling a vacant '+born.role+' post'
@@ -159,11 +168,16 @@ export function cohortHTML(s,a){
   const {b,info}=byAge[0]
   if(s.time<1800&&!info.elder&&!s.ageLosses)return ''
   const general=s.succession==='general'
+  const plan=!general&&s.vacancies?.length?posts(s):null
+  const covered=plan?.covered.map(a=>name(a)+' covers '+label(a.role)+'. ').join('')
+  const detail=general?'Every new worker can forage and nurse.':
+    plan?covered+'If staffing holds, the next worker starts as '+label(plan.open[plan.i]||'general')+'.':
+      'After an age loss, new workers fill missing jobs if the colony can still forage and nurse.'
   const choice=(id,title,on)=>'<button data-act="succession:'+id+'" class="'+(on?'active':'')+'" aria-pressed="'+on+'">'+title+'</button>'
   return '<div class="'+(info.elder?'labor-tip':'worker-history')+'"><b>'+name(b)+' · '+forecast(info)+' of life left</b>'+
     '<br>'+advice(s,info)+'. Each replacement needs one protein and about five minutes from egg to worker.'+
     (s.ageLosses?'<br>Lost to age · '+s.ageLosses:'')+
-    (s.vacancies?.length?'<br>Open posts · '+s.vacancies.map(label).join(', '):'')+'</div>'+
+    (plan?.open.length?'<br>Open posts · '+plan.open.map(label).join(', '):'')+'</div>'+
     '<div class="row">'+choice('replace','Replace specialists',!general)+choice('general','All General',general)+'</div>'+
-    '<div class="detail">'+(general?'Every new worker can forage and nurse.':'New workers cover specialists lost to age if the colony can still forage and nurse.')+'</div>'
+    '<div class="detail">'+detail+'</div>'
 }

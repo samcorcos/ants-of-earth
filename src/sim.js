@@ -52,7 +52,7 @@ export function worker(s,rival=false,brood){
   c.issued=(c.issued??(s.ants.filter(v=>v.rival===rival).length+c.stats.lost))+1
   a.number=c.issued
   if(brood?.natal&&!rival)a.career.inherited={...brood.natal.traits}
-  hatchFrame(s,a,brood?.natal?.family)
+  hatchFrame(s,a,brood?.natal?.family,brood)
   s.ants.push(a)
   return a
 }

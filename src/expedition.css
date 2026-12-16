@@ -41,3 +41,15 @@ body.riding>:not(#game):not(#queenRide){display:none!important}
 #queenRide strong{display:block;margin:6px 0;font:600 24px/1.15 Georgia,serif}
 #queenRide nav{display:flex;gap:7px;bottom:26px;left:50%;transform:translateX(-50%);padding:9px;white-space:nowrap}
 #queenRide button.active{background:var(--gold);color:#162519}
+
+/* Compare from an alert or the map without scrolling a second panel. */
+.expedition.comparing{display:block}
+.comparing .dispatch{border:none;max-height:none;overflow:visible;padding:0}
+.comparing .counts{max-width:440px}
+#panel .dispatch .showMap{width:auto;float:right;gap:6px}
+#panel .comparing p{margin:4px 0 8px}
+.comparing .flightOptions{display:grid;gap:12px;margin-top:6px}
+#panel .comparing .flight.plan{display:flex;flex-wrap:wrap;align-content:space-between;gap:4px;padding:12px;margin:0;border:1px solid var(--line);border-radius:12px}
+.comparing .flightOptions :is(b,span){width:100%}
+#panel .comparing .flight.plan button{margin:4px 0 0}
+@media (min-width:900px){.comparing .flightOptions{grid-template-columns:repeat(3,1fr)}}

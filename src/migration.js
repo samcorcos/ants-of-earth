@@ -1,3 +1,4 @@
+import {onRelay} from './relay-duty.js'
 import {retainTraits} from './worker-traits.js'
 import {releaseShift} from './opening.js'
 // Cross-nest adoption is a campaign abstraction. Move individuals with their
@@ -6,7 +7,7 @@ import {worker} from './sim.js'
 import {migrationRecipient} from './kin-journey.js'
 
 const local=s=>s.ants.filter(a=>!a.rival)
-export const available=s=>local(s).filter(a=>!a.visiting&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&a.health>=.8&&
+export const available=s=>local(s).filter(a=>!a.visiting&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&!onRelay(s,a)&&a.health>=.8&&
   !s.group?.members.some(m=>m.id===a.id)&&!['dig','shaft','feed','flee','deposit','tunnel'].includes(a.task))
 export function freeSpaces(s){
   return s.capacity-s.brood.length-local(s).length-(s.incoming||0)-(s.outgoing||0)

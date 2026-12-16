@@ -1,13 +1,17 @@
-// node tests/relay-defense.js [OAK-820.json]
+// node tests/relay-defense.js [OAK-820.json] or --start OAK-820.json
 // One marked turn and the same two workers. Is a third sister worth the time?
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {dist} from '../src/terrain.js'
 import {site} from '../src/campaign.js'
 import {command} from '../src/sim.js'
 import {satelliteOrder,relayOffer} from '../src/satellite.js'
 import {opening,pack,restore,tick} from './relay-yard.js'
 
+if(process.argv[2]==='--start'){
+  writeFileSync(process.argv[3],opening(820))
+  process.exit(0)
+}
 const raw=process.argv[2]?readFileSync(process.argv[2]):opening(820)
 function defend(choice,post){
   let w=restore(raw),s=site(w).sim

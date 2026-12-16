@@ -74,6 +74,19 @@ export function relayOffer(s,f){
   if(sites.length)return {picker,porter,sites}
 }
 
+const interrupted='Relay interrupted · crew unavailable'
+
+// A local retreat by Red doesn’t tell us whether our relay survived.
+// Use only the crew’s last account, even if a thief took more unseen.
+export function relayHint(s){
+  const p=s.lastRelay
+  if(s.satellite||p?.text!==interrupted||s.time-p.at>=12||!p.stolen&&!p.lost)return
+  if(![p.source,p.stolen,p.lost].every(Number.isSafeInteger))return
+  const count=[p.stolen&&p.stolen+' missing',p.lost&&p.lost+' uncollected'].filter(Boolean).join(' · ')
+  const next=p.stolen?'Guard the approach or try another turn.':'Let the porter finish before reassigning the crew.'
+  return ['Relay interrupted','Patch '+(p.source+1)+' · '+count+'. '+next,'reviewRelay']
+}
+
 function end(s,text){
   const r=s.satellite
   // A dropped load is never a delivery. A sister still carrying a load
@@ -191,7 +204,7 @@ export function advanceSatellite(s,nest,notify){
   }
   if(!active(s,inner)||inner.role!==r.porter||
     (!r.closing&&(!active(s,outer)||outer.role!==r.picker))){
-    return notify(s,end(s,'Relay interrupted · crew unavailable'),'alarm')
+    return notify(s,end(s,interrupted),'alarm')
   }
   if(s.time>=r.ends)r.closing??='Relay shift ended'
   if(r.closing&&!cacheCount(r))return notify(s,end(s,r.closing)+(news?' · '+news:''))
@@ -227,7 +240,7 @@ export function satelliteHTML(s,button){
   }
   const choices=s.foods.filter(taught)
   const p=s.lastRelay
-  const report=p&&s.time-p.at<120?'<p>'+p.text.replaceAll('<','&lt;')+' · '+p.passed+' collected · '+p.stolen+' missing · '+p.lost+' uncollected</p>':''
+  const report=p&&s.time-p.at<120?'<p id="relayReport">'+p.text.replaceAll('<','&lt;')+' · '+p.passed+' collected · '+p.stolen+' missing · '+p.lost+' uncollected</p>':''
   if(!choices.length)return report
   if(s.searchNest||s.ants.filter(a=>eligible(s,a)).length<2)return report
   const leaves=a=>a.task==='forage'&&s.foods[a.source]?.seen?

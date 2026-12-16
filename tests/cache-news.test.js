@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createGame,step,worker,command} from '../src/sim.js'
 import {campaign,site} from '../src/campaign.js'
 import {cacheSeen,cacheCount} from '../src/cache-news.js'
-import {satelliteOrder,satelliteHTML} from '../src/satellite.js'
+import {satelliteOrder,satelliteHTML,relayHint} from '../src/satellite.js'
 import {inspectorHTML} from '../src/roles.js'
 import {helpResponder} from '../src/staffing.js'
 import {dump,load} from '../src/save.js'
@@ -136,7 +136,10 @@ test('abandoning an unobserved cache never reveals its fate or credits food',()=
     assert.equal(s.stats.delivered,0)
     assert.equal(s.lastRelay.stolen,0)
     assert.equal(s.lastRelay.lost,1)
-    return [s.lastRelay,report(s),s.message]
+    const hint=relayHint(s)
+    assert.match(hint[1],/1 uncollected/)
+    assert.doesNotMatch(hint[1],/missing|Red/)
+    return [s.lastRelay,report(s),s.message,hint]
   }
   assert.deepEqual(result(1),result(0))
 })
@@ -150,4 +153,19 @@ test('a pending cache check preserves the supply line and reserves the old patch
   windfall(s)
   assert.equal(s.foods[3].amount,0)
   assert.equal(s.foods[3].fell,undefined)
+})
+
+test('a witnessed loss stays on the field briefly after the crew breaks up',()=>{
+  const s=fork({count:2,edge:true}).s
+  assert.equal(s.satellite.stolen,1)
+  assert.equal(s.satellite.unseen,undefined)
+  command(s,{type:'role',id:porter(s).id,role:'nurse'})
+  step(s)
+  const hint=relayHint(s)
+  assert.equal(hint[0],'Relay interrupted')
+  assert.match(hint[1],/1 missing · 1 uncollected/)
+  assert.equal(hint[2],'reviewRelay')
+  assert.deepEqual(relayHint(restore(s)),hint)
+  assert.equal(relayHint({...s,satellite:{}}),undefined)
+  assert.equal(relayHint({...s,time:s.time+12}),undefined)
 })

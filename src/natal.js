@@ -1,6 +1,6 @@
-// At succession or projection, preserve the same worker-number
-// draw at emergence, with the family in place when the egg was laid. A null
-// family keeps pre-flight brood on the unscored founding baseline.
+// At succession or projection, keep the family in place when the egg
+// was laid. Local emergence order supplies the draw. A null family keeps
+// pre-flight brood on the unscored founding baseline.
 export function rememberBrood(s){
   if(!s.brood?.length)return
   const l=s.lineage,f=l.family

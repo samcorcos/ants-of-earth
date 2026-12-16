@@ -29,7 +29,7 @@ import {releaseAdvice} from './caretaker.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
 import {searchOrder as resettleOrder,drawShelter,drawEscort} from './resettle.js'
-import {satelliteOrder,drawSatellite} from './satellite.js'
+import {satelliteOrder,drawSatellite,relayHint} from './satellite.js'
 import {queenOrder} from './queens.js'
 import {huntHTML,huntOrder} from './prey.js'
 import {searchHTML,searchOrder} from './search.js'
@@ -152,11 +152,19 @@ function toggleLens(){
   keys.clear()
 }
 function trapKeys(e){
-  const stops=Array.from($('panel').querySelectorAll('button:not(:disabled),summary,[tabindex="0"]'))
+  const stops=Array.from($('panel').querySelectorAll('button:not(:disabled),summary,select:not(:disabled),input:not(:disabled),[tabindex="0"]'))
   if($('shade').contains($('voiceChip')))stops.push($('voiceChip'))
   if(!stops.length)return
-  const i=stops.indexOf(document.activeElement)
-  stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
+  // Buttons in a collapsed disclosure can retain layout boxes. Let
+  // native focus tell us which controls can be reached in this state.
+  const step=e.shiftKey?-1:1
+  let i=stops.indexOf(document.activeElement)
+  if(i<0&&e.shiftKey)i=0
+  for(let n=0;n<stops.length;n++){
+    i=(i+step+stops.length)%stops.length
+    stops[i].focus()
+    if(document.activeElement===stops[i])break
+  }
   e.preventDefault()
 }
 const race=flightClock()
@@ -982,6 +990,8 @@ function objective(a){
   if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
   // A retreat report can wait if the pantry will run out soon.
   if((s.history.won||s.history.holding)&&pantryTime(s,sisters().length)<90)return lateObjective(s)
+  const interrupted=relayHint(s)
+  if(interrupted)return interrupted
   if(rivalNote(s))return ['Rival tactics',rivalNote(s)]
   if(s.history.won&&realm.nodes.every(n=>n.id==='home'||n.owner!=='us')){
     const flight=realm.trips.find(t=>t.kind==='found')
@@ -1212,6 +1222,7 @@ function hud(){
       goalAction?.startsWith('teachFirst:')?'TEACH ROUTE '+icon('order'):
       goalAction==='distress'?'OPEN ALERTS '+icon('journal'):
       goalAction==='groupPanel'?'FIELD PARTY · P '+icon('workers'):
+      goalAction==='reviewRelay'?'RELAY · ORDERS '+icon('order'):
       goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
@@ -1313,7 +1324,7 @@ function openPanel(name,interruption=false){
     case 'campaign':
       title='Colony atlas'
       if(!atlasView(realm,view).nodes.some(n=>n.id===selected))selected=realm.active
-      body=expeditionHTML(realm,selected,notice,terrainView(s)?.goal?.(s,player())??objective(player()),!!departure(realm),view)
+      body=expeditionHTML(realm,selected,notice,terrainView(s)?.goal?.(s,player())??objective(player()),!!departure(realm),{...view,compare:interruption?.compare})
       notice='';atlasRead=realm.log.at(-1)
       break
     case 'chooseLand':
@@ -1454,13 +1465,14 @@ function openPanel(name,interruption=false){
     ?'CAMPAIGN TIME · '+(realm.time>=3600?Math.floor(realm.time/3600)+'h '+clock(realm.time%3600):clock(realm.time))
     :site(realm).name.toUpperCase()+' · NEST AGE '+clock(s.time)
   $('panel').innerHTML=(name==='end'||name==='menu'&&!view.all?'':btn('close','','close','close'))+'<small>'+stamp+'</small><h1 id="panel-title">'+title+'</h1>'+body
+  $('panel').querySelector('button.close')?.setAttribute('aria-label','Close')
   if(name==='end')$('panel').insertAdjacentHTML('beforeend',studyHTML(btn))
   if(trial)$('panel').querySelectorAll('[data-act="frontier"],[data-act="sharedFlight"],[data-act="archive"]').forEach(el=>el.remove())
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
   if(name==='orders')bindAtlas(s)
   if(name==='chooseLand')bindLand((seed,mode)=>start(seed,false,mode))
-  if(name==='campaign')drawEarth($('earth'),atlasView(realm,view),selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id),(id,journey)=>{selected=id;openPanel('memory',{journey})})
+  if(name==='campaign'&&$('earth'))drawEarth($('earth'),atlasView(realm,view),selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id),(id,journey)=>{selected=id;openPanel('memory',{journey})})
   $('panel').querySelector('button')?.focus({preventScroll:true})
 }
 function closePanel(){
@@ -1552,7 +1564,9 @@ function action(key){
     notice=leadFlight(realm,selected,id)
     if(!realm.journey)return openPanel('campaign')
     closePanel();keys.clear();survey=false;follow=true
-    speed=1;paused=false;save()
+    speed=1
+    if(!trial)paused=false
+    save()
     return
   }
   const screen=mechanicScreen(type)
@@ -1652,7 +1666,7 @@ function action(key){
     return
   }
   if(type==='distress'){notice='';openPanel('distress');return}
-  if(type==='inspectSite'){selected=arg;notice='';openPanel('campaign');return}
+  if(type==='inspectSite'){selected=arg;notice='';openPanel('campaign',{compare:true});return}
   if(type==='post'||type==='dam'||type==='shelter'){
     const result=respond(realm,type,arg)
     save()
@@ -1734,6 +1748,14 @@ function action(key){
     }
     save()
     toast(message)
+    return
+  }
+  if(type==='reviewRelay'){
+    openPanel('orders')
+    if($('relayReport')){
+      $('standing').open=true
+      $('relayReport').scrollIntoView({block:'center'})
+    }
     return
   }
   if(type==='satellite'){
@@ -1941,7 +1963,7 @@ function action(key){
     if(!n||blocked(realm,n))return
     notice=chooseSire(s,arg,cost(n).protein)
     save()
-    openPanel('campaign')
+    openPanel('campaign',{compare:!!$('panel').querySelector('.comparing')})
     return
   }
   if(type==='autoReserve'){notice=order(realm,type,arg);save();openPanel('campaign');return}
@@ -2071,6 +2093,7 @@ document.addEventListener('keydown',e=>{
       (!modal||k==='escape'||k==='b'&&modal==='campaign'))study.key(s,k)
   sound('unlock')
   if(realm.journey){
+    if(k==='tab'||k==='enter')return
     e.preventDefault()
     const order={' ':'flyToggle',x:'flySpeed',escape:'flySkip',arrowleft:'flyOver:0',arrowright:'flyOver:3'}[k]
     if(order)action(order)

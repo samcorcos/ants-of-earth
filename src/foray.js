@@ -1,10 +1,11 @@
+import {onRelay} from './relay-duty.js'
 // Workers leave the patch for both legs of a regional contest. Keep their
 // identities and reserve their space so a hatch cannot displace them.
 export function muster(a){
   const s=a.sim
   const local=s.ants.filter(b=>!b.rival)
   const cap=Math.floor(local.length/3)
-  const ready=local.filter(b=>b.id!==s.player&&b.auto&&!b.haul&&!b.load&&!b.errand&&b.health>=.8&&
+  const ready=local.filter(b=>b.id!==s.player&&b.auto&&!b.haul&&!b.load&&!b.errand&&!onRelay(s,b)&&b.health>=.8&&
     b.cooldown<=s.time&&!s.group?.members.some(m=>m.id===b.id)&&
     ['idle','guard','scout','forage','escort'].includes(b.task))
   // Protect nursing staff, then favor guards and workers already at home.

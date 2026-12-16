@@ -1338,3 +1338,24 @@ Staged web build `63c5e883d38a3ec3d42d`. Run `python3 scripts/test-browser.py ya
 None of this measures whether a new player wants to keep playing. The opening still has long trips and little evidence that people notice a better task while Repeat is active. The next challenge is the first shift change at three minutes. Will the player actually watch a sister repeat a deliberate turn, and what is worth doing while she works?
 
 At 09:47:45 UTC all five staged Chromium cases passed in series. In addition to the three outings, the run checked corrupted and newer saves, restart, download, two tabs, extinction and restoration in both directions. The full Node run and a separate older browser sweep were still running. GitHub had six open issues at 09:41. The human observations table remains empty.
+
+## When the last place goes to a migrant
+
+**09:48–10:01 UTC on 16 December.** The frozen first-session build at cd57abd rebuilt identically in a fresh Git export. The first attempt could not create the home npm cache in this workspace. With `npm ci --cache /workspace/.npm-cache --prefer-offline` the five-file digest matched. I verified the pushed SHA and all three files checked on port 3000. [GitHub run 49768171243](https://github.com/samcorcos/ants-of-earth/actions/runs/49768171243) passed. Checked issues at 09:49 and 09:59, with no changes.
+
+### Sending a queen and bringing others to her
+
+On the next staged game `465affb1544276171e18`, `python3 scripts/test-browser.py --jobs 1 --timeout 1050 compare-flights relay-defense first-invitation` passed 3/3. The index build matched the tested page and service worker. 133 related Node tests passed during assembly and 23 passed on the exported index. All observations are agent play.
+
+- **Willow Creek.** The old comparison hid the third family below the fold and Tab could stall in a closed disclosure. At 1024 × 768 the three offers, 10 sugar cost and empty pantry after launch all fit. Tab reached Canopy walkers. Enter paid the cost. The paused story stayed at 3089 through launch and choosing a patch. After Play, the camera reached Willow by 3151.23. The new worker made a delivery. Returning home restored the original colony's controls. This trial starts from a built-in turning point. Ordinary flights continue once launched.
+- **Rose Garden.** At the same age of 61.6, after a meal and one dig, Sun's expected upkeep before laying was two sugar and Canopy's was one. This made another dig risky for Sun. Inviting three occupied three places immediately. The preview showed one place left for the next egg. [Follow the early and late invitations](research/first-invitation.md).
+- **The same fed pupa.** The old simulation drew size genes from the number on a worker's badge. Inviting three could turn an ordinary worker into a beetle lifter. Now the [three Canopy branches](research/native-arrival.md) give the same 0011 / 1110 at 268.7, regardless of whether she is 03, 04 or 06. These are game inheritance rules. The change affects future emergences and keeps existing adults intact.
+- **A migrant at Oak.** Rose 03 became Oak 11. At 3843 she had delivered 15 times. At 5508 she had delivered 29 times and the nest was on its third queen. The [family record](research/family-record.md) distinguishes her from the new queen's own daughters even if the generations match. A [vacant job](research/field-turnover.md) covered by a living Auto carrier can now spare the next recruit a redundant assignment. That calculation is checked again on emergence.
+
+### Moving a worker can break a promise
+
+The relocation list used to offer a picker and porter who still had work at a cache. On the 2424s wood ant turn, Move, Contest and bud offers now tell me who is still working. Stop frees the picker once her last load is clear. The porter finishes the stack. A separate replay lost both Plum portions to a field interruption by +2.23s even when I kept the crew together. A protected assignment does not protect fruit from Red. Run `node --test tests/relay-departure.test.js`.
+
+From an earned 820s Oak, I marked the bend at (1786,1054). Leaving the crew alone gave a report at +7.03s showing one missing and one uncollected. The link opened the right report in Orders. Moving 01 to (1752,1088) protected the approach long enough for a first pantry receipt by +31.47s. By +63.17 the relay had handed over two loads, lost one and left one uncollected. Turning the workers loose earlier would have freed them for other jobs.
+
+The [Lean 73 replay](research/lift.md) adds another challenge to #14. Ordering a fruit rush immediately interrupted a beetle pair. Waiting nine seconds for them to pick up gave four more loads over the same first three minutes. The direct trail changed the result again. This is one case. The study across opening types, seeds and patch choices is still running.

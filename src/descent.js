@@ -105,9 +105,25 @@ export function broodOdds({queen,sires}){
 export function son(queen,seed){
   return segregate(queen,draw(seed))
 }
-export function hatchFrame(s,a,family=s.lineage?.family){
+// Display numbers include arrivals from other nests. Their adoption does
+// not change the next draw for the queen's own brood. Count emergences
+// instead, including local workers who have since left or died.
+function birthNumber(s,a){
+  const f=s.founding
+  let number
+  if(f)number=f.adults+f.emerged+f.local+1
+  else if(s.habitat==='home'){
+    // Oak starts with an adult and a pupa. Each completed larval meal
+    // adds a future worker. The current pupa is already marked born.
+    const pending=s.brood.filter(b=>b.stage==='pupa'||b.stage==='growing').length
+    number=2+s.stats.fed-pending
+  }
+  return Number.isSafeInteger(number)&&number>0&&number<=a.number?number:a.number
+}
+export function hatchFrame(s,a,family=s.lineage?.family,brood){
   if(!family||a.rival||a.career.frame)return
-  const genes=daughter(family,draw(s.seed^Math.imul(a.number,0x495f7a3)))
+  const number=brood?birthNumber(s,a):a.number
+  const genes=daughter(family,draw(s.seed^Math.imul(number,0x495f7a3)))
   a.career.frame={genes,size:frameSize(...genes)}
 }
 export function strong(a){return a.career?.frame?.size===1}
@@ -133,17 +149,63 @@ export function matingOrder(s,action){
 }
 
 const code=h=>h.toString(2).padStart(4,'0')
+const text=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function flightNote(f){
-  return (choices[f.choice]?.[0]||'One sire')+' · '+(f.local?'local':'open')+' · variable loci '+f.before+' → '+varying(f)+'/4'
+  const before=Number.isInteger(f.before)?f.before+' → ':''
+  const mate=f.source?.name?'Sire from '+text(f.source.name):choices[f.choice]?.[0]||
+    (f.sires.length===1?'One sire':f.sires.length+' sires')
+  return mate+' · '+(f.local?'local':'open')+' · variable loci '+before+varying(f)+'/4'
 }
+const parents=f=>'Queen '+f.queen.map(code).join(' / ')+' · '+(f.sires.length===1?'sire ':'sires ')+f.sires.map(code).join(' + ')
+const list=workers=>workers.map(a=>'#'+a.number).join(', ')||'none'
+
+// A matching generation or genotype alone cannot identify a local birth.
+// At a change of queen or projection, recordCohort marks the first birth
+// from a new egg. A returning worker must qualify by her original number.
+function sample(s,a){
+  const l=s.lineage,c=a.career,gen=c?.inherited?.generation
+  const returned=c?.homeSeed!=null&&c.homeSeed===s.seed
+  const migrant=!returned&&(a.origin||c?.homeSeed!=null)
+  const number=returned?c.originNumber:a.number
+  let source,current=false
+  if(migrant)source='Migrant'+(a.origin?' from '+text(a.origin):'')
+  else if(Number.isInteger(gen)&&gen<l.generation)source='Earlier family'
+  else if(c&&(gen===l.generation||!returned&&!c.inherited)){
+    const first=l.cohort
+    const last=l.history.at(-1)
+    if(first?.generation===l.generation)current=Number.isInteger(number)&&number>=first.number
+    else if(!l.replacements&&!last?.breeding){
+      if(s.founding&&last?.generation===l.generation){
+        current=c.brood==='local'||c.brood==='founding'
+        if(!current&&number<=s.founding.adults)source='Founding adult'
+      }else if(!l.generation&&s.habitat==='home'){
+        current=number>1
+        if(number===1)source='Founding adult'
+      }
+    }
+  }
+  if(current)source='This family'
+  const generation=gen??(source&&!migrant?l.generation:null)
+  const line='#'+a.number+' · '+(returned?'Returned · ':'')+(source||'Origin unconfirmed')+
+    (generation==null?'':' · Gen '+generation)+' · '+(c?.frame?.genes?.map(code).join(' / ')||'No size genes recorded')+
+    (c?.frame?.raised?' · Raised on two meals':'')
+  return {current,line}
+}
+
 export function familyHTML(s){
   const l=s.lineage,f=l?.family
   if(!l)return ''
-  const workers=s.ants?.filter(a=>!a.rival)??[]
+  const workers=s.ants?.filter(a=>!a.rival&&!a.visiting)??[]
   const paid=l.investment
   if(!f&&!paid&&workers.length<6)return ''
-  const list=size=>workers.filter(a=>a.career?.frame?.size===size).map(a=>'#'+a.number).join(', ')||'none'
-  const samples=workers.filter(a=>a.career?.frame?.genes).map(a=>'#'+a.number+' · '+a.career.frame.genes.map(code).join(' / ')).join('<br>')
+  const bySize=size=>list(workers.filter(a=>a.career?.frame?.size===size))
+  const samples=workers.map(a=>sample(s,a))
+  const emerged=list(workers.filter((_,i)=>samples[i].current))
+  const odds=f&&broodOdds(f)
+  const current='<b>Current family · Model Gen '+l.generation+'</b><br>'+(f?'New eggs · '+
+    Math.round(100*odds.small)+'% small · '+Math.round(100*odds.large)+'% large by inheritance':'No size genes recorded')+
+    (l.species==='fungus'?'<br>Two meals make a worker large regardless of genes.':'')+
+    '<br>Workers here from this generation’s brood · '+emerged
   const offer=scoutOffer(s)
   const buttons=Object.entries(choices).map(([id,[title,detail]])=>{
     const scout=id==='scout'
@@ -151,19 +213,20 @@ export function familyHTML(s){
     return '<button data-act="lineage:mate-'+id+'" aria-pressed="'+(id===paid)+'" '+(disabled?'disabled':'')+'>'+
       '<b>'+(scout?offer.label:title)+'</b><span>'+(scout?offer.detail:detail)+'</span></button>'
   })
-  const history=l.history.filter(h=>h.family).map(h=>'<li>Model Gen '+h.generation+' · '+flightNote(h.family)+
-    '<span>Queen '+h.family.queen.map(code).join(' / ')+' · sires '+h.family.sires.map(code).join(' + ')+'</span></li>').join('')
-  return '<h2>Next mating flight</h2>'+
-    (f?'<p>'+flightNote(f)+'<br>Small sisters '+list(-1)+'<br>Large sisters '+list(1)+'</p>':'')+
+  const history=l.history.filter(h=>h.family&&h.generation!==l.generation).map(h=>'<li>Model Gen '+h.generation+' · '+flightNote(h.family)+
+    '<span>'+parents(h.family)+'</span></li>').join('')
+  return (f?'<p>'+current+'<br>Small residents '+bySize(-1)+'<br>Large residents '+bySize(1)+'</p>':'')+
+    '<h2>Next mating flight</h2>'+
     '<p>Small sisters need 22% less sugar and walk 22% slower with a load. Large sisters need 22% more sugar and lift beetles alone. Other workers keep ordinary rates.</p>'+
     '<p>'+(paid?'Paid · '+(paid==='scout'?offer.label:choices[paid][0])+'. Change freely until launch.':
       'One random sire is free. Spend 2 protein now to widen the search for the next flight. Launch costs still apply. Traits depend on both parents.')+'</p>'+
     '<p>'+scoutNote+'</p>'+
     '<div class="lineage-policies">'+buttons.join('')+'</div>'+
     '<details><summary>Family record · how size passes down</summary>'+
+    '<p>'+(f?'<b>Model Gen '+l.generation+'</b> · '+parents(f)+'<br>'+flightNote(f):current)+'</p>'+
+    (samples.length?'<p>'+samples.map(row=>row.line).join('<br>')+'</p>':'')+
     '<p>A daughter queen carries a sample of her mother’s genes and one sire’s full set. Her workers inherit the same way. Isolation from the ancestral population limits founding flights to local mates. A neighbor with overlapping flights can still contribute a male at succession if both nests allow it. This model omits mutation. If the whole family has the same variant at one locus, only incoming genes can restore variation there.</p>'+
     '<p>Count the ones in a worker’s two sets. At most two gives a small sister and at least six gives a large one. Mates influence the odds. A leafcutter raised on two meals grows large regardless of the count. The four loci, mating options and work rates are game rules. Real size also depends on larval development. Evidence for paternal effects comes from some leafcutters and varies by species.</p>'+
-    (samples?'<p>'+samples+'</p>':'')+
     (history?'<ol>'+history+'</ol>':'')+'</details>'
 }
 

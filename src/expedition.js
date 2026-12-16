@@ -42,6 +42,7 @@ import {cuttingHTML} from './cultivar.js'
 import {kinHTML} from './kin-trade.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
+import {relayRelease} from './relay-duty.js'
 import {readiness,freeSpaces,available} from './migration.js'
 import {plumAfterMove} from './migrant-plum.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission,releaseDestination} from './campaign.js'
@@ -49,7 +50,8 @@ import {mateHTML} from './mate-choice.js'
 import {foundingStatus} from './brood.js'
 import {founders,species,lineageHTML} from './lineage.js'
 import {ecologyView} from './ecology.js'
-const button=(key,text,style='',disabled=false)=>'<button data-act="'+key+'" class="'+style+'" '+(disabled?'disabled':'')+'>'+text+'</button>'
+const button=(key,text,style='',disabled=false,family='')=>'<button data-act="'+key+'" class="'+style+'" '+(disabled?'disabled':'')+
+  (family?' aria-label="'+text+' · '+family+'"':'')+'>'+text+'</button>'
 const desc=text=>'<p class="detail">'+text+'</p>'
 const link=(id,text)=>button('site:'+id,text)
 const names={us:'Our nest',wild:'Open ground',red:'Red territory',kin:'Independent kin'}
@@ -105,6 +107,10 @@ function placeButton(a,n,selected){
   const label=beds?'<span>'+n.name+'<br><span class="beds">'+beds+'</span></span>':n.name
   return button('site:'+n.id,label,(n===selected?'active ':'')+n.owner)
 }
+function relayNoteAtHome(s){
+  const duty=relayRelease(s)
+  return duty?desc(duty):''
+}
 function migration(w,a,n){
   if(!adjacent(a.id,n.id))return ''
   const seconds=migrationTime(a,n),s=n.sim
@@ -114,7 +120,7 @@ function migration(w,a,n){
   // future deliveries or time the newcomers spend crossing the trail.
   const cover=pantryTime(s,workers(s)+(s.incoming||0)+count)
   const warn=!one&&cover<=seconds+35?'<p class="detail alarm">With '+count+' more, stores would last ~'+cover+'s. Consider sending sugar first.</p>':''
-  const title='<small>RELOCATE · '+roomLabel(a,n)+' · '+seconds+'s</small>'
+  const title='<small>RELOCATE · '+roomLabel(a,n)+' · '+seconds+'s</small>'+relayNoteAtHome(a.sim)
   if(one)return title+desc(one)
   const moves=[1,3].map(num=>{
     const left=workers(a.sim)-num
@@ -279,7 +285,7 @@ function choices(w,n,next,view){
     const cost=heat?'Heat watch after launch · '+left+' workers (need 8) · '+(s.sugar-5)+' sugar (need 3). ':''
     const repair=near&&!block&&!timing&&!smaller?repairAdvice(n,power,heat):''
     return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+redRegionHTML(n)+
-      (near?button('raid:'+n.id,block||'Contest · '+power+' vs '+n.defense+' · 5 sugar'+(heat?' · Heat risk':''),'primary',!!block)+timing+
+      (near?button('raid:'+n.id,block||'Contest · '+power+' vs '+n.defense+' · 5 sugar'+(heat?' · Heat risk':''),'primary',!!block)+timing+relayNoteAtHome(s)+
         (block?'':smaller?heatChoice(n,a,team,left,timing):
         desc(cost+repair+partyNames(party)+' away for '+(2*contestTime)+'s'+(heat?'':' · '+left+' stay')+(left<6?' · flights stop':'')+'. Arrive in '+contestTime+'s. A win brings back up to two sugar.')+
         desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
@@ -299,7 +305,7 @@ function choices(w,n,next,view){
   const plan=locked&&n.owner==='wild'&&adjacent(a.id,n.id)&&!flying&&
     !w.trips.some(t=>t.to===n.id&&t.kind==='kin')?cuttingHTML(s,n.id,false,weather):''
   if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')+history+plan
-  return recovery+(flying?'':'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>')+
+  return recovery+(!locked&&!view.compare?button('inspectSite:'+n.id,'Compare flights','compareFlights'):'')+(flying?'':'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>')+
     (race?'<p class="alarm">'+race+'</p>':'')+history+
     (flying?'':desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. 3/4 places filled. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
     (context?desc(context):'')+
@@ -309,19 +315,25 @@ function choices(w,n,next,view){
       (s.history?.holding&&s.sugar-c.sugar<3?
         '<p class="alarm">Flying now risks the heat watch. Keep 3 sugar until cooling.</p>':
         s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
-      cuttingHTML(s,n.id,true,weather)+mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>'<article class="flight plan"><b>'+f.name+'</b><span>'+f.detail+'</span>'+
-        button('guideFound:'+i,'Follow queen','primary')+button('found:'+i,'Delegate founding')+'</article>').join('')+specialHTML(s,n.id,duration(n),weather))
+      cuttingHTML(s,n.id,true,weather)+mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small><div class="flightOptions">'+founders(s,n.id).map((f,i)=>'<article class="flight plan"><b>'+f.name+'</b><span>'+f.detail+'</span>'+
+        button('guideFound:'+i,'Follow queen','primary',false,f.name)+button('found:'+i,'Delegate founding','',false,f.name)+'</article>').join('')+'</div>'+specialHTML(s,n.id,duration(n),weather))
 }
 export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,summer:true,frontier:false}){
   const map=atlasView(w,view)
   const n=site(w,id),a=site(w)
   const goals=mission(w),goal=goals.find(([id])=>!w.achieved[id])
-  return '<div class="expedition"><div>'+
+  // Keep every launch option together when the player explicitly compares.
+  // Nearby alerts about occupied or unavailable sites still open the map.
+  const compare=view.compare&&!blocked(w,n)
+  const chart='<div>'+
     '<div class="mapTabs">'+(view.summer?button('missions',w.won?'Campaign complete':!w.unlocked?'Missions':w.qualified?(w.finale?.title||'Choose your finale'):goal?.[1]||'Campaign', 'chapter')+button('lineages','Lineage'):'')+
     (view.frontier?button(flight?'sharedFlight':'frontier','Shared frontier'):'')+'</div>'+
     '<canvas id="earth" width="1300" height="920" aria-label="Campaign map"></canvas>'+
     '<div class="places">'+map.nodes.map(b=>placeButton(a,b,n)).join('')+'</div>'+
-    '</div><section class="dispatch"><small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+washHTML(w,n)+
+    '</div>'
+  return '<div class="expedition'+(compare?' comparing':'')+'">'+(compare?'':chart)+
+    '<section class="dispatch">'+(compare?button('site:'+id,'Show map','showMap'):'')+
+    '<small>COMMANDING · '+a.name.toUpperCase()+'</small>'+stock(a.sim)+washHTML(w,n)+
     (notice?'<p class="notice">'+notice+'</p>':'')+relayNote(w)+
     (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
       (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+

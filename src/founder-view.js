@@ -84,6 +84,7 @@ export function journeyView(c,w,h,realm,paused,speed){
     if(ui&&!ui.hidden){ui.hidden=true;document.body.classList.remove('riding')}
     return false
   }
+  const entering=!ui||ui.hidden
   ui??=panel()
   ui.hidden=false
   document.body.classList.add('riding')
@@ -142,6 +143,7 @@ export function journeyView(c,w,h,realm,paused,speed){
     buttons[k].classList.toggle('active',j.scout===id)
   }
   label(buttons[2],paused?'Play':'Pause')
+  if(entering&&paused)buttons[2].focus({preventScroll:true})
   label(buttons[3],speed+'×')
   label(buttons[4],child||occupied?'Return to '+source.name:'Delegate founding')
   return true
