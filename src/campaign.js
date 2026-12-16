@@ -22,7 +22,7 @@ import {turnedAway,introductions} from './estrangement.js'
 import {closeRefuge,refugeStep,refugeOrder} from './refuge.js'
 import {reliefStep,dedicatedReady} from './relief.js'
 import {kinOrder,kinArrival} from './kin-trade.js'
-import {caretakerStep,endCaretaking} from './caretaker.js'
+import {caretakerStep,endCaretaking,resumeCaretaking} from './caretaker.js'
 import {scentBarrier} from './scent.js'
 import {successionStep} from './queens.js'
 import {shipmentStops,shipmentReport} from './shipment.js'
@@ -93,6 +93,7 @@ export function visit(w,id){
   }
   // Boolean saves delegated only while away. A standing order survives visits.
   if(site(w,id).delegated!=='standing')endCaretaking(site(w,id))
+  if(site(w).delegated===true)resumeCaretaking(w,site(w))
   w.active=id
   return true
 }
@@ -177,6 +178,7 @@ function independent(w,n){
   delete n.firstRoom
   resumeFlight(w,n)
   n.owner='kin'
+  resumeCaretaking(w,n)
   n.aid=null
   delete n.respond
   // Don't leave a worker waiting forever for direct controls in an
@@ -231,6 +233,7 @@ export function order(w,kind,id,pick){
     delete n.firstRoom
     n.delegated=n.delegated?false:'standing'
     if(!n.delegated)endCaretaking(n)
+    else resumeCaretaking(w,n)
     return log(w,n.name+(n.delegated?' · nest care stays on until stopped':' · no new care orders. Sisters finish their current jobs.'),n.id)
   }
   if(kind==='reserve'||kind==='reserve12'||kind==='autoReserve'){

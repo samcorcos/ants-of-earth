@@ -36,6 +36,7 @@ import {reclaimHTML} from './recolonize.js'
 import {pledgeHTML} from './pledge.js'
 import {seasonHTML,flightWarning,landingWeather} from './seasons-long.js'
 import {muster,partyNames} from './foray.js'
+import {familyHistory} from './parentage.js'
 import {ancestryHTML,founderLink} from './ancestry.js'
 import {specialHTML} from './budding.js'
 import {cuttingHTML} from './cultivar.js'
@@ -377,7 +378,7 @@ export function missionsHTML(w){
 }
 export function bloodlineHTML(w){
   const a=site(w),targets=w.nodes.filter(n=>n.owner==='wild'&&adjacent(a.id,n.id))
-  return crossingLinks(w)+queenHTML(w,a)+lineageHTML(a.sim,targets)+ancestryHTML(w)+button('campaign','Atlas')
+  return crossingLinks(w)+queenHTML(w,a)+lineageHTML(a.sim,targets,familyHistory(w,a.sim.lineage))+ancestryHTML(w)+button('campaign','Atlas')
 }
 
 export function reserveControls(a){
@@ -388,7 +389,7 @@ export function reserveControls(a){
   // would have called for 36. Compare with the order currently in effect.
   const effect=next=>next>current?'More trips now, less fruit later':
     next<current?'Less buffer if a trail fails':s.reserve?'Grows with the colony':'Will not grow with the colony'
-  const note=s.care?.stocking?' · temporary until demand eases':s.reserve?'':' · grows with the colony'
+  const note=s.care?.active&&s.care.stocking?' · temporary until demand eases':s.reserve?'':' · grows with the colony'
   // Quote what twelve whole sugar buy at the current workforce and climate.
   // An existing debt, new workers or a raid can shorten the actual time.
   const low=base===12?effect(12):'~'+pantryTime({...s,sugar:12,energy:0},count)+'s of upkeep'

@@ -16,7 +16,7 @@ import {parkSeed,parkAnchor} from './park.js'
 import {patchPlan} from './patch-routes.js'
 import {originalPeach} from './canopy.js'
 import {patchOverlay} from './mechanics/park.view.js'
-import {neighbors,migrationWalk,walkPosition} from './greenways.js'
+import {neighbors,migrationWalk,walkPosition,bankLanding,previewWalk} from './greenways.js'
 import {oceanDepth,oceanView,oceanPin,shorePin} from './pacific-atlas.js'
 import {layout} from './pacific-site.js'
 import {islandReady as pacificReady} from './pacific-world.js'
@@ -32,7 +32,7 @@ import {fairOaks,homeAnchor as riverHome,projected,riverPlan,riverOverlay} from 
 import {shorePlan,shoreOverlay} from './shore-plan.js'
 import {lakeFrame,lakeSeed} from './natoma.js'
 const lakeAnchor=[lakeFrame.x+1150*lakeFrame.scale,lakeFrame.y+1200*lakeFrame.scale]
-const homeAnchor=w=>isWindow(w.seed)?parkAnchor(1150,1200,w.seed):w.seed===parkSeed?parkAnchor():w.seed===lakeSeed?lakeAnchor:riverHome(w)
+const homeAnchor=w=>isWindow(w.seed)?parkAnchor(1150,1200,w.seed):w.seed===parkSeed?parkAnchor():w.seed===lakeSeed?lakeAnchor:bankLanding(w.seed)??riverHome(w)
 import {placeName} from './place.js'
 // Regional and global outlines are derived from Natural Earth (research/atlas.md).
 const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d201a'
@@ -43,9 +43,17 @@ const local={home:homeAnchor({}),...neighbors,creek:projected(1150,1200)}
 const localSites=world=>({...local,home:homeAnchor(world)})
 
 // Move overlapping labels, never the coordinates used for a walk.
-function offsetPin(c,id,home,x,y,color){
-  if(!Object.hasOwn(neighbors,id)||Math.abs(home[0]-x)>=130||Math.abs(home[1]-y)>=89)return [x,y]
-  const u=x+(home[0]>x?-143:143),v=id==='garden'?88:290
+function offsetPin(c,id,home,x,y,color,atSpan,spanY){
+  let u,v
+  if(atSpan){
+    // A full nest badge here hides Sunrise. The nearby selectable cells
+    // are on its south side. A small dot keeps the exact walk endpoint.
+    if(id!=='home')return [x,y]
+    u=x+70;v=spanY+20
+  }else{
+    if(!Object.hasOwn(neighbors,id)||Math.abs(home[0]-x)>=130||Math.abs(home[1]-y)>=89)return [x,y]
+    u=x+(home[0]>x?-143:143);v=id==='garden'?88:290
+  }
   const leader='M'+x+' '+y+'L'+u+' '+v
   line(c,leader,4,ink)
   line(c,leader,1,color)
@@ -1262,6 +1270,7 @@ function oceanControls(ui,c,action){
 }
 
 function draw(ui,pose){
+  const [spanX,spanY]=projected(spanPoint.x,spanPoint.y)
   cancelAnimationFrame(ui.flight)
   ui.flying=ui.finer=false
   const {canvas,level,world,selected,onSelect}=ui
@@ -1287,9 +1296,9 @@ function draw(ui,pose){
   if(ui.ground)groundView(ui,c,action,pose)
   else if(ui.supply)drawNetwork(c,ui,action)
   else if(level!==2){
-    const home=node('home'),target=node(selected)
+    const active=node(world.active),target=node(selected)
     if(level===0&&isWindow(world.seed))riverBand(c)
-    const short=level===0&&world.active==='home'&&target?.owner==='us'&&target.sim?.rooms&&migrationWalk(home,target,'scout')
+    const short=level===0&&previewWalk(active,target)
     const walkers=[]
     for(const [from,to] of freightLinks(world)){
       if(!sites[from]||!sites[to]||!node(from)||!node(to))continue
@@ -1307,15 +1316,15 @@ function draw(ui,pose){
       if(closed)closure(c,sites[from],sites[to])
     }
     if(short){
-      const cover=migrationWalk(home,target,'carrier')
+      const cover=migrationWalk(active,target,'carrier')
       drawWalk(c,cover.route,false)
       drawWalk(c,short.route,true)
-      routeHint='Scout · short '+short.seconds+'s. Carrier · cover '+cover.seconds+'s. '
+      routeHint=target.owner==='wild'?'After founding, the shortest walk is '+short.route.km.toFixed(1)+' km. ':
+        'Scout · short '+short.seconds+'s. Carrier · cover '+cover.seconds+'s. '
       if(cover.route.bridge||short.route.bridge){
-        const [x,y]=projected(spanPoint.x,spanPoint.y)
-        for(const u of [x-7,x+7]){
-          line(c,'M'+u+' '+(y-10)+'v20',4,ink)
-          line(c,'M'+u+' '+(y-10)+'v20',2,cream)
+        for(const u of [spanX-7,spanX+7]){
+          line(c,'M'+u+' '+(spanY-10)+'v20',4,ink)
+          line(c,'M'+u+' '+(spanY-10)+'v20',2,cream)
         }
         routeHint+='Sunrise crossing. '
       }
@@ -1326,8 +1335,8 @@ function draw(ui,pose){
       const leg=Math.min(path.length-2,Math.floor(progress)),p=progress-leg
       const a=sites[region(path[leg])],b=sites[region(path[leg+1])]
       if(!a||!b||a===b||!Number.isFinite(p))continue
-      const walk=level===0&&t.kind==='move'&&t.from==='home'&&t.sourceSeed===home?.sim?.seed&&
-        migrationWalk(home,node(t.to),t.named?t.party[0].role:undefined,t.start)
+      const walk=level===0&&t.kind==='move'&&t.sourceSeed===node(t.from)?.sim?.seed&&
+        t.destSeed===node(t.to)?.sim?.seed&&migrationWalk(node(t.from),node(t.to),t.named?t.party[0].role:undefined,t.start)
       const mapped=walk&&walk.seconds===t.duration
       if(mapped)drawWalk(c,walk.route,!walk.covered)
       const [x,y,bearing]=mapped?walkPosition(walk.route,t.start,t.duration*p):
@@ -1335,6 +1344,8 @@ function draw(ui,pose){
       if(mapped)walkers.push([x,y,bearing,walk.covered?mint:gold])
       else drawWalker(c,x,y,bearing,gold)
     }
+    const atSpan=level===0&&Math.hypot(sites.home[0]-spanX,sites.home[1]-spanY)<20
+    let homeLabel
     for(const [id,position] of Object.entries(sites)){
       const n=node(id)
       if(!n)continue
@@ -1342,14 +1353,14 @@ function draw(ui,pose){
       const chosen=region(selected)===id
       const active=region(world.active)===id
       const color=tint(n)
-      const [x,y]=level===0&&isWindow(world.seed)?offsetPin(c,id,sites.home,...position,color):position
+      const [x,y]=level===0&&(atSpan||isWindow(world.seed))?offsetPin(c,id,sites.home,...position,color,atSpan,spanY):position
       const label=hub?'Fair Oaks':n.name
       const select=hub?zoom(0):()=>onSelect(id)
       const title=hub?'Zoom to the neighborhood':id==='home'&&placeName(world.seed)?n.name+' · '+placeName(world.seed):n.name
       const w=Math.max(110,label.length*8.3+30)
       const park=level===0&&world.seed===parkSeed&&id==='home'
       const north=id==='creek'||id==='garden'&&short&&sites.home[1]>y
-      const [cx,cy]=park?[x-99,y+23]:level===0?[x,north?y-41:y+41]:({
+      const [cx,cy]=park?[x-99,y+23]:atSpan&&id==='home'?[x+93,y]:level===0?[x,north?y-41:y+41]:({
         creek:[171,171],coast:[155,265],forest:[391,153],desert:[500,295]
       })[id]
       if(chosen)dot(c,x,y,22,'#ffcc592e',gold,2.4)
@@ -1367,6 +1378,10 @@ function draw(ui,pose){
       text(c,cx,cy+1,label,chosen?ink:color,15)
       action(x,y,48,46,select,title)
       action(cx,cy,w,32,select,title)
+      if(id==='home'){
+        homeLabel=[cx,cy+(park?29:28)]
+        if(atSpan)action(...position,40,40,select,title)
+      }
     }
     for(const marker of walkers)drawWalker(c,...marker)
     if(level===0){
@@ -1381,7 +1396,7 @@ function draw(ui,pose){
         plate(c,307,154,166,32,ink+'f5','#8fe7ff')
         text(c,390,171,label,'#bcf3ff',16)
         routeHint+='Hazel Avenue at '+pin.name+'. Blue marks simulated river cooling. '
-      }else if(name)text(c,sites.home[0]-(world.seed===parkSeed?99:0),sites.home[1]+(world.seed===parkSeed?52:69),name,cream,14)
+      }else if(name&&homeLabel)text(c,...homeLabel,name,cream,14)
       if(!world.localOnly){
       plate(c,460,31,175,32,ink+'df',gold)
       text(c,547,48,'Beyond the creek',gold,15)

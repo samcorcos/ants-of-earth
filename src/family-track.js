@@ -1,6 +1,7 @@
 // Compare historical climate preferences on the SAME ground. Preserved worker
 // traits can also belong to immigrants, so don't infer their parentage from
 // matching generation numbers alone.
+import {familyHistory} from './parentage.js'
 import {cost} from './lineage.js'
 import {biasOf} from './worker-traits.js'
 import {frameLoad} from './descent.js'
@@ -14,9 +15,9 @@ function track(w,n){
   const l=n.sim.lineage
   const place=id=>w.nodes.find(b=>b.id===id)?.name||id
   const events=[{generation:0,climate:0,name:place('home'),mate:'First queen'}]
-  for(const e of l.history??[]){
+  for(const e of familyHistory(w,l)){
     const mate=e.breeding?(e.breeding==='canopy'?'Wet canopy':'Dry ridge'):(e.local?localNames:names)[e.choice]
-    events.push({...e,name:place(e.habitat),mate:mate||'Flight'})
+    events.push({...e,name:place(e.habitat),mate:e.queen||mate||'Flight'})
   }
   for(const e of l.successionLog??[])events.push({...e,name:n.name,mate:e.queen})
   events.sort((a,b)=>a.generation-b.generation)

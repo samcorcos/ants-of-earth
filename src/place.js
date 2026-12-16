@@ -5,14 +5,17 @@ import {parkMap} from './mechanics/park.view.js'
 import {parkSeed} from './park.js'
 import {shore,lakeSeed} from './natoma.js'
 import {river} from './locality.js'
+import {riverStarts} from './river-plan.js'
+import {corridors} from './greenways.js'
+
+const bends={
+  bend:'A peach east of the nest holds enough sugar for several return trips. Learn the route before the pavement warms.',
+  hook:'Start with two sugar in storage. The peach to the west holds just two loads. Scout for another supply before it runs out.',
+  reach:'The rival nest sits closer to the pavement. A rich peach lies at the crossing. Bring company or find a quieter trail.'
+}
 
 const sites=[
-  {id:'bend',name:'West Bend',vertex:8,seed:38628406,mode:'oak',
-   detail:'A peach east of the nest holds enough sugar for several return trips. Learn the route before the pavement warms.'},
-  {id:'hook',name:'South Hook',vertex:25,seed:38620524,mode:'lean',
-   detail:'Start with two sugar in storage. The peach to the west holds just two loads. Scout for another supply before it runs out.'},
-  {id:'reach',name:'Upper Reach',vertex:44,seed:38633778,mode:'crossing',
-   detail:'The rival nest sits closer to the pavement. A rich peach lies at the crossing. Bring company or find a quieter trail.'},
+  ...riverStarts.map(p=>({...p,detail:bends[p.id]})),
   {id:'park',name:'Fair Oaks Park',mode:'park',seed:parkSeed,
    detail:'A belt of summer growth curls around an opening. Try the longer green rim in sun and cut straight across under clouds. Click the peach to compare.'},
   {id:'natoma',name:'Lake Natoma',mode:'natoma',seed:lakeSeed}
@@ -70,6 +73,13 @@ function relief(){
   </svg>`
 }
 
+function bankAdvice(site){
+  if(site.vertex==null)return ''
+  const far=corridors(site.seed,'garden')?.short.bridge?'Rose Garden':
+    corridors(site.seed,'house')?.short.bridge?'Pantry Lane':''
+  return far?' From this modeled bank, sisters cross at Sunrise to reach '+far+'.':''
+}
+
 function lakeAdvice(species){
   const tip={
     seed:'Harvesters get grain only from dry patches. Skirt the east tip to reach fruit north of home.',
@@ -103,7 +113,7 @@ export function placeHTML(species='trail'){
       <span><b>Lake Natoma</b><br>Upstream · sticky mudflat</span>
     </label>
     ${sites.map(p=>`<section class="place-${p.id}">
-      <p>${p.detail||lakeAdvice(species)}</p>
+      <p>${p.detail||lakeAdvice(species)}${bankAdvice(p)}</p>
     </section>`).join('')}
     <div class="row">
       <button class="primary" data-act="settleHere:selected">${sites.map(p=>`<span class="place-${p.id}">Start at ${p.name}</span>`).join('')}</button>

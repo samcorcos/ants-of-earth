@@ -3,12 +3,21 @@
 import {river,riverWet,riverWidth} from './locality.js'
 import {planRoute} from './trail.js'
 
+// Public bend labels index the Lower American River polyline. These
+// positions are on the water. Landings for workers are inferred nearby.
+export const riverStarts=[
+  {id:'bend',name:'West Bend',vertex:8,seed:38628406,mode:'oak'},
+  {id:'hook',name:'South Hook',vertex:25,seed:38620524,mode:'lean'},
+  {id:'reach',name:'Upper Reach',vertex:44,seed:38633778,mode:'crossing'}
+]
+export const riverStart=seed=>riverStarts.find(p=>p.seed===seed)
+
 // Shared by the Fair Oaks to field camera and coordinate checks against
 // the independently extracted hydrography. See tests/earth_data.py.
 export const fairOaks={x:52,y:114,scale:.095}
 export const projected=(x,y)=>[fairOaks.x+x*fairOaks.scale,fairOaks.y+y*fairOaks.scale]
 export function homeAnchor(world){
-  const index=world.seed===38620524?25:world.seed===38633778?44:8
+  const index=riverStart(world.seed)?.vertex??8
   return projected(...river[index])
 }
 const log=[{x:910,y:1230},{x:910,y:1590}]

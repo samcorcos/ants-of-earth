@@ -22,4 +22,6 @@ Each pin chooses an opening and a repeatable seed equal to the rounded latitude 
 
 At West Bend a peach east of home supplies twelve loads. At South Hook the pantry begins with two sugar, and the western peach has only two loads. At Upper Reach the rival nest is closer to the crossing and a peach beside the slab supplies 38 loads. These ecological differences are design choices. Nothing about latitude alone predicts ant abundance, prey, or fruit.
 
+After the first six workers, the same pin gives sisters a [modeled landing](river-bends.md) on one bank. Compare Rose Garden and Pantry Lane before a queen flight. The direction requiring a river crossing changes with the site.
+
 Run `node --test tests/place.test.js` for geometry, seed and first delivery checks. After `npm run build`, run `python tests/place.py` for Chromium coverage of all five previews, starts, reloads and random selection.

@@ -36,7 +36,7 @@ export function migrationTime(a,n,role){
 
 export function shoreNote(a,n){
   const walk=migrationWalk(a,n)
-  if(walk)return 'Sisters leave by the '+(walk.covered?'green':'short')+' route in this light. '+(walk.route.bridge?'They cross at Sunrise. ':'')+'Use the Atlas at Oak Hollow to send a named worker another way.'
+  if(walk)return 'Sisters leave by the '+(walk.covered?'green':'short')+' route in this light. '+(walk.route.bridge?'They cross at Sunrise. ':'')+'Use the Atlas at '+a.name+' to send a named worker another way.'
   if(!connects(a,n))return ''
   const r=a.sim.shoreCrossing
   if(!r)return 'Returning with the north peach can shorten the 40s walk to Rose Garden.'

@@ -4,6 +4,7 @@
 import {chamberStatus,onRelay} from './staffing.js'
 import {mismatch} from './culture.js'
 import {timeLeft} from './trip-time.js'
+import {releaseQueen} from './queens.js'
 import {gardenDuty} from './garden-labor.js'
 import {fungalMeals} from './tips.js'
 import {command} from './sim.js'
@@ -20,11 +21,13 @@ import {dist} from './terrain.js'
 
 const residents=s=>s.ants.filter(a=>!a.rival&&!a.visiting)
 const review=9
+const scoutInterval=75
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const workerName=a=>'Worker '+String(a.number).padStart(2,'0')
 const doing=(a,job)=>a.afterDrop?.type===job||a.task===job||(['home','tunnel'].includes(a.task)&&a.job===job)
 const standing=n=>n.owner==='us'&&n.delegated==='standing'
+const whole=w=>Math.floor(w.time+1e-6)
 const ordinary=(s,a,role='general')=>a.auto&&!a.haul&&a.role===role&&!a.load&&!a.errand&&!a.afterDrop&&
   !onRelay(s,a)&&
   !s.group?.members.some(m=>m.id===a.id)&&!(s.opening?.active&&s.opening.id===a.id)&&
@@ -40,7 +43,6 @@ function dispatch(s,a,task){
 
 function restoreReserve(s,c){
   if(c.stocking&&s.reserve===32)delete s.reserve
-  c.stocking=false
 }
 export function endCaretaking(n){
   const s=n.sim,c=s?.care
@@ -53,6 +55,26 @@ export function endCaretaking(n){
 function begin(s,time){
   return {active:true,start:time,delivered:s.stats.delivered,fed:s.stats.fed,rooms:s.rooms,
     losses:s.stats.lost,history:[],priority:'Checking the pantry'}
+}
+
+// Switching control during the same nine-second review should not
+// reschedule a paid order. An explicit reserve order clears stocking.
+function resumes(c,time,delegated,standingOrder){
+  return c?.active===false&&c.delegated===delegated&&c.standing===standingOrder&&
+    Number.isInteger(c.next)&&c.next>time&&c.next<=time+review
+}
+export function resumeCaretaking(w,n){
+  const s=n.sim,c=s?.care,time=whole(w)
+  if(!resumes(c,time,n.owner==='us',standing(n)))return
+  // Keep earlier reports only if work done during the break could not
+  // be mistaken for a delivery, meal, new room or death under care.
+  if(c.outcome!==changes(s,c))Object.assign(c,begin(s,time))
+  c.active=true
+  delete c.outcome
+  if(c.stocking){
+    if(s.reserve==null)s.reserve=32
+    else c.stocking=false
+  }
 }
 
 function weather(w,n,s,team,f){
@@ -126,15 +148,20 @@ function emergencyMill(w,n){
 }
 
 export function releaseAdvice(w,n){
-  const s=n.sim
   if(n.owner!=='us')return ''
+  return releaseCare(w,n)+releaseQueen(w,n)
+}
+function releaseCare(w,n){
+  const s=n.sim
   if(s.lineage?.species==='seed'){
     const g=grainRelief(s)
     if(!g?.risk)return ''
     const tray=s.lineage.economy.tray
-    // Granting independence resets care. The first check runs after
-    // local growth on the next whole campaign second.
-    const late=30-w.tick%30>=ticksToLoss(s)
+    // A first review follows local growth at the next whole second.
+    // Returning to the same kin before their next check keeps it due.
+    const time=Math.floor(w.tick/30)
+    const check=resumes(s.care,time,false,false)?s.care.next:time+1
+    const late=check*30-w.tick>=ticksToLoss(s)
     const advice=g.thin?'Upkeep can take the last dry seed immediately. '+
       (tray?'In Lineage, Return seeds then Mill now before release. Setup sugar stays spent.':'Check incoming sugar before release.'):
       late?'The first check could be too late. Mill now before release.':
@@ -158,7 +185,13 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
   if(n.firstRoom)firstChamber(w,n,s,log)
   if(!enabled||!s||s.over||(w.active===n.id&&!standing(n)))return endCaretaking(n)
   const time=Math.round(w.time)
-  if(!s.care?.active)s.care={...begin(s,time),delegated:n.owner==='us',standing:standing(n)}
+  if(!s.care?.active)resumeCaretaking(w,n)
+  if(!s.care?.active){
+    const searchAt=s.care?.searchAt
+    s.care={...begin(s,time),delegated:n.owner==='us',standing:standing(n)}
+    // One scouting leg per interval even across a change in policy.
+    if(Number.isInteger(searchAt)&&searchAt>time&&searchAt<=time+scoutInterval)s.care.searchAt=searchAt
+  }
   const c=s.care
   if(time<c.next)return
   c.next=time+review
@@ -193,6 +226,7 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
     note('Raised the target to 32 sugar · '+(severe?'weather warning':'a larger workforce'))
   }else if(!demand&&c.stocking){
     restoreReserve(s,c)
+    c.stocking=false
     note('Returned to the usual sugar target · demand eased')
   }
 
@@ -257,7 +291,7 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
     const probe=searchTarget({...s,searchPolicy:policy},helper,'sugar')
     if(probe){
       dispatch(s,helper,{type:'move',...probe.point})
-      c.searchAt=time+75
+      c.searchAt=time+scoutInterval
       return note(workerName(helper)+' scouting for fruit · '+probe.why,!fruit.length)
     }
   }
@@ -311,7 +345,9 @@ export function caretakerHTML(w,n){
   const items=c.history.map(e=>'<li>'+clock(e.time)+' · '+escape(e.text)+'</li>').join('')
   const summary=c.standing?(c.active?'Delegated care':'Last delegated period'):c.delegated?(c.active?'While you are away':'Last time away'):
     c.active?'Independent decisions':'Last independent period'
-  return '<section class="habitat"><small>'+summary+'</small>'+
+  const left=c.next-whole(w)
+  const next=c.active&&Number.isInteger(left)&&left>0&&left<=review?' · check in '+left+'s':''
+  return '<section class="habitat"><small>'+summary+next+'</small>'+
     (c.active?'<b>'+escape(carePriority(s))+'</b><p class="detail">'+clock(pantryTime(s,residents(s).length))+
       ' of sugar at current staffing · target '+reserveTarget(s)+'</p>'+cue+aid:'')+
     '<details><summary>Since '+clock(c.start)+' · '+(c.outcome||changes(s,c))+'</summary>'+

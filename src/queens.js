@@ -1,4 +1,5 @@
 import {grainTiming} from './grain-window.js'
+import {unlocks} from './unlocks.js'
 import {livingFamilies} from './family-track.js'
 import {eggWindow} from './brood.js'
 import {invitations,canInvite,payInvitation,pedigree} from './kin-males.js'
@@ -20,8 +21,13 @@ const fed=s=>Math.max(0,(s.stats.fed||0)-(s.replacedAt??0))
 const adults=s=>s.ants.filter(a=>!a.rival&&!a.visiting).length
 const ready=s=>!s.over&&fed(s)>=cohort&&adults(s)>=4
 const budget=s=>s.sugar>=10&&s.protein>=3
+const autoBudget=s=>s.sugar>=16&&s.protein>=4&&!s.climate?.closed
+const preferred=(options,key)=>options.slice().sort((a,b)=>a[key]-b[key]||a.gap-b.gap)[0]
 const active=n=>['us','kin'].includes(n.owner)&&n.sim&&!n.sim.over
-const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+const clock=t=>{
+  const seconds=Math.floor(t+1e-6)
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
 
 export function successors(s){
   const l=s.lineage
@@ -113,11 +119,26 @@ export function successionStep(w,n,log){
     if(n.owner==='us'&&!['local','frugal'].includes(s.queenPlan))log(w,n.name+' raised a cohort · compare daughter queens in Lineage',n.id)
   }
   if(n.owner!=='kin'&&!['local','frugal'].includes(s.queenPlan))return
-  if(!budget(s)||s.sugar<16||s.protein<4||s.climate?.closed)return
-  const options=successors(s)
+  if(!autoBudget(s))return
   const metric=n.owner!=='kin'&&s.queenPlan==='frugal'?'expected':'upkeep'
-  options.sort((a,b)=>a[metric]-b[metric]||a.gap-b.gap)
-  log(w,install(w,n,options[0]),n.id)
+  log(w,install(w,n,preferred(successors(s),metric)),n.id)
+}
+
+// Free transfers can span a whole-second succession check. Show the
+// changed choice before release, using only the existing public offers.
+export function releaseQueen(w,n){
+  const s=n.sim
+  if(n.owner!=='us'||!s.lineage||!autoBudget(s)||!ready(s)||s.queenPlan==='local')return ''
+  const options=successors(s),kin=preferred(options,'upkeep')
+  const current=s.queenPlan==='frugal'&&preferred(options,'expected')
+  if(current===kin)return ''
+  const observer=w.nodes.find(b=>b.id===w.active)?.sim
+  const name=o=>o.title+' ('+pct(Math.round(o.expected))+' sugar)'
+  const details=observer&&unlocks(observer,w).summer?
+    ' Climate fit favors '+name(kin)+'.'+(current?' Your order favors '+name(current)+'.':'')+
+    ' Estimates apply to new workers on average.'+
+    (w.active===n.id?' Choose in Lineage before release.':' Visit and choose in Lineage before release.'):''
+  return '<p class="alarm">Independent workers could spend 4 sugar and 2 protein on a new queen within one game second.'+details+'</p>'
 }
 export function queenHTML(w,n){
   const s=n.sim,l=s.lineage
@@ -130,7 +151,7 @@ export function queenHTML(w,n){
     (frugal?'':'<button data-act="queen:frugal">Delegate · least sugar per worker</button>')+'</div>'
   const current=cost(l.genes.climate,n.id)
   const retained=livingFamilies(w,n)
-  const text=automatic?'At 16 sugar and 4 protein, sisters choose '+(frugal?'the lowest average sugar demand, including body size':'the best climate fit, ignoring size')+'. Ties favor familiar scent. They wait out closures.':
+  const text=automatic?'At 16 sugar and 4 protein, sisters choose '+(frugal?'the lowest average sugar demand, including body size':'the best climate fit, ignoring size')+'. Ties favor familiar scent. They wait out closures. Replacement costs 4 sugar and 2 protein.':
     'Keep the current queen as long as you like. Replacing her costs 4 sugar and 2 protein and keeps at least 6 sugar and 1 protein here.'
   const options=ready(s)&&n.owner==='us'?successors(s):[]
   const offers=options.length?invitations(w,n,options[2]):[]

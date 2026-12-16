@@ -33,7 +33,7 @@ Of 772 starting points, 338 use Sunrise to reach Rose and 434 use it to reach Pa
 
 The American River centerline and cells with positive water index block ordinary paths. The protected ledge crosses blocked cells at the projected Sunrise pin's longitude on the field. Three selectable windows overlap the rasterized river despite dry reflectance. The game labels their inferred bank and uses the same adjacent land cell for both destinations. Rose and Pantry are fixed fictional sites. If a label would hide the nest, a leader points to the site. The Atlas measures distance along these imagined trails, including their bends.
 
-The walk uses five seconds at each end and ten Atlas pixels per simulated second in shade. Exposure follows the game's local cloud clock. At full light an exposed stretch uses 26% of shaded speed. These are compressed campaign costs. Only permanent moves from the original park or satellite home to these two neighbors use the scene. Reverse walks, visits, supply, queen flights and other regions keep their existing abstractions.
+The walk uses five seconds at each end and ten Atlas pixels per simulated second in shade. Exposure follows the game's local cloud clock. At full light an exposed stretch uses 26% of shaded speed. These are compressed campaign costs. Permanent moves between these two neighbors and a park, satellite or [river bend home](river-bends.md) use the scene in both directions. Visits, supply, queen flights and other regions keep their existing abstractions.
 
 ## Reproduce
 

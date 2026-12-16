@@ -11,10 +11,12 @@ import {migrationWalk} from '../src/greenways.js'
 import {play,firstTrip,dig} from './shoreline-run.js'
 
 export const oak=1800001479
-export function grow(seed=oak){
-  const s=createGame(seed,'park'),w=campaign(s),n=site(w,'garden')
-  const p=patchRoutes(seed)
-  command(s,{type:'trail',id:0,points:p.direct<p.detour?[]:p.way})
+export function grow(seed=oak,mode='park'){
+  const s=createGame(seed,mode),w=campaign(s),n=site(w,'garden')
+  if(mode==='park'){
+    const p=patchRoutes(seed)
+    command(s,{type:'trail',id:0,points:p.direct<p.detour?[]:p.way})
+  }
   firstTrip(w,0)
   firstTrip(w,1)
   command(s,{type:'dig'})
@@ -36,7 +38,7 @@ export function launchGarden(start,delay){
   return w
 }
 
-function pack(w){
+export function pack(w){
   const nodes=w.nodes.map(n=>n===site(w)?{...n,sim:undefined}:n)
   return dump({s:site(w).sim,realm:{...w,nodes},muted:true,scents:true})
 }

@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **11:53 UTC.** About 756 active minutes. [Follow a paid succession to her descendant](PLAYTESTS.md#a-queen-between-two-generations), see when leaving changes the choice, or post one worker across three different river bends. A pause could buy a second review. Fixed and replayed. Next, keep work visible under the yard and compare planning an early turn with waiting for better information.
+
 - **11:44 UTC.** About 746 active minutes. [A backup fruit trail](PLAYTESTS.md#full-pantry-no-known-sugar-trail) gave two free workers a reason to leave a full nest. Try Teach & dig and compare the shortcut, or press K to dig alone. One early order timing still led to a 56-second repeat without the shortcut. The full run at ad47f8d is in progress. [CI for ad47f8d](https://github.com/samcorcos/ants-of-earth/actions/runs/49785546942) passed after the previous job was superseded. Issues #17, #13, #12, #10 and #7 were unchanged at 11:43:22 with no open PR. Earlier checkpoints are in [the work log](docs/history.md). Next, finish a new 1× opening and evaluate succession, field orders and multiplayer delays.
 
 - **11:25 UTC.** About 728 active minutes. [Saved returns](PLAYTESTS.md#which-route-did-her-sister-actually-learn) keep 02 on the paid trail while 01 tries a different route. The new Guard post protected both cache drops in one encounter. Mission memories survive more deliveries. The v12 checks found and corrected a two-nest fixture expectation. Next, launch an expanded four-browser suite, check the first spare-worker search with visible controls and keep testing movement and retention after changing queens. No new human evidence.

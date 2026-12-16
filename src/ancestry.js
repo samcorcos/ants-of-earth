@@ -1,3 +1,4 @@
+import {familyHistory} from './parentage.js'
 import {finalReport} from './fall.js'
 import {migrationTime} from './shoreline.js'
 import {adjacent,site} from './campaign.js'
@@ -34,9 +35,8 @@ function changes(row){
     (local?'<ol>'+local+'</ol><p>Selection here used '+4*eras.length+' sugar and '+eras.length+' protein.</p>':'')
 }
 
-// Trace a queen's own inherited record, never the nest that happens to
-// occupy a former parent's site today. Succession can leave a generation
-// gap. In that case we have no reliable pre-flight climate estimate.
+// An incomplete record may still have a generation gap. Never estimate
+// the parent's climate using an earlier generation or a current occupant.
 function flightEstimate(history,f){
   const prior=history[history.indexOf(f)-1]
   const baseline=f.generation===1?0:prior?.generation===f.generation-1?prior.climate:null
@@ -44,17 +44,20 @@ function flightEstimate(history,f){
     return founders({lineage:{genes:{climate:baseline},corridor:!f.local}},f.habitat).find(m=>m.id===f.choice)
 }
 
-// Before Lineage opens, connect the chosen flight to a living resident.
+// Only the active colony's own first adult can carry this founding draw.
 // A bud brings adults from another nest. They have their own histories.
-export function founderLink(w,n){
+function foundingWorker(n,f){
   const s=n.sim
-  if(!s.founding||s.founding.adults>1)return ''
-  const a=s.ants.find(b=>b.number===1&&b.health>0&&!b.rival&&!b.visiting&&!b.origin)
+  if(s.founding?.adults!==1||!f?.choice||f.habitat!==n.id||!Number.isFinite(f.climate))return
+  return s.ants.find(a=>a.number===1&&a.health>0&&!a.rival&&!a.visiting&&!a.origin&&a.career?.homeSeed==null&&
+    f.climate===biasOf(s,a)&&f.generation===(a.career?.inherited?.generation??s.lineage.generation))
+}
+export function founderLink(w,n){
+  const l=w.ledger?.find(r=>r.id===n.id&&r.seed===n.sim.seed&&!r.ended)?.lineage
+  if(!l)return ''
+  const history=familyHistory(w,l),f=history.at(-1)
+  const a=foundingWorker(n,f)
   if(!a)return ''
-  const history=w.ledger?.find(r=>r.id===n.id&&r.seed===s.seed&&!r.ended)?.lineage?.history
-  const f=history?.at(-1)
-  if(!f?.choice||f.habitat!==n.id||!Number.isFinite(f.climate)||f.climate!==biasOf(s,a)||
-    f.generation!==(a.career?.inherited?.generation??s.lineage.generation))return ''
   const estimate=flightEstimate(history,f)
   if(!estimate)return ''
   return page('inspect',a.id,'Inspect Worker 01 · '+estimate.name+'<br>Climate upkeep · '+
@@ -62,18 +65,25 @@ export function founderLink(w,n){
 }
 
 function foundingTrace(w,row){
-  const history=row.lineage.history||[]
-  const flights=history.filter(h=>h.choice&&Number.isFinite(h.climate))
-  const f=flights.at(-1)
+  const history=familyHistory(w,row.lineage)
+  const route=history.filter(h=>h.successor||h.choice&&Number.isFinite(h.climate))
+  const f=route.findLast(h=>h.choice)
   if(!f)return ''
   const estimate=flightEstimate(history,f)
   const place=id=>esc(site(w,id)?.name||id)
-  const steps=flights.map(h=>'<li><b>'+place(h.habitat)+'</b><span>Gen '+h.generation+' · '+mate(h)+'</span></li>').join('')
-  return '<div class="founding-trace"><small>FOUNDING FLIGHTS</small><ol><li><b>'+place('home')+'</b><span>Original queen</span></li>'+steps+'</ol>'+
+  const steps=route.map(h=>
+    '<li><b>'+place(h.habitat)+'</b><span>Gen '+h.generation+' · '+
+    (h.successor?'New queen · '+esc(h.queen)+(h.cross?'<br>'+esc(h.cross):''):mate(h))+'</span></li>').join('')
+  const a=!row.lost&&row.node===site(w)&&foundingWorker(row.node,f)
+  const size=a?.career?.frame?.size
+  const work=size===-1?' · slower with food':size===1?' · lifts beetles alone':''
+  const inspect=a&&estimate?page('inspect',a.id,'Inspect Worker 01 · '+pct(cost(f.climate,row.id))+' climate upkeep'+work):''
+  const title=route.some(h=>h.successor)?'FOUNDING FLIGHTS AND SUCCESSION':'FOUNDING FLIGHTS'
+  return '<div class="founding-trace"><small>'+title+'</small><ol><li><b>'+place('home')+'</b><span>Original queen</span></li>'+steps+'</ol>'+
     '<p>Founding climate cost at '+place(f.habitat)+'<br>'+
     (estimate?'Expected '+pct(estimate.upkeep)+' · sampled '+pct(cost(f.climate,f.habitat)):
       'Sampled '+pct(cost(f.climate,f.habitat))+' · parent estimate unavailable')+
-    '. Chance affects the founding draw. Later selection affects new eggs.</p></div>'
+    '. Chance affects the founding draw. Later selection affects new eggs.</p>'+inspect+'</div>'
 }
 
 function workerStory(a,row){

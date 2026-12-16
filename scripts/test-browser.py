@@ -37,6 +37,7 @@ opening-split scent-order lift-call clutch-reunion last-shift-goal shift-choice 
 # These cases need a campaign in a particular state. Their own controllers
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
+    'river-bends': (['river-bends-run.js', '{tmp}'], '.'),
     'next-fruit': (['next-fruit-run.js', '{tmp}'], '.'),
     'frontier-crossing': (['sunrise-run.js', '{tmp}'], '.'),
     'park-grain': (['park-grain-run.js', '{tmp}'], '.'),
@@ -62,7 +63,7 @@ GENERATED = {
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
     'policy study': ['focus-pair'],
-    'saved game': '''road-memory relay-watch search-flight pantry-signal reserve-region reserve-carrier relay-scent return-post road-return family-record frontier-resettle ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
+    'saved game': '''queen-parentage release-queen road-memory relay-watch search-flight pantry-signal reserve-region reserve-carrier relay-scent return-post road-return family-record frontier-resettle ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
         hopper hunt kin-journey rose-silk-return kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),
     'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter

@@ -517,11 +517,13 @@ function modelCount(l){
   return 'Model generation '+l.generation+' · '+projections+' projected + '+changes+' queen change'+(changes===1?'':'s')
 }
 
-export function lineageHTML(s,targets=[]) {
+const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+export function lineageHTML(s,targets=[],history=s.lineage?.history||[]) {
   const l=s.lineage??createLineage('trail',s.seed)
   const model=ecology[l.species], kind=species.find(a=>a.id===l.species)
   const flights=l.history.filter(h=>h.choice).length
-  const generations=l.history.map(h=>{
+  const generations=history.map(h=>{
+    if(h.successor)return '<li>Model Gen '+h.generation+' · '+esc(h.name)+' · New queen<span>'+esc(h.queen)+' · '+describe(cost(h.climate,h.habitat))+'</span></li>'
     if(h.breeding)return '<li>Model Gen '+h.generation+' · '+(h.breeding==='canopy'?'Wet canopy':'Dry ridge')+
       (h.split?' · Model split':h.corridor?' · Ancestral males':' · No ancestral males')+
       '<span>'+h.isolation+'% flight offset · '+describe(cost(h.climate,h.habitat))+' · marker '+h.marker.toFixed(2)+'</span></li>'
@@ -537,7 +539,7 @@ export function lineageHTML(s,targets=[]) {
     woodHTML(s)+
     '<h2>Inherited climate preference</h2>'+climateBar(l.genes.climate)+
     '<p>Next generation here · <strong>'+describe(cost(l.genes.climate,s.habitat))+'</strong>. In the desert · '+describe(cost(l.genes.climate,'desert'))+'. In the forest · '+describe(cost(l.genes.climate,'forest'))+'.</p>'+
-    familyHTML(s)+eraHTML({...s,lineage:l},targets)+
+    familyHTML(s,history)+eraHTML({...s,lineage:l},targets)+
     '<details><summary>Ancestry · '+flights+' founding flight'+(flights===1?'':'s')+'</summary>'+
     '<p>Each founding flight or succession adds one generation. Projections add 250 each. Choose a mate’s population before departure. Offspring inherit an average climate preference with some variation. The marker can drift by chance without affecting survival.</p>'+
     '<ol><li>Oak Hollow · founding queen<span>Marker '+l.origin.toFixed(2)+'</span></li>'+generations.join('')+'</ol>'+

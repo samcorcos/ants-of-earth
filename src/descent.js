@@ -219,7 +219,7 @@ function roster(samples){
     [...groups].map(([line,crew])=>'<p class="family-members">'+crew.map(inspect).join(' ')+' · '+line+'</p>').join('')
 }
 
-export function familyHTML(s){
+export function familyHTML(s,records=s.lineage?.history||[]){
   const l=s.lineage,f=l?.family
   if(!l)return ''
   const workers=s.ants?.filter(a=>!a.rival&&!a.visiting)??[]
@@ -240,8 +240,11 @@ export function familyHTML(s){
     return '<button data-act="lineage:mate-'+id+'" aria-pressed="'+(id===paid)+'" '+(disabled?'disabled':'')+'>'+
       '<b>'+(scout?offer.label:title)+'</b><span>'+(scout?offer.detail:detail)+'</span></button>'
   })
-  const history=l.history.filter(h=>h.family&&h.generation!==l.generation).map(h=>'<li>Model Gen '+h.generation+' · '+flightNote(h.family)+
-    '<span>'+parents(h.family)+'</span></li>').join('')
+  const history=records.filter(h=>h.successor||h.family&&h.generation!==l.generation).map(h=>{
+    const label=h.successor?text(h.name)+' · New queen · '+text(h.queen):flightNote(h.family)
+    return '<li>Model Gen '+h.generation+' · '+label+(h.family?'<span>'+parents(h.family)+'</span>':'')+
+      (h.cross?'<span>'+text(h.cross)+'</span>':'')+'</li>'
+  }).join('')
   return (f?'<p>'+current+'<br>Small residents '+bySize(-1)+'<br>Large residents '+bySize(1)+'</p>':'')+
     '<h2>Next mating flight</h2>'+
     '<p>Small sisters need 22% less sugar and walk 22% slower with a load. Large sisters need 22% more sugar and lift beetles alone. Other workers keep ordinary rates.</p>'+

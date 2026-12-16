@@ -2,7 +2,7 @@
 // display pixels wide. Endpoints are scenario locations, never player GPS.
 import {americanRiver} from './geography.js'
 import {isWindow,sample} from './cover.js'
-import {projected} from './river-plan.js'
+import {homeAnchor,projected,riverStart} from './river-plan.js'
 import {deck} from './sunrise.js'
 import {parkAnchor,parkSeed,parkLight} from './park.js'
 
@@ -132,13 +132,37 @@ function walk(from,id,covered){
   return {trail,inferred,bridge,distance,km:distance*kmPerPixel,percent:Math.round(100*shelter/distance)}
 }
 
+// The three named bends are river points. The ant yard has no surveyed
+// position. Use the closest dry cell center within two tiles of the pin,
+// excluding both the Landsat water mask and the NHD channel and span.
+const landings=new Map()
+export function bankLanding(seed){
+  if(landings.has(seed))return landings.get(seed)
+  if(!riverStart(seed))return
+  const [x,y]=homeAnchor({seed}),tile=index(x,y),terrain=raster()
+  let point,best=Infinity
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const i=tile+dx+width*dy
+    if(terrain[i]!==green&&terrain[i]!==open)continue
+    const p=center(i),distance=Math.hypot(p[0]-x,p[1]-y)
+    if(distance<best){best=distance;point=p}
+  }
+  landings.set(seed,point)
+  return point
+}
+
 let previous
 export function corridors(seed,id){
-  if(seed!==parkSeed&&!isWindow(seed)||!Object.hasOwn(neighbors,id))return
+  if(!Object.hasOwn(neighbors,id))return
   if(previous?.seed===seed&&previous.id===id)return previous
-  const from=parkAnchor(1150,1200,seed)
+  const bank=bankLanding(seed)
+  if(!bank&&seed!==parkSeed&&!isWindow(seed))return
+  const from=bank||parkAnchor(1150,1200,seed)
   const short=walk(from,id,false),shade=walk(from,id,true)
-  if(short&&shade)previous={seed,id,short,shade}
+  if(short&&shade){
+    if(bank)short.inferred=shade.inferred=true
+    previous={seed,id,short,shade}
+  }
   else previous=undefined
   return previous
 }
@@ -160,13 +184,41 @@ function passage(route,start,stamps){
   return Math.ceil(time+handling)
 }
 
-export function migrationWalk(a,n,role,start=a?.sim?.time){
-  if(a?.id!=='home'||a.sim?.mode!=='park'||a.sim.relocated||!n)return
-  const pair=corridors(a.sim.seed,n.id)
+// A sister coming back walks the same cells in reverse, with each
+// segment's length transferred to its new endpoint. The weather can
+// change along the way, so recalculate passage in travel order.
+const reverse=new WeakMap()
+function inbound(route){
+  if(!reverse.has(route)){
+    const trail=route.trail.slice().reverse().map((p,i,list)=>({...p,length:i?list[i-1].length:0}))
+    reverse.set(route,{...route,trail})
+  }
+  return reverse.get(route)
+}
+
+export function migrationWalk(a,n,role,start){
+  if(!a?.sim||!n||a.sim.relocated||n.sim?.relocated)return
+  const back=n.id==='home',home=back?n:a,s=home.sim
+  if(home.id!=='home'||!s?.mode||s.mode!=='park'&&riverStart(s.seed)?.mode!==s.mode)return
+  const pair=corridors(s.seed,back?a.id:n.id)
   if(!pair)return
+  // The same daylight clock prices both directions. A daughter nest's
+  // own age begins later and must not move her walk to another season.
+  start??=s.time
   const covered=role==='carrier'||role!=='scout'&&parkLight(start)>.4
-  const route=covered?pair.shade:pair.short
+  const selected=covered?pair.shade:pair.short
+  const route=back?inbound(selected):selected
   return {route,covered,seconds:passage(route,start),label:covered?'Cover':'Short'}
+}
+
+// Before a queen flight compare the terrain only. Her workers leave
+// later, when a daughter has room, and the light may have changed.
+export function previewWalk(a,n){
+  if(!n||a?.owner!=='us'||!a.sim)return
+  if(n.owner==='wild'){
+    if(a.id!=='home'||!riverStart(a.sim.seed)||a.sim.ants.filter(b=>!b.rival).length<6)return
+  }else if(n.owner!=='us'||!n.sim?.rooms)return
+  return migrationWalk(a,n,'scout')
 }
 
 export function walkPosition(route,start,seconds){
