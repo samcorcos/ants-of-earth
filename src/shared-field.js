@@ -1,4 +1,6 @@
 import {guardReturn} from './frontier-guard.js'
+import {activeSpare,spareChoice} from './frontier-spare.js'
+import {guardReserve} from '../server/gate-rules.js'
 import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn} from './frontier-sunrise.js'
 import {lastLayer,nurseWatch,claimWatch} from './frontier-laurel.js'
 import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
@@ -506,7 +508,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       </select><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
       <div class="sf-wait" hidden><button data-wait aria-pressed="false"></button><p class="ff-instructions"></p></div>
       <button data-duty aria-pressed="false">Follow colony policy</button><div id="sf-lesson" class="sf-orders ff-instructions"></div>
-      <div class="ff-instructions">A taught trail runs while away and leaves five guards behind. Manual steering cancels the order.</div>
+      <div class="ff-instructions">A taught trail can run while you’re away. Each trip needs ${guardReserve+1} guards to start. Steering cancels the order.</div>
       </aside></div></article>`
     const canvas=content.querySelector('canvas')
     const c=canvas.getContext('2d')
@@ -642,7 +644,9 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   duty.hidden=!worker?.auto
   duty.setAttribute('aria-pressed',String(!!worker?.duty))
   const guard=s.me.policy==='guard'
-  v.spare=worker?.duty&&!guard&&!worker.wait&&worker.paths?.[1]
+  const spareHint=!incoming&&spareChoice(s,n,f,worker)
+  v.activeSpare=activeSpare(s,n,worker)
+  v.spare=v.activeSpare||(spareHint||worker?.duty&&!guard&&!worker.wait)&&worker.paths?.[1]
   duty.textContent=worker?.duty?'Following '+(guard?'Guard':'Harvest')+' · Stop following':'Follow colony policy'
   const count=(n,label)=>n?' · '+n+' '+label+(n===1?'':'s'):''
   const counts=count(worker?.recalls,'recall')+count(worker?.diversions,'spare trip')
@@ -658,13 +662,13 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     content.querySelector('.sf-orders').textContent=blocked?'Guard is off. Choose another plan or switch to Guard.':lesson(n,habit,v.plan.value,guard)
   }
   if(available)v.describePlan()
-  else content.querySelector('.sf-orders').textContent=!worker?.auto?'':!worker.duty?
+  else content.querySelector('.sf-orders').textContent=spareHint||(!worker?.auto?'':!worker.duty?
     (worker.wait?(guard?'No recall. Follow Guard for an early return before pickup. A feint can cost the crop.':'No recall. Switch to Guard and follow it to call her back on attack.'):
       'Following only this trail. Guard can recall her. Harvest can use a spare.'):
     (guard?n.name+' worker · '+guardCue:
       worker.wait?'Harvest keeps her at the crop even during an attack.':
       v.spare?'Harvest uses the blue spare trail when food runs out. She may miss the next fruit.':
-      'Harvest needs a spare trail. Carry home another crop, teach it and follow policy again.')+counts
+      'Harvest needs a spare trail. Carry home another crop, teach it and follow policy again.')+counts)
   for(const b of content.querySelectorAll('[data-food]')) b.disabled=!!worker?.returning
   const trips=worker?.trips??0
   content.querySelector('.sf-record').textContent='Gate total · '+trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'

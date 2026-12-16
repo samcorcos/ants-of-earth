@@ -120,13 +120,22 @@ export function landings(s,esc,button,role){
 
 // Teach uses the last successful manual path. The latest attempt can
 // have flooded, and a spilled ration does not change the seed site's path.
-export function firstTrip(worker,field,guards,tick,race=''){
+export function firstTrip(worker,field,guards,tick,race='',spare){
   const end=worker?.route?.at(-1)
   const crop=end&&field.crops.find(c=>Math.hypot(c.x-end.x,c.y-end.y)<1)
   const place=!crop?'last delivery site':crop===field.crops[0]?crop.name.toLowerCase():
     (crop.x<450?'left':'right')+' seed site'
   const reserve=guards<=guardReserve?
     'Auto needs a sixth guard to leave. '+guards+' here now.':''
+  if(worker?.away&&spare?.length){
+    const tip=spare.at(-1)
+    const target=field.crops.find(c=>Math.hypot(c.x-tip.x,c.y-tip.y)<1)
+    if(target){
+      const where=target===field.crops[0]?target.name.toLowerCase():(target.x<450?'west':'east')+' seed site'
+      const action=worker.returning?(worker.load?'Bringing a load home from':'Returning empty from'):'Heading to'
+      return 'Spare trail · '+action+' the '+where+'. '+(worker.auto?'Primary trail · '+place+'.':'Repeats stopped.')
+    }
+  }
   if(worker?.auto){
     const next=!worker.away&&reserve?reserve:
       !worker.away&&!worker.wait&&!worker.duty&&crop?.ready>tick&&!(worker.retry>tick)?

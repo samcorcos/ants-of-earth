@@ -9,6 +9,7 @@ import {showTrial} from './frontier-trial.js'
 import {cropSight} from './frontier-sight.js'
 import {renderRegion} from './frontier-map.js'
 import {land} from './data/atlas-paths.js'
+import {point,worldPins} from './frontier-pins.js'
 import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
 import {conditions,invitation,landings,firstTrip,cropRace,seedRace} from './frontier-flight.js'
@@ -412,7 +413,6 @@ function diplomacy(s){
     (rows||'<p>Open this server in a separate browser profile and qualify another colony to negotiate.</p>'))
 }
 
-const point = r=>[(180+r.lon)*2.5,(90-r.lat)*2.5]
 const ocean = (a,b) => regionOf(a)!==regionOf(b) && Math.max(regionOf(a),regionOf(b))>=4
 const routeETA = (s,r) => Math.max(0,r.arrival-s.tick)
 const territory = (s,r) => r.owned??s.nodes.filter(n=>n.owner===s.me.id&&regionOf(n)===r.id).length
@@ -426,31 +426,14 @@ function regionButton(s,r,active){
 function atlas(s,current,selected){
   const all=regions(s)
   let paths='',pins='',cards=''
-  const labels=[]
-  // Keep the geographic endpoints fixed. Offset overlapping buttons using
-  // the closest available label position on a compact world map.
-  function label(x,y){
-    for(let radius=0;radius<=400;radius+=12) {
-      for(let i=0;i<24;i++){
-        const angle=i*Math.PI/12
-        const a=x+Math.cos(angle)*radius, b=y+Math.sin(angle)*radius
-        if(a<22 || a>878 || b<22 || b>428 || labels.some(([u,v])=>Math.hypot(u-a,v-b)<50))continue
-        return [a,b]
-      }
-    }
-    return [x,y]
-  }
-  for(const r of all){
+  const labels=worldPins(all)
+  for(const [i,r] of all.entries()){
     const [x,y]=point(r)
     const own=territory(s,r)
     const focus=r===current
-    // Separate the four Sacramento area labels, retaining geographic anchors.
-    const [px,py]=[[93,141],[186,114],[181,157],[116,182]][r.id]||(all.length>16?label(x,y):[x,y])
-    labels.push([px,py])
     const table=r.incoming?'f-alert':own?'f-owned':''
     const tag='data-front="region:'+r.id+'" class="'+table+(focus?' f-current':'')+'"'
-    pins+='<button '+tag+' aria-label="'+esc(r.name)+'" title="'+esc(r.name)+'" style="left:'+px/9+'%;top:'+py/4.5+'%">'+(r.id+1)+'</button>'
-    if(x!==px||y!==py)paths+='<path stroke="#ecdb9b" d="M'+x+' '+y+'L'+px+' '+py+'"/>'
+    pins+='<button '+tag+' aria-label="'+esc(r.name)+'" title="'+esc(r.name)+'" style="'+labels.styles[i]+'">'+(r.id+1)+'</button>'
     for(const id of r.links??[]){
       const to=all.find(item=>item.id===id)
       if(!to||id<r.id||(all.length>16&&!focus&&id!==current.id))continue
@@ -467,10 +450,10 @@ function atlas(s,current,selected){
   return `<div class="f-atlas${all.length>16?' f-crowded':''}"><div>
     <div class="f-split"><h2>Crossing oceans</h2>${button('atlas','Return to '+esc(current.name))}</div>
     <div class="f-world"><svg aria-hidden="true" viewBox="0 0 900 450">
-      <path fill="#47694a" stroke="#93b87f" d="${land}"/>${paths}</svg>${pins}</div>
+      <path fill="#47694a" stroke="#93b87f" d="${land}"/>${paths}${labels.lines}</svg>${pins}</div>
     ${atlasTrail(s,selected,threats(s),esc,button)}
     <p>Lead a worker from any nest. Find Lake Natoma in Folsom Lake (2) and Sunrise crossing in American River (3). ${all.length>16?'Dashed routes connect your selected region.':'Follow dashed routes to other ports.'} Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
-    <div class="f-brief">Gold marks your view, green your holdings and red an attack. Bloom gives +1 stock per site each harvest. Public region anchors on Natural Earth. Sites and voyages are fictional.</div>
+    <div class="f-brief">Gold marks your view, green your holdings and red an attack. Bloom gives +1 stock per site each harvest. Fine lines point to approximate regions on Natural Earth. Sites and voyages are fictional.</div>
   </div><div class="f-index">${cards}</div></div>`
 }
 
@@ -876,7 +859,8 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
           content.querySelector('.ff-goal').textContent=s.me.job?.job==='roads' && s.me.job.from===fieldId?
             'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':
-            firstCrossing(field,node(s,fieldId))??seedRace(field)??firstTrip(forager(s,fieldId),field.f,node(s,fieldId).guard,s.tick,cropRace(s,field.f))
+            firstCrossing(field,node(s,fieldId))??seedRace(field)??
+            firstTrip(forager(s,fieldId),field.f,node(s,fieldId).guard,s.tick,cropRace(s,field.f),field.activeSpare)
         }else if(field){
           const race=seedRace(field)
           if(race)content.querySelector('.sf-report').append(' '+race)

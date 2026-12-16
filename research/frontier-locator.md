@@ -31,3 +31,11 @@ The [atlas source record](earth.md) identifies the Bureau of Reclamation America
 * **Sunrise** uses the solo intersection at (2339, 1114). Its horizontal position comes from [the 2019 National Bridge Inventory record for Sacramento County structure 24C0074](sunrise.md). The actual inventory point is south of the centerline at (2339, 1258). The map marker at (274.205, 219.83) follows the river. At that x the shipped NHD segment interpolates to y about 219.816. This checks registration between two stored game layers. It cannot establish ground accuracy to that precision.
 
 Mud, flood, timing, food, the ledge and all gates are simulated. The tests check phase boundaries against the actual shared habitat clocks, verify the two marker positions and ensure the locator reads no household or colony data. No migration is required.
+
+## Picking a region on a phone
+
+The [world map](atlas.md) uses public regional anchors in a 900 by 450 equirectangular view. Before the label change, American River and Veracruz were about 14 CSS pixels apart on a 390-pixel phone. Both circles were 19 pixels across. A press near the edge of American River could select Veracruz. With the same 16 regions on a 320-pixel phone there were seven overlapping pairs.
+
+Only the numbered controls now move. A fine line leads from each offset number to its geographic anchor. The endpoints of voyages stay fixed. The label positions follow the width of the rendered map, including when the region index moves beside it. With a 360-pixel map the two centers are now 27.2 pixels apart and the buttons are 24 pixels across. A map narrower than 276 pixels can shrink those buttons further. The full names remain available in the region index. With many regions, some numbers can lie over neighboring land or sea.
+
+Run `node --test tests/frontier-pins.test.js` to check the spacing of each region list from 16 through 48 at map widths 280, 350 and 540. This geometry fixture fills sites directly in the model and exceeds the server's client limit to expose the entire catalog. It measures no capacity. The [spare trail check](frontier-spare.md) also exercises the normal 16-region globe at five viewport widths and holds the American River button near its Veracruz edge across a change of worker forecast.

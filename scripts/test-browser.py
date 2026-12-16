@@ -22,7 +22,7 @@ DESKTOP = """
 played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip founder-loss beetle-client nursery-aid
 archive bend desktop-orders biology-turns border caretaker earth-lock earth field-sound
 field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
-frontier-guard frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
+frontier-guard frontier-spare frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
 frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
 frontier fungus groups handoff intercept kitchen jam-rim living-road mission-tree nursery-lens
 place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders

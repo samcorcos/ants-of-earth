@@ -643,9 +643,11 @@ function inContact(w,n,sites,exclude){
 // Bring in food up to a three-rally reserve. Never test for a human click,
 // a standing instruction, or whether a player has opened the field.
 const reserve=36
-export function contest(w,landing){
+export function contest(w,landing,quiet){
   let positions
-  for(const n of w.nodes){
+  for(let j=0;j<w.nodes.length;j++){
+    if(quiet?.[j])continue
+    const n=w.nodes[j]
     if(!n.owner||n.guard<=guardReserve||n.siegeUntil>w.tick)continue
     const p=w.players[n.owner-1]
     if(!p.ai||p.stock>=reserve)continue
@@ -657,7 +659,10 @@ export function contest(w,landing){
     if(landing){
       if(!sites.includes(landing.id)&&!n.links.includes(landing.id))continue
       if(inContact(w,n,sites,landing.id))continue
-    }else if(!inContact(w,n,sites))continue
+    }else if(!inContact(w,n,sites)){
+      if(quiet)quiet[j]=1
+      continue
+    }
     const f=local?w.grounds?.[local.id]:coast?w.shore:w.field
     const a=f?.workers[i]
     if(a?.away||f?.ready[0]>w.tick||threatened(w,n))continue
@@ -678,10 +683,10 @@ export function contest(w,landing){
     fieldOrder(w,n,{action:'move',ground:local?.id,...goal},ok=>{if(!ok)throw Error('Invalid AI forage order')})()
   }
 }
-export function fieldHarvest(w,contacts=true) {
+export function fieldHarvest(w,contacts=true,quiet) {
   // Restored workers, spills and ordinary harvests still advance after
   // a final foothold falls. Only the new expedition search can be empty.
-  if(contacts)contest(w)
+  if(contacts)contest(w,null,quiet?.length===w.nodes.length?quiet:null)
   const clock=w.grounds?{next:Infinity,due:new Map()}:undefined
   if(w.field) harvest(w,w.field,false)
   if(w.shore) harvest(w,w.shore,true)

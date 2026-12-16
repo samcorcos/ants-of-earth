@@ -1,0 +1,17 @@
+/* Match the button and its line to the rendered globe, which can shrink
+   when the region index moves beside it. Keep the active hit area round. */
+#frontier .f-world{container-type:inline-size;box-sizing:content-box}
+#frontier .f-world svg{overflow:hidden}
+#frontier .f-world path[class]{fill:none;stroke:#ecdb9b;stroke-width:1;vector-effect:non-scaling-stroke}
+#frontier .f-world :is(.pins-small,.pins-tiny){display:none}
+#frontier .f-world button{left:var(--wide-x);top:var(--wide-y);width:26px;height:26px;font-size:13px}
+@container (width < 540px){
+  #frontier .f-world .pins-wide{display:none}
+  #frontier .f-world .pins-small{display:block}
+  #frontier .f-world button{left:var(--small-x);top:var(--small-y);width:24px;height:24px;font-size:12px}
+}
+@container (width < 350px){
+  #frontier .f-world .pins-small{display:none}
+  #frontier .f-world .pins-tiny{display:block}
+  #frontier .f-world button{left:var(--tiny-x);top:var(--tiny-y);width:min(24px,8.7cqw);height:min(24px,8.7cqw);font-size:min(12px,4.2cqw)}
+}

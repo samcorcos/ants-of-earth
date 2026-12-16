@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Later reconnects took 12 seconds at 08:02:02 and 31 seconds at 09:11:32. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Later reconnects took 12 seconds at 08:02:02 31 seconds at 09:11:32 and 22 seconds at 09:27:09. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **09:28 UTC.** About 610 active minutes. [Ford ledge and return cost](PLAYTESTS.md#one-more-trip-before-the-fruit-ripens) covers a working daughter colony, a rival race, a real client after a restart and two commands delayed by a day of shared replay. The 24h synthetic run still blocked both players for about 44s. Verify faster progress feedback before pursuing additional capacity. Six issues open at 09:22. The early Feed interruption and queued first dig remain under active browser review on #17.
 
 - **09:13 UTC.** About 596 active minutes. [Relay and worker observations](PLAYTESTS.md#a-picker-a-porter-and-a-missing-load) cover the v10 migration, loss of sight, guarding a marked cache, opportunity costs, first invitations and family reunions. Run the [Oak comparison](research/relay-cache.md) and try both placements on a trail bend in Orders. GitHub green on eeb80e0. At 09:05 six issues remained and there were no open pull requests. Next repair interrupted Repeat, test ambiguous early controls, challenge Focus across a season, and show actual missing loads after an interruption. The full older browser run still has failures.
 

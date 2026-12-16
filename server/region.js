@@ -1204,6 +1204,13 @@ function income(w,reliefSites) {
   })
   const positions=fieldLayout(w)
   for(const n of w.nodes) if(n.owner) {
+    // Recruitment cannot help a full gate. Check shortages and workers
+    // away before skipping it. Even under siege a full gate has mustered
+    // and is ineligible for nursing.
+    if(n.guard===12&&!shortages[n.owner-1]&&fieldLimit(w,n,positions)===12){
+      n.mustered=true
+      continue
+    }
     const p=w.players[n.owner-1]
     if(!(n.siegeUntil>w.tick)) {
       const short=shortages[n.owner-1] && !(n.readyAt>w.tick)
@@ -1426,6 +1433,10 @@ export function advance(w,seconds,aiCount) {
       w.routes.some(r=>r.type==='claim'&&!w.players[r.owner-1].ai))
   const jobs=w.players.filter(p=>p.job)
   const colonies=w.players.filter(p=>p.outpost)
+  // A gate with no nearby resident can stay out of later contact searches
+  // within this advance only when no new player nest can appear.
+  const quiet=contacts && seconds>=30 && !aiCount && !colonies.length &&
+    !w.routes.some(r=>r.type==='claim'&&!w.players[r.owner-1].ai)?new Uint8Array(w.nodes.length):null
   // A worker can begin a supply run only by explicit order or at harvest.
   // A capture may remove a runner early. Recheck the post when the leg
   // falls due, and never keep this schedule in the saved world.
@@ -1504,7 +1515,7 @@ export function advance(w,seconds,aiCount) {
       }
       if(colonies.length) maintainOutposts(w,colonies,outpostSites??=holdingsFor(colonies))
       for(const p of jobs)work(w,p)
-      if(contacts||w.field||w.shore||w.grounds)clock=fieldHarvest(w,contacts)
+      if(contacts||w.field||w.shore||w.grounds)clock=fieldHarvest(w,contacts,quiet)
     }
   }
 }
