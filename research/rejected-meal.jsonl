@@ -1,0 +1,12 @@
+{"30":[1,0,4,1,1,"home",0],"60":[2,0,4,2,0,"home",0],"120":[3,1,3,2,0,"deposit",0],"seed":42,"early":false,"after":false}
+{"30":[1,0,4,1,2,"feed",0],"60":[2,1,4,1,1,"forage",0],"120":[3,1,3,2,0,"home",0],"seed":42,"early":false,"after":true,"atPickup":["7.1","Unload, feed once, then repeat",true,true]}
+{"30":[1,0,4,1,2,"feed",0],"60":[2,1,4,1,1,"forage",0],"120":[3,1,3,2,0,"home",0],"seed":42,"early":true,"after":false,"atSight":["4.6","Bring protein to the nest first",true,false]}
+{"30":[1,0,4,1,2,"feed",0],"60":[1,1,4,0,2,"idle",29],"120":[1,1,3,0,2,"idle",89],"seed":42,"early":true,"after":true,"atSight":["4.6","Bring protein to the nest first",true,false],"atPickup":["7.1","After delivery · feed",false,false]}
+{"30":[1,0,4,1,4,"home",0],"60":[2,0,4,2,3,"home",0],"120":[5,0,3,5,1,"forage",0],"seed":77,"early":false,"after":false}
+{"30":[1,0,4,1,5,"feed",0],"60":[2,1,4,1,4,"forage",0],"120":[4,1,3,3,1,"home",0],"seed":77,"early":false,"after":true,"atPickup":["7.1","Unload, feed once, then repeat",true,true]}
+{"30":[1,0,4,1,5,"feed",0],"60":[2,1,4,1,4,"forage",0],"120":[4,1,3,3,1,"home",0],"seed":77,"early":true,"after":false,"atSight":["4.6","Bring protein to the nest first",true,false]}
+{"30":[1,0,4,1,5,"feed",0],"60":[1,1,4,0,5,"idle",29],"120":[1,1,3,0,5,"idle",89],"seed":77,"early":true,"after":true,"atSight":["4.6","Bring protein to the nest first",true,false],"atPickup":["7.1","After delivery · feed",false,false]}
+{"30":[1,0,4,1,3,"home",0],"60":[2,0,4,2,2,"home",0],"120":[5,0,3,5,0,"feed",0],"seed":110,"early":false,"after":false}
+{"30":[1,0,4,1,4,"feed",0],"60":[2,1,4,1,3,"forage",0],"120":[4,1,3,3,0,"home",0],"seed":110,"early":false,"after":true,"atPickup":["7.1","Unload, feed once, then repeat",true,true]}
+{"30":[1,0,4,1,4,"feed",0],"60":[2,1,4,1,3,"forage",0],"120":[4,1,3,3,0,"home",0],"seed":110,"early":true,"after":false,"atSight":["4.6","Bring protein to the nest first",true,false]}
+{"30":[1,0,4,1,4,"feed",0],"60":[1,1,4,0,4,"idle",29],"120":[1,1,3,0,4,"idle",89],"seed":110,"early":true,"after":true,"atSight":["4.6","Bring protein to the nest first",true,false],"atPickup":["7.1","After delivery · feed",false,false]}

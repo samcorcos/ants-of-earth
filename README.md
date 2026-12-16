@@ -21,7 +21,9 @@ Recordings stay in browser storage, separate from your saves. No camera, desktop
 
 **Offline solo play.** Run `npm run build`, then `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web`. Visit the [local site](http://127.0.0.1:4173/) online once to cache the game in a supported browser. The site also works under an HTTPS subpath. Serve only `dist/web`. Clearing site data removes local saves. The shared frontier needs the Node server above.
 
-**Teach a trail.** Walk around the rock with WASD and press E beside the peach. Bring one load home and choose **Teach route**. For hands-off harvesting, click the gold scent once. After the first delivery, open **Brood** and choose **Repeat Peach**. Worker 02 can take over the run when she emerges. If you take the last piece first, she’ll find other work.
+**Teach a trail.** Walk around the rock with WASD and press E beside the peach. Bring one load home and choose **Teach route**. For hands-off harvesting, click the gold scent once. After the first delivery, choose **Teach route**. If you finish a second delivery while a savory scent is still fresh, **Teach & turn NW** hands off the fruit run and sends you toward protein. A sugar load in your jaws still goes home first. Worker 02 can take over the run when she emerges. If you take the last piece first, she’ll find other work.
+
+**Build on the way back.** In the opening at Oak Hollow, choose **Dig after trip** or press **K** during Repeat. She tries the pickup, unloads, digs for one sugar and goes back to work. Press K again before she starts digging to skip the chamber. While her jaws are empty, **Return empty** trades the food run for an immediate walk back to dig. With a manual trip or Shift-click, she waits for you after digging.
 
 **Put the next meal to work.** Click the coral scent northwest of home. A worker already carrying sugar will finish that delivery before turning. With a moth load on the way, press **N** to feed a larva, then **K** to dig the first chamber on the way back. Repeat continues. Each queued stop can be skipped with the same key before it starts. Watch the two clocks. Worker 02 was already a pupa. Feeding the larva starts Worker 03’s development.
 
@@ -95,6 +97,7 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | Teach a detour | While carrying fruit, right-click a bend or press Shift + a direction. Once home, open Orders → Teach this detour before the next delivery. Compare travel times and check where Red is now. Only a confirmed trail survives a reload. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
 | Find a route | V fits the whole yard. Scroll to zoom in, WASD to pan. V or F restores your zoom and follows your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |
+| Choose food by keyboard | Y lists the food labels currently in the yard view. Tab to Repeat or Once. Enter confirms. Esc keeps the current job. |
 | Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. K digs from either view. A carrier unloads first. |
 | Change plans | P rallies a field party. B opens the Atlas. O opens Orders. C calls a helper. Z cancels an order. R retreats. |
 | Take your time | Space pauses. X cycles 1×, 2× and 4×, plus 8× after six workers. J opens the journal. Esc opens the guide, sound, save and restart options. |

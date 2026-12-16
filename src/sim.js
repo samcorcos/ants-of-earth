@@ -9,7 +9,7 @@ import {searchStep,interruptSearch} from './resettle.js'
 import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
-import {nurseryDig,queuePatch,releaseRoute,startRoute,followScent,haulStep,soloCarrier,repeatBlock} from './haul.js'
+import {firstDigRun,nurseryDig,queuePatch,releaseRoute,startRoute,followScent,haulStep,soloCarrier,repeatBlock} from './haul.js'
 import {handler,stepMechanics,habitatRule,terrainRule,returnCarrier,afterAging,
   speciesRule,mealPortions,feedCrop,upkeepRule,groundPace} from './mechanics/index.js'
 import {recordClash,survivorStatus} from './clash.js'
@@ -248,6 +248,11 @@ function digBlocked(s,a){
   if(s.rooms>=4)return 'All chambers excavated'
   if(!s.sugar)return noSugar
 }
+function feedBlocked(s){
+  if(!s.protein)return 'Bring protein to the nest first'
+  if(!s.larvae)return 'No hungry larvae'
+  if(!mealPortions(s))return 'Need fungal food · bring fruit and keep a Nurse underground'
+}
 export function command(s,c,continuing=false){
   if(!s.liftCall)return issue(s,c,continuing)
   const result=issue(s,c,continuing)
@@ -269,6 +274,32 @@ function issue(s,c,continuing){
   }
   const a=s.ants.find(v=>v.id===s.player)
   if(c.type==='checkPrey'&&a&&!s.over)return checkPrey(s,a,c.key,harvest,notify,surface)
+  // Refusal keeps the route. Stored protein can fund a stop between
+  // loads, after unloading sugar or after opening the chamber.
+  if(c.type==='feed'&&(a?.haul||a?.afterDrop)&&a.load!=='protein'&&!s.over&&!c.resume){
+    if(c.queue&&a.haul?.feedOnce){
+      delete a.haul.feedOnce
+      return notify(s,'Skipping the nursery · Repeat stays on')
+    }
+    const why=feedBlocked(s)
+    if(why)return notify(s,why)
+    if(c.queue&&a.haul){
+      if(feeding(a))return notify(s,'Feeding now · then back to the trail')
+      const digging=a.task==='dig'||a.task==='tunnel'&&a.job==='dig'
+      if(digging||a.load==='sugar'&&a.haul.source===a.source){
+        a.haul.feedOnce=true
+        return notify(s,digging?'Finish digging, feed, then repeat':
+          a.haul.digOnce?'Unload, feed, dig, then repeat':'Unload, feed once, then repeat')
+      }
+      if(a.haul.digOnce)return notify(s,'Finish this trip and dig first · K skips the dig')
+      if(!a.load&&s.foods[a.haul.source]?.seen&&(a.task==='idle'||a.task==='forage'||
+          a.task==='tunnel'&&a.job==='exit'&&a.outbound?.job==='forage')){
+        nest(s,a,'feed')
+        return notify(s,'Feed from the pantry, then repeat')
+      }
+      return notify(s,'Finish this trip before feeding · Repeat stays on')
+    }
+  }
   // A dig that cannot start must not cost the worker her repeat route,
   // shared carry, shelter search or any other assignment.
   if(c.type==='dig'&&a&&!s.over){
@@ -277,7 +308,7 @@ function issue(s,c,continuing){
       return notify(s,'Skipping the dig · Repeat stays on')
     }
     // Pressing K again at the dig site must not release her route.
-    if(a.haul&&(a.task==='dig'||a.task==='tunnel'&&a.job==='dig'))return
+    if(a.haul&&(a.task==='dig'||['home','tunnel'].includes(a.task)&&a.job==='dig'))return
     const why=digBlocked(s,a)
     if(why&&!(why===noSugar&&a.load==='sugar'))return notify(s,why)
   }
@@ -326,6 +357,10 @@ function issue(s,c,continuing){
     if(!mealPortions(s))return notify(s,'Need fungal food · keep a Nurse underground')
     a.haul.feedOnce=true
     return notify(s,a.haul.digOnce?'Unload, feed, dig, then repeat':'Unload, feed once, then repeat')
+  }
+  if(c.type==='dig'&&c.queue&&firstDigRun(s,a)){
+    a.haul.digOnce=true
+    return notify(s,'After delivery · dig for one sugar, then Repeat · K skips the dig')
   }
   if(c.type==='dig'&&c.queue&&nurseryDig(s,a)){
     a.haul.digOnce=true
@@ -505,11 +540,11 @@ function issue(s,c,continuing){
       if(why)return notify(s,why)
       break
     }
-    case 'feed':
-      if(!s.protein) return notify(s,'Bring protein to the nest first')
-      if(!s.larvae) return notify(s,'No hungry larvae')
-      if(!mealPortions(s))return notify(s,'Need fungal food · bring fruit and keep a Nurse underground')
+    case 'feed': {
+      const why=feedBlocked(s)
+      if(why)return notify(s,why)
       break
+    }
     case 'drop':
       if(!a.load) return notify(s,'No load to deliver')
       break
@@ -570,7 +605,7 @@ function work(s,a,c,dt){
         f.fades=s.time+240
       }
     }
-    const feedOnce=a.haul?.feedOnce&&a.haul.source===a.source&&a.load==='protein'
+    const feedOnce=a.haul?.feedOnce&&a.haul.source===a.source
     if(a.haul?.feedOnce)delete a.haul.feedOnce
     a.load=null
     a.source=-1
@@ -579,11 +614,7 @@ function work(s,a,c,dt){
       return harvest(s,a,s.foods[call.source],'Answering your call at the beetle')
     }
     if(feedOnce){
-      // A sister may already be feeding this larva. Count only real
-      // meals in the pantry and workers committed to the nursery.
-      const serving=s.ants.filter(b=>!b.rival&&feeding(b)).length
-      if(s.searchNest?.step!=='escort'&&Math.min(s.larvae,s.protein,mealPortions(s))>serving)
-        return nest(s,a,'feed')
+      if(mealReady(s))return nest(s,a,'feed')
       if(!a.haul.meals)notify(s,'No meal needed or available · returning to the trail')
     }
     if(a.haul?.digOnce)return chamberStop(s,a)
@@ -619,11 +650,23 @@ function work(s,a,c,dt){
       if(!a.rival) notify(s,note)
     }
   }else if(!a.rival) notify(s,'Supplies ran out')
+  if(job==='dig'&&a.haul?.feedOnce){
+    delete a.haul.feedOnce
+    if(mealReady(s))return nest(s,a,'feed')
+    notify(s,'No meal needed or available · returning to the trail')
+  }
   if(job==='feed'&&a.haul){
     delete a.haul.nurseTrip
     if(a.haul.digOnce)return chamberStop(s,a)
   }
   if(next&&a.id===s.player&&!a.auto)command(s,{type:next},true)
+}
+
+// A sister may already be feeding this larva. Count real meals and
+// workers already committed to the nursery at the moment of service.
+function mealReady(s){
+  const serving=s.ants.filter(b=>!b.rival&&feeding(b)).length
+  return s.searchNest?.step!=='escort'&&Math.min(s.larvae,s.protein,mealPortions(s))>serving
 }
 
 // Nothing is prepaid. Another worker can still finish the chamber or

@@ -14,7 +14,7 @@ from browser_server import game_origin
 
 root=Path(__file__).resolve().parents[1]
 parser=ArgumentParser()
-parser.add_argument('route',choices=['sweet','walk','moth','teach','chamber','scout','swap'])
+parser.add_argument('route',choices=['sweet','turn','walk','moth','teach','chamber','scout','swap'])
 parser.add_argument('out',type=Path)
 parser.add_argument('--dist',type=Path,default=root/'dist')
 parser.add_argument('--seconds',type=int,default=300)
@@ -83,7 +83,7 @@ def play(p,origin):
 
     try:
         note('01-start',False)
-        if args.route in ['sweet','teach','chamber','scout','swap']:
+        if args.route in ['sweet','turn','teach','chamber','scout','swap']:
             until('s.time>=5')
             scent(0)
             until('a.haul?.source===0')
@@ -92,12 +92,19 @@ def play(p,origin):
             note('03-first-delivery',args.route=='sweet')
         if args.route in ['teach','chamber','scout','swap']:
             expect(goal).to_contain_text('Give her the peach run',timeout=30000)
+            expect(goal).to_have_attribute('data-act','teachFirst:0')
             goal.click()
-            p.locator('#panel [data-act="errand:0:repeat"]').click()
+            assert p.evaluate('debugGame().firstTrip.repeat && debugGame().ants[0].haul.source===0')
             expect(goal).to_have_attribute('data-act','mealScent:1',timeout=30000)
             note('03-next-scent',not args.shorten)
             if args.shorten:until('!a.inside&&a.x>1335')
             goal.click()
+        if args.route=='turn':
+            until("document.querySelector('#goal').dataset.act==='teachTurn:0:1'")
+            note('03-both')
+            goal.click()
+            until('s.firstTrip?.source===0 && s.firstTrip.repeat && (a.haul?.source===1 || a.afterDrop?.scentId===1)')
+            note('04-turned')
         if args.route!='sweet':
             if args.route=='walk':
                 steer('w','a.y<=1018')
@@ -114,7 +121,7 @@ def play(p,origin):
                 assert p.evaluate('debugGame().firstTrip.repeat')
                 key('e')
                 until('!a.inside')
-            if args.route not in ['teach','chamber','scout','swap']:scent(1,True)
+            if args.route not in ['turn','teach','chamber','scout','swap']:scent(1,True)
             until('a.load==="protein"')
             note('04-moth')
             expect(goal).to_have_attribute('data-act','feed')

@@ -411,3 +411,20 @@ test('a remote colony migrates without inventing pending news',()=>{
   r.unseen=1
   assert.throws(()=>load(dump(restored)),/Incomplete colony save/)
 })
+
+test('only new commands can add a dig to an outbound v10 scent run',()=>{
+  const old=JSON.parse(gunzipSync(readFileSync(new URL('dig-v10.json.gz',saves))))
+  assert.equal(old.version,10)
+  old.s.ants[0].haul.digOnce=true
+  const d=load(JSON.stringify(old)),a=d.s.ants[0]
+  assert.equal(a.haul.digOnce,undefined)
+  command(d.s,{type:'dig',queue:true})
+  assert.equal(a.haul.digOnce,true)
+  const text=dump(d)
+  assert.equal(load(text).s.ants[0].haul.digOnce,true)
+  for(const change of [a=>{a.auto=false},a=>{a.haul.source=1},a=>{a.haul.digOnce=1},a=>{a.task='flee'}]){
+    const record=JSON.parse(text)
+    change(record.s.ants[0])
+    assert.throws(()=>load(JSON.stringify(record)))
+  }
+})

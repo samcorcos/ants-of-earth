@@ -97,10 +97,13 @@ export function habitatGoal(s){
 
 // The nursery normally sends a hungry colony straight outside. During a
 // manual dig the same click would throw away the worker's progress.
-export const diggingChamber=a=>a?.task==='dig'||a?.task==='tunnel'&&a.job==='dig'
+export const diggingChamber=a=>a?.task==='dig'||(a?.task==='tunnel'||a?.task==='home')&&a.job==='dig'
 
 export function firstWorkerGoal(s,a,scents,pendingFood){
-  if(s.habitat!=='home'||s.issued!==1||a.auto||a.load)return
+  if(s.habitat!=='home'||s.issued!==1||a.load)return
+  if(diggingChamber(a)&&a.haul)return ['Making room','Digging costs 1 sugar for three more spaces. She’ll return to her food run when the chamber opens.']
+  if(a.auto)return
+  if(a.task==='home'&&a.job==='dig')return ['Returning to dig','Walking back empty. Digging costs 1 sugar for three spaces. A new food order cancels the dig.']
   if(diggingChamber(a))return ['Making room',
     'Finish digging to spend one sugar on three more spaces. '+(a.nextJob==='feed'?'Feeding comes next.':'Leaving now cancels the dig.')]
   if(!s.stats.delivered&&a.task==='move'&&pendingFood!=null)

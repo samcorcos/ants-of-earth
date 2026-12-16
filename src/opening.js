@@ -154,11 +154,11 @@ export function scoutGoal(s,a){
     if(!nurse&&lesson.kind==='protein')return ['Worker 01 · Scouting',
       '02 will haul protein. End the shift to let 01 gather sugar and feed the brood.','opening:end']
     if(nurse)return [found?'A beetle for two':'Worker 01 · Scouting',
-      found?'02 has a nursery stop. Let her feed when she emerges or free her to lift this beetle with you.':
+      found?'End the shift to let 01 forage. When 02 emerges, let her nurse or free her to help lift.':
         'Look for another fruit trail. End the shift to resume colony work or press T to steer.','opening:end']
     return [found?'A beetle for two':'Worker 01 · Scouting',
-      found?'02 has the fruit run. When she emerges, free her to help at the beetle or let her gather sugar.':
-        '02 has the fruit run. End the shift to let 01 haul and feed again, or press T to steer.','opening:end']
+      found?'End the shift to let 01 forage. When 02 emerges, keep her on fruit or free her to help lift.':
+        '02 will gather fruit when she emerges. End the shift to let 01 haul and feed again, or press T to steer.','opening:end']
   }
   const f=soloScout(s,a)
   if(!f)return

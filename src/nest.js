@@ -1,3 +1,5 @@
+import {firstDigRun} from './haul.js'
+import {canSeek} from './nursery-seek.js'
 import {clearNestCards} from './clearance.js'
 import {diggingChamber} from './unlocks.js'
 import {canTeachTrip,tripNotice} from './first-trip.js'
@@ -255,14 +257,15 @@ export function nestTargets(s,w,h,areas) {
     count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae')
   if(away)add('orders',nursery,855,86,'Nursery empty','Escorts outside')
   else add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
-       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.haul?.feedOnce?'Skip nursery stop':player.haul?'Feed once, then repeat':player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?(digging?'Needs protein':'Seek a savory scent'):!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
+       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.haul?.feedOnce?'Skip nursery stop':player.haul?'Feed once, then repeat':player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?(digging?'Needs protein':'Surface for protein'):!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
   if(!away)progress(sitter)
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
     add('dig',pos,pos.x,pos.y+(occupied?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
         compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar',egg.dig||egg.caution||'+3 spaces  ·  '+digTime(s)+' sec',70)
-    if(player?.haul?.digOnce&&!digger)targets.at(-1).title='Skip dig · 1 sugar'
+    if(player?.haul?.digOnce&&!digger)targets.at(-1).title='Skip dig · save 1 sugar'
+    else if(firstDigRun(s,player)&&!digger)targets.at(-1).detail='After delivery · +3 spaces'
     progress(digger)
   }
   if(s.rooms){
@@ -296,7 +299,16 @@ export function nestTargets(s,w,h,areas) {
     }
     target.detail='First sister · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left'
   }
-  if(needProtein&&!sitter&&!digging)targets.find(t=>t.type==='feed').labelAction='exit'
+  if(needProtein&&!sitter&&!digging){
+    const meal=targets.find(t=>t.type==='feed')
+    if(canSeek(s,player)){
+      meal.title='Seek NW scent · 1 trip'
+      meal.labelAction='seekMeal'
+    }else if(player?.outbound||player?.haul){
+      meal.title='Needs protein'
+      meal.labelAction='stores'
+    }else meal.labelAction='exit'
+  }
   const narrow=w<600
   for(const p of targets) {
     // Clear the bottom left inspector on tablet, and the surface toast on desktop.

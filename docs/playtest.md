@@ -1,6 +1,8 @@
 # First visit to Oak Hollow
 
-**Set up privately.** Invite five people who have never seen the game, one at a time. Exclude the designer. Use the same frozen desktop build, keyboard, mouse and window size throughout. Record the commit and build hash in PLAYTESTS.md. Give each person a fresh browser profile. If a saved game appears, close it and switch profiles. Keep this page out of sight.
+**Freeze the site first.** See [the current human protocol](../PLAYTESTS.md#human-sessions). Use one copy of the verified `dist/web` directory for the whole group. In the project root run `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web`. Use [the local site](http://127.0.0.1:4173/) on that computer. Keep it separate from active development and do not rebuild into that directory during the study.
+
+**Set up privately.** Invite five people who have never seen the game, one at a time. Exclude the designer. Use the same frozen desktop build, keyboard, mouse and window size throughout. Record the commit and build hash privately. Keep individual notes, saved games, recordings and identifying information out of the repository. Give each person a fresh browser profile. If a saved game appears, close it and switch profiles. Keep this page out of sight.
 
 **Ask permission first.** Anyone can stop at any time. Optional recording saves game controls, elapsed times and colony events locally. Explain who will see the file and when you will delete it. There are no automatic uploads. A refusal is fine. Use anonymous seat numbers.
 

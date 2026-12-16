@@ -44,8 +44,8 @@ export default {
   },
   scentHint(s,a){
     if(openingFork(s,a))return ['Find the first meal',
-      matchMedia('(pointer:coarse)').matches?'Tap gold for sugar. Near gets you back to the brood sooner. Far prepares a shortcut at 4 workers.':
-        'WASD to walk, E at food for one load. Click gold to repeat. Near is quick. Far prepares a shortcut at 4 workers.']
+      matchMedia('(pointer:coarse)').matches?'Tap gold for sugar. Near gets you back to the brood sooner. Far prepares a shortcut at 4 workers. Y lists food in view.':
+        'WASD to walk, E at food for one load. Click gold to repeat. Near is quick. Far prepares a shortcut at 4 workers. Y lists food in view.']
   },
   label(s,badge,zoom){
     const text=passText(s)

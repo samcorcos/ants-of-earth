@@ -30,40 +30,35 @@ function restore(s,w){
   return {s:saved.s,w:saved.realm,a:saved.s.ants[0]}
 }
 
-test('a first chamber keeps the carried sugar, ends Repeat and leaves a lesson at the work site',()=>{
+test('a first chamber keeps sugar and Repeat, then hands the lesson to 02',()=>{
   let {s,w,a}=firstLoad()
   const [title,body,key]=fruitJob(s,a,false)
   assert.match(title,/2 sugar.*1/)
-  assert.match(body,/Right-click.*3 spaces.*5s plus travel.*ends 01’s Repeat.*Teach 02.*E to surface/)
+  assert.match(body,/Right-click.*3 spaces.*5s plus travel.*Repeat stays on.*teach 02/)
   assert.ok(body.length<=140)
   assert.equal(key,'dig')
   const {sugar,capacity}=s
   command(s,{type:key,queue:true})
-  assert.equal(a.haul,undefined)
-  assert.equal(a.afterDrop.type,'dig')
+  assert.equal(a.haul.digOnce,true)
+  assert.ok(!a.afterDrop)
   ;({s,w,a}=restore(s,w))
-  assert.match(fruitJob(s,a,true)[0],/queued/)
+  assert.equal(a.haul.digOnce,true)
   reach(s,w,()=>s.stats.delivered)
   assert.equal(s.sugar,sugar+2)
   assert.equal(s.rooms,0)
-  assert.equal(fruitJob(s,a,true),undefined)
   reach(s,w,()=>s.rooms===1)
   assert.equal(s.sugar,sugar+1)
   assert.equal(s.capacity,capacity+3)
-  assert.equal(a.task,'idle')
   ;({s,w,a}=restore(s,w))
-  const teach=fruitJob(s,a,true)
+  const teach=handoffGoal(s,a,true)
   assert.equal(teach[2],'teachFirst:0')
   const peach=s.foods[0],left=peach.amount
   peach.amount=1
-  assert.equal(fruitJob(s,a,true),undefined)
+  assert.equal(handoffGoal(s,a,true),undefined)
   peach.amount=left
-  assert.match(teach[1],/Press E to surface/)
   chooseTrip(s,0,true)
   assert.equal(s.firstTrip.repeat,true)
-  assert.equal(fruitJob(s,a,true),undefined)
-  command(s,{type:'exit'})
-  reach(s,w,()=>!a.inside)
+  reach(s,w,()=>a.haul?.loads===2)
   assert.equal(s.firstTrip.source,0)
 })
 

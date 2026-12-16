@@ -36,7 +36,7 @@ test('leave a working peach trail and turn to a second scent while carrying a lo
   const game=open(),{s,a}=game
   assert.equal(s.foods[1].seen,false)
   assert.equal(s.stats.fed,0)
-  assert.equal(handoffGoal(s,a,false)[2],'stores')
+  assert.equal(handoffGoal(s,a,false)[2],'teachFirst:0')
   assert.match(chooseTrip(s,0,true),/take the peach run/)
   assert.match(handoffGoal(s,a,false)[1],/savory scent/)
   const original=structuredClone(a.path)
@@ -83,7 +83,8 @@ test('a queued dig or meal, a known alarm, a canceled order and invalid storage 
   const game=open(),{s,a}=game
   command(s,{type:'dig',queue:true})
   next(game)
-  assert.equal(a.afterDrop.type,'dig')
+  assert.equal(a.haul.digOnce,true)
+  assert.ok(!a.afterDrop)
   until(game,()=>s.rooms>0)
   assert.equal(a.career.delivered,2)
   const controls=open()

@@ -1,6 +1,6 @@
 // Keep the older pupa distinct from the larva whose meal the player can change.
 import {openingBrood} from './cohorts.js'
-import {nurseryDig} from './haul.js'
+import {firstDigRun,nurseryDig} from './haul.js'
 
 const number=n=>String(n).padStart(2,'0')
 function line(name,text){
@@ -26,10 +26,21 @@ export function nurseryReadout(s,clock,inside=false){
 
 // Keep the original meal on the carrier and make the time cost real.
 // A skipped meal can leave a dig queued on its own.
+export function returningDig(s,a){
+  if(!a.haul?.digOnce||a.load||!firstDigRun(s,a))return
+  const f=s.foods[a.haul.source]
+  const patch=f.seen?f.name:f.kind==='sugar'?'sweet scent':'savory scent'
+  return ['Chamber queued','Try the '+patch+' first. After delivery, dig for 1 sugar and repeat. K skips digging. Returning empty ends Repeat.',
+    'returnDig:'+f.id]
+}
+
 export function chamberGoal(s,a){
   if(!nurseryDig(s,a)||!a.haul.digOnce&&s.sugar<=1)return
+  if(!a.load&&a.haul.digOnce&&firstDigRun(s,a))return returningDig(s,a)
   const price='1 sugar for three spaces. '
   if(a.haul.digOnce){
+    if(a.load&&!a.haul.feedOnce&&a.load==='protein'&&s.larvae)
+      return ['Chamber queued','Unload, dig for 1 sugar, then repeat. N adds a meal before digging. K skips the dig.','dig']
     const step=a.load?(a.haul.feedOnce?'Unload, feed, then dig. ':'Unload, then dig. '):'Finish feeding, then dig. '
     return ['Chamber queued',step+price+'K skips the dig. Repeat stays on.','dig']
   }

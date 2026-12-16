@@ -8,7 +8,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=10
+export const version=11
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -142,6 +142,16 @@ const migrations=[
       reset(n?.sim)
       reset(n?.redNest)
     }
+  },
+  d=>{
+    // Only a protein return or its nursery visit could hold a dig in v10.
+    // A loaded fruit or outbound scent must never inherit a new order.
+    for(const s of [d.s,...(d.realm?.nodes??[]).flatMap(n=>[n?.sim,n?.redNest])])
+      for(const a of s?.ants??[])
+        if(record(a?.haul)&&!mealDig(a)){
+          delete a.haul.digOnce
+          if(a.load==='sugar'||a.task==='dig'||a.task==='tunnel'&&a.job==='dig')delete a.haul.feedOnce
+        }
   }
 ]
 function check(ok){
@@ -283,6 +293,18 @@ function validCacheNews(r){
     r.unseen>=1&&r.unseen<=2&&Number.isSafeInteger(r.stolen)&&r.unseen<=r.stolen&&
     list(r.loads)&&r.loads.length+r.unseen<=2
 }
+const mealDig=a=>a.load==='protein'&&a.haul.source===a.source||a.task==='feed'||a.task==='tunnel'&&a.job==='feed'
+function validDig(s,a){
+  if(a.haul?.digOnce===undefined)return true
+  if(a.haul.digOnce!==true||a.rival||!a.auto)return false
+  if(mealDig(a))return true
+  const id=a.haul.source
+  if(s.habitat!=='home'||s.mode!=='oak'||a.number!==1||!Number.isSafeInteger(id)||!s.foods[id])return false
+  if(a.load)return a.load==='sugar'&&a.source===id&&
+    (a.task==='deposit'||a.job==='deposit'&&['home','tunnel'].includes(a.task))
+  const task=a.task==='tunnel'&&a.job==='exit'?a.outbound?.job:a.task
+  return task==='move'&&a.scentId===id||task==='forage'&&a.source===id||a.task==='idle'&&s.foods[id].seen
+}
 function validBody(s){
   return s && point(s.home) && point(s.rival) && record(s.stats) && validCacheNews(s.satellite) &&
     (s.groundAge===undefined||Number.isSafeInteger(s.groundAge)&&s.groundAge>=0)&&
@@ -299,8 +321,7 @@ function validBody(s){
     s.ants.every(a=>point(a)&&list(a.path)&&validNurses(a.career)&&validMealTrip(a.haul?.nurseTrip)&&
       (a.haul?.meals===undefined||typeof a.haul.meals==='boolean'&&!a.rival&&a.auto&&
         Number.isSafeInteger(a.haul.source)&&s.foods[a.haul.source]?.kind==='protein')&&
-      (a.haul?.digOnce===undefined||a.haul.digOnce===true&&!a.rival&&a.auto&&
-        (a.load==='protein'&&a.haul.source===a.source||a.task==='feed'||a.task==='tunnel'&&a.job==='feed'))&&
+      validDig(s,a)&&
       (a.afterDrop?.type!=='move'||!a.afterDrop.queue||a.afterDrop.queue===true&&
         a.load&&!a.rival&&typeof a.afterDrop.repeat==='boolean'&&Number.isSafeInteger(a.afterDrop.scentId)&&
         a.afterDrop.scentId>=0&&a.afterDrop.scentId<s.foods.length&&point(a.afterDrop)&&

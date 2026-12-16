@@ -2,8 +2,8 @@ import {sugarPerLoad} from './economy.js'
 import {digTime} from './tunnels.js'
 import {teachingSource} from './first-trip.js'
 
-// Use the ordinary manual dig. It releases this worker’s Repeat, delivers
-// her cargo first and leaves her at the chamber under the player's control.
+// A new first chamber is a stop, like a meal. Preserve a manual wait
+// already promised by an earlier build or an explicit one-trip order.
 export function fruitJob(s,a,inside){
   if(s.habitat!=='home'||s.mode!=='oak'||s.issued!==1||s.stats.lost||s.over||
     s.searchNest||s.firstTrip||s.sugar<=1||a.rival||a.number!==1||a.id!==s.player||
@@ -23,5 +23,5 @@ export function fruitJob(s,a,inside){
     return ['Chamber queued','01 will unload, spend 1 sugar on three spaces and wait. '+teach]
   if(!a.auto||a.afterDrop||a.haul?.source!==a.source||a.haul.feedOnce||a.haul.digOnce)return
   const steer=a.inside||inside?'':'Right-click to steer this load. '
-  return ['+'+sugarPerLoad+' sugar, dig for 1?',steer+'Digging adds 3 spaces in '+digTime(s)+'s plus travel and ends 01’s Repeat. '+teach,'dig']
+  return ['+'+sugarPerLoad+' sugar, dig for 1?',steer+'After delivery, dig 3 spaces in '+digTime(s)+'s plus travel. Repeat stays on. You can teach 02 the route.','dig']
 }

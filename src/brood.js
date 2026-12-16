@@ -88,9 +88,9 @@ export function eggWindow(s){
   const active=crew.find(a=>a.task==='dig')
   const walking=crew.some(a=>(a.task==='home'||a.task==='tunnel')&&a.job==='dig')
   const queued=crew.some(a=>a.id===s.player&&a.afterDrop?.type==='dig'||
-    a.haul?.digOnce&&a.load&&!a.haul.feedOnce)
+    a.haul?.digOnce&&!a.haul.feedOnce&&a.task!=='feed'&&!(a.task==='tunnel'&&a.job==='feed'))
   const afterMeal=crew.some(a=>a.id===s.player&&a.nextJob==='dig'||
-    a.haul?.digOnce&&(!a.load||a.haul.feedOnce))
+    a.haul?.digOnce&&(a.haul.feedOnce||a.task==='feed'||a.task==='tunnel'&&a.job==='feed'))
   const working=!!active||walking||queued||afterMeal
   const seconds=active?Math.max(1,Math.ceil((1-active.progress)*digTime(s)-1e-7)):digTime(s)
   const dig=active?seconds+'s left':walking?'On the way':queued?'After delivery':afterMeal?'After feeding':''

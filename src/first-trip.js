@@ -70,6 +70,19 @@ export function chooseTrip(s,id,repeat=false){
   return tripNotice(s)||'Worker 02 · '+f.name+' once, then colony duties'
 }
 
+// Orders can compare a scout's discovery with the route she taught.
+// Keep the lesson intact and use only the choices already in that panel.
+function secondFruit(s){
+  if(!s.rooms||s.mode!=='oak'||s.habitat!=='home'||s.issued!==1||s.searchNest||
+     !s.firstTrip?.repeat||s.foods[s.firstTrip.source]?.kind!=='sugar')return
+  const f=s.foods.find(f=>f.seen&&f.kind==='sugar'&&f.id!==s.firstTrip.source&&
+    !f.heavy&&f.amount&&!(f.alarm>s.time))
+  if(!f)return
+  const first=s.firstTrip.name
+  return [f.name+' #'+(f.id+1)+' · another fruit trail',
+    '02 will start on '+first+' when she emerges. Compare both trips in Orders. You can bring home '+f.name+' yourself.','orders']
+}
+
 // Once a worker proves the run, keep the lesson visible even when the
 // queen fills the last space. A personal meal or an actual dig still wins.
 export function handoffGoal(s,a,inside){
@@ -80,6 +93,10 @@ export function handoffGoal(s,a,inside){
   if(f.kind!=='sugar'&&(a.haul||s.larvae&&!s.stats.fed))return
   if(s.firstTrip?.repeat&&s.firstTrip.source===f.id){
     if(tripNotice(s))return firstTripGoal(s,a,inside)
+    if(!s.larvae||s.protein){
+      const fruit=secondFruit(s)
+      if(fruit)return fruit
+    }
     const next=!s.protein&&s.larvae?'Pick a savory scent near home to feed the larva.':
       !s.rooms?'Press K to dig room for brood.':'Scout for a second fruit trail.'
     return ['She’ll repeat '+f.name,next+' She takes over at emergence if any is left.','stores']
@@ -90,6 +107,12 @@ export function handoffGoal(s,a,inside){
       Math.min(...s.brood.filter(b=>b.stage==='pupa').map(b=>(1-b.progress)*240))
     return ['Teach your '+f.name.toLowerCase()+' trail',
       'You brought this load home. Let Worker 02 '+(walk?'follow your path':'work this patch')+' when she emerges.','teachFirst:'+f.id]
+  }
+  if(!s.firstTrip&&s.mode==='oak'&&f.kind==='sugar'&&a.id===s.player&&a.number===1&&
+    a.auto&&!a.errand&&!a.nextJob&&!a.inspecting&&!a.visiting&&!s.searchNest){
+    const stock=f.amount===2?'Only two portions left. ':''
+    return ['Give her the '+f.name.toLowerCase()+' run',
+      stock+'02 will repeat your trail when she emerges if food remains. Keep picking or switch jobs now.','teachFirst:'+f.id]
   }
   if(!s.firstTrip)return ['Give her the '+f.name.toLowerCase()+' run',
     'Open Brood to teach Worker 02 this trail. Then '+(s.protein?'dig or explore':'follow a savory scent for protein')+' while she grows.','stores']
@@ -105,6 +128,8 @@ export function firstTripGoal(s,a,inside){
     if(a.task==='dig'||a.task==='tunnel'&&a.job==='dig')
       return ['Room for three',a.haul?'Digging costs one sugar. She’ll go back to her food run as soon as the chamber opens.':
         'Digging costs one sugar. When the chamber opens, press E to surface and scout.']
+    const fruit=secondFruit(s)
+    if(fruit)return fruit
     return ['02 will repeat '+s.firstTrip.name,
       'She starts when she emerges if the trail stays safe and stocked. '+(s.rooms?'Scout for another source of sugar.':'You can scout or dig now.'),'stores']
   }

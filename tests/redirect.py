@@ -34,10 +34,10 @@ def play(browser, origin):
     expect(goal).to_contain_text('Give her the peach run')
     assert p.evaluate('debugGame().ants[0].load==="sugar" && debugGame().stats.fed===0')
     picture('teach')
-    goal.click()
-    repeat = p.locator('#panel .first-trip').get_by_role('button', name='Repeat Peach #1')
-    expect(repeat).to_be_in_viewport(ratio=1)
-    repeat.click()
+    expect(goal).to_have_attribute('data-act','teachFirst:0')
+    goal.dblclick()
+    assert p.evaluate('debugGame().firstTrip.repeat && debugGame().ants[0].haul.source===0')
+    expect(p.locator('#panel')).not_to_be_visible()
     expect(goal).to_contain_text('Pick a savory scent')
     # At the fruit the next scent is out of range. Move closer to the
     # gate and use the actual anonymous scent while still carrying.

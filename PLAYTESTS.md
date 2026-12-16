@@ -29,7 +29,24 @@ Afterward ask “What were you trying to do when you left the nest?” and “Wh
 
 ### First five fresh players · human observations only
 
-Pending. Use the [one-page facilitator sheet](docs/playtest.md) and the same frozen build throughout. Use [the frozen ZIP from d90e877](https://raw.githubusercontent.com/samcorcos/ants-of-earth/d90e8770a9b0ff35e9613438983007426f296d70/play/Ants-of-Earth.zip) with a new profile per person. Verified downloaded SHA-256 `15051d9d81857baee5b3476ed1f6ad37ac14b727e92f2ecb30b5d86bea6c6de7`. Keep this v2 build separate from profiles using newer saves. **Pass mark: three of five choose a second attempt before an offer.** Keep invited retries and forced restarts separate. Note whether leaving the peach line within about two minutes of Worker 02’s first solo departure was an intentional choice.
+**Pending.** Use [the facilitator sheet](docs/playtest.md) with the frozen desktop web build `63c5e883d38a3ec3d42d` from the commit introducing [the pre-dig save](tests/fixtures/saves/dig-v10.json.gz). The earlier v2 download belongs to a different test. Use a fresh local browser profile per person. The initial signal is three of five choosing a second attempt before an offer. Count invited retries and forced restarts separately. Note whether leaving the peach line within about two minutes of Worker 02’s first solo departure was an intentional choice. Keep individual records private. No sessions have been assumed.
+
+To reproduce this freeze in a temporary directory from a clone with history, use Node 24 and Python 3. The last line serves the local browser session. The checksum is for all five published files in this order.
+
+```sh
+set -eu
+revision=$(git log -1 --format=%H --diff-filter=A -- tests/fixtures/saves/dig-v10.json.gz)
+test -n "$revision"
+echo "$revision"
+folder=$(mktemp -d)
+git archive "$revision" | tar -x -C "$folder"
+cd "$folder"
+npm ci
+npm run build
+(cd dist/web && sha256sum LICENSE app.webmanifest index.html mark.svg worker.js | sha256sum)
+# 992452f91f9d07f527b6956d2443af49a6a993e7841e0e440bf024d0c2a74007
+python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web
+```
 
 | Seat | First meal / Worker 02 noticed | Solo departure / off line within ~2 min | Surprise or stall | Restart before offer | After offer | Coaching / interruption |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1290,3 +1307,34 @@ On the local shared server I could teach a second route, watch the daughter work
 - [A pair of orders after a day away](research/frontier-close-return.md) took 44.06 and 43.85 wall seconds on a contended host. The comparison took 82.38s on both clients. Gate checks now skip full garrisons and some impossible contacts within a single advance. Matched world, backup and 17 receipts. A different prior run had lower thread cost than this candidate. No general latency or capacity gain established. The delay before useful feedback remains too long.
 - Passed 15 local server checks on contact, settlement, arrival and recovery, and 34 combined region and client rules in the staged export. Use `node --test tests/frontier-{spare,pins,flight,guard,natoma,sunrise}.test.js` and the server command in the paired record.
 - Local HTTP with synthetic rivals tests message order and outcomes. Open problems include earlier return feedback, retention of an old route after conquest, persistent concurrent competition and independent capacity evidence. On the solo candidate an early N after a sugar pickup still destroyed an order. Retesting the correction along with the opening.
+
+## Can I trust her to come back?
+
+16 December, 08:50–09:43 UTC. Agent play, Chromium and command replays. Times below use the game clock. See the [skeptical review of the opening and both briefs](research/opening-review.md) and the [West Bend playthrough](research/west-bend.md).
+
+### Give up the next peach
+
+A passive first click left the same Brood invitation up for 98.5 seconds of the first two minutes. At 120s the colony had six deliveries, fifteen sugar and no larva fed. An ordinary click still repeats. The new offer after a second delivery pairs a route for 02 with a *visible* savory scent for 01. The player can ignore the offer and keep the fruit.
+
+On a fresh seed 42 at 1×, `python3 tests/earned-opening.py turn DIR --seconds 120` showed Teach route at 21.47s and Teach & turn NW at 39.13. I accepted by 45.93. 01 carried protein at 55.03. I queued one meal by 62.13 and she had fed 03 by 78.33. She returned to Moth. At 120.07 she had made four deliveries. Seven sugar and one protein remained. The run took 216.5 wall seconds with this host's load and captures. This gives up two receipts and eight stored sugar for an earlier meal. Pupa 02 still emerges at three minutes. Feeding changes the future of larva 03.
+
+At West Bend, pressing Seek while surfacing used to issue another exit command and leave 01 idle. The repaired order checks what is visible when she surfaces. A manual turn wins over the suggestion. Replayed the saved tunnel on a one-trip run. The worker turned northwest at 38s and delivered by 57s.
+
+### A refused meal and a real stop
+
+I reproduced the earlier [twelve results](research/rejected-meal.jsonl) byte for byte by copying `tests/rejected-meal.js` into an export of eeb80e0. A refused N just before a legitimate N on pickup left one delivery and 89 manual idle seconds on every seed. On the candidate, run `node tests/rejected-meal.js`. With or without the refusal the pairs match at 30, 60 and 120s. With N on pickup, seeds 42, 77 and 110 finished with 3, 4 and 4 deliveries, one meal each and zero manual idle seconds.
+
+Round two exposed two more losses. N could replace a chamber on a sugar return with no stored protein. A valid meal from stores could also erase excavation already underway. A refusal now leaves both jobs alone. Z stops the worker. I changed the egg forecast test that used a failed Feed as a substitute for Stop. It now checks each separately. All 17 cases in `node --test tests/{first-dig,egg-window,nursery-dig}.test.js` passed. The broader run had already started with the old assertion.
+
+### Two ways to pay for a chamber
+
+Staged web build `63c5e883d38a3ec3d42d`. Run `python3 scripts/test-browser.py yard-food return-dig dig-meal save archive`. An earlier run read the game before the page had initialized. These tests now wait for a live colony. On the first return test “Your first plum” also obscured the accepted job. The journal now describes the active dig order before offering another trip.
+
+- At 8s on the old v10 distant sweet trip I queued K. Choosing Return empty opened the first chamber by 23s, without a food delivery. A fresh attempt kept the queue through reload. 01 was carrying Plum by 14.97 and digging by 38.43. The matching tick replay puts the start at 38.37s and the opening at 43.37s. She had delivered twice and was still repeating Plum at 78.23. Each branch paid one sugar for three spaces. Digging takes five seconds at the work site. Travel takes additional time.
+- With the moth I pressed N while digging at 28.67. A reload preserved progress. I skipped the meal, restored it and resumed. She was feeding at 35.77. At 67.73 she had delivered twice, fed once and dug once. The job still pointed to Moth.
+- With the scent overlay initially off, Y then Tab and Enter chose the northwest of two savory scents from four visible labels. The worker made a second delivery by 57.17 after one meal. The test checks the pointer targets against the keyboard choices. Screen reader comprehension is untested.
+- The v11 migration keeps real v10 nursery stops and rejects impossible queued digs. The fixture comes from `tests/dig-save.js`. An earlier five-case Chromium run passed save failure, archive, unloading, meal-stop and redirect. A separate 96-case focused simulation run passed.
+
+None of this measures whether a new player wants to keep playing. The opening still has long trips and little evidence that people notice a better task while Repeat is active. The next challenge is the first shift change at three minutes. Will the player actually watch a sister repeat a deliberate turn, and what is worth doing while she works?
+
+At 09:47:45 UTC all five staged Chromium cases passed in series. In addition to the three outings, the run checked corrupted and newer saves, restart, download, two tabs, extinction and restoration in both directions. The full Node run and a separate older browser sweep were still running. GitHub had six open issues at 09:41. The human observations table remains empty.

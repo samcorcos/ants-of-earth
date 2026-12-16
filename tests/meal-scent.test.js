@@ -105,3 +105,70 @@ test('the reminder never reads the identity, amount or weight hidden by the badg
   take(s,a)
   assert.equal(a.scentId,1)
 })
+
+function twoLoads(){
+  cue.clear()
+  const s=createGame(42),a=s.ants[0],[fruit,food]=s.foods
+  campaign(s)
+  command(s,{type:'move',x:fruit.x,y:fruit.y,scentId:0,repeat:true})
+  until(s,()=>s.stats.delivered===1&&!a.inside&&a.task==='forage')
+  cue.observe(s,a,food)
+  assert.equal(cue.goal(s,a,true,true),undefined)
+  until(s,()=>s.stats.delivered===2&&!a.inside&&a.task==='forage')
+  assert.ok(dist(a,food)<530)
+  cue.observe(s,a,food)
+  return {s,a,food,fruit}
+}
+const turn=(s,a)=>cue.teachTurn(s,a,true,'teachTurn:0:1',(type,opts)=>command(s,{type,...opts}),assert.fail)
+
+test('two paid trips can become a lesson and a turn without naming the unseen food',()=>{
+  const {s,a,food}=twoLoads()
+  const [title,hint,key]=cue.goal(s,a,true,true)
+  assert.equal(key,'teachTurn:0:1')
+  assert.match(hint,/Teach 02 the peach run.*Skip the next \+2 sugar/)
+  assert.doesNotMatch(title+hint,/Moth|left|heavy|3 protein/)
+  assert.equal(food.seen,false)
+  turn(s,a)
+  assert.equal(a.scentId,1)
+  assert.equal(s.firstTrip.source,0)
+  assert.equal(s.firstTrip.repeat,true)
+  cue.teachTurn(s,a,true,key,assert.fail,()=>{})
+  until(s,()=>a.load==='protein')
+  assert.equal(s.stats.delivered,2)
+})
+test('a loaded turn saves both jobs and pays the third receipt before the scent trip',()=>{
+  const {s,a,food}=twoLoads()
+  until(s,()=>a.load==='sugar')
+  assert.match(cue.goal(s,a,true,true)[1],/Store this load/)
+  const path=structuredClone(a.path)
+  turn(s,a)
+  assert.deepEqual(a.path,path)
+  assert.equal(a.afterDrop.scentId,1)
+  assert.equal(food.seen,false)
+  const realm=campaign(s)
+  delete site(realm).sim
+  const saved=load(dump({s,realm})).s,b=saved.ants[0]
+  until(saved,()=>b.load==='protein')
+  assert.equal(saved.stats.delivered,3)
+  assert.equal(saved.firstTrip.source,0)
+  assert.equal(saved.firstTrip.repeat,true)
+})
+test('an outdated combined action cannot write half a lesson or overwrite a different order',()=>{
+  const base=twoLoads()
+  for(const expire of [
+    s=>{s.time+=30},s=>{s.foods[0].amount=1},s=>{s.foods[0].alarm=s.time+1},
+    s=>{chooseTrip(s,0,false)},(s,a)=>{a.auto=false},(s,a)=>{a.haul.digOnce=true},
+    (s,a)=>{a.afterDrop={type:'dig'}},(s,a)=>{a.nextJob='feed'},s=>{s.foods[1].seen=true},
+    ()=>cue.clear()
+  ]){
+    const {s,a,food}=structuredClone(base)
+    cue.observe(s,a,food)
+    assert.ok(cue.goal(s,a,true,true))
+    cue.teachTurn(s,a,true,'teachTurn:0:2',assert.fail,()=>{})
+    assert.equal(s.firstTrip,undefined)
+    expire(s,a)
+    const before=structuredClone(s.firstTrip)
+    cue.teachTurn(s,a,true,'teachTurn:0:1',()=>assert.fail(String(expire)),()=>{})
+    assert.deepEqual(s.firstTrip,before,String(expire))
+  }
+})
