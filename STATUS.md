@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **07:14 UTC.** About 477 active minutes. [Teach a stop and walk away](PLAYTESTS.md#teach-a-stop-and-walk-away) covers the new v8 migration, reversible nursery lesson, leaving Peach to scout and what lives on after a site falls. GitHub passed 6b6446e and the issue check at 07:12:46 found no changes. Keep #17 open for normal-speed stalls and the full five minutes. Check the clean run, the incoming raid on release and stale intelligence on supply lines.
+
 - **07:07 UTC.** About 471 active minutes. [Keep command during the flight](PLAYTESTS.md#keep-command-during-the-flight) covers the painting stall, a choice between eggs and the rain deadline, and a tied defense at the ford. The new rendering path passes real yard, radar, fallback and guided-flight checks. Large backgrounds still cost CPU. The server settlement and full browser suite remain open. GitHub passed b990b4d, recovered from a short authentication fault, and showed no new tickets through 07:06. Next replay the nursery lesson into an early scouting shift, verify the v8 release and check the report at eight active hours.
 
 - **06:53 UTC.** About 457 active minutes. [Independence is not extinction](PLAYTESTS.md#independence-is-not-extinction) follows Rose through a transfer of control and shows the worker behind an inherited climate cost. 46 focused checks and three Chromium journeys passed. GitHub passed 7fe8d4e. No new issues through 06:46. Next verify archive recovery for the taught nursery stop and inherited plots, resolve two handoff exploits and check background painting at a daughter nest.

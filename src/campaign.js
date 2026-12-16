@@ -26,6 +26,7 @@ import {caretakerStep,endCaretaking} from './caretaker.js'
 import {scentBarrier} from './scent.js'
 import {successionStep} from './queens.js'
 import {shipmentStops,shipmentReport} from './shipment.js'
+import {advanceGround,leaveGround,inheritGround} from './vacant-ground.js'
 import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed,lostFlight} from './red-region.js'
 import {recolonize} from './recolonize.js'
 import {severPledges,pledgeStep} from './pledge.js'
@@ -304,6 +305,12 @@ export function order(w,kind,id,pick){
   if(kind==='reunite'||kind==='exchange')return kinOrder(w,a,n,kind,send,log,cost)
   return 'That route is unavailable'
 }
+// Standing orders belonged to the colony that fell. Old ruins may still
+// have those fields, so clear them again when a fresh queen lands.
+function endOrders(w,n){
+  for(const key of ['aid','respond','intent','warned','refusal','delegated','firstRoom'])delete n[key]
+  for(const other of w.nodes)if(other.aid===n.id)other.aid=null
+}
 function arrive(w,t){
   const n=site(w,t.to),a=site(w,t.from)
   if(t.kinEndpoint)return kinArrival(w,t,n,log)
@@ -318,6 +325,7 @@ function arrive(w,t){
         'Our colony already holds '+n.name+'.'
       return log(w,who+' · '+outcome+arriveSpecial(a,t,null),n.id)
     }
+    endOrders(w,n)
     n.groundSeed??=t.seed
     const s=createGame(t.seed,'oak',n.groundSeed)
     s.habitat=n.id;s.lineage=t.lineage
@@ -331,6 +339,7 @@ function arrive(w,t){
     if(t.guided)seal(s,w,t)
     initHistory(s);prepareHabitat(s,n.id)
     if(n.id==='creek'&&w.seed===parkSeed)prepareSunrise(s)
+    inheritGround(w,n,s)
     Object.assign(n,{sim:s,parent:a.id,owner:'us',born:w.time,ready:w.time+150,defense:0})
     w.ledger.push({special:t.special?.label,id:n.id,name:n.name,parent:a.name,born:w.time,seed:t.seed,lineage:structuredClone(t.lineage)})
     if(t.kind==='kin'){
@@ -367,6 +376,7 @@ function arrive(w,t){
   }
   if(t.kind==='red'){
     if(n.owner!=='wild')return log(w,'Red turned back from '+n.name+lostFlight(a,t),n.id)
+    endOrders(w,n)
     n.owner='red';n.defense=2;n.stores=t.from==='home'?3:5
     settleRed(w,n)
     return log(w,'Red settled '+n.name+' · raid to reopen the site',n.id)
@@ -377,7 +387,7 @@ function arrive(w,t){
     if(red)n.defense=Math.max(0,n.defense-t.power)
     const won=red&&n.defense===0
     const spoils=won?Math.min(2,n.stores):0
-    if(red)contestRed(n,won,t.power)
+    if(red)contestRed(n,won,t.power,w)
     if(t.party){
       send(w,n,a,'return',22,{party:t.party,sourceSeed:t.sourceSeed,spoils})
     }else if(won&&a.owner==='us'){
@@ -558,6 +568,7 @@ function advanceTick(w,dt){
   for(let i=0;i<w.nodes.length;i++){
     const n=w.nodes[i]
     if(n.owner==='red'){redRegionStep(w,n,dt,log);continue}
+    if(n.owner==='wild'&&n.vacantGround){advanceGround(w,n);continue}
     const s=n.sim
     if(!s||s.over||n.owner!=='us'&&n.owner!=='kin')continue
     if(s.incubation){
@@ -601,8 +612,8 @@ function advanceTick(w,dt){
       severPledges(w,n.id)
       closeRefuge(w,n)
       const fall=fallRecord(w,n)
-      delete n.delegated
-      delete n.firstRoom
+      endOrders(w,n)
+      leaveGround(w,n,n.sim)
       n.owner='wild';n.defense=0
       let entry=w.ledger.find(l=>l.id===n.id&&l.seed===n.sim.seed&&!l.ended)
       if(!entry){

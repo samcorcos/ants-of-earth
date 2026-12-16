@@ -2,6 +2,7 @@
 // emerges. Her first run uses the ordinary outbound and return path.
 import {pantryTime,sugarPerLoad} from './economy.js'
 import {fungalMeals} from './tips.js'
+import {mealOption} from './meal-lesson.js'
 import {lessonButton} from './first-shortcut.js'
 import {firstDuration,rimLesson} from './first-duration.js'
 import {firstReturn} from './old-trail.js'
@@ -171,24 +172,29 @@ export function firstTripHTML(s,n){
     'Repeat '+offer.name+' #'+(offer.id+1)+' · '+offer.amount+' left</button>')
   buttons.push('<button data-act="errand:-1" class="'+(choice==null?'active':'')+'">Let her choose</button>')
   const rim=offer&&rimLesson(s,offer,emerge)
-  const rule=rim?rim+' On Repeat, you handle feeding.':
+  const meals=loop&&s.firstTrip.meals
+  const rule=meals?'After each protein delivery she’ll feed one hungry larva if needed, then repeat.':
+    rim?rim+' On Repeat, you handle feeding.':
     offer?'Choose one destination. On Repeat, she works until it’s empty or unsafe. You handle feeding and scouting.':
     s.focus>=0?'One safe trip comes before colony orders.':'Pick one destination for a single trip.'
   // A carrier on Repeat cannot nurse at the same time. If the offer
   // comes from a finished hand trip, still explain the default choice.
   const runningJob=offer&&(loop||s.ants.some(a=>!a.rival&&a.haul?.source===offer.id))
-  const advice=tripNotice(s)||(!runningJob||!s.larvae?tripAdvice(s,emerge,options):
+  const advice=tripNotice(s)||(meals?'You can leave to scout. Each stop delays the next pickup.':
+    !runningJob||!s.larvae?tripAdvice(s,emerge,options):
     pantryTime(s,1)<=emerge+60?'Sugar is tight. Bring fruit before she emerges.':
     s.protein?'Feed from the pantry, or let her choose so she can nurse first.':
     offer.kind==='protein'?'Feed the larva when protein arrives.':'Find protein for the hungry larva.')
   return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · EMERGES IN '+emerge+'s</small>'+
     '<span class="detail">'+rule+' '+advice+'</span>'+
-    '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+lessonButton(s)+'</div>'+firstTurns(n,options,emerge)+'</div>'
+    '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+lessonButton(s)+mealOption(s,n)+'</div>'+firstTurns(n,options,emerge)+'</div>'
 }
 
 export function firstDeparture(s,a,harvest,notify){
   if(a.number!==2||a.rival||!s.firstTrip)return
   const r=s.firstTrip,f=s.foods[r.source]
+  const meals=r.meals
+  if(meals)delete r.meals
   const reason=blocked(s,f)
   if(reason)r.blocked=reason
   else if(r.repeat){
@@ -205,6 +211,7 @@ export function firstDeparture(s,a,harvest,notify){
     }
     // The live inset already announces this assignment. Keep any refusal.
     startRoute(s,a,f,harvest,notify,false)
+    if(a.haul&&meals&&f.kind==='protein')a.haul.meals=true
     if(a.haul&&taking)releaseRoute(s,teacher,'Passed to Worker 02')
   }
   else harvest(s,a,f,'First trip · following your '+f.name+' trail')

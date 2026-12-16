@@ -49,8 +49,9 @@ import {fruitJob} from './fruit-job.js'
 import {chamberGoal,earlyMealGoal,nurseryReadout} from './early-nursery.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
-import {queuedPatch,patchLabel} from './haul.js'
+import {queuedPatch,patchLabel,setMealStops} from './haul.js'
 import {lessonGoal,lessonPanel,compareLesson,changeLesson} from './first-shortcut.js'
+import {mealLesson,teachMeals} from './meal-lesson.js'
 import {nurseryRuns,swapRuns} from './nursery-runs.js'
 import {chooseTrip,canTeachTrip,handoffGoal,firstTripGoal,firstTripHTML} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
@@ -998,6 +999,8 @@ function objective(a){
   if(scout)return scout
   const comparison=lessonGoal(s,a)
   if(comparison)return comparison
+  const teaching=mealLesson(s,site(realm),a)
+  if(teaching)return teaching
   const meal=earlyMealGoal(s,a)
   if(meal)return meal
   if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
@@ -1142,6 +1145,7 @@ function hud(){
     if(goalAction)$('goal').dataset.act=goalAction
     const label=goalAction==='feed'?(a.haul?.feedOnce?'SKIP MEAL':'FEED · N')+icon('feed'):
       goalAction==='dig'?(a.haul?.digOnce?'SKIP DIG · K':'DIG · K')+icon('dig'):
+      goalAction?.startsWith('teachMeals:')?'TEACH STOP '+icon('feed'):
       goalAction?.startsWith('compareLesson:')?'COMPARE TRAILS '+icon('map'):
       goalAction?.startsWith('swapRuns:')?(goalAction.endsWith(':undo')?'UNDO SWAP ':'SWAP RUNS ')+icon('order'):
       goalAction?.startsWith('opening:bring-')?'REPEAT HERE '+icon('order'):
@@ -1159,7 +1163,7 @@ function hud(){
   const patch=a.haul&&s.foods[a.haul.source]
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+(patch?.seen?patch.name+' · ':'')+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const mealLabel=a.haul?.feedOnce?'Skip feed':a.haul&&a.load==='protein'&&s.larvae&&mealPortions(s)?'Feed once':'Feed'
+  const mealLabel=a.haul?.feedOnce?(s.larvae?'Skip feed':'Skip check'):a.haul&&a.load==='protein'&&s.larvae&&mealPortions(s)?'Feed once':'Feed'
   const actions=[pick,...(inside?[['feed',mealLabel,'feed','N'],['dig',a.haul?.digOnce?'Skip dig':'Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.haul?'End repeat':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
   if(!inside&&(goalAction==='feed'||a.haul?.digOnce&&a.load==='protein')&&s.issued<=2)actions.splice(1,0,['feed',mealLabel,'feed','N'])
   const visibleActions=actions.filter(([action])=>{
@@ -1824,6 +1828,20 @@ function action(key){
     if(!result)return openPanel('stores')
     closePanel()
     save()
+    toast(result)
+    return
+  }
+  if(type==='mealStops'){
+    const result=setMealStops(s,id,key.endsWith(':on'))
+    save()
+    closePanel()
+    toast(result)
+    return
+  }
+  if(type==='teachMeals'){
+    const result=teachMeals(s,site(realm),key)
+    save()
+    closePanel()
     toast(result)
     return
   }

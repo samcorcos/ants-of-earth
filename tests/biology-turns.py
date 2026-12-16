@@ -1,16 +1,17 @@
 """Try the move and two feeding strategies without changing the private colony."""
 from pathlib import Path
 from shutil import which
+from browser_server import fixture_origin, serve_fixture
 from playwright.sync_api import sync_playwright,expect
 
 root=Path(__file__).resolve().parents[1]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'))
     p=browser.new_page(viewport={'width':1280,'height':720})
-    p.route('http://localhost/',lambda r:r.fulfill(path=root/'dist/Ants-of-Earth.html'))
+    serve_fixture(p, root/"dist/Ants-of-Earth.html")
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.goto('http://localhost/')
+    p.goto(fixture_origin)
     press=p.keyboard.press
     panel=p.locator('#panel')
     def act(key):

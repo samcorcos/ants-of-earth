@@ -5,7 +5,7 @@ import {baseSim,redCache} from './red-flight.js'
 // a contested yard. Keep the old n.stores number for Atlas and trip saves.
 import {createGame,step} from './sim.js'
 import {dist,passable,route,point} from './terrain.js'
-import {seasonForecast} from './seasons-long.js'
+import {exposure,leaveGround,inheritGround} from './vacant-ground.js'
 
 export function settleRed(w,n){
   const seed=(Math.imul(w.seed+1,733)+w.tick+79*n.index)>>>0
@@ -18,21 +18,9 @@ export function settleRed(w,n){
   n.stores??=0
   s.rival.sugar=n.stores
   delete n.redVisits
+  inheritGround(w,n,s)
   n.redNest=s
   return s
-}
-
-function weather(w,n,s){
-  const f=seasonForecast(w,n)
-  if(!f.level||f.phase==='calm'){
-    delete s.climate
-    return
-  }
-  const closed=f.level===2&&!f.peakIn&&f.peakLeft>0
-  s.climate={closed}
-  s.rival.energy+=s.ants.length*.09*f.level
-  const cap=closed?0:f.level===2&&f.peakIn?3:14
-  for(const fruit of s.foods)if(fruit.kind==='sugar')fruit.amount=Math.min(cap,fruit.amount)
 }
 
 export function redRegionStep(w,n,dt,log){
@@ -40,10 +28,10 @@ export function redRegionStep(w,n,dt,log){
   const s=n.redNest??settleRed(w,n),r=s.rival
   // A flight or a returning raiding party may have changed the Atlas store.
   r.sugar=n.stores
-  if(w.tick%30===0)weather(w,n,s)
+  if(w.tick%30===0)r.energy+=s.ants.length*.09*exposure(w,n,s)
   step(s,dt)
   if(!s.ants.length&&!r.outgoing&&!r.brood.some(b=>b.stage==='pupa')){
-    contestRed(n,true)
+    contestRed(n,true,0,w)
     n.owner='wild'
     n.stores=n.defense=0
     log(w,'Red lost the last worker at '+n.name+' · open to queens',n.id)
@@ -169,8 +157,9 @@ export function redReturn(n,t,outcome,amount=0){
   return loss?' · Red lost '+loss+(loss===1?' worker':' workers')+' at '+n.name:''
 }
 
-export function contestRed(n,won,power){
+export function contestRed(n,won,power,w){
   if(won){
+    if(w&&n.redNest)leaveGround(w,n,n.redNest)
     delete n.redVisits
     delete n.redNest
     return

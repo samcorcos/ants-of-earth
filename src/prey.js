@@ -5,9 +5,10 @@ import {autoForager} from './staffing.js'
 // at least one remains with the same fermenting host a second group emerges.
 // Game clocks and yields stand in for many insect lifecycles. Use the
 // age of this yard even when the only colony here belongs to Red.
+export const surfaceAge=(s,now=Math.round(s.time))=>now+(s.groundAge||0)
 const mature=now=>now>=4500
 export function aphidHost(s,f){
-  return !!(mature(Math.round(s.time))&&s.habitat==='garden'&&f?.id===3&&s.ecology?.rose?.aphids>=4)
+  return !!(mature(surfaceAge(s))&&s.habitat==='garden'&&f?.id===3&&s.ecology?.rose?.aphids>=4)
 }
 const protectedSite=(s,f)=>s.ants.some(a=>a.source===f.id&&
   (a.load||a.task==='forage'||a.task==='waiting'||a.outbound?.job==='forage'))
@@ -15,7 +16,8 @@ const clock=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
 const hostRange=800
 
 export function preyStep(s,now){
-  if(!mature(now)||now%30)return
+  const age=surfaceAge(s,now)
+  if(!mature(age)||age%30)return
   for(const f of s.foods){
     if(f.kind!=='protein'||f.hopper||s.habitat==='coast'&&f.id===2)continue
     // Stagger the departure of the original insects on old maps and saves.
@@ -45,13 +47,14 @@ export function settlePrey(s,f,ripe,now){
   const d=host=>Math.hypot(host.x-f.x,host.y-f.y)
   const host=ripe.reduce((best,item)=>!best||d(item)<d(best)?item:best,undefined)
   const fertile=host&&d(host)<hostRange
-  if(!mature(now))return fertile?3:1
+  const age=surfaceAge(s,now)
+  if(!mature(age))return fertile?3:1
   f.disperse=now+1200
   if(!fertile)return 1
   f.clutch={host:host.id,at:now+210,fell:host.fell||0,rose:aphidHost(s,host)}
   // The location alternates east and west. Keep the same arrival size
   // for both halves of each pair, avoiding a systematic advantage.
-  return 1+Math.floor(now/1200)%2
+  return 1+Math.floor(age/1200)%2
 }
 
 export function huntReceipt(s,a){

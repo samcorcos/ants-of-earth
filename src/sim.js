@@ -563,7 +563,7 @@ function work(s,a,c,dt){
       const serving=s.ants.filter(b=>!b.rival&&feeding(b)).length
       if(s.searchNest?.step!=='escort'&&Math.min(s.larvae,s.protein,mealPortions(s))>serving)
         return nest(s,a,'feed')
-      notify(s,'No meal needed or available · returning to the trail')
+      if(!a.haul.meals)notify(s,'No meal needed or available · returning to the trail')
     }
     if(a.haul?.digOnce)return chamberStop(s,a)
     if(a.afterDrop&&a.id===s.player){
@@ -799,6 +799,9 @@ function pick(s,a,f,partner){
   rule?.beforePickup?.(s,a,f)
   a.load=f.kind
   a.source=f.id
+  // Arm a single real return. N can still skip this particular stop.
+  // On deposit, check the brood again after other nurses have acted.
+  if(a.haul?.meals&&a.haul.source===f.id&&f.kind==='protein')a.haul.feedOnce=true
   f.amount--
   const label=rule?.pickup?.(s,a,f)
   if(!f.amount&&s.focus===f.id) s.focus=-1

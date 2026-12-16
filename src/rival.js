@@ -11,7 +11,10 @@ export function initRival(s){
   if(!s.rival.intel){
     const board={}
     // The starting pair knows two local patches. This also migrates old saves.
-    for(const f of s.foods)if(f.known)board[f.id]={amount:s.tick<=1?f.amount:1,at:s.time}
+    // A replacement colony knows the two landmarks. Only an inspection
+    // can reveal how much a previous colony left there.
+    const opening=s.tick<=1&&s.groundAge===undefined
+    for(const f of s.foods)if(f.known)board[f.id]={amount:opening?f.amount:1,at:s.time}
     s.rival.intel={board,pairs:0}
   }
   return s.rival.intel

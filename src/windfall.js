@@ -1,9 +1,11 @@
-import {aphidHost,preyStep,settlePrey} from './prey.js'
+import {aphidHost,preyStep,settlePrey,surfaceAge} from './prey.js'
 // The opening has a fixed food budget. After that, fruit falls every two
 // minutes. At two sugar per load, 20 loads cover 25 workers for one interval
 // before travel, lost loads and excavation. Uncollected fruit stays put.
 const firstFall = 1801
 const interval = 120
+// An original source predates any fallen fruit, including a fall before settlement.
+const oldest=(a,b)=>a.fell===b.fell?0:(a.fell??-Infinity)-(b.fell??-Infinity)
 
 function landmark(f) {
   if (f.x < 750) return 'the western stones'
@@ -16,7 +18,7 @@ function landmark(f) {
 
 export function windfall(s) {
   const second = Math.round(s.time)
-  const index = (second - firstFall) / interval
+  const index = (surfaceAge(s,second) - firstFall) / interval
   if (index < 0 || !Number.isInteger(index) || s.lastFall === second) return
 
   // Alternate sides, rotating through fall sites before reusing one.
@@ -31,7 +33,7 @@ export function windfall(s) {
   const local = empty.filter(f => (f.x > 1900) === east)
   const sites = local.length ? local : empty
   if (!sites.length) return
-  sites.sort((a,b) => (a.fell || 0) - (b.fell || 0) || a.id - b.id)
+  sites.sort((a,b) => oldest(a,b) || a.id - b.id)
   const f = sites[0]
   s.lastFall = second
   // A fallen fruit is a new source even if an older one landed here.
@@ -50,7 +52,8 @@ export function windfall(s) {
 export function preyFall(s){
   const now=Math.round(s.time)
   preyStep(s,now)
-  if(now<3600||now%600||s.lastPrey===now)return
+  const age=surfaceAge(s,now)
+  if(age<3600||age%600||s.lastPrey===now)return
   s.lastPrey=now
   const candidates=s.foods.filter(f=>f.kind==='protein'&&!f.hopper&&!f.heavy&&!f.amount&&
     !s.ants.some(a=>a.source===f.id&&(a.load||a.task==='forage'||a.outbound?.job==='forage')))
@@ -58,9 +61,9 @@ export function preyFall(s){
   const ripe=s.foods.filter(f=>f.kind==='sugar'&&(aphidHost(s,f)||f.amount>=4&&f.name!=='Honeydew'))
   const nearest=b=>Math.min(...ripe.map(p=>Math.hypot(b.x-p.x,b.y-p.y)))
   // Alternate sides to avoid permanently favoring one entrance.
-  const east=now%1200===0
+  const east=age%1200===0
   const side=candidates.filter(p=>(p.x>=1900)===east)
-  const f=(side.length?side:candidates).sort((a,b)=>nearest(a)-nearest(b)||(a.fell||0)-(b.fell||0))[0]
+  const f=(side.length?side:candidates).sort((a,b)=>nearest(a)-nearest(b)||oldest(a,b))[0]
   const count=settlePrey(s,f,ripe,now)
   Object.assign(f,{fell:s.time,amount:count,max:count,seen:false,known:false,taught:false,
     line:null,planned:null,fades:0,alarm:0,redAlarm:0})

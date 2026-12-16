@@ -282,11 +282,12 @@ function choices(w,n,next,view){
   const c=cost(n)
   const race=redRaceNote(w,n,duration(n))||kinWarning(w,n)?.status
   const recovery=recoveryHTML(w,n)
+  const history=n.vacantGround?desc('Earlier foragers may have stripped this site. Scout on landing or save sugar for relief.'):''
   const plan=locked&&n.owner==='wild'&&adjacent(a.id,n.id)&&!flying&&
     !w.trips.some(t=>t.to===n.id&&t.kind==='kin')?cuttingHTML(s,n.id,false,weather):''
-  if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')+plan
+  if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')+history+plan
   return recovery+(flying?'':'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>')+
-    (race?'<p class="alarm">'+race+'</p>':'')+
+    (race?'<p class="alarm">'+race+'</p>':'')+history+
     (flying?'':desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. 3/4 places filled. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
     (context?desc(context):'')+
     (flightWarning(w,n)?desc(flightWarning(w,n)):''))+

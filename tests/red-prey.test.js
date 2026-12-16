@@ -116,12 +116,12 @@ test('a failed attack and a saved return preserve the original Red plot',()=>{
   assert.deepEqual(restored.foods,s.foods)
 })
 
-test('a new settlement keeps the terrain and starts its own ecology at local age zero',()=>{
+test('a new settlement inherits the same clutch on a fresh colony clock',()=>{
   for(const next of ['red','us']){
     const {w,n,s}=occupied()
     preyFall(s)
     assert.ok(s.foods[14].clutch)
-    contestRed(n,true)
+    contestRed(n,true,0,w)
     assert.equal(n.redNest,undefined)
     n.owner='wild'
     n.stores=n.defense=0
@@ -140,12 +140,16 @@ test('a new settlement keeps the terrain and starts its own ecology at local age
     assert.deepEqual(fresh.foods.map(point),s.foods.map(point))
     assert.equal(fresh.time,0)
     assert.equal(fresh.hunt,undefined)
-    assert.equal(fresh.foods[14].clutch,undefined)
-    assert.equal(fresh.foods[14].disperse,undefined)
-    clearLightPrey(fresh)
-    placeClock(fresh,4200)
+    assert.equal(fresh.groundAge,next==='red'?4800:4835)
+    const moth=fresh.foods[14],at=5010-fresh.groundAge
+    assert.equal(moth.amount,1)
+    assert.equal(moth.clutch.at,at)
+    assert.equal(moth.disperse,6000-fresh.groundAge)
+    placeClock(fresh,at)
     preyFall(fresh)
-    assert.equal(fresh.hunt,undefined)
-    assert.equal(fresh.foods.find(f=>f.fell===4200).amount,3)
+    assert.equal(moth.amount,3)
+    assert.equal(moth.clutch,undefined)
+    if(next==='red')assert.equal(fresh.hunt,undefined)
+    else assert.deepEqual(fresh.hunt.reports,{})
   }
 })

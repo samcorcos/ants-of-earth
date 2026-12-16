@@ -2,7 +2,7 @@
 // and then fed a larva, never the particular protein portion she used.
 const matches=(trip,number,r)=>trip&&r.worker===number&&r.cargo==='protein'&&
   r.fate==='Delivered'&&trip.site===r.habitat&&trip.seed===r.seed&&trip.end===r.end
-const fed=(b,r)=>b?.nurses?.some(n=>matches(n.trip,n.number,r))
+export const nursedAfter=(b,r)=>b?.nurses?.some(n=>matches(n.trip,n.number,r))
 
 export function nurseryStop(a,r){
   if(a.haul&&a.task==='tunnel'&&a.job==='feed'&&r.cargo==='protein'&&
@@ -16,7 +16,7 @@ export function nurseryStop(a,r){
 export function raisedWorker(w,r){
   for(const nest of w.nodes??[]){
     if(nest.owner!=='us')continue
-    const a=nest.sim?.ants.find(a=>!a.rival&&fed(a.career,r))
+    const a=nest.sim?.ants.find(a=>!a.rival&&nursedAfter(a.career,r))
     if(a)return {nest,a}
   }
 }
@@ -24,7 +24,7 @@ export function raisedWorker(w,r){
 export function keepMeal(w,s,r){
   if(r.cargo!=='protein'||r.fate!=='Delivered')return false
   return s?.ants.some(a=>matches(a.haul?.nurseTrip,a.number,r))||
-    s?.brood.some(b=>fed(b,r))||!!raisedWorker(w,r)
+    s?.brood.some(b=>nursedAfter(b,r))||!!raisedWorker(w,r)
 }
 
 export function nurseJourney(w,a,replays){

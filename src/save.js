@@ -1,3 +1,4 @@
+import {validGround} from './ground-state.js'
 import {links} from './supply.js'
 import {initHistory} from './history.js'
 import {chamberTicks} from './founding.js'
@@ -7,7 +8,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=7
+export const version=8
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -105,6 +106,23 @@ const migrations=[
         for(const visits of Object.values(s.recruit.memory??{}))
           if(record(visits))for(const note of Object.values(visits))if(record(note)){delete note.redAt;delete note.restUntil}
       }
+    }
+  },
+  d=>{
+    // A v7 lesson reserved a trail. It never promised a second worker
+    // would perform a nursery stop, even if 01 had demonstrated one.
+    for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)]){
+      if(!record(s))continue
+      if(record(s.firstTrip))delete s.firstTrip.meals
+      for(const a of s.ants??[])if(record(a?.haul))delete a.haul.meals
+    }
+    // Before v8 there was no record of the state of empty ground. Preserve
+    // living plots exactly as saved. Never infer crops from an old ruin.
+    if(record(d.s))delete d.s.groundAge
+    for(const n of d.realm?.nodes??[])if(record(n)){
+      delete n.vacantGround
+      if(record(n.sim))delete n.sim.groundAge
+      if(record(n.redNest))delete n.redNest.groundAge
     }
   }
 ]
@@ -232,6 +250,7 @@ function validBreedingReports(s){
 }
 function validBody(s){
   return s && point(s.home) && point(s.rival) && record(s.stats) &&
+    (s.groundAge===undefined||Number.isSafeInteger(s.groundAge)&&s.groundAge>=0)&&
     validSharedRoute(s)&&validKitchen(s)&&validPlanting(s)&&validLookout(s)&&validBreedingReports(s)&&
     (s.gateWatch==null||record(s.gateWatch)&&[0,1,2,4].includes(s.gateWatch.size)&&typeof s.gateWatch.last==='string')&&
     (s.group?.wave==null||s.group.mode==='gate'&&typeof s.group.wave==='string'&&s.group.wave===s.gateWatch?.last)&&
@@ -239,8 +258,12 @@ function validBody(s){
     [s.ants,s.brood,s.events,s.trails,s.foods,s.obstacles,s.rival.brood].every(list) &&
     (s.firstTrip?.repeat===undefined||s.firstTrip.repeat===true&&Number.isInteger(s.firstTrip.source)&&
       s.firstTrip.source>=0&&s.firstTrip.source<s.foods.length&&typeof s.firstTrip.name==='string')&&
+    (s.firstTrip?.meals===undefined||s.firstTrip.meals===true&&s.firstTrip.repeat===true&&
+      s.foods[s.firstTrip.source]?.kind==='protein')&&
     s.brood.every(validNurses)&&
     s.ants.every(a=>point(a)&&list(a.path)&&validNurses(a.career)&&validMealTrip(a.haul?.nurseTrip)&&
+      (a.haul?.meals===undefined||typeof a.haul.meals==='boolean'&&!a.rival&&a.auto&&
+        Number.isSafeInteger(a.haul.source)&&s.foods[a.haul.source]?.kind==='protein')&&
       (a.haul?.digOnce===undefined||a.haul.digOnce===true&&!a.rival&&a.auto&&
         (a.load==='protein'&&a.haul.source===a.source||a.task==='feed'||a.task==='tunnel'&&a.job==='feed'))&&
       (a.afterDrop?.type!=='move'||!a.afterDrop.queue||a.afterDrop.queue===true&&
@@ -278,6 +301,8 @@ function valid(d){
     Number.isFinite(w.tick)&&Number.isFinite(w.time)&&
     w.nodes.some(n=>n.id===w.active)&&validJourney(w)&&
     new Set(w.nodes.map(n=>n.id)).size===w.nodes.length&&
+    w.nodes.every(n=>validGround(w,n)&&[n.sim,n.redNest,n.id===w.active?d.s:null]
+      .every(s=>s?.groundAge===undefined||s.groundAge<=Math.floor(w.tick/30)))&&
     w.nodes.every(n=>!n.redNest||validBody(n.redNest))&&
     w.nodes.every(n=>n.id===w.active||(!n.sim?n.owner!=='us':validNest(n.sim,n,w)))
 }

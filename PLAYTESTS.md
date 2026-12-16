@@ -1133,3 +1133,27 @@ On integrated build `03c1ca55e82f35924e9e`, the yard and radar both used the 800
 In shared play, [a pact at the ford](research/shared-sunrise.md) could save a neighboring colony with one second to spare. The same supply order tying two earlier claims lost. The aid client passed. An older full browser run still hit the 30-second limit on a day-old world before the first player could land. All three day-old landing checks now measure the replay separately on their first request. On `f5ca241000ec2f636a88` the first join took 10.26 wall seconds. Three browser contexts then contested the aphid bed, restarted the server, reconnected and held off four claims. The fifth broke it. The 30-second limit on ordinary orders stayed in place. These times measure this machine under varying load.
 
 The two focused Node runs passed 57 and 24 checks with overlap. The older broad browser run also timed out navigating the routed localhost pages for biology and border. Repeat through the runner’s HTTP origin. A 401 interrupted GitHub access from 06:55 to 06:58. The issue page still showed the same six open tickets at 06:56. Authenticated GitHub confirmed them at 06:58 and 07:06.
+
+## Teach a stop and walk away
+
+*16 December 2026, 07:14 UTC. Agent controls and matched simulations, no human sessions. Solo build `49b8a4a67606c85fc476`.*
+
+A nurse who learned the trail used to copy only the walk. What if I also teach her what to do with the load? I started the browser from an earned v7 save at t=71.03. Worker 01 had brought a moth piece, fed a larva, dug and traded routes with the future 02. **Compare trails** showed a seven-second saving. I took the shortcut, taught the stop, canceled it in Brood, taught it again, saved and reopened. The first attempt at this test had clicked a hidden control under the panel. The replay used the open panel. I took 01 off Peach at 91.47, accepted Plum with 19 left at 105.47 and checked back at 212.33. Sister 02 had delivered protein and served the second meal. The first larva's line still correctly credited 01. The scouting prompt repeated its warning about leaving Peach. The test used 4× for the wait and paused to inspect, so it cannot settle #17's normal-speed pacing question.
+
+Reproduce with `node tests/meal-school.js`, `node tests/scout-meals.js` and after building, `python3 tests/teach-meals.py`. For each comparison restart from the same earned state. Times below are game seconds on Oak 42.
+
+| Order for 02 | First moth delivered | Meal 2 | Final moth pickup | Worker 04 |
+| --- | ---: | ---: | ---: | ---: |
+| Haul only | 201.20 | 233.47 | 210.00 | 473.43 |
+| Teach the stop | 201.20 | 210.80 | 223.17 | 450.77 |
+| Skip the first stop | 201.20 | 233.43 | 210.00 | 473.40 |
+
+The stop advances 04 by 22.66 seconds, at the price of a slower harvest. On seed 8 it advanced the second meal but delayed the third from 278.10 to 286.03. On 73, 01 fed the larva at 182.57 and the lesson made no difference. The existing pupa 02 still emerges at 180. Only larvae eat. A demonstrated delivery and a subsequent feeding on the very same trip are required. A matching patch name alone cannot earn the stop.
+
+With the lesson active I sent 01 scouting after a fruit return at 85.1, leaving six sugar in store. Continuing to haul left 15 sugar and no new patches when 02 emerged. The full search found eight new patches and left five sugar. Taking the fresh fruit trail at 98.2 found two and left nine. All three got 02's meal at 210.8. The result is sensitive to the rest of the colony. On 73 the early switch brought 15 loads by five minutes against ten for staying and 01 fed before 02 could. This small sweep cannot rule out a dominant policy.
+
+The same v8 migration also addresses [vacant ground](research/red-prey.md). Abandoning four harvested sources and founding there again had duplicated 24 sugar loads and 11 protein portions. A replacement colony inherits the surviving sources and their local ecological clock. It must learn what is left. No worker, order or report is inherited. A v7 ruin never recorded those amounts. Its first replacement uses the original board.
+
+Two additional pre-change v7 fixtures cover a taught route with no consent to feed, and a garden before abandonment. The combined v8 browser run passed save failures, archive exchange, lesson and offline restart. Integrated Node checks passed 93 with a separate 21 opening checks. The later browser run reproduced serving after reload and brought the border case back through the shared HTTP test server. The earlier 128-case run still has failures, including the caretaker trip wait, a cold server response and a missing sweep action. A separate clean-index full Node run is in progress.
+
+The biology-turn test now loaded via HTTP but missed its 90-second wall deadline while waiting for the move at game time 602.2. Inspect the actual simulation clock, speed and pause state before attributing the failure to the busy host. A fresh far-gold click still left the first prompt asking for another click at t=7.07. Doing so switched off Repeat. Keep that input as a toggle and repair the instruction.

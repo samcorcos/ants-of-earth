@@ -5,10 +5,11 @@ import subprocess
 import sys
 
 from playwright.sync_api import sync_playwright
+from browser_server import fixture_origin, serve_fixture
 
 root = Path(__file__).resolve().parent.parent
 build = Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'dist/Ants-of-Earth.html'
-origin = 'http://localhost'
+origin = fixture_origin
 save = subprocess.check_output(['node', 'tests/border-run.js', '--fixture'], cwd=root, text=True)
 state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [
     {'name': 'ants-of-earth.1', 'value': save}]}]}
@@ -18,7 +19,7 @@ with sync_playwright() as pw:
     p = browser.new_page(storage_state=state, viewport={'width': 1280, 'height': 720})
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
-    p.route(origin + '/', lambda r: r.fulfill(path=build.resolve()))
+    serve_fixture(p, build.resolve())
     p.goto(origin + '/')
     p.set_default_timeout(105000)
     press = p.keyboard.press

@@ -38,6 +38,11 @@ for(const file of readdirSync(saves).sort()){
       assert.equal(e.harvestAtPlanting,undefined)
       assert.equal(departureBlock(d.s),'')
     }
+    if(name==='meal-school-v7'){
+      assert.deepEqual(d.s.firstTrip,{source:1,name:'Moth',repeat:true})
+      assert.equal(d.s.ants[0].haul.meals,undefined)
+      assert.equal(d.s.brood[1].nurses[0].trip.site,'home')
+    }
     if(name==='first-trip-v6'){
       assert.deepEqual(d.s.firstTrip,{source:0,name:'Peach'})
       assert.deepEqual(d.s.ants[0].haul,{source:0,loads:5})
@@ -124,6 +129,11 @@ for(const file of readdirSync(saves).sort()){
     if(name==='moth-v6'){
       assert.equal(site(w).sim.lastHaul.loads,3)
       assert.equal(site(w).sim.lastHaul.reason,'Patch empty')
+    }
+    if(name==='meal-school-v7'){
+      assert.deepEqual(d.s.firstTrip,{source:1,name:'Moth',repeat:true})
+      assert.equal(d.s.ants[0].haul.meals,undefined)
+      assert.equal(d.s.brood[1].nurses[0].trip.site,'home')
     }
     if(name==='first-trip-v6'){
       const sister=site(w).sim.ants.find(a=>!a.rival&&a.number===2)

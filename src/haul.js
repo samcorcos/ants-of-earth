@@ -129,6 +129,19 @@ export function haulStep(s,a,harvest,notify,discovery=false){
   return true
 }
 
+// A learned stop belongs to this particular run. Taking over or
+// changing the source releases it. A pause never cancels work in progress.
+export function setMealStops(s,id,next){
+  const a=s.ants.find(b=>b.id===id&&!b.rival)
+  if(!a||s.over||!a.auto||typeof a.haul?.meals!=='boolean'||typeof next!=='boolean'||next===a.haul.meals)
+    return 'The job changed. Check Orders.'
+  a.haul.meals=next
+  if(!next)delete a.haul.feedOnce
+  const serving=a.task==='feed'||a.task==='tunnel'&&a.job==='feed'
+  return next?'02 will check the nursery from her next pickup.':
+    serving?'02 finishes this meal, then just hauls.':'02 will just haul. Her trail stays on.'
+}
+
 function loadCount(n){return n+(n===1?' load':' loads')}
 export function routeReport(s){
   const rows=s.ants.filter(a=>a.haul&&!a.rival).map(a=>{
@@ -136,8 +149,10 @@ export function routeReport(s){
     const patch=f?.seen?f.name+' #'+(f.id+1):'Following a scent'
     const status=f?.seen?loadCount(a.haul.loads)+' stored · '+f.amount+' left':'Repeat if safe to carry alone'
     return '<div class="list"><span>Worker '+String(a.number).padStart(2,'0')+' · '+patch+
-      '<span class="detail">'+status+(a.haul.feedOnce?' · Feeding after delivery':'')+(a.haul.digOnce?' · Dig queued':'')+'</span></span>'+
+      '<span class="detail">'+status+(a.haul.meals?' · Checks brood':a.haul.feedOnce?' · Feeding after delivery':'')+(a.haul.digOnce?' · Dig queued':'')+'</span></span>'+
       '<button data-act="watch:'+a.id+'">Follow</button>'+
+      (a.haul.meals===undefined?'':'<button data-act="mealStops:'+a.id+':'+(a.haul.meals?'off':'on')+'">'+
+        (a.haul.meals?'Just haul':'Check brood')+'</button>')+
       '<button data-act="releaseHaul:'+a.id+'">Release</button></div>'
   })
   const last=s.lastHaul

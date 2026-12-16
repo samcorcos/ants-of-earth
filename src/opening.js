@@ -115,7 +115,7 @@ function closeFind(s,a){
 
 // A route already handed to 02 frees her teacher to scout sooner. Use
 // the same paid shift as the later Orders panel. Merely seeing a scent
-// cannot teach it, and neither the role nor the shift supplies a nurse.
+// cannot teach it. A sister can have learned a separate meal stop.
 function soloScout(s,a){
   if(s.mode!=='oak'||s.habitat!=='home'||s.over||s.issued!==1||!s.rooms||
      s.stats.lost||!s.stats.fed||s.sugar<3||s.focus>=0||s.searchNest||s.larvae||
@@ -123,10 +123,15 @@ function soloScout(s,a){
      !s.firstTrip?.repeat||s.firstTrip.blocked||!a?.haul?.loads||a.id!==s.player||
      a.number!==1||a.haul.feedOnce||a.haul.digOnce||a.haul.nurseTrip||
      a.nextJob||a.afterDrop||a.role!=='general'||a.health<.8||a.errand||!a.auto)return
-  const f=s.foods[a.haul.source],fruit=s.foods[s.firstTrip.source]
-  if(!f?.seen||!f.taught||f.kind!=='protein'||f.heavy||f.alarm>s.time||
-     !fruit?.taught||fruit.kind!=='sugar'||!fruit.amount||fruit.alarm>s.time)return
-  const loaded=a.source===f.id&&a.load==='protein'&&
+  const f=s.foods[a.haul.source],lesson=s.foods[s.firstTrip.source]
+  if(!f?.seen||!f.taught||f.heavy||f.alarm>s.time||
+     !lesson?.taught||!lesson.amount||lesson.alarm>s.time)return
+  // A learned meal buys the teacher the same freedom on the other run.
+  // The pantry still has to carry both workers until somebody brings fruit.
+  if(lesson.kind==='sugar'){
+    if(f.kind!=='protein')return
+  }else if(!s.firstTrip.meals||f.kind!=='sugar'||pantryTime(s,2)<period)return
+  const loaded=a.source===f.id&&a.load===f.kind&&
     (a.task==='deposit'||a.job==='deposit'&&(a.task==='home'||a.task==='tunnel'))
   const out=!a.load&&f.amount&&(a.task==='forage'||a.task==='idle'||
     a.task==='tunnel'&&a.job==='exit'&&a.outbound?.job==='forage')
@@ -134,13 +139,22 @@ function soloScout(s,a){
 }
 export function scoutGoal(s,a){
   if(s.issued!==1||s.habitat!=='home'||s.mode!=='oak'||!s.firstTrip?.repeat)return
-  const o=s.opening
+  const o=s.opening,nurse=s.firstTrip.meals
   if(o?.active&&o.id===a.id&&o.role==='scout'&&a.auto){
+    const lesson=s.foods[s.firstTrip.source]
+    if(!lesson?.amount||lesson.alarm>s.time||!lesson.taught)return ['Check 02’s run',
+      'Her route is no longer clear. End this shift to gather food or choose a different run in Brood.','opening:end']
     const f=closeFind(s,a)
     if(f)return [f.name+' · '+f.amount+' left',
-      'Bring home '+f.kind+' from here or keep scouting. Two workers on Repeat leave no one to feed the brood.',
+      nurse?'Start bringing '+f.kind+' home or keep looking. 02 can feed after her first '+s.firstTrip.name+' run.':
+        'Bring home '+f.kind+' from here or keep scouting. Two workers on Repeat leave no one to feed the brood.',
       'opening:bring-'+a.id+'-'+f.id]
     const found=o.beetle!=null&&s.foods[o.beetle]?.amount>=2
+    if(!nurse&&lesson.kind==='protein')return ['Worker 01 · Scouting',
+      '02 will haul protein. End the shift to let 01 gather sugar and feed the brood.','opening:end']
+    if(nurse)return [found?'A beetle for two':'Worker 01 · Scouting',
+      found?'02 has a nursery stop. Let her feed when she emerges or free her to lift this beetle with you.':
+        'Look for another fruit trail. End the shift to resume colony work or press T to steer.','opening:end']
     return [found?'A beetle for two':'Worker 01 · Scouting',
       found?'02 has the fruit run. When she emerges, free her to help at the beetle or let her gather sugar.':
         '02 has the fruit run. End the shift to let 01 haul and feed again, or press T to steer.','opening:end']
@@ -149,6 +163,8 @@ export function scoutGoal(s,a){
   if(!f)return
   const left=f.amount?f.amount+' left at '+f.name:'Last '+f.name.toLowerCase()+' load'
   const start=a.load?'Unload first. ':'Leave this run. '
+  if(nurse)return [left,start+'Scout for two minutes while the pantry lasts? 02 can haul and feed when she emerges. You give up the fruit run.',
+    'opening:early-'+a.id+'-'+f.id]
   return [left,start+'Scout for two minutes. 02 has the fruit run when she emerges. 01 won’t haul or feed on this shift.',
     'opening:early-'+a.id+'-'+f.id]
 }

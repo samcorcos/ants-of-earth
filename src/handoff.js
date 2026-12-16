@@ -95,6 +95,7 @@ export function handoffMessage(s,a,record){
     const actor=r.manual?'You ':'She '
     const food=(r.packed?'packed ':'stored ')+r.units+' '+r.load+' from the '+r.patch
     if(nursing)return why+actor+food+'. She’s feeding a larva.'
+    if(loop&&a.haul.meals&&a.career.fed)return why+actor+food+' and fed a larva. She can repeat both.'
     if(loop&&errand.source===r.source&&!a.haul.nurseTrip&&!a.haul.feedOnce&&!empty&&!blocked)
       return why+actor+food+'. She’ll repeat while you explore.'
     return why+actor+food+(a.career.fed?' and fed a larva.':'.')
@@ -111,6 +112,7 @@ export function handoffMessage(s,a,record){
   if(loop){
     if(empty)return a.reason+'. She’s returning empty.'
     if(!a.load&&blocked)return blocked+'. She’ll look for another job.'
+    if(a.haul.meals&&!nursing)return a.load?'She’ll check the nursery after unloading.':'She’ll collect protein and feed a hungry larva on her return.'
     if(!a.load&&patch?.amount===1)return errand.name+' #'+(errand.source+1)+' has one load left. She’s going for it.'
     if(!nursing&&!blocked)
       return 'She’s repeating the '+errand.name.toLowerCase()+' run. You can scout for a new patch or dig.'
@@ -160,7 +162,10 @@ export function drawHandoff(s,hidden=false){
   }
   const a=s.ants.find(b=>b.id===record.id)
   const nursed=(s.firstTrip?.blocked||stoppedLesson(s,a))&&a?.career?.fed&&!a.career.delivered
-  const done=!a || !!a.career?.delivered || !!nursed
+  // Show what the first handoff actually paid for. The carrier can
+  // still be walking toward the nursery when the pantry credits her.
+  const feeding=a?.haul?.meals&&(a.task==='feed'||a.task==='tunnel'&&a.job==='feed')
+  const done=!a || !!a.career?.delivered&&!feeding || !!nursed
   const watching=a?.id===s.player
   const now=performance.now()
   if(done&&!ui.end)ui.end=now+13000
