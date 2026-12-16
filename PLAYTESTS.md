@@ -1217,3 +1217,21 @@ On Lean 73 the fruit Focus also had a staffing price. Workers 01 and 02 could li
 I repeated `node tests/silk-repeat.js /tmp/crossing.json --only marked-focus` on the working build using the saved Garden crossing. Worker 01 paid at +21.17, +48.60 and +76.03. The colony had 54 sugar at +80 but no Plum left, a new warning at +59.33 and one lost load elsewhere. An earlier bend saved only one trip. Compare the same traffic after a shift change. Also check the [descendants of an extra dig](research/clutch-workers.md) when incoming workers reserve egg space. These observations do not establish a universal best opening.
 
 58 focused Node cases passed. The v7 broad run remains useful for finding failures. Its tests for Living Road, choosing a place, Missions and Nursery Lens timed out on activation or page load. The new biology run reached the 602.2-second target and passed. A separate alert expected a divider where the compact card now reads “5 larvae, no protein”. Correct that rendered-text check independently. Full combined and human evidence are still open.
+
+## A call from the beetle
+
+16 December, 07:48–08:21 UTC, build `da3bfdc5bf6d6fbd5e10`. Agent and scripted recovery from a real 1× client session. The earlier failed call was at about 268s. I forked the closest preceding earned save at tick 7965 (265.50s). This is an explicit choice at the same situation, not a fresh first impression. Run `node tests/lift-call-run.js`. All seven policies cover the next 45 seconds and use ordinary commands on both clocks.
+
+| Orders for 02 | 01 stored sugar | Lifted | 02 waiting | 02 idle | Sugar | Protein |
+|---|---:|---:|---:|---:|---:|---:|
+| No call, or C then cancel | 274.23 | — | 45 | 0 | 16 | 0 |
+| Wait until 280 to call as before | 274.23 | 285.07 | 19.57 | 13.70 | 14 | 1 |
+| C before unloading | 274.23 | 280.10 | 14.60 | 18.67 | 14 | 1 |
+| C then T, or C then follow 01 | 274.23 | 280.10 | 14.60 | 0.03 | 14 | 1 |
+| T alone | 274.23 | — | 2.30 | 0.07 | 18 | 0 |
+
+An early call alone converted waiting into **more manual idle**. Worker 02 can hand the next job to the colony while keeping the lift. Auto alone left the beetle to continue earning sugar. In the 1024×640 browser replay, I used the goal to call, cancelled on the dock, pressed C and T, then saved and reloaded with no elapsed ticks. The status kept both orders. 01 stored two sugar before turning back, both workers carried protein and they resumed by 292.23s. The run used the actual v8 autosave. `python3 scripts/test-browser.py --jobs 1 save archive lift-call` also exercised this on the joint build. A visible cost remains, including the initial wait and missing a fruit trip. The 1× session still had other waits. Keep #17 open.
+
+The other v8 fixture has a queen announced for Pantry Lane. The exploit was switching to Oak, switching back immediately and restoring care at 1132.03s while paused. That pushed 1157 to 1178 with no time or provisions spent. `node tests/clutch-reunion.js DIR shade-fruit`, after the [earned worker histories](research/clutch-workers.md), now launched once at 1157 after the same reversal. If I backed the richer Oak at 1112, I could instead spend 12 sugar, lead both colonies by 1137 and restore care at 1138. A migrant blocked control until 1151.1, leaving 5.9s to decide. With no intervention the queen departed at 1157 and kin owned Pantry by 1192. Holding actual control through the deadline cancels her plan.
+
+The two v8 saves load without invented calls or holds. All 37 cases in `tests/save.test.js` and 63 focused cases passed, including interrupts, malformed saves and commitments before a third sister arrives. Follow up on the stale inspector text during a call, controls when a relay crew is the only available labor, the wider browser run and live kin controls. No evidence of real retention.

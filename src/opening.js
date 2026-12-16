@@ -1,3 +1,4 @@
+import {inboundLift} from './lift-call.js'
 // A single voluntary job for one sister. Progress belongs to the ordinary
 // simulation, so it follows the nest through saves and changes of camera.
 import {daughterCard} from './daughter.js'
@@ -242,9 +243,6 @@ export function shareFind(s,a,f){
   if(o.beetle==null||s.foods[o.beetle].amount<2||dist(f,s.home)<dist(s.foods[o.beetle],s.home))
     o.beetle=f.id
 }
-export const inboundLift=(s,a)=>s.ants.find(b=>b!==a&&b.rival===a.rival&&!b.load&&b.source===a.source&&
-  (b.task==='forage'||b.task==='tunnel'&&b.outbound?.job==='forage'))
-
 // Read only the approach she is already walking. Estimate the moment she
 // gets within lifting distance, using the same 75-unit reach as arrive().
 export function liftHint(s,a){

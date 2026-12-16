@@ -29,6 +29,11 @@ for(const file of readdirSync(saves).sort()){
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)
     assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3?7:['two-nests','scent-v5','pledge-v6','kitchen-v6'].includes(name)?2:1)
+    if(name==='beetle-call-v8'){
+      assert.equal(d.s.liftCall,undefined)
+      assert.equal(d.s.ants.find(a=>a.id===d.s.player).task,'waiting')
+      assert.equal(d.s.ants[0].load,'sugar')
+    }
     if(name==='cultivar-v6'){
       const e=d.s.lineage.economy
       assert.equal(e.culture,'wet')

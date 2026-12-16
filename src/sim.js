@@ -1,3 +1,4 @@
+import {inboundLift,carrierForLift,callAfterDrop,pendingHelper,checkCall} from './lift-call.js'
 import {spentSugar} from './sugar.js'
 import {autoForager,helpResponder,liftBlock} from './staffing.js'
 import {handOff,finishHandOff} from './hand-off.js'
@@ -16,7 +17,7 @@ import {pickedFruit,weighFruit} from './harvest.js'
 import {huntReceipt,huntTarget,restPrey,spareBreeder,scouting,checkPrey} from './prey.js'
 import {advanceContact} from './contact.js'
 import {searchTarget,recordSearch,observeHarvest} from './search.js'
-import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt,inboundLift} from './opening.js'
+import {advanceOpening,releaseShift,shareFind,pairedFind,pairedReceipt} from './opening.js'
 import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} from './rival.js'
 import {migrationSense,proposeMove} from './exodus.js'
 import {redGoal,redReceipt} from './red-reserve.js'
@@ -248,6 +249,12 @@ function digBlocked(s,a){
   if(!s.sugar)return noSugar
 }
 export function command(s,c,continuing=false){
+  if(!s.liftCall)return issue(s,c,continuing)
+  const result=issue(s,c,continuing)
+  checkCall(s)
+  return result
+}
+function issue(s,c,continuing){
   if(c.type==='repeat'&&c.helper!=null&&!s.over){
     const f=s.foods[c.id],b=soloCarrier(s,f)
     if(!b||b.id!==c.helper)return notify(s,'This sister is busy')
@@ -412,8 +419,16 @@ export function command(s,c,continuing=false){
       return notify(s,'Worker released to colony duties')
     case 'help': {
       const waiting=s.foods[a.source]
+      if(pendingHelper(s,a)){
+        delete s.liftCall
+        return notify(s,'Call cancelled · the delivery continues')
+      }
+      if(a.task==='waiting'&&inboundLift(s,a))return notify(s,'A sister is already coming')
       const b=helpResponder(s,a)
-      if(!b) return notify(s,'No free worker to answer')
+      if(!b){
+        const next=carrierForLift(s,a)
+        return notify(s,next?callAfterDrop(s,a,next):'No free worker to answer')
+      }
       if(waiting?.heavy&&waiting.amount&&['forage','waiting'].includes(a.task)) harvest(s,b,waiting)
       else surface(s,b,a,'assist','Answering your call')
       return notify(s,'A worker is on her way')
@@ -525,6 +540,8 @@ function work(s,a,c,dt){
   a.progress+=dt/workTime(s,job,a.rival)
   if(a.progress<.999999) return
   const next=a.nextJob
+  const call=s.liftCall
+  const answer=call?.helper===a.id&&pendingHelper(s,s.ants.find(v=>v.id===call.caller))===a
   reset(a)
   if(job==='deposit'&&a.load){
     const units=a.load==='sugar'?sugarPerLoad:1
@@ -557,6 +574,10 @@ function work(s,a,c,dt){
     if(a.haul?.feedOnce)delete a.haul.feedOnce
     a.load=null
     a.source=-1
+    if(answer){
+      delete s.liftCall
+      return harvest(s,a,s.foods[call.source],'Answering your call at the beetle')
+    }
     if(feedOnce){
       // A sister may already be feeding this larva. Count only real
       // meals in the pantry and workers committed to the nursery.
@@ -892,6 +913,7 @@ function arrive(s,a){
           }
           // A missing partner may have been reassigned or ambushed.
           // Don't hold a solo carrier forever at an impossible pickup.
+          if(s.liftCall?.caller===a.id&&pendingHelper(s,a))return
           if(a.auto&&a.wait<55&&!s.ants.some(v=>v!==a&&v.rival===a.rival&&onFoodRoute(v)&&v.source===f.id)){
             f[a.rival?'redAlarm':'alarm']=s.time+30
             if(!a.rival&&s.focus===f.id){
@@ -1241,4 +1263,5 @@ export function step(s,dt=1/30){
   }
   stepMechanics(s,dt,notify,command)
   if(s.opening?.active)advanceOpening(s)
+  if(s.liftCall)checkCall(s)
 }

@@ -1,3 +1,4 @@
+import {liftCue} from './lift-call.js'
 import {dist} from './terrain.js'
 
 // Match the existing habitat staffing rules without reassigning a worker.
@@ -36,6 +37,8 @@ export function liftBlock(s,a){
 
 export function waitForHelp(s,a){
   if(a.task!=='waiting')return
+  const cue=liftCue(s,a,helpResponder(s,a))
+  if(cue)return cue
   const why=liftBlock(s,a)
   if(!why)return
   if(a.auto&&!a.haul&&!a.grip)return ['Wait for a partner?',

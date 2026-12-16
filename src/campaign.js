@@ -11,7 +11,7 @@ import {prepareSunrise} from './sunrise.js'
 import {fallRecord} from './fall.js'
 import {reliefOrigin} from './last-shift.js'
 import {sharedStep} from './harvest.js'
-import {kinFlightStep} from './kin-flight.js'
+import {kinFlightStep,holdFlight,resumeFlight} from './kin-flight.js'
 import {recordFieldNotes} from './fieldnotes.js'
 import {backNursery,repeatBrood,broodClock,sendBrood,sweepBrood} from './brood-relief.js'
 import {migrationTime} from './shoreline.js'
@@ -119,6 +119,8 @@ function send(w,a,n,kind,seconds,extra={}){
     extra.senderSeed=a.sim.seed
     extra.stops=shipmentStops(w,extra.route)
   }
+  if(kind==='found'||kind==='kin'||kind==='red')
+    for(const b of w.nodes)if(b.kinHold?.to===n.id)delete b.kinHold
   w.trips.push({from:a.id,to:n.id,kind,start:w.time,duration:seconds,progress:0,...extra})
 }
 export function leadFlight(w,id,index){
@@ -156,6 +158,7 @@ function foundingFlight(w,a,n,index,pass){
   const seconds=pass?26:duration(n)+(special?.delay||0)
   if(pass){s.border.done=true;s.border.took=w.time}
   s.sugar-=c.sugar;s.protein-=c.protein
+  delete a.kinHold
   a.ready=w.time+145
   const kin=a.owner==='kin'
   send(w,a,n,kin?'kin':'found',seconds,{lineage,seed,special})
@@ -172,6 +175,7 @@ function independent(w,n){
   endCaretaking(n)
   delete n.delegated
   delete n.firstRoom
+  resumeFlight(w,n)
   n.owner='kin'
   n.aid=null
   delete n.respond
@@ -297,7 +301,7 @@ export function order(w,kind,id,pick){
     const blocked=leavingBlock(w,a)
     if(blocked)return blocked
     endCaretaking(n)
-    delete n.intent
+    holdFlight(w,n)
     n.owner='us'
     visit(w,n.id)
     independent(w,a)
@@ -309,7 +313,7 @@ export function order(w,kind,id,pick){
 // Standing orders belonged to the colony that fell. Old ruins may still
 // have those fields, so clear them again when a fresh queen lands.
 function endOrders(w,n){
-  for(const key of ['aid','respond','intent','warned','refusal','delegated','firstRoom'])delete n[key]
+  for(const key of ['aid','respond','intent','kinHold','warned','refusal','delegated','firstRoom'])delete n[key]
   for(const other of w.nodes)if(other.aid===n.id)other.aid=null
 }
 function arrive(w,t){
@@ -507,7 +511,7 @@ function second(w){
     recordFieldNotes(w,n)
     successionStep(w,n,log)
     caretakerStep(w,n,log)
-    if(n.owner==='kin'||n.intent)kinFlightStep(w,n,cost,foundingFlight,log)
+    if(n.owner==='kin'||n.intent||n.kinHold)kinFlightStep(w,n,cost,foundingFlight,log)
     if(n.sim?.harvestSeat)sharedStep(w,n,order,log)
     if(n.owner!=='us')continue
     const s=n.sim,target=site(w,n.aid)

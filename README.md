@@ -29,6 +29,8 @@ Recordings stay in browser storage, separate from your saves. No camera, desktop
 
 **Scout or finish the moth.** With Worker 02 set to repeat the fruit run, feed a larva and dig the first chamber. The goal offers Worker 01 a two-minute scouting shift. She leaves the moth and stops feeding. If she finds food close by, **Repeat here** puts her on that new route. Leave the goal alone to finish the moth instead.
 
+**Call for a lift.** Wait at a beetle and press C. If your sister is bringing food home and nobody else can help, she can finish unloading and come straight back to you. Press C again before she unloads to cancel. Press T while waiting under manual control to let the colony choose your next job after delivery.
+
 **Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.
 
 **Give a worker time to finish.** Click a scent at a daughter nest and visit another nest before she reaches it. She will keep making safe solo trips until the patch runs out. Shift-click to make just one trip. In Fair Oaks Park, watch a sister follow the shaded rim to the peach. Lifting Repeat in cloud cover can save a trip across the clearing. In a harvester nest, inspect the hours each sister can gather seeds before choosing who to send.

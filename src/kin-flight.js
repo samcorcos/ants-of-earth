@@ -20,19 +20,50 @@ export function kinTarget(w,a){
   return w.nodes.find(n=>n.id===a.intent.to&&n.owner==='wild'&&!claimed(w,n))
 }
 
-function candidate(w,a,n,cost){
+function eligible(w,a,n,cost){
   const s=a.sim
   if(!n||n.owner!=='wild'||n.id==='home'||n.index>=4&&!w.achieved.creek)return
   if(!links.some(pair=>pair.includes(a.id)&&pair.includes(n.id)))return
-  if(claimed(w,n))return
-  if(short(s,minimum(cost(n))))return
-  return {n,...kinMate(s,n.id)}
+  return !claimed(w,n)&&!short(s,minimum(cost(n)))
+}
+function candidate(w,a,n,cost){
+  if(eligible(w,a,n,cost))return {n,...kinMate(a.sim,n.id)}
+}
+function ready(w,a){
+  const s=a.sim
+  return s&&!s.over&&!s.climate?.closed&&!(a.ready>w.time)&&
+    s.stats.fed>=(s.lastKinBrood??0)+5&&s.ants.filter(b=>!b.rival&&!b.visiting).length>=6
+}
+
+// A free change of steward puts the pending queen under player control.
+// It cannot restart the 45s notice. Check the same food, territory and
+// weather conditions when handing back control, even in a paused Atlas.
+function pending(w,a){
+  const plan=a.owner==='kin'?a.intent:a.owner==='us'?a.kinHold:null
+  if(!Number.isFinite(plan?.at)||plan.at<=w.time+1e-5||plan.at>w.time+45+1e-5||!ready(w,a))return
+  const n=w.nodes.find(n=>n.id===plan.to)
+  if(eligible(w,a,n,flightCost))return n
+}
+export function holdFlight(w,a){
+  if(pending(w,a))a.kinHold={to:a.intent.to,at:a.intent.at}
+  delete a.intent
+}
+export function resumeFlight(w,a){
+  if(a.kinHold&&pending(w,a))a.intent=a.kinHold
+  delete a.kinHold
+}
+export function flightTerms(w,a){
+  const n=pending(w,a)
+  if(!n)return ''
+  const left=Math.ceil((a.intent??a.kinHold).at-w.time-1e-5)
+  return a.owner==='kin'?' Keep '+a.name+' under your control for '+left+'s to stop its '+n.name+' flight.':
+    ' Returning control lets '+a.name+' resume its '+n.name+' flight in '+left+'s if stores hold.'
 }
 
 export function kinFlightStep(w,a,cost,depart,log){
   const s=a.sim
-  if(a.owner!=='kin'||!s||s.over||s.climate?.closed||a.ready>w.time||
-      s.stats.fed<(s.lastKinBrood??0)+5||s.ants.filter(b=>!b.rival&&!b.visiting).length<6){
+  if(a.owner!=='kin'||!ready(w,a)){
+    if(a.kinHold&&!pending(w,a))delete a.kinHold
     delete a.intent
     return
   }

@@ -8,7 +8,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=8
+export const version=9
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -124,6 +124,14 @@ const migrations=[
       if(record(n.sim))delete n.sim.groundAge
       if(record(n.redNest))delete n.redNest.groundAge
     }
+  },
+  d=>{
+    // A failed pre-v9 call never reserved a sister’s next trip.
+    for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)])
+      if(record(s))delete s.liftCall
+    // Handovers before v9 never preserved departure times. Keep existing
+    // independent plans without reviving a cancelled one.
+    for(const n of d.realm?.nodes??[])if(record(n))delete n.kinHold
   }
 ]
 function check(ok){
@@ -154,6 +162,16 @@ function validChamber(s,n,w){
     s.founding?.adults===0&&s.founding.emerged===0&&
     s.firstClutch?.sugar===false&&s.firstClutch.protein===false&&s.pupae>0&&
     pupa?.stage==='pupa'&&pupa.atLanding&&Number.isFinite(pupa.progress)&&pupa.progress>=.95&&pupa.progress<=1
+}
+function validCall(s){
+  const c=s.liftCall
+  if(c===undefined)return true
+  // A casualty or new assignment can interrupt the call between ticks.
+  // Recheck availability in the simulation before any worker is sent.
+  const issued=id=>Number.isSafeInteger(id)&&id>=0&&id<s.next
+  return record(c)&&issued(c.caller)&&issued(c.helper)&&c.caller!==c.helper&&
+    Number.isSafeInteger(c.source)&&s.foods[c.source]?.heavy&&
+    Number.isFinite(c.until)&&c.until>=0&&c.until<=s.time+60
 }
 function validHaul(s){
   const h=s.drag, loose=s.fragment, scrap=s.scrap
@@ -272,7 +290,7 @@ function validBody(s){
         s.foods[a.afterDrop.scentId]?.x===a.afterDrop.x&&s.foods[a.afterDrop.scentId]?.y===a.afterDrop.y)&&
       (a.scentId==null||Number.isSafeInteger(a.scentId)&&a.scentId>=0&&a.scentId<s.foods.length&&!a.rival)&&
       (a.resumeWork==null||a.resumeWork===true&&!a.rival)) && s.foods.length>0 && s.foods.every((f,i)=>
-      point(f)&&(!f.heavy||f.id===i&&Number.isFinite(f.amount))) && validHaul(s)
+      point(f)&&(!f.heavy||f.id===i&&Number.isFinite(f.amount))) && validHaul(s) && validCall(s)
 }
 function validNest(s,n,w){
   return validBody(s) &&
@@ -291,6 +309,15 @@ function validJourney(w){
     (target.sim?.incubation&&target.sim.seed===j.seed||
       w.trips.some(t=>t.guided&&t.from===j.from&&t.to===j.to&&t.seed===j.seed))
 }
+function validKinHold(w,n,s){
+  const h=n.kinHold
+  if(h===undefined)return true
+  return record(h)&&Object.keys(h).length===2&&n.owner==='us'&&!n.intent&&s&&!s.over&&
+    Number.isFinite(h.at)&&h.at>w.time+1e-5&&h.at<=w.time+45+1e-5&&
+    h.to!=='home'&&h.to!==n.id&&links.some(pair=>pair.includes(n.id)&&pair.includes(h.to))&&
+    w.nodes.some(b=>b.id===h.to&&b.owner==='wild')&&
+    !w.trips.some(t=>t.to===h.to&&['found','kin','red'].includes(t.kind))
+}
 function valid(d){
   if(!validNest(d?.s))return false
   const w=d.realm
@@ -301,6 +328,7 @@ function valid(d){
     Number.isFinite(w.tick)&&Number.isFinite(w.time)&&
     w.nodes.some(n=>n.id===w.active)&&validJourney(w)&&
     new Set(w.nodes.map(n=>n.id)).size===w.nodes.length&&
+    w.nodes.every(n=>validKinHold(w,n,n.id===w.active?d.s:n.sim))&&
     w.nodes.every(n=>validGround(w,n)&&[n.sim,n.redNest,n.id===w.active?d.s:null]
       .every(s=>s?.groundAge===undefined||s.groundAge<=Math.floor(w.tick/30)))&&
     w.nodes.every(n=>!n.redNest||validBody(n.redNest))&&

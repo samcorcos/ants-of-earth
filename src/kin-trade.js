@@ -52,6 +52,7 @@ export function kinArrival(w,t,n,log){
   n.sim[what]+=amount
   // If stewardship changed en route, the original settlement still
   // receives the goods. Never release a managed worker a second time.
+  if(t.kind==='reunite')delete n.kinHold
   if(t.kind==='reunite'&&n.owner==='kin'){
     endCaretaking(n)
     delete n.intent

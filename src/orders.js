@@ -15,7 +15,7 @@ import {drawAtlas,atlasHit} from './atlas.js'
 import {learnedCircuit,planRoute} from './trail.js'
 import {searchHTML as relocateHTML} from './resettle.js'
 import {satelliteHTML} from './satellite.js'
-import {inboundLift} from './opening.js'
+import {inboundLift} from './lift-call.js'
 import {autoForager,roseCost} from './staffing.js'
 
 function searchHint(s,hands){

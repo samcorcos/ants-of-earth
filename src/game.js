@@ -23,6 +23,7 @@ import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {releaseRisk} from './kin-journey.js'
 import {careOnReturn} from './kin-trade.js'
+import {flightTerms} from './kin-flight.js'
 import {lastShiftGoal} from './last-shift.js'
 import {releaseAdvice} from './caretaker.js'
 import {veterans} from './founding-plan.js'
@@ -934,12 +935,19 @@ function objective(a){
   if(realm.qualified&&!realm.won)return ['Your final chapter','Menu → Missions to choose a challenge for your lineage.']
   if(a.task==='waiting'){
     const hint=liftHint(s,a)
+    const waiting=waitForHelp(s,a)
+    if(waiting?.[2]==='help')return waiting
     if(teamReady(s,a)&&unlocks(s,realm).orders)return hint?
       ['A sister is coming',hint+' O to pull three portions instead.','orders']:
       ['A heavy find','C calls a sister for two quick portions. Open Orders (O) to pull three together.','orders']
-    if(hint)return ['A sister is coming',hint]
-    const waiting=waitForHelp(s,a)
+    if(hint)return a.auto?['A sister is coming',hint]:
+      ['A sister is coming',hint+' T keeps you working after delivery.','auto']
     if(waiting)return waiting
+  }
+  if(!a.auto&&a.pairedAt!=null&&a.load==='protein'&&s.foods[a.source]?.heavy&&
+    !a.afterDrop&&!a.nextJob&&!a.grip&&!a.haul){
+    const feed=s.larvae&&mealPortions(s)?'N to feed a larva after delivery, or ':''
+    return ['Beetle on the way',feed+'T to let the colony choose your next job.','auto']
   }
   if(soloLift(a))return ['It takes two','Backtrack (C) to the entrance for another scent. Come back with a sister.']
   if(a.task==='waiting')return ['A heavy find','Call a free sister to help lift the beetle, or leave it for later.']
@@ -1153,6 +1161,8 @@ function hud(){
   }else{
     if(goalAction)$('goal').dataset.act=goalAction
     const label=goalAction==='feed'?(a.haul?.feedOnce?'SKIP MEAL':'FEED · N')+icon('feed'):
+      goalAction==='help'?(s.liftCall?.caller===a.id?'CANCEL CALL · C ':'CALL · C ')+icon('help'):
+      goalAction==='auto'?'AUTO · T '+icon('auto'):
       goalAction==='dig'?(a.haul?.digOnce?'SKIP DIG · K':'DIG · K')+icon('dig'):
       goalAction?.startsWith('teachMeals:')?'TEACH STOP '+icon('feed'):
       goalAction?.startsWith('compareLesson:')?'COMPARE TRAILS '+icon('map'):
@@ -1174,7 +1184,7 @@ function hud(){
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+(patch?.seen?patch.name+' · ':'')+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
   const mealLabel=a.haul?.feedOnce?(s.larvae?'Skip feed':'Skip check'):a.haul&&a.load==='protein'&&s.larvae&&mealPortions(s)?'Feed once':'Feed'
-  const actions=[pick,...(inside?[['feed',mealLabel,'feed','N'],['dig',a.haul?.digOnce?'Skip dig':'Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.haul?'End repeat':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  const actions=[pick,...(inside?[['feed',mealLabel,'feed','N'],['dig',a.haul?.digOnce?'Skip dig':'Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.haul?'End repeat':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help',s.liftCall?.caller===a.id?'Cancel call':'Call','help','C'],['cancel','Stop','cancel','Z']]
   if(!inside&&(goalAction==='feed'||a.haul?.digOnce&&a.load==='protein')&&s.issued<=2)actions.splice(1,0,['feed',mealLabel,'feed','N'])
   const visibleActions=actions.filter(([action])=>{
     if(action==='orders')return view.orders
@@ -1296,7 +1306,7 @@ function openPanel(name,interruption=false){
       const from=site(realm),to=site(realm,selected)
       title='Back '+to.name+'?'
       body='<p>Take charge of '+to.name+' and let '+from.name+' govern itself. Its workers continue foraging and choosing local successors. Its relief orders and supply lines close, including active routes through it. Other managed nests stay yours.</p>'+relayNotice(realm,from,true)+
-        '<p>No sugar changes hands. You can later return by exchanging stewardship again or send a reunion party for 12 sugar along an open supply route.'+careOnReturn(from)+'</p>'+
+        '<p>No sugar changes hands.'+flightTerms(realm,to)+flightTerms(realm,from)+' You can later return by exchanging stewardship again or send a reunion party for 12 sugar along an open supply route.'+careOnReturn(from)+'</p>'+
         releaseAdvice(realm,from)+btn('steward:'+selected,'Leave '+from.name+' to its workers','workers','primary')+btn('site:'+selected,'Keep control')
       break
     }
@@ -1309,7 +1319,7 @@ function openPanel(name,interruption=false){
       }
       const destination=here?'You return to '+route.home.name+'.':
         'You stay at '+site(realm).name+'.'+(selected==='home'?' This releases your original nest.':'')
-      body='<p><strong>'+destination+'</strong> '+nest.name+' will govern itself and can found independent nests nearby. Pledges and relief orders end. Convoys can lose their route. Flight settings stay in place.</p>'+
+      body='<p><strong>'+destination+'</strong> '+nest.name+' will govern itself and can found independent nests nearby.'+flightTerms(realm,nest)+' Pledges and relief orders end. Convoys can lose their route. Flight settings stay in place.</p>'+
         '<p>You can switch which branch you lead for free. To lead both again, send 12 sugar along an open supply route.'+careOnReturn(nest)+' You can also trade for protein or invite a son at succession if their flights overlap. If all your colonies fall, surviving kin will take you in.</p>'+
         releaseRisk(realm,nest)+relayNotice(realm,nest,true)+releaseAdvice(realm,nest)+
         btn(here?'releaseHere:'+selected:'split:'+selected,'Grant independence to '+nest.name)+btn('campaign','Keep control')
