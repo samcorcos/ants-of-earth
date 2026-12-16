@@ -170,8 +170,8 @@ function display(content,bluff){
     </div>
     <div class="o-links"></div><div class="o-banks"></div>
     <details class="o-guide"><summary>How food keeps a nest alive</summary>
-      <p>Workers gather honeydew from aphids for energy. Insect prey can supply protein for growing larvae in omnivorous species. If a siege leaves seven or fewer guards, one of each food calls up three reserve guards at the next 15-second harvest, even at rest.</p>
-      <p>Tending costs one guard per minute. Exchange also sends one local food and one guard from each bank when both agree and there is room. A sprint sends just one load from your bank for three guards. Keep one guard at home. Each bin holds six.</p>
+      <p>Workers gather honeydew from aphids for energy. Insect prey can supply protein for growing larvae in omnivorous species. With seven or fewer guards, one of each food calls up three reserves when a siege starts and at each 15-second harvest, even at rest.</p>
+      <p>Tending costs one guard per minute. Exchange also sends one local food and one guard from each bank when both agree and there is room. A siege pauses exchanges and keeps that bank’s tenders home. A sprint sends just one load from your bank for three guards. Keep one guard at home. Each bin holds six.</p>
       <p>Food attracts rivals. If a nest changes hands, its stores stay there. Shipments fail if ownership changes or the pact expires before arrival. Rest stops new work. Trips underway continue.</p>
     </details></article>`
   const stage=content.querySelector('.o-view')
@@ -205,6 +205,7 @@ function bankHTML(s,n,esc,owner){
   const rich=o.changeIn<=o.harvestIn?!o.rich:o.rich
   const amount=Math.min(6-o[o.crop],rich?3:1)
   const consumption=!active(o)?'Tend for 1 guard per harvest. Exchange also trades food with the opposite bank.':
+    o.mode==='exchange'&&siege&&n.siegeUntil-s.tick>o.harvestIn?'Under siege. Keeping tenders at home this harvest.':
     !amount?'Local bin full. No guard needed to gather.':
     'Gather '+amount+' '+o.crop+' for 1 spare guard in '+o.harvestIn+'s.'
   const buttons=['rest','tend','exchange'].map(mode=>
@@ -256,6 +257,7 @@ export function orchardView(content,s,view,esc,owner){
     }else{
       link=same?'<strong>You hold both banks</strong>':'<strong>Pact · '+clock(remaining)+'</strong>'
       link+=remaining<=83?' · Too little time for a new exchange.':
+        banks.every(n=>n.orchard.mode==='exchange')&&banks.some(n=>n.siegeUntil>s.tick)?' · Exchange paused until the siege ends.':
         banks.every(n=>n.orchard.mode==='exchange')?' · Exchange every minute when ready. Delivery takes 83s.':
         ' · Choose Exchange on both sides to trade one load each for one extra guard per side.'
     }

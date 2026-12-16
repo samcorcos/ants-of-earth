@@ -75,6 +75,10 @@ export function deliverCrop(w,r,log) {
 function harvest(w,n) {
   if(!active(n)) return
   const bin=n.orchard, crop=local(n.id)
+  if(bin.mode==='exchange'&&n.siegeUntil>w.tick){
+    bin.report='Exchange paused during the siege. Guards stayed home.'
+    return
+  }
   const amount=Math.min(capacity-bin[crop],rich(n.id,w.tick)?3:1)
   if(!amount) bin.report='Local bin full. Guards stayed home.'
   else if(n.guard<=1) bin.report='Too few guards to tend.'
@@ -85,25 +89,31 @@ function harvest(w,n) {
   }
 }
 
+// A newly besieged bank can call up its own reserves before a second
+// claim arrives. Later attacks in the same siege wait for the next
+// harvest. The food must already be here, even if a sprint is on its way.
+export function feedOrchard(w,n,log) {
+  const bin=n.orchard
+  if(!bin || n.guard>7 || !bin.prey || !bin.honeydew)return
+  bin.prey--
+  bin.honeydew--
+  n.guard+=3
+  bin.report='One prey and one honeydew brought 3 guards during the siege.'
+  log(w,n.name+' · '+bin.report,[n.owner],n.region)
+}
+
 export function orchardCycle(w,log) {
   const a=w.nodes[mill-1], b=w.nodes[bluff(w)-1]
   if(!a.orchard && !b.orchard) return
   // Feed the defenders before committing any remaining guards to a trip.
-  for(const n of [a,b]) {
-    const bin=n.orchard
-    if(!bin || !(n.siegeUntil>w.tick) || n.guard>7 || !bin.prey || !bin.honeydew) continue
-    bin.prey--
-    bin.honeydew--
-    n.guard+=3
-    bin.report='One prey and one honeydew brought 3 guards during the siege.'
-    log(w,n.name+' · '+bin.report,[n.owner],n.region)
-  }
+  for(const n of [a,b])if(n.siegeUntil>w.tick)feedOrchard(w,n,log)
   if(w.tick%60) return
   harvest(w,a)
   harvest(w,b)
   if(a.orchard?.mode!=='exchange' || b.orchard?.mode!=='exchange') return
   let reason
-  if(!allowed(w,a,b,83)) reason='Hold both ends or renew a pact for the 83-second crossing.'
+  if(a.siegeUntil>w.tick || b.siegeUntil>w.tick) reason='Exchange paused. Defend both banks until the siege ends.'
+  else if(!allowed(w,a,b,83)) reason='Hold both ends or renew a pact for the 83-second crossing.'
   else if(a.guard<=1 || b.guard<=1) reason='A nest needs a spare guard to ship.'
   else if(!a.orchard.honeydew || !b.orchard.prey) reason='Waiting for both harvests.'
   else if(!room(w,a,b) || !room(w,b,a)) reason='Waiting for room in both bins.'

@@ -5,7 +5,7 @@ import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
 import { fieldLayout, incumbent, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
-import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
+import { feedOrchard, isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
 // player's solo world. All AI decisions use the same commands as human players.
@@ -1002,6 +1002,7 @@ function launch(w,p,c,origin,target,trip,cost){
 // A last nest needs a mature garrison before its standing policy can call
 // reinforcements. Even a full pantry can fund at most two relief waves.
 function besiege(w,n) {
+  if(n.orchard&&!(n.siegeUntil>w.tick))feedOrchard(w,n,log)
   n.siegeUntil=w.tick+75
   const p=w.players[n.owner-1]
   progress(w,p,'guard',n)

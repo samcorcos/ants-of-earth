@@ -1,13 +1,7 @@
 import {test} from 'node:test'
+import {orchardPair,settle} from './orchard-pairs.js'
 import assert from 'node:assert/strict'
-import {createRegion,advance,apply,register,snapshot,RuleError,migrate} from '../server/region.js'
-
-function settle(w,to) {
-  const p=register(w)
-  for(const action of ['defend','defend','forage','nurse','nurse','nurse']) apply(w,p,{type:'yard',action})
-  apply(w,p,{type:'found',to})
-  return p
-}
+import {createRegion,advance,apply,snapshot,RuleError,migrate} from '../server/region.js'
 
 function pair({ai=false,pact=true}={}) {
   const w=createRegion(42), a=settle(w,4), b=settle(w,13)
@@ -149,23 +143,7 @@ test('ripe honeydew changes a neighboring AI target under the same guard budget'
 })
 
 test('matched openings make exchanging safer than resting in one valley and riskier in another',()=>{
-  function loss(seed,mode) {
-    const w=createRegion(seed), a=settle(w,4), b=settle(w,13)
-    apply(w,a,{type:'orchard',to:4,mode})
-    apply(w,b,{type:'orchard',to:13,mode})
-    while(w.tick<3600 && w.nodes[3].owner===a.id && w.nodes[12].owner===b.id) {
-      if(w.tick%300===0) {
-        apply(w,a,{type:'offer',to:b.id})
-        apply(w,b,{type:'accept',to:a.id})
-      }
-      advance(w,15)
-    }
-    return w.tick
-  }
-  const times=Array.from({length:7},(_,i)=>{
-    const seed=42+10*i
-    return {seed,rest:loss(seed,'rest'),exchange:loss(seed,'exchange')}
-  })
+  const times=Array.from({length:7},(_,i)=>orchardPair(42+10*i))
   assert.ok(times.some(t=>t.rest+300<t.exchange),JSON.stringify(times))
   assert.ok(times.some(t=>t.exchange+300<t.rest),JSON.stringify(times))
 })
@@ -186,4 +164,49 @@ test('a legacy seed bank keeps its ID when the actual crossing is linked',()=>{
   assert.equal(sites[13].name,'Bluff')
   assert.equal(sites[13].orchard.peer,4)
   advance(w,60)
+})
+
+test('the first siege can call guards between harvests only with a delivered pair of foods',()=>{
+  for(const sprint of [false,true]){
+    const {w,bluff,both,work}=pair()
+    const rival=settle(w,14)
+    both('tend')
+    advance(w,60)
+    if(sprint)work(4,'sprint')
+    advance(w,15)
+    for(let i=0;i<2;i++)apply(w,rival,{type:'claim',from:14,to:13})
+    advance(w,10)
+    assert.equal(bluff.orchard.honeydew,Number(sprint))
+    assert.equal(bluff.orchard.prey,1)
+    assert.equal(bluff.guard,12)
+    const restored=JSON.parse(JSON.stringify(w))
+    advance(w,1)
+    assert.equal(w.tick,86)
+    assert.equal(bluff.guard,sprint?5:2)
+    assert.equal(bluff.orchard.honeydew,0)
+    assert.equal(bluff.orchard.prey,Number(!sprint))
+    advance(w,4)
+    advance(restored,5)
+    assert.deepEqual(w,restored)
+    assert.equal(bluff.guard,sprint?5:2)
+  }
+})
+
+test('Exchange keeps a besieged gate staffed until safe, while a player can still choose Tend',()=>{
+  for(const mode of ['exchange','tend']){
+    const {w,mill,bluff,both}=pair()
+    const rival=settle(w,3)
+    both(mode)
+    advance(w,45)
+    apply(w,rival,{type:'claim',from:3,to:4})
+    advance(w,75)
+    assert.equal(mill.siegeUntil,131)
+    assert.equal(mill.guard,mode==='exchange'?6:4)
+    assert.equal(mill.orchard.honeydew,mode==='exchange'?0:6)
+    assert.equal(bluff.orchard.prey,2)
+    assert.ok(!w.routes.some(r=>r.type==='orchard'))
+    if(mode==='exchange')assert.match(mill.orchard.report,/Exchange paused/)
+    advance(w,60)
+    assert.equal(w.routes.filter(r=>r.type==='orchard').length,mode==='exchange'?2:0)
+  }
 })
