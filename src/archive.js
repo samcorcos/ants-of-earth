@@ -57,6 +57,7 @@ function story(data,id){
     ...flights.slice(-4),
     line.speciated?'In the model, this lineage now flies outside the ancestral mating season.':null,
     w?.won?'Campaign completed.':null,
+    w?.won&&w.finale?.roadBook&&w.finale.record?'The living road · '+w.finale.record:null,
     s.over?s.events.findLast(e=>e.text?.startsWith('Colony lost'))?.text:
       w?.log.at(-1)?.text??s.events.at(-1)?.text
   ].filter(Boolean)

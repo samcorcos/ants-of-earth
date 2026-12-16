@@ -37,6 +37,7 @@ export function addPoint(r,p){
 // Each known loss labels an existing return. A one-tick pickup followed
 // by an immediate loss has no recorded walk, so don't invent a journey.
 export function recordLoss(s,a,fate){
+  if(a.revisit)delete a.revisit
   const r=!a.rival&&a.load&&s.traceRuns?.[a.id]
   if(!r)return
   addPoint(r,a)

@@ -55,8 +55,8 @@ export function tripList(n){
   for(const pinned of [n.lineBreak?.prior,n.exportTrip]){
     if(!pinned)continue
     const i=list.findIndex(r=>r.end===pinned.end&&r.seed===pinned.seed&&r.worker===pinned.worker)
-    if(i>=0)list.splice(i,1)
-    list.push(pinned)
+    const original=i>=0&&list.splice(i,1)[0]
+    list.push(original?.roadReturn?{...pinned,roadReturn:original.roadReturn}:pinned)
   }
   return list
 }

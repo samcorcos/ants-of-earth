@@ -61,7 +61,7 @@ GENERATED = {
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
     'policy study': ['focus-pair'],
-    'saved game': '''search-flight pantry-signal reserve-region reserve-carrier relay-scent return-post road-return family-record frontier-resettle ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
+    'saved game': '''road-memory relay-watch search-flight pantry-signal reserve-region reserve-carrier relay-scent return-post road-return family-record frontier-resettle ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
         hopper hunt kin-journey rose-silk-return kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),
     'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter

@@ -9,6 +9,7 @@ import {localRelief} from './landsat.js'
 import {pantryTime,lowSugarTime,starvationTime,sugarStatus} from './economy.js'
 import {view as sunPose,spanPoint,park as parkNorth} from './sunrise-map.js'
 import {sunriseOptions,sunriseBerry} from './sunrise.js'
+import {roadLabel} from './road-memory.js'
 import {replayList,snapshot,carriers,drawCarriers} from './tracememory.js'
 import {retrace} from './old-trail.js'
 import {parkSeed,parkAnchor} from './park.js'
@@ -780,8 +781,8 @@ function historyStrip(ui){
       const earlier=n.sim?.over||n.sim?.seed!==r.seed
       const water=r.rise!=null&&r.fate==='Delivered'&&n.sim?.sunrise?retrace(n,r)?.water:null
       const urgent=water&&water.left<lowSugarTime
-      const label=broken?'Last supply run':earlier?'Earlier settlement':water?'Sunrise · '+r.fate:r.fate
-      const rank=broken?7:urgent?water.old.ledge?6:5:n.id===ui.selected?4:earlier?3:r.fate.endsWith('lost')?2:1
+      const label=broken?'Last supply run':r.roadReturn?'Living road · '+roadLabel(r):earlier?'Earlier settlement':water?'Sunrise · '+r.fate:r.fate
+      const rank=broken?7:urgent?water.old.ledge?6:5:r.roadReturn?4.5:n.id===ui.selected?4:earlier?3:r.fate.endsWith('lost')?2:1
       const age=earlier?'Earlier settlement':n.sim.lineage?.generation>r.generation?'Earlier model generation':'Current settlement'
       const detail=broken?'Supply halted · '+n.lineBreak.cause:age+' · '+r.fate
       rows.push({n,r,index,label,rank,detail,broken,water,urgent})

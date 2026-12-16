@@ -22,6 +22,7 @@ import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} 
 import {migrationSense,proposeMove} from './exodus.js'
 import {redGoal,redReceipt} from './red-reserve.js'
 import {packDeposit} from './pledge.js'
+import {checkCacheGuard} from './cache-watch.js'
 import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {nutrition,meal,rememberMeal} from './brood.js'
 import {hatchFrame,strong,frameLoad,carryPace} from './descent.js'
@@ -258,9 +259,10 @@ function feedBlocked(s){
   if(!mealPortions(s))return 'Need fungal food · bring fruit and keep a Nurse underground'
 }
 export function command(s,c,continuing=false){
-  if(!s.liftCall)return issue(s,c,continuing)
+  if(!s.liftCall&&s.satellite?.guard==null)return issue(s,c,continuing)
   const result=issue(s,c,continuing)
-  checkCall(s)
+  if(s.liftCall)checkCall(s)
+  if(s.satellite?.guard!=null)checkCacheGuard(s)
   return result
 }
 function issue(s,c,continuing){
@@ -413,7 +415,12 @@ function issue(s,c,continuing){
       return setRole(s,c.id,c.role)
     case 'trail': {
       if(!f?.amount||!f.seen)return notify(s,'This source is unavailable')
+      // A later mark or explicit clear wins over a hand walk still on its way home.
+      const forgetRevisit=()=>{
+        for(const b of s.ants)if(b.revisit?.source===f.id)delete b.revisit
+      }
       if(c.points===null){
+        forgetRevisit()
         // Only undoing a first Brood lesson can restore the distinct
         // outbound walk. A normal Orders release still clears both.
         const shortcut=s.mode==='oak'&&s.firstTrip?.source===f.id&&s.firstTrip.repeat&&f.planned?.points?.length===0
@@ -425,6 +432,7 @@ function issue(s,c,continuing){
       }
       const plan=planRoute(s,f,c.points)
       if(!plan.path.length)return notify(s,'The trail is blocked')
+      forgetRevisit()
       f.planned={path:plan.path,points:plan.waypoints,placed:s.time}
       return notify(s,f.name+' route set · applies on the next trip')
     }
@@ -600,6 +608,11 @@ function work(s,a,c,dt){
       if(a.sharedPick)weighFruit(s,a,units)
       const packed=packDeposit(s,a,units)
       const f=s.foods[a.source]
+      if(a.revisit){
+        const r=a.revisit
+        delete a.revisit
+        if(f?.id===r.source&&(f.fell??0)===r.fell&&!f.planned)f.line=r.line
+      }
       firstReceipt(s,a,f,units,packed)
       const solo=f?.heavy&&strong(a)&&a.pairedAt==null
       if(solo)credit(a,'solo')
@@ -889,8 +902,13 @@ function pick(s,a,f,partner){
     if(!a.markedTrip&&a.crumbs.length>1&&(!a.auto||!f.line)){
       const first=a.crumbs[0]
       const approach=dist(s.home,first)>20?route(s,s.home,first):[]
-      f.line=approach.concat(a.crumbs.map(point))
-      f.line.push(...route(s,a,f))
+      const line=approach.concat(a.crumbs.map(point),route(s,a,f))
+      // Worker 02 can leave before a second walk to the same patch pays.
+      // Keep the last delivered line available to her through the tunnel.
+      if(!a.auto&&a.number===1&&s.habitat==='home'&&s.issued===1&&
+         f.taught&&!f.heavy&&!f.planned&&s.brood.some(b=>b.stage==='pupa'))
+        a.revisit={source:f.id,fell:f.fell??0,line}
+      else f.line=line
     }
   }
   if(s.satellite&&shuttlePickup(s,a,f,surface))return
@@ -1309,6 +1327,7 @@ export function step(s,dt=1/30){
     s.trails=s.trails.filter(p=>p.strength>0)
   }
   stepMechanics(s,dt,notify,command)
+  if(s.satellite?.guard!=null)checkCacheGuard(s)
   if(s.opening?.active)advanceOpening(s)
   if(s.liftCall)checkCall(s)
 }

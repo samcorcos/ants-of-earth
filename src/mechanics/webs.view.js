@@ -33,8 +33,9 @@ function exposedRelay(s,w){
   if(!r||!s.foods[r.source]?.seen)return
   const picker=s.ants.find(a=>relayPicker(s,a)&&!a.rival&&!a.visiting&&a.load&&a.task==='home'&&
     a.source===r.source&&!a.inside&&a.path?.length&&webRisk(s,[a,...a.path]))
-  if(picker)return workerName(picker)+' is carrying fruit into silk. '+
-    (r.closing?'Clear the silk to protect her last trip.':'Stopping the relay leaves her on this trip.')
+  if(picker)return workerName(picker)+' carries fruit into silk. '+
+    (r.closing?'Clear the silk to protect her last trip.':
+      'Click open silk with an empty sister. Stopping the relay leaves her on this trip.')
   if(r.closing&&!cacheCount(r))return
   const inner=webRisk(s,r.innerPath)
   const outer=!r.closing&&webRisk(s,r.outerPath)

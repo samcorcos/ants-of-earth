@@ -198,6 +198,7 @@ export function firstTripHTML(s,n){
   buttons.push('<button data-act="errand:-1" class="'+(choice==null?'active':'')+'">Let her choose</button>')
   const rim=offer&&rimLesson(s,offer,emerge)
   const meals=loop&&s.firstTrip.meals
+  const pending=choice!=null&&s.ants.some(a=>a.revisit?.source===choice)&&!tripNotice(s)
   const rule=meals?'After each protein delivery she’ll feed one hungry larva if needed, then repeat.':
     rim?rim+' On Repeat, you handle feeding.':
     offer?'Choose one destination. On Repeat, she works until it’s empty or unsafe. You handle feeding and scouting.':
@@ -211,7 +212,7 @@ export function firstTripHTML(s,n){
     s.protein?'Feed from the pantry, or let her choose so she can nurse first.':
     offer.kind==='protein'?'Feed the larva when protein arrives.':'Find protein for the hungry larva.')
   return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · EMERGES IN '+emerge+'s</small>'+
-    '<span class="detail">'+rule+' '+advice+'</span>'+
+    '<span class="detail">'+rule+' '+(pending?'02 uses the previous trail until 01 stores this load. ':'')+advice+'</span>'+
     '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+lessonButton(s)+mealOption(s,n)+'</div>'+firstTurns(n,options,emerge)+'</div>'
 }
 

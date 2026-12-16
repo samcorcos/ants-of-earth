@@ -1,10 +1,13 @@
+import {markRoadReturn,finishRoadBook} from './road-memory.js'
 // Trips are stamped at pickup, and only counted after the pantry receipt.
 // A second ant already carrying a load when the first arrives is too early.
 export function startRoad(f,sites){
   f.road=f.start+'-'+f.attempt
+  f.roadBook=true
   for(const n of sites)n.sim.road={run:f.road,patches:{}}
 }
 export function closeRoad(w){
+  finishRoadBook(w,following)
   for(const n of w.nodes)if(n.sim?.road?.run===w.finale.road)delete n.sim.road
 }
 
@@ -22,15 +25,21 @@ const following=(s,a,t,p)=>p?.leader&&t.road===s.road.run&&t.marked&&
 
 export function roadDelivery(s,a,t){
   const r=s.road
-  if(!r||r.run!==t.road||!t.marked||a.visiting)return
+  if(!r||r.run!==t.road||a.visiting)return
+  if(!t.marked){
+    if(!r.shared&&t.placed!=null&&following(s,a,{...t,marked:true},r.patches[t.source]))markRoadReturn(t,'diverted')
+    return
+  }
   const id=t.source,f=s.foods[id]
   if(!f||t.placed==null)return
   let p=r.patches[id]
   if(!p||p.placed!==t.placed)p=r.patches[id]={id,name:f.name+' #'+(id+1),placed:t.placed}
   if(r.shared)return
   if(following(s,a,t,p)){
+    markRoadReturn(t,'next')
     r.shared=p.name+' · #'+p.number+' then #'+a.number
   }else if(!p.leader&&t.repeat){
+    markRoadReturn(t,'first')
     Object.assign(p,{leader:identity(s,a),number:a.number,at:s.time})
   }
 }

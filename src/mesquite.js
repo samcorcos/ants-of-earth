@@ -1,3 +1,4 @@
+import {onCacheWatch} from './relay-duty.js'
 // A hypothetical wood-ant outpost in a dry wash. Reuse the rose's aphids,
 // ladybirds and physical guard radius. The dry stem gets no rain reprieve.
 import {dist} from './terrain.js'
@@ -11,7 +12,7 @@ export function wash(w){
   if(n?.owner==='us'&&n.sim&&!n.sim.over&&n.sim.lineage?.species==='guard')return n.sim
 }
 const team=s=>s.ants.filter(a=>!a.rival&&a.role==='guard'&&a.auto&&!a.errand&&!a.load&&
-  !s.group?.members.some(g=>g.id===a.id)&&a.id!==s.wood?.id)
+  !s.group?.members.some(g=>g.id===a.id)&&a.id!==s.wood?.id&&!onCacheWatch(s,a))
 const label=a=>'Worker '+String(a.number).padStart(2,'0')
 const sentries=s=>team(s).slice(0,s.mesquite?.posts||0)
 export const onWatch=(s,a)=>!!s.mesquite?.posts&&sentries(s).includes(a)

@@ -1,4 +1,4 @@
-import {onRelay} from './relay-duty.js'
+import {onCacheWatch,onRelay} from './relay-duty.js'
 import {wave,raidClock,gateStatus} from './raids.js'
 import {retryPatch,clashHTML} from './clash.js'
 import {releaseShift} from './opening.js'
@@ -9,7 +9,7 @@ const worker=(s,id)=>s.ants.find(a=>!a.rival&&a.id===id)
 const target=(s,id)=>s.ants.find(a=>a.rival&&a.visible&&!a.inside&&a.id===id)
 const label=a=>'Worker '+String(a.number??a.id+1).padStart(2,'0')
 const free=(s,a,standing=false)=>!a.rival&&(standing||a.id!==s.player)&&a.auto&&!a.haul&&!a.load&&!a.errand&&
-  a.role!=='nurse'&&a.health>.4&&a.cooldown<=s.time&&
+  !onCacheWatch(s,a)&&a.role!=='nurse'&&a.health>.4&&a.cooldown<=s.time&&
   (['idle','scout','escort','forage','guard'].includes(a.task)||
     a.task==='tunnel'&&a.job==='exit')
 const onShift=(s,a)=>s.opening?.active&&s.opening.id===a.id
@@ -235,6 +235,7 @@ export function groupOrder(s,action,raid,standing=false){
     g.anchor=point(s.home)
     g.retry={start:s.time,id:f.id,fall:f.fell||0,delivered:lead.career?.delivered||0,size:guards.length}
     lead.auto=false
+    if(onCacheWatch(s,lead))delete s.satellite.guard
   }
   const available=guards||gateTeam(s,g.anchor,standing)
   if(!available.length)return 'Need a free sister · release a worker or let her finish hauling'
@@ -336,7 +337,7 @@ export function groupHTML(s,raid){
     const entry=s.incursion?.entry||s.shaft||s.home
     const timing=raid?raidClock(s,raid):Math.ceil(s.incursion.ends-s.time)+'s left'
     const waiting=gateTeam(s,entry,false).slice(0,count(s))
-    const cost=waiting.map(a=>label(a)+(a.task==='forage'&&s.foods[a.source]?.seen?' leaves '+s.foods[a.source].name:'')).join(' · ')
+    const cost=waiting.map(a=>label(a)+(onRelay(s,a)?' leaves the fruit relay':a.task==='forage'&&s.foods[a.source]?.seen?' leaves '+s.foods[a.source].name:'')).join(' · ')
     alarm='<section><small>'+(s.incursion?'RAID':'RED APPROACHING')+' · '+doorName(s,entry).toUpperCase()+' · '+timing+'</small>'+
       (g?.mode==='gate'?'<p>The party returns to work after the raid.</p>':
       '<p>'+(east(s,entry)?'The east shaft lacks the main entrance’s protection. ':'')+
@@ -348,7 +349,9 @@ export function groupHTML(s,raid){
     'First warning calls up to '+size+' free General or Guard workers here. Other parties keep their orders.':
     'Repeat this defense here, even while away. Each watch takes workers off their usual jobs.')+
     '</p><div>'+[0,1,2,4].map(n=>button('watch-'+n,n?'Call '+n:'Ask me',false,size===n)).join('')+'</div></section>':''
-  return '<div class="group-panel">'+alarm+team+repeat+clashHTML(s,lead,s.clash?retryTeam(s):[])+'<p>'+freeCount+' available for orders. Each committed worker leaves her usual job. A new order replaces the last one.</p>'+
+  const posted=s.satellite?.guard!=null&&worker(s,s.satellite.guard)
+  const reserve=posted?'<p>'+label(posted)+' has the cache watch. Release her in Orders to join a party.</p>':''
+  return '<div class="group-panel">'+alarm+team+repeat+reserve+clashHTML(s,lead,s.clash?retryTeam(s):[])+'<p>'+freeCount+' available for orders. Each committed worker leaves her usual job. A new order replaces the last one.</p>'+
     '<small>GROUP SIZE</small><div>'+[1,2,4].map(n=>button('size-'+n,n+'',false,count(s)===n)).join('')+'</div>'+
     '<div>'+button('follow','Escort '+label(lead),!freeCount)+button('rally','Hold here',!freeCount)+'</div>'+
     '<p>Hold here protects your current position. An escort follows you, then guards the entrance while you are below.</p>'+

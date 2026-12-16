@@ -153,6 +153,8 @@ node --test tests/storeroom.test.js
 
 ## Which worker should stay on the tree?
 
+> These measurements describe an earlier campaign. See the [16 December replay](mesquite-watch.md) for the current two-climate escort goal, the unstaffed Mojave branch and fresh drought outcomes.
+
 The original wood-ant finale charged three posts at each of two nests. I replayed seed 42 and 73 with the existing workforce. Leaving the entrances alone lost at the first check in both. Spending 24 sugar at the two richest sites won both and awarded a post to every nest. No defender needed to visit a contested resource. Those checks still apply to saves already playing Night at the Gates.
 
 The other route, Through the Gap, needs eight sheltered deliveries from two or more nests. Toggling Shelter at Oak, Pantry and Garden gave 14 on seed 42 and 17 on seed 73. Shipping six loads of supplies from those sites to create demand raised the counts to 18 and 19. Leaving Patrol alone failed both. The easier alternate route preserves the option of staying with a familiar approach.

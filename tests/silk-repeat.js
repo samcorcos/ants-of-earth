@@ -1,4 +1,4 @@
-// First run node tests/rose-spillover.js --save /tmp/crossing.json
+// First run gzip -dc tests/fixtures/saves/rose-traffic-v10.json.gz > /tmp/crossing.json
 // Then      node tests/silk-repeat.js /tmp/crossing.json [--save /tmp/stopped.json]
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'

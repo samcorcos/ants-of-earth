@@ -20,8 +20,8 @@ export function restore(raw){
   site(realm).sim=s
   return realm
 }
-export function opening(end){
-  const s=createGame(42,'oak'),w=campaign(s)
+export function opening(end,species='trail'){
+  const s=createGame(42,'oak'),w=campaign(s,species)
   initHistory(s)
   const orders=new Map([
     [0,{type:'move',x:1460,y:1060}],[8,{type:'food',id:0}],

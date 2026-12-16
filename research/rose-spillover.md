@@ -1,10 +1,12 @@
 # A short visit to the rose changed which loads the spider caught
 
+> This comparison uses the earlier Garden family. See [the 16 December replay](rose-traffic.md) for the new worker pairing, a later web and the rescue window.
+
 One worker protected an aphid colony. Another worker picked up a fresh droplet on her next trip. More than two minutes later, a web across the Plum trail caught different loads. The spider never checked which worker tended the rose.
 
 ## Replay
 
-Run these from the repository root with an unused save path. The runner is a full campaign experiment at 30 ticks per second and runs both the home and Garden clocks. The regular unit suite does not run this long case.
+Run these from the repository root with an unused save path. The tables below describe the earlier run, reproduced at `2d7bb26`. The same commands on current code run the new flight. The runner is a full campaign experiment at 30 ticks per second and runs both the home and Garden clocks. The regular unit suite does not run this long case.
 
 ```sh
 node tests/rose-spillover.js --save /tmp/garden-silk.json

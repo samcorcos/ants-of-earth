@@ -112,6 +112,7 @@ function run(name,kind,skip=[],stagger=56){
       }
     }
     if(s.road.shared&&!shared)shared={at:now(),text:s.road.shared}
+    if(i===1800&&name==='early')emit(name+'-60.json',snap(w))
     if(i===3599){
       prior={...totals(),score:roadStatus(w).label}
       emit(name+'-119.json',snap(w))

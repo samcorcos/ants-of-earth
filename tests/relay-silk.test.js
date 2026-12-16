@@ -69,6 +69,7 @@ test('stopping after pickup leaves the outer worker running toward the original 
     path:r.outerPath.slice(0,-1).reverse(),target:point(r.cache)})
   const path=a.path
   assert.equal(canBend(s,a),false)
+  assert.match(webHint(s)[1],/Click open silk with an empty sister/)
   assert.match(webHint(s)[1],/Stopping the relay leaves her on this trip/)
   assert.doesNotMatch(webHTML(s),new RegExp('watch:'+a.id+'">Follow'))
   satelliteOrder(s,'stop')

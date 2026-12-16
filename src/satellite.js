@@ -1,3 +1,4 @@
+import {watchHTML,cacheOrder} from './cache-watch.js'
 import {cacheCount,cacheSeen} from './cache-news.js'
 // One temporary relay on a taught fruit trail. The stack contains physical
 // loads, never pantry units. Only a trip all the way underground earns credit.
@@ -124,6 +125,7 @@ function end(s,text){
 
 export function satelliteOrder(s,key){
   if(s.searchNest)return 'Finish the nest search first'
+  if(/^(guard|release)-/.test(key))return cacheOrder(s,key)
   const r=s.satellite
   if(r){
     if(key!=='stop')return 'One relay at a time'
@@ -259,7 +261,7 @@ export function satelliteHTML(s,button){
       '<span class="detail">'+picker+number(b)+' hauls · '+last+count+'/2 cached · '+
       r.passed+' collected · '+(r.stolen-(r.unseen||0))+' missing</span><span class="detail">The cache stays put if you change the trail.</span></span>'+(r.closing?'':button('satellite:stop','Stop'))+'</div>'+
       '<div class="choices">'+(r.closing?'':button('watch:'+a.id,'Watch picker '+number(a)))+
-      button('watch:'+b.id,'Watch porter '+number(b))+'</div>'
+      button('watch:'+b.id,'Watch porter '+number(b))+'</div>'+watchHTML(s,button)
   }
   const choices=s.foods.filter(taught)
   const p=s.lastRelay

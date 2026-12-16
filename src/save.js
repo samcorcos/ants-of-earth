@@ -8,7 +8,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=11
+export const version=12
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -152,6 +152,25 @@ const migrations=[
           delete a.haul.digOnce
           if(a.load==='sugar'||a.task==='dig'||a.task==='tunnel'&&a.job==='dig')delete a.haul.feedOnce
         }
+  },
+  d=>{
+    // A v11 escort could walk past a relay, but no one had accepted a
+    // watch there. Keep the worker, stack, journeys and previous orders.
+    for(const s of [d.s,...(d.realm?.nodes??[]).flatMap(n=>[n?.sim,n?.redNest])]){
+      if(record(s?.satellite))delete s.satellite.guard
+      // v11 replaced the line at pickup. Keep that line as saved, without
+      // guessing a previous walk or promising a second change on deposit.
+      for(const a of s?.ants??[])if(record(a))delete a.revisit
+    }
+    // The v11 ledger could prove a win, but did not preserve the
+    // particular returns. Keep scores and orders, even midway through.
+    const w=d.realm
+    if(record(w?.finale)){
+      delete w.finale.roadBook
+      delete w.finale.roadMiss
+    }
+    for(const n of w?.nodes??[])for(const m of n?.memories??[])
+      if(record(m))delete m.roadReturn
   }
 ]
 function check(ok){
@@ -293,6 +312,16 @@ function validCacheNews(r){
     r.unseen>=1&&r.unseen<=2&&Number.isSafeInteger(r.stolen)&&r.unseen<=r.stolen&&
     list(r.loads)&&r.loads.length+r.unseen<=2
 }
+function validWatch(s){
+  const r=s.satellite,id=r?.guard
+  if(id===undefined)return true
+  if(!record(r)||s.lineage?.species!=='guard'||!Number.isSafeInteger(id)||id<0||
+    !Number.isSafeInteger(s.next)||id>=s.next||id===r.outer||id===r.inner)return false
+  const matches=s.ants.filter(a=>a.id===id)
+  const a=matches[0]
+  return matches.length===1&&a.role==='guard'&&a.auto===true&&!a.rival&&!a.visiting&&
+    !a.load&&Number.isFinite(a.health)&&a.health>0
+}
 const mealDig=a=>a.load==='protein'&&a.haul.source===a.source||a.task==='feed'||a.task==='tunnel'&&a.job==='feed'
 function validDig(s,a){
   if(a.haul?.digOnce===undefined)return true
@@ -304,6 +333,19 @@ function validDig(s,a){
     (a.task==='deposit'||a.job==='deposit'&&['home','tunnel'].includes(a.task))
   const task=a.task==='tunnel'&&a.job==='exit'?a.outbound?.job:a.task
   return task==='move'&&a.scentId===id||task==='forage'&&a.source===id||a.task==='idle'&&s.foods[id].seen
+}
+function validRevisit(s,a){
+  const r=a.revisit
+  if(r===undefined)return true
+  if(!record(r)||s.habitat!=='home'||a.rival||a.number!==1||!a.load||
+     !Number.isSafeInteger(r.source)||r.source!==a.source||!Number.isFinite(r.fell))return false
+  const f=s.foods[r.source]
+  // Up to 120 footprints plus one approach and one finish. Each routed
+  // section can use the eight visibility vertices of each rock once.
+  return f?.id===r.source&&!f.heavy&&!f.planned&&a.load===f.kind&&(f.fell??0)===r.fell&&
+    Array.isArray(r.line)&&r.line.length>=2&&r.line.length<=122+16*s.obstacles.length&&
+    r.line.every(p=>point(p)&&p.x>=0&&p.x<=3200&&p.y>=0&&p.y<=2200)&&
+    Math.hypot(r.line.at(-1).x-f.x,r.line.at(-1).y-f.y)<1
 }
 function validBody(s){
   return s && point(s.home) && point(s.rival) && record(s.stats) && validCacheNews(s.satellite) &&
@@ -321,14 +363,14 @@ function validBody(s){
     s.ants.every(a=>point(a)&&list(a.path)&&validNurses(a.career)&&validMealTrip(a.haul?.nurseTrip)&&
       (a.haul?.meals===undefined||typeof a.haul.meals==='boolean'&&!a.rival&&a.auto&&
         Number.isSafeInteger(a.haul.source)&&s.foods[a.haul.source]?.kind==='protein')&&
-      validDig(s,a)&&
+      validDig(s,a)&&validRevisit(s,a)&&
       (a.afterDrop?.type!=='move'||!a.afterDrop.queue||a.afterDrop.queue===true&&
         a.load&&!a.rival&&typeof a.afterDrop.repeat==='boolean'&&Number.isSafeInteger(a.afterDrop.scentId)&&
         a.afterDrop.scentId>=0&&a.afterDrop.scentId<s.foods.length&&point(a.afterDrop)&&
         s.foods[a.afterDrop.scentId]?.x===a.afterDrop.x&&s.foods[a.afterDrop.scentId]?.y===a.afterDrop.y)&&
       (a.scentId==null||Number.isSafeInteger(a.scentId)&&a.scentId>=0&&a.scentId<s.foods.length&&!a.rival)&&
       (a.resumeWork==null||a.resumeWork===true&&!a.rival)) && s.foods.length>0 && s.foods.every((f,i)=>
-      point(f)&&(!f.heavy||f.id===i&&Number.isFinite(f.amount))) && validHaul(s) && validCall(s)
+      point(f)&&(!f.heavy||f.id===i&&Number.isFinite(f.amount))) && validHaul(s) && validCall(s) && validWatch(s)
 }
 function validNest(s,n,w){
   return validBody(s) &&
@@ -356,6 +398,32 @@ function validKinHold(w,n,s){
     w.nodes.some(b=>b.id===h.to&&b.owner==='wild')&&
     !w.trips.some(t=>t.to===h.to&&['found','kin','red'].includes(t.kind))
 }
+// Only references to an actual recorded return can enter the Atlas.
+// A finished road can survive the loss or resettlement of its yard.
+function validRoadBook(w){
+  const f=w.finale
+  if(f?.roadBook!==undefined&&(f.roadBook!==true||f.id!=='roads'||
+    !Number.isSafeInteger(f.start)||!Number.isSafeInteger(f.attempt)||
+    f.road!==f.start+'-'+f.attempt))return false
+  const miss=f?.roadMiss
+  if(miss!==undefined&&(!f.roadBook||!record(miss)||!w.nodes.some(n=>n.id===miss.site)||
+     !['gate','late','diverted'].includes(miss.phase)||!Number.isSafeInteger(miss.worker)||miss.worker<1))return false
+  for(const n of w.nodes){
+    if(n.memories==null)continue
+    if(!list(n.memories))return false
+    for(const m of n.memories){
+      const tag=m.roadReturn
+      if(tag===undefined)continue
+      if(!f?.roadBook||!record(tag)||tag.run!==f.road||
+        !['first','next','diverted'].includes(tag.role)||
+        !Number.isSafeInteger(tag.source)||tag.source<0||!Number.isFinite(tag.placed)||
+        !Number.isSafeInteger(m.worker)||m.worker<1||typeof m.name!=='string'||m.fate!=='Delivered'||
+        !Number.isFinite(m.start)||!Number.isFinite(m.end)||m.end<m.start||
+        !Array.isArray(m.path)||!m.path.length||!m.path.every(point))return false
+    }
+  }
+  return true
+}
 function valid(d){
   if(!validNest(d?.s))return false
   const w=d.realm
@@ -364,7 +432,7 @@ function valid(d){
     (w.lessons==null||record(w.lessons))&&
     sites.every(id=>w.nodes.some(n=>n.id===id))&&
     Number.isFinite(w.tick)&&Number.isFinite(w.time)&&
-    w.nodes.some(n=>n.id===w.active)&&validJourney(w)&&
+    w.nodes.some(n=>n.id===w.active)&&validJourney(w)&&validRoadBook(w)&&
     new Set(w.nodes.map(n=>n.id)).size===w.nodes.length&&
     w.nodes.every(n=>validKinHold(w,n,n.id===w.active?d.s:n.sim))&&
     w.nodes.every(n=>validGround(w,n)&&[n.sim,n.redNest,n.id===w.active?d.s:null]

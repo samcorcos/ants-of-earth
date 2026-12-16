@@ -1544,3 +1544,22 @@ From 10:23:36 to 11:07:41 UTC, clean install at 8f53a91, `npm run test:all -- --
 [What a daughter inherits](research/search-flight.md) now distinguishes her family's search from an order that stays at her mother's nest. From Rose, Creek 01 returned with Plum 9 at 50.27 seconds in the free branch. With a paid scout sire she brought Peach 1 at 33.87. Overriding the search produced Plum 9 at 50.50. In the headless follow-up Fan out got 04 out sooner but she delivered 39.7 seconds later. Pantry Lane reversed which family reached Sierra first.
 
 [Keep the Heavy family in play](research/sire-post.md) and [race Red for the same ground](research/pantry-signal.md). At 1728 the shared destination was already visible in the Atlas. The family warning now names the competing outpost. A losing three-against-five contest bought enough time for kin to settle. Waiting for the repeated announcement let Red settle. In the combined browser defenses, Post and Hold both repelled the first attack and left 22 and 26 sugar when sampled. Reaching this position assumes specific timing, choices and families. It does not establish what players would notice.
+
+## Which route did her sister actually learn?
+
+16 Dec, agent play. Save version 12 keeps a second hand walk pending until storage, can attach a Guard to a relay and retains the decisive journeys of a Living Road attempt. No retroactive score or invented routes on older saves.
+
+* Teach Peach with a northern bend. Make one more trip around the other side and stay in the entrance at 177. Before this change 02 could learn the unpaid trip. Reload, let her emerge at 180 and inspect Brood. In the new run she followed the northern bend at y993 and paid at 199.17. Once 01 returned to storage, later departures could use her new route. Red interrupting a second load at 54.2 kept the first path. A mark or explicit clear can still overrule the worker. The v11 fixture keeps the route it already recorded. See `tests/first-revisit.test.js` for the separate controls.
+* At the Wood ant relay, the same two Plum loads went down in all cases. Leaving 06 on escort or posting too late let a scout and thief take one. Posting her near the cache and seeing her walk there protected both. An earlier posting exposed a different escort. Compare the regular route with the bend, where protection at the cache can delay an arrival at the garden. Run `node tests/relay-watch.js --save /tmp/wood.json` then `python3 tests/relay-watch.py /tmp/wood.json --build dist/Ants-of-Earth.html`. In Rose Garden the loaded [silk warning](research/rose-traffic.md) now tells the player how an empty worker can intervene. Stop alone left the current load moving. An order to clear the strand at +11.00 reached it in time. One tick later missed.
+* At Rose, 02 picked Plum at +27 and stored at +65.3. In the successful return 04 picked at +81.9 and stored at +113.4. In one failure she reached the entrance before the deadline but missed storage. H in another branch got the food home off the marked path. Missions and Atlas now replay what actually happened. All four decisive journeys survived reload and nine more foreground deliveries. Retry clears the proof for that attempt. In a browser retry sending 06 at +46.10 won both roads, at +65.17 just one. No first delivery means no replay to offer. The extinct-screen check uses an explicitly synthetic loss.
+
+Reproduce the road from the repository root after a build.
+
+```sh
+node tests/trail-mastery.js mesh --snapshot /tmp/mesh.json
+node tests/road-return.js /tmp/mesh.json /tmp/road
+node tests/road-replay.js /tmp/road
+python3 tests/road-memory.py /tmp/road /tmp/road-views early after follow home default extinct
+```
+
+The first combined pass failed at 11:21:37. The legacy v10 Rose fixture was an earned two-nest game. The migration test incorrectly expected one. Added the two-nest expectation and checked tick 59701, active garden and 14 portions on known Plum 18. From 11:22:11–11:23:50, 192 simulation checks, road branches, current Rose traffic and Guard and road browsers passed. The final silk hint changed the web build to `0552029518d0b3b10a4d`. Archive, failed-save recovery and relay-cache passed at 11:24:45. Rebuilt the staged tree independently and matched the page. Browser inventory and 192 checks passed at 11:25:15, including a minute and round-trip for the new v11 road, Guard and pending return saves and the v10 archive.

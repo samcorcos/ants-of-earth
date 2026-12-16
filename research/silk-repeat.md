@@ -1,12 +1,14 @@
 # Can the same worker lose four loads in a row?
 
+> This comparison uses the earlier Garden family. See [the 16 December replay](rose-traffic.md) for the new worker pairing, a later web and the rescue window.
+
 Use the outside walk in [the Garden comparison](rose-spillover.md).
 At Garden age 317, Worker 01 is already heading to Plum #18. Four
 laden passages have attracted a spider. In eight seconds the silk
 will hold a returning carrier. Peach #1 crosses the same threads.
 
 ```sh
-node tests/rose-spillover.js --save /tmp/crossing.json
+gzip -dc tests/fixtures/saves/rose-traffic-v10.json.gz > /tmp/crossing.json
 node tests/silk-repeat.js /tmp/crossing.json --save /tmp/stopped.json
 ```
 

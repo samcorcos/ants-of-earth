@@ -67,6 +67,7 @@ import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName,placeDescription} from './place.js'
 import {activeKey,dump,readActive,recoveryDialog,staleDialog} from './save.js'
 import {archiveRun,archiveHTML,restoreRun,rememberShortage} from './archive.js'
+import {roadReplays} from './road-memory.js'
 import {traceHTML,mountTrace,replayList,reviewLoss,mealMemory,mealButton} from './tracememory.js'
 import {roadHint} from './living-road.js'
 import {endingOrder} from './endings.js'
@@ -1314,7 +1315,7 @@ function finishRoute(type){
 
 const row=(text,action)=>'<div class="list"><span>'+text+'</span>'+action+'</div>'
 function openPanel(name,interruption=false){
-  if(s.over&&!['end','archive','place','chooseLand','turns'].includes(name))return
+  if(s.over&&!(name==='memory'&&interruption?.road)&&!['end','archive','place','chooseLand','turns'].includes(name))return
   if(lens)toggleLens()
   if(name==='end')sound('pause')
   if(!modal)previousFocus=document.activeElement
@@ -1449,6 +1450,10 @@ function openPanel(name,interruption=false){
       title=name==='end'?'The last worker':'Begin again?'
       body=(view.summer?btn('archive','Lineage archives')+btn('place','Fair Oaks & Lake Natoma','map')+seasonsHTML(s,btn)+restartHTML(chosen):
         '<p>Starting over replaces this autosave.</p>'+btn('retry','Same yard','auto','primary')+btn('showAll','Show everything'))+(name==='end'?trendsHTML(s)+journalHTML(s):'')
+      if(name==='end'){
+        const replays=roadReplays(realm)
+        if(replays)body='<section class="ending"><h2>The living road</h2>'+replays+'</section>'+body
+      }
       break
     default:
       title='Ants of Earth'
@@ -1559,7 +1564,7 @@ function action(key){
   if(key==='turns'&&supported())return openPanel('turns')
   if(key.startsWith('tryTurn:'))return tryTurn(key.split(':')[1])
   if(trial&&['restore','restart','retry','archive','save','frontier','sharedFlight','season','settleHere','established','place','chooseLand'].includes(key.split(':')[0]))return openPanel('menu')
-  if(s.over&&!['place','chooseLand','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
+  if(s.over&&!['roadReplay','place','chooseLand','settleHere','archive','restore','close','retry','established','species','season'].includes(key.split(':')[0]))return
   const [type,arg]=key.split(':'),id=Number(arg)
   if(type==='yardFood'){
     if(modal!=='scentList'||!$('panel').querySelector('[data-act="'+key+'"]'))return
@@ -1824,6 +1829,16 @@ function action(key){
     closePanel()
     if(s!==n.sim)inhabit()
     openRoute(draft.id,draft.points,gather)
+    return
+  }
+  if(type==='roadReplay'&&['missions','end'].includes(modal)){
+    const n=site(realm,arg),role=key.split(':')[2]
+    if(!n||!realm.finale?.roadBook)return
+    const journey=replayList(n).findIndex(r=>r.roadReturn?.run===realm.finale.road&&r.roadReturn.role===role)
+    if(journey<0)return toast('The trail is no longer in the field record')
+    selected=n.id
+    openPanel('memory',{journey,road:true})
+    $('panel').querySelector('.trace-book select')?.focus()
     return
   }
   if(type==='replayBreak'){selected=arg;openPanel('memory',true);return}

@@ -1,3 +1,5 @@
+import {onCacheWatch} from './relay-duty.js'
+import {cacheDuty} from './cache-watch.js'
 import {cacheCount,cacheSeen} from './cache-news.js'
 import {grainClock,grainTiming} from './grain-window.js'
 import {biasOf} from './worker-traits.js'
@@ -58,6 +60,7 @@ function history(s,a,batch) {
 }
 
 function activity(s,a,pause) {
+  if(onCacheWatch(s,a))return 'Cache watch · '+cacheDuty(s,a)
   if(onRelay(s,a))return s.satellite.outer===a.id?'Relay picker':'Relay porter'
   if(pause)return pause.label
   const rest=patrolRest(s,a)
@@ -79,6 +82,8 @@ function activity(s,a,pause) {
 
 function advice(s, worker) {
   const colony = team(s)
+  if(worker&&onCacheWatch(s,worker))
+    return 'Taking over or changing her job releases the Guard. The picker and porter keep working.'
   if(worker&&onRelay(s,worker)){
     if(s.satellite.closing&&worker.id===s.satellite.outer)
       return 'Taking the last load to the cache. Wait for the handoff before choosing Repeat.'

@@ -28,7 +28,35 @@ for(const file of readdirSync(saves).sort()){
     assert.equal(JSON.parse(raw).version,schema===1?undefined:schema)
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)
-    assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3?7:['two-nests','scent-v5','pledge-v6','kitchen-v6'].includes(name)?2:1)
+    assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3||name==='living-road-v11'?7:['two-nests','scent-v5','pledge-v6','kitchen-v6','rose-traffic-v10','relay-watch-v11'].includes(name)?2:1)
+    if(name==='rose-traffic-v10'){
+      assert.equal(w.tick,59701)
+      assert.equal(w.active,'garden')
+      assert.equal(d.s.foods[17].seen,true)
+      assert.equal(d.s.foods[17].name,'Plum')
+      assert.equal(d.s.foods[17].amount,14)
+    }
+    if(name==='revisit-v11'){
+      assert.equal(w.tick,5310)
+      assert.equal(d.s.ants[0].career.delivered,1)
+      assert.equal(d.s.ants[0].load,'sugar')
+      assert.equal(d.s.ants[0].revisit,undefined)
+      assert.deepEqual(d.s.firstTrip,{source:0,name:'Peach',repeat:true})
+      assert.deepEqual(d.s.foods[0].line,JSON.parse(raw).s.foods[0].line)
+    }
+    if(name==='living-road-v11'){
+      assert.equal(w.tick,110851)
+      assert.equal(w.finale.elapsed,60)
+      assert.equal(w.finale.roadBook,undefined)
+      assert.equal(d.s.ants.find(a=>a.id===d.s.player).number,4)
+    }
+    if(name==='relay-watch-v11'){
+      assert.equal(w.tick,73241)
+      assert.deepEqual(d.s.satellite,JSON.parse(raw).s.satellite)
+      assert.equal(d.s.satellite.guard,undefined)
+      assert.equal(d.s.satellite.loads.length,1)
+      assert.equal(d.s.ants.find(a=>a.id===8).task,'escort')
+    }
     if(name==='relay-v9'){
       assert.equal(w.tick,25794)
       assert.equal(d.s.satellite.unseen,undefined)
@@ -118,6 +146,19 @@ for(const file of readdirSync(saves).sort()){
       advance(w,1/30)
     }
     assert.equal(w.tick,initial+1800)
+    if(name==='revisit-v11'){
+      assert.equal(d.s.ants[0].career.delivered,2)
+      const b=d.s.ants.find(a=>!a.rival&&a.number===2)
+      assert.equal(b.career.firstTrip.source,0)
+      assert.equal(b.haul.loads,3)
+    }
+    if(name==='living-road-v11'){
+      assert.equal(w.won,true)
+      assert.deepEqual([d.s.sugar,d.s.protein],[28,9])
+      assert.equal(w.finale.roadBook,undefined)
+      assert.equal(w.finale.roadMiss,undefined)
+      assert.ok(!w.nodes.some(n=>n.memories?.some(m=>m.roadReturn)))
+    }
     if(name==='lookout-v6'){
       assert.equal(site(w).sim.track.lookout,undefined)
       assert.ok(site(w).sim.ants[0].career.escapes>0)
@@ -453,4 +494,62 @@ test('shared v7 keeps a real taught turn through a contest a second later and an
   advance(uninterrupted,60)
   assert.deepEqual(reload(resumed),reload(uninterrupted))
   assert.deepEqual(reload(resumed).players[owner-1].milestones.loss.trail,trace)
+})
+
+test('a watch needs a living local Guard, separate from picker and porter',()=>{
+  const raw=gunzipSync(readFileSync(new URL('relay-watch-v11.json.gz',saves))).toString()
+  const old=JSON.parse(raw)
+  old.s.satellite.guard=8
+  const d=load(JSON.stringify(old)),s=d.s
+  assert.equal(s.satellite.guard,undefined)
+  const guard=s.ants.find(a=>a.id===8)
+  s.satellite.guard=guard.id
+  assert.deepEqual(load(dump(d)).s.satellite,s.satellite)
+  for(const id of [null,-1,0,'8',8.25,s.next,s.satellite.inner,s.satellite.outer]){
+    s.satellite.guard=id
+    assert.throws(()=>load(dump(d)),/Incomplete/)
+  }
+  s.satellite.guard=8
+  for(const edit of [{auto:false},{role:'general'},{health:0},{rival:true},{load:'sugar'},{visiting:true}]){
+    const bad=structuredClone(d)
+    Object.assign(bad.s.ants.find(a=>a.id===8),edit)
+    assert.throws(()=>load(dump(bad)),/Incomplete/)
+  }
+  s.lineage.species='trail'
+  assert.throws(()=>load(dump(d)),/Incomplete/)
+})
+
+
+test('an older road keeps its proof without inventing a replay or a missed handoff',()=>{
+  const old=JSON.parse(gunzipSync(readFileSync(new URL('living-road-v11.json.gz',saves))))
+  const f=old.realm.finale,n=old.realm.nodes.find(n=>n.memories?.length)
+  f.roadBook=true
+  f.roadMiss={site:n.id,worker:4,phase:'gate'}
+  n.memories[0].roadReturn={run:f.road,role:'first',source:0,placed:1}
+  const d=load(JSON.stringify(old))
+  assert.equal(d.realm.finale.roadBook,undefined)
+  assert.equal(d.realm.finale.roadMiss,undefined)
+  assert.equal(site(d.realm,n.id).memories[0].roadReturn,undefined)
+  const current=structuredClone(old)
+  current.version=version
+  const bad=change=>{
+    const copy=structuredClone(current)
+    change(copy.realm.finale,site(copy.realm,n.id).memories[0])
+    assert.throws(()=>load(JSON.stringify(copy)),/Incomplete colony save/)
+  }
+  bad(f=>delete f.roadBook)
+  bad(f=>f.roadMiss.phase='found')
+  bad(f=>f.roadMiss.worker=-1)
+  bad((_,m)=>m.roadReturn.run='wrong')
+  bad((_,m)=>m.roadReturn.role='escort')
+  bad((_,m)=>m.roadReturn.source=-1)
+  bad((_,m)=>m.path=[])
+})
+
+test('v11 cannot invent a pending second walk at the next deposit',()=>{
+  const old=JSON.parse(gunzipSync(readFileSync(new URL('revisit-v11.json.gz',saves))))
+  old.s.ants[0].revisit={source:0,fell:0,line:[{x:0,y:0}]}
+  const d=load(JSON.stringify(old))
+  assert.equal(d.s.ants[0].revisit,undefined)
+  assert.deepEqual(d.s.foods[0].line,old.s.foods[0].line)
 })

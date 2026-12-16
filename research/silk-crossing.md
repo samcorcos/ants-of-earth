@@ -1,5 +1,7 @@
 # The spider named Plum. Why did two Peach loads disappear?
 
+> This comparison uses the earlier Garden family. See [the 16 December replay](rose-traffic.md) for the new worker pairing, a later web and the rescue window.
+
 In the [matched rose walk](rose-spillover.md), four loaded passages attracted a spider beside the Garden entrance. Its first recorded crossing came from Plum #18. Carriers from Peach #1 can walk through the same spot. The spider reacts to a passing load regardless of which source first attracted it.
 
 ## What the player can check
@@ -88,10 +90,10 @@ At +26 and +28, simply waiting at the observation point matched the outer walk. 
 
 ## Reproduction
 
-Use unused file paths. The first command replays a historical campaign with a founding flight, resource orders and the measured walk. Each silk-crossing choice restores that actual paused web. The silk-watch replay starts a separate seed 2 garden. The program inspects internal outcomes for comparison while choosing interventions from the visible web, worker positions and Orders. The alert is not a scripted spawn.
+Use unused file paths. The first command restores the web earned after the historical founding flight, resource orders and measured walk. Each silk-crossing choice restores that actual paused web. The silk-watch replay starts a separate seed 2 garden. The program inspects internal outcomes for comparison while choosing interventions from the visible web, worker positions and Orders. The alert is not a scripted spawn.
 
 ```sh
-node tests/rose-spillover.js --save /tmp/garden-silk.json
+gzip -dc tests/fixtures/saves/rose-traffic-v10.json.gz > /tmp/garden-silk.json
 node tests/silk-crossing.js /tmp/garden-silk.json --capture /tmp/garden-return.json --approach /tmp/garden-approach.json
 node tests/silk-crossing.js /tmp/garden-silk.json --seconds 300 guard shift distant
 node tests/silk-crossing.js /tmp/garden-silk.json gate guard-gate old discovery
@@ -101,7 +103,7 @@ node build.js
 python3 tests/silk-crossing.py /tmp/garden-silk.json --approach /tmp/garden-approach.json --carrier /tmp/garden-return.json --evidence /tmp/garden-shots
 ```
 
-Node 24.22.3 produced raw web save SHA-256 `4cb3feae03ad9875bc41fb3ec31eb803635e66f513360d431e29b1df17ec01fb`, the Worker 04 approach `3e0177c8df0e8f1c7908f3bc22e4291b8498a752af333d5ebabd5da7525fa6d4` and her return `466e607ea563dc7a660f498387e7c94bcfa0fd884a63bb6992e50e1001955dc0` in this revision. Retaining the same decisions across revisions matters more than a byte-for-byte match if other recorded details have changed.
+The original Node 24.22.3 recording used raw web save SHA-256 `4cb3feae03ad9875bc41fb3ec31eb803635e66f513360d431e29b1df17ec01fb`, the Worker 04 approach `3e0177c8df0e8f1c7908f3bc22e4291b8498a752af333d5ebabd5da7525fa6d4` and her return `466e607ea563dc7a660f498387e7c94bcfa0fd884a63bb6992e50e1001955dc0`. The archived v10 crossing recreates the same choice with different save metadata. Retaining the same decisions across revisions matters more than a byte-for-byte match if other recorded details have changed.
 
 The Chromium companion restores three pauses at 1024 × 768. It checks the action buttons before scrolling, clears an exposed strand, diverts Peach while Plum remains exposed, then guides Worker 04 in the separate return and teaches her completed detour.
 

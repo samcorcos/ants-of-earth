@@ -61,3 +61,9 @@
   #panel .mission-tree .practices p {margin:7px 0}
   .m-history {margin:8px 0}
 }
+
+.road-route {margin:14px 0}
+.road-replay {margin-top:8px}
+.road-replay>div {display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#panel .road-replay button {font-size:13px;padding:7px 10px;min-height:34px;color:var(--leaf)}
+#panel .road-replay button:focus-visible {outline:2px solid var(--gold);outline-offset:2px}

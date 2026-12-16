@@ -1,3 +1,5 @@
+import {onCacheWatch} from './relay-duty.js'
+import {watchCache} from './cache-watch.js'
 import {cropOrder,cropHTML} from './crop.js'
 import {stand,onWatch,watchOrder,watchPanel} from './mesquite.js'
 // Wood ants can retain routes to productive trees. A named guard and the
@@ -11,7 +13,7 @@ const safe=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;')
 const label=f=>f.name+' '+(f.id+1)
 const rosette=(s,f)=>s.habitat==='garden'&&f===s.foods[3]
 const known=(s,f)=>f?.kind==='sugar'&&!f.perennial&&f.seen&&(rosette(s,f)||f.taught&&f.amount)
-const eligible=(s,a)=>a&&!a.rival&&a.role==='guard'&&a.auto&&!a.errand&&!onWatch(s,a)&&
+const eligible=(s,a)=>a&&!a.rival&&a.role==='guard'&&a.auto&&!a.errand&&!onWatch(s,a)&&!onCacheWatch(s,a)&&
   !s.group?.members.some(m=>m.id===a.id)
 const name=a=>'Worker '+String(a.number).padStart(2,'0')
 // One more lost contact costs .35 health. The ordinary entrance recovery
@@ -91,6 +93,7 @@ function relief(s,team,home){
 
 // Called by the existing Guard decision, including on normal escort refresh.
 export function woodEscort(s,a,surface,harvest){
+  if(watchCache(s,a,surface))return true
   if(s.mesquite&&stand(s,a,surface))return true
   const p=s.wood
   if(!p||!wood(s)||!eligible(s,a)||duty(s)!==a)return false

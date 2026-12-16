@@ -1,3 +1,4 @@
+import {stageRoadReturn,roadLabel,roadMoment} from './road-memory.js'
 import {drawPiece} from './drag.js'
 import {drawRiver} from './locality.js'
 import {drawSunrise} from './mechanics/sunrise.view.js'
@@ -25,7 +26,8 @@ const clock=t=>{
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
 const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 export const carriers=r=>r.partner?'Workers '+r.worker+' & '+r.partner:'Worker '+r.worker
-const title=r=>'Model Gen '+r.generation+' · '+clock(r.start)+' · '+carriers(r)+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
+const title=r=>r.roadReturn?'Living road · '+carriers(r)+' · '+r.name+' · '+roadLabel(r)+' · Model Gen '+r.generation+' · '+clock(r.start):
+  'Model Gen '+r.generation+' · '+clock(r.start)+' · '+carriers(r)+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
 const losses=new Map([
   [loss.silk,'Silk caught this load. Check for fresh silk before bending the trail or posting a guard.'],
   [loss.flood,'Floodwater took this load. Cross on the Sunrise ledge or wait for low water.'],
@@ -51,13 +53,14 @@ function finish(node,r,w,fate){
   // losses preferentially. Repeated deliveries only replace the latest.
   rememberShore(node,r)
   const epoch=list.filter(m=>m.generation===r.generation&&m.seed===r.seed)
-  const replace=epoch.find(m=>m.fate===fate&&!m.first&&!keepMeal(w,node.sim,m))
+  const replace=epoch.find(m=>m.fate===fate&&!m.first&&!m.roadReturn&&(!node.sim?.road||!w.finale?.roadBook||m.end!==r.end)&&!keepMeal(w,node.sim,m))
   if(replace)list.splice(list.indexOf(replace),1)
   r.first=!epoch.length
   list.push(r)
   if(list.length>maxMemories){
-    const spare=list.findIndex((m,i)=>i>0&&!m.first&&i<list.length-1&&!keepMeal(w,node.sim,m))
-    list.splice(spare>0?spare:1,1)
+    const spare=list.findIndex((m,i)=>i>0&&!m.first&&!m.roadReturn&&i<list.length-1&&!keepMeal(w,node.sim,m))
+    const fallback=spare>0?spare:list.findIndex((m,i)=>i>0&&i<list.length-1&&!m.roadReturn)
+    list.splice(fallback>0?fallback:1,1)
   }
 }
 
@@ -134,6 +137,7 @@ export function recordTrace(w,n){
     if(a.load||!losses.has(r.fate))addPoint(r,a)
     if(!a.load){
       finish(n,r,w,a.career?.delivered>r.prior?'Delivered':a.career?.relayed>r.priorDrops?'Cached':'Load lost')
+      if(r.fate==='Delivered'&&w.finale?.roadBook&&s.road)stageRoadReturn(n,a.tripRecord,r)
       const p=s.pledge
       if(r.fate==='Delivered'&&p?.last?.id===a.id&&p.last.time===s.time){
         n.exportTrip={...r,destination:p.to,carrierKey:p.last.key}
@@ -214,8 +218,10 @@ export function traceHTML(w,id,inspected){
     '<div class="trace-care" hidden></div>'+
     '<div class="trace-draft"><p></p><button hidden></button></div>'+
     '<p class="trace-note">Recorded surface path · replay speed varies with distance. The first trip stays here as newer memories replace repeated runs.</p>')+
+    (pick(w,w.active)?.sim?.over?'<button data-act="close">Back to the last worker</button>':
+    (list.some(r=>r.roadReturn)?'<button data-act="missions">Back to the final chapter</button>':'')+
     (Number.isInteger(inspected)?'<button data-act="inspect:'+inspected+'">Back to worker</button>':
-      '<button data-act="site:'+escape(n.id)+'">Back to '+escape(n.name)+'</button>')+'</section>'
+      '<button data-act="site:'+escape(n.id)+'">Back to '+escape(n.name)+'</button>'))+'</section>'
 }
 
 export function snapshot(r,changed){
@@ -302,7 +308,9 @@ export function mountTrace(panel,w,id,interruption=false){
   function load(){
     r=list[Number(choose.value)]
     const care=root.querySelector('.trace-care')
-    const child=raisedWorker(w,r)
+    const ended=pick(w,w.active)?.sim?.over
+    const child=!ended&&raisedWorker(w,r)
+    root.querySelector('.trace-draft').hidden=!!ended
     care.hidden=!child
     care.replaceChildren()
     if(child){
@@ -356,7 +364,7 @@ export function mountTrace(panel,w,id,interruption=false){
     scale=Math.max(840/3200,Math.min(2.1,840/(right-left+176),512/(bottom-top+164)))
     const gate=r.shaft&&dist(r.path.at(-1),r.shaft)<70?'east shaft':'nest'
     const outcome=r.fate==='Delivered'?'Delivered via the '+gate:r.fate
-    root.querySelector('.trace-fate').textContent=(r.sampled?'Sampled · ':'')+(r.leg?r.leg+' · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
+    root.querySelector('.trace-fate').textContent=(r.roadReturn?roadMoment(w.finale,r)+' · ':'')+(r.sampled?'Sampled · ':'')+(r.leg?r.leg+' · ':'')+r.name+' · '+r.cargo+' · '+outcome+' · '+clock(r.end)+
       (r.pass?' · Rose Garden via '+r.pass.via+' · '+r.pass.seconds+'s':'')+
       (r.destination?' · Packed for '+pick(w,r.destination).name:'')+
       (n.sim?.seed===r.seed&&!n.sim.over?' · Current model generation '+(n.sim.lineage?.generation??0):' · Earlier settlement')

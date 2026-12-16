@@ -1,12 +1,14 @@
 # The fruit relay keeps its old route
 
+> This comparison uses the earlier Garden family. See [the 16 December replay](rose-traffic.md) for the new worker pairing, a later web and the rescue window.
+
 Use the outside walk in [the Garden comparison](rose-spillover.md).
 The save opens on Worker 01 heading for Plum #18 beside a visible web.
 Worker 02 and Worker 04 can start a relay. Eight seconds remain before
 the spider can catch the next carrier.
 
 ```sh
-node tests/rose-spillover.js --save /tmp/crossing.json
+gzip -dc tests/fixtures/saves/rose-traffic-v10.json.gz > /tmp/crossing.json
 node tests/relay-silk.js /tmp/crossing.json --save /tmp/relay.json
 ```
 

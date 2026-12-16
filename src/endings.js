@@ -1,3 +1,4 @@
+import {roadReplays,releaseRoadBook} from './road-memory.js'
 import {startRoad,closeRoad,roadStatus,roadBoard,roadGoal} from './living-road.js'
 import {rescueChoice,selectStore,readyStores,rescueStatus,rescueBoard} from './seed-rescue.js'
 import {grainReady,grainCrew} from './grain-window.js'
@@ -197,6 +198,7 @@ export function endingOrder(w,action){
     if(pair.some(n=>economy(n).reserve<4))return 'Gather four seeds at each of two nests first'
     for(const n of pair)economy(n).reserve-=4
   }
+  if(w.finale?.roadBook)releaseRoadBook(w)
   w.finale={id:c.id,title:c.title,status:'running',start:w.tick,elapsed:0,duration:120,
     round:0,events:[],donors:[],deliveries:w.deliveries||0,
     attempt:(w.finale?.attempt||0)+1,
@@ -431,14 +433,14 @@ export function endingsHTML(w){
         '<strong>Before drought, prepare a shelf in Lineage. In drought six seeds take 160s. A neighboring convoy takes 25s. Mill dry grain for immediate relief and let the shelf feed workers later.</strong>':
         f.relay?'<p>Two trail crews found a route around Willow Creek. Each spent six sugar to open the way.</p>'+
         '<strong>Supply convoys can cross directly in 25 seconds. The creek bank is open again.</strong>':
-        '<p>'+(f.stores?'Workers carried wet seeds outside and refilled both stores. A discarded seed may sprout if it stays intact.':c.story)+'</p><strong>'+c.reward+'</strong>'+(f.bloom?'<p>Founding queens carry the garden with them. Keep the extra Nurse where climates differ or replant in Lineage. Two trained terrace Nurses can replant for one leaf.</p>':''))+'<p>'+f.winners.join(' · ')+'</p>'+
+        '<p>'+(f.stores?'Workers carried wet seeds outside and refilled both stores. A discarded seed may sprout if it stays intact.':c.story)+'</p><strong>'+c.reward+'</strong>'+(f.bloom?'<p>Founding queens carry the garden with them. Keep the extra Nurse where climates differ or replant in Lineage. Two trained terrace Nurses can replant for one leaf.</p>':''))+roadReplays(w)+'<p>'+f.winners.join(' · ')+'</p>'+
       '<p>Your nests continue to live and grow. Keep playing freely.</p>'
   }else if(w.won)return ''
   else if(f?.status==='running'){
     body='<small>FINAL CHAPTER · '+(f.duration-f.elapsed)+'s LEFT</small><h2>'+(f.rations||f.watch?f.title:c.title)+'</h2>'+board(w,c)
   }else{
     const failure=f?.status==='failed'?'<p class="setback"><b>'+f.title+'</b> · '+f.reason+'. You can try either path again. Supplies already used stay spent.</p>':''
-    body='<small>FINAL CHAPTER · CHOOSE A PATH</small>'+failure+
+    body='<small>FINAL CHAPTER · CHOOSE A PATH</small>'+failure+roadReplays(w)+
       (w.species==='trail'&&hasRegion(w)?'<p>Open a supply link or earn protein on marked trails.</p>':
         w.species==='guard'&&hasRegion(w)?'<p>Hold a living outpost or escort carriers home. Close the panel to resume play.</p>':
         w.species==='seed'&&hasRegion(w)?'<p>Use stored seeds to feed workers or rescue flooded granaries. Close the panel to resume play.</p>':

@@ -1,4 +1,5 @@
 import {workTime} from './tunnels.js'
+import {onCacheWatch} from './relay-duty.js'
 import {gardenDuty,bedWorkers,workingBed} from './garden-labor.js'
 import {mismatch,moistureAdvice} from './culture.js'
 import {reserveTarget} from './economy.js'
@@ -84,6 +85,10 @@ export function explain(s,a){
   return report?duty+' '+report:duty
 }
 function describe(s,a){
+  if(onCacheWatch(s,a)&&a.task!=='flee'){
+    const pay=s.lineage?.economy?.policy==='escort'?' The watch itself earns no escort sugar.':''
+    return 'Her post deters scouts only while she is nearby. She returns home for recovery or an entrance alarm.'+pay
+  }
   const care=patrolAdvice(s,a)
   if(care)return care
   if(s.habitat==='garden'&&a.id===s.ecology?.staff&&onErrand(a))
