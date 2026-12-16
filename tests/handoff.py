@@ -39,17 +39,23 @@ def play(browser, screenshots):
     errors=[]
     p=fresh()
     card=p.locator('#handoff')
+    p.keyboard.press('Space')
     capture('sister')
     first=card.locator('canvas').screenshot()
     card.locator('[data-act=dig]').click()
-    p.keyboard.press('x')
-    p.wait_for_function("debugGame().ants.some(a=>a.number===2&&!a.rival&&a.load)")
+    # Start both workers from the paused emergence. The first chamber
+    # now finishes before Worker 02 reaches the pantry.
+    p.keyboard.press('Space')
+    p.wait_for_function("""() => {
+        const s=debugGame(), first=s.ants.find(a=>a.id===s.player)
+        return first.task==='dig' && s.ants.some(a=>a.number===2&&!a.rival&&a.load==='protein')
+    }""", timeout=60000)
     capture('hauling')
     assert first!=card.locator('canvas').screenshot()
     p.wait_for_function("debugGame().ants.some(a=>a.number===2&&!a.rival&&a.inside&&a.load)")
     capture('pantry')
     expect(card).to_contain_text('1 protein from the moth',timeout=16000)
-    assert p.evaluate('debugGame().ants.find(a=>a.id===debugGame().player).task==="dig"')
+    assert p.evaluate('debugGame().rooms===1 && debugGame().ants.find(a=>a.id===debugGame().player).career.dug===1')
     capture('handoff')
     card.get_by_role('button',name='Follow her').click()
     assert p.evaluate('debugGame().ants.some(a=>a.id===debugGame().player&&a.auto&&a.number===2)')

@@ -4,7 +4,7 @@ import {createGame,command,step} from '../src/sim.js'
 import {initHistory,recordHistory} from '../src/history.js'
 import {beginHandoff,handoffMessage} from '../src/handoff.js'
 
-test('Worker 02 scouts and brings her own load while 01 excavates',()=>{
+test('Worker 02 carries a meal home while 01 opens the first chamber',()=>{
   const s=createGame(42)
   initHistory(s)
   while(s.time<181){step(s);recordHistory(s)}
@@ -20,8 +20,15 @@ test('Worker 02 scouts and brings her own load while 01 excavates',()=>{
   assert.equal(a.load,'protein')
   assert.match(handoffMessage(s,a,record),/bringing protein/)
   Object.assign(record,{load:a.load,patch:s.foods[a.source].name.toLowerCase()})
+  const first=s.ants.find(b=>b.id===s.player)
+  while(first.task!=='dig'&&s.time<197)step(s)
+  assert.equal(first.task,'dig')
+  assert.equal(a.load,'protein')
+  while(!first.career.dug&&s.time<200)step(s)
+  assert.equal(first.career.dug,1)
+  assert.equal(s.rooms,1)
+  assert.equal(a.career.delivered,0)
   while(!a.career.delivered&&s.time<210)step(s)
-  assert.equal(s.ants.find(b=>b.id===s.player).task,'dig')
   assert.equal(a.career.delivered,1)
   assert.match(handoffMessage(s,a,record),/1 protein from the moth/)
   command(s,{type:'follow',id:a.id})
