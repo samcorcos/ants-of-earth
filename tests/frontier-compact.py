@@ -14,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 from frontier import frontier, server, order, control, qualify
 
 
-def play(browser, tmp, shots):
+def play(browser, tmp, shots, bond):
     profiles = [browser.new_context(viewport={'width': 1220, 'height': 844})
                 for i in range(4)]
     errors = []
@@ -41,6 +41,9 @@ def play(browser, tmp, shots):
         expect(b.locator('.f-grid')).to_contain_text('Possible attack before delivery')
         expect(b.locator('.f-grid')).to_contain_text('Sending ends your pact')
         assert b.locator('#frontier').evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+        if bond:
+            expect(b.locator('.f-grid')).to_contain_text('First fig bonded')
+            expect(b.locator('.f-grid')).to_contain_text('No bond')
         send = '1-0' if mode == 'stay' else '2-1'
         if shots and mode == 'switch':
             control(b, 'compact:send:'+send).scroll_into_view_if_needed()
@@ -49,6 +52,8 @@ def play(browser, tmp, shots):
         if mode == 'keep':
             order(c, 'compact:keep:2')
         tick(170)
+        if bond and mode == 'keep':
+            expect(b.locator('.f-grid')).to_contain_text('from the bond')
         if mode == 'stay':
             expect(b.locator('.f-grid')).to_contain_text('No diversion confirmed')
         claim(b, 2)
@@ -83,7 +88,12 @@ def play(browser, tmp, shots):
         for page, site in [(a, 7), (c, 10)]:
             control(page, 'site:6').click()
             expect(page.locator('.f-grid')).to_contain_text('Commit to up to two trips')
-            order(page, f'compact:offer:{site}-6-{picker}')
+            action = 'bond' if bond and page is c else 'offer'
+            if action == 'bond':
+                expect(page.locator('.f-grid')).to_contain_text('No refund')
+            view = order(page, f'compact:{action}:{site}-6-{picker}')
+            if action == 'bond':
+                assert view['me']['pledge'] == 5
         order(b, 'compact:send:1-0')
         tick(120)
         collect(b)
@@ -106,10 +116,12 @@ def play(browser, tmp, shots):
 if __name__ == '__main__':
     parser = ArgumentParser()
     parser.add_argument('--screenshots', type=Path)
-    shots = parser.parse_args().screenshots
+    parser.add_argument('--bond', action='store_true')
+    args = parser.parse_args()
+    shots = args.screenshots
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw, TemporaryDirectory() as tmp:
         browser = pw.chromium.launch(executable_path=which('chromium'))
-        play(browser, Path(tmp), shots)
+        play(browser, Path(tmp), shots, args.bond)
         browser.close()

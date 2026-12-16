@@ -7,11 +7,14 @@ const pair=(d,a,b)=>d.accepted && ((d.from===a&&d.to===b)||(d.from===b&&d.to===a
 const current=(w,id)=>w.deals.find(d=>d.compact?.id===id)
 const active=(w,p)=>w.deals.find(d=>d.compact?.picker===p.id && d.compact.chosen)
 const route=(w,c)=>[w.nodes[c.field-1],w.nodes[c.port-1]]
-function report(w,c,text,{log,remember}) {
+function report(w,c,text,{log,remember},stored) {
   const [a,b]=route(w,c)
   const entry=a.name+' → '+b.name+' · '+text
   log(w,entry,[c.picker,c.sponsor],a.region)
-  for(const id of [c.picker,c.sponsor]) remember(w,w.players[id-1],'compact',entry,b)
+  for(const id of [c.picker,c.sponsor]) {
+    const detail=id===c.picker && stored!=null?' You stored '+stored+' of 5.':''
+    remember(w,w.players[id-1],'compact',entry+detail,b)
+  }
 }
 function sever(w,d,api) {
   api.endPact(w,d)
@@ -22,6 +25,7 @@ export function closeCompact(w,d) {
   const c=d.compact
   if(!c)return
   const p=w.players[c.sponsor-1]
+  if(p.figBond===c.id) delete p.figBond
   if(p.keepFig===c.id) delete p.keepFig
   delete d.compact
 }
@@ -36,7 +40,7 @@ export function compactLost(w,n,api) {
 }
 
 export function compactOrder(w,p,cmd,check,api) {
-  if(cmd.action==='offer') {
+  if(cmd.action==='offer'||cmd.action==='bond') {
     const b=Number.isInteger(cmd.from)&&w.nodes[cmd.from-1]
     const a=Number.isInteger(cmd.to)&&w.nodes[cmd.to-1]
     check(b?.owner===p.id && a && fieldSite(a) && b.links.includes(a.id) && a.owner===cmd.picker,
@@ -47,7 +51,11 @@ export function compactOrder(w,p,cmd,check,api) {
     check(b.guard>=10 && p.stock>=5,'Need ten guards and five stock to offer help.')
     w.compactId=(w.compactId??0)+1
     d.compact={id:w.compactId,sponsor:p.id,picker:a.owner,field:a.id,port:b.id,left:2}
-    report(w,d.compact,p.name+' offered up to two relief journeys for fresh figs.',api)
+    if(cmd.action==='bond') {
+      p.stock-=5
+      p.figBond=d.compact.id
+      report(w,d.compact,p.name+' staked 5 stock on the first fig. The second has no bond.',api)
+    } else report(w,d.compact,p.name+' offered up to two relief journeys for fresh figs.',api)
     return
   }
   const d=Number.isSafeInteger(cmd.id)&&current(w,cmd.id)
@@ -100,17 +108,35 @@ export function receiveFig(w,r,api) {
   const [a,b]=route(w,c),s=w.players[c.sponsor-1]
   if(!c.chosen || c.arrival!==w.tick || a.owner!==c.picker || b.owner!==c.sponsor)return
   delete c.arrival
-  if(s.keepFig===c.id) {
+  // The first fig has actually reached its original destination. An
+  // earlier loss, withdrawal or expiry destroys the stake with the offer.
+  const bonded=s.figBond===c.id
+  const kept=s.keepFig===c.id
+  let settlement='',stored
+  if(bonded) {
+    delete s.figBond
+    if(kept || b.guard<10) {
+      const picker=w.players[c.picker-1], before=picker.stock
+      api.credit(picker,5)
+      stored=picker.stock-before
+      settlement=' Picker received up to 5 stock from the bond.'
+    } else {
+      // Release exactly the occupied room for the ordinary paid launch below.
+      s.stock+=5
+      settlement=' The bond paid for this trip.'
+    }
+  }
+  if(kept) {
     api.credit(s,4)
     api.witness(w,s,a,'hoard',{partner:c.picker})
-    report(w,c,s.name+' kept the fig and broke the pact. No guards sent.',api)
+    report(w,c,s.name+' kept the fig and broke the pact. No guards sent.'+settlement,api,stored)
     return sever(w,d,api)
   }
   if(b.guard<10 || s.stock<5) {
-    report(w,c,'No escort could leave. The fig spoiled. No diversion confirmed.',api)
+    report(w,c,'No escort could leave. The fig spoiled. No diversion confirmed.'+settlement,api,stored)
     return closeCompact(w,d)
   }
   api.apply(w,s,{type:'supply',from:b.id,to:a.id})
   api.credit(s,4)
-  report(w,c,s.name+' received the fig and sent five guards.',api)
+  report(w,c,s.name+' received the fig and sent five guards.'+settlement,api,stored)
 }

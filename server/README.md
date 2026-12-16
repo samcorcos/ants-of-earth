@@ -237,6 +237,8 @@ Each next key depends on a private process secret, player ID and last successful
 
 Frontier world v8 keeps one proven trail in the former owner's private history after a loss. An older world upgrades without assigning any trail to past losses. The first post-upgrade takeover can record a route taught under v7. While the site is held by someone else, the former owner can see the delivery count and number of turns. Reclaiming the site unlocks the drawing. It doesn't send a worker or teach the new nest. See [the contested route replay](../research/frontier-memory.md).
 
+Frontier world v9 records a sponsor’s paid first-fig bond. All earlier offers and journeys remain unsecured. The pre-upgrade SQLite backup retains the old world and all its live orders. Only a fresh offer can set stock aside. Private solo saves are independent.
+
 After five minutes of activity, the next successful request writes a consistent sibling backup with suffix .bak. The server also takes a copy before expanding a version-one or version-two world or upgrading the original receipt schema. This schema migration indexes receipts and retains the newest 32 per player. Allow room for the backup, rollback journal and new index. Freed pages in an existing database are reused by SQLite. Backups contain a compact copy. A later backup replaces this copy. Preserve an independent copy before upgrading. To restore, stop the server, keep the current database and any SQLite sidecars together in a safe location, copy the backup to a fresh path, set ANTS_DB to that path and restart. Restoration rolls progress and order receipts back to the backup. Keep the database and backups private.
 
 ## Reproduce validation
@@ -459,9 +461,16 @@ This is a specific exclusive provisioning agreement with competing offers. It do
 
 ### Replay the same second decision
 
+**Bond first fig** commits the sponsor’s five stock when offering. The bond keeps five pantry spaces occupied, even alongside a corridor pledge. At first delivery it pays the ordinary escort. If the sponsor keeps that fig or lacks ten guards, up to five stock goes to the picker instead. Any excess is lost. The second fruit is unsecured. Declining, withdrawing, losing either stop or ending the pact before delivery destroys the bond without paying anyone. The bond does not insure the return journey. The picker sees a paid commitment, never the sponsor’s balance or secret orders. These insurance and treaty rules are invented for play.
+
+Run `node --test tests/server-bond.test.js` for the migration, backup and strategic reversals. These are scripted colonies with the AI running.
+
+- The keeper diverts the first fig at second 56. The picker has four stock at second 57 without a bond and nine with one. Spending five on a supply column immediately leaves West hedge under friendly control with a single guard after two claims at second 71. Waiting for the next harvest loses the site.
+- In another opening the sponsor has eight stock at second 50. Paying on delivery leaves enough to beat a rival to Mill pond by one second, then use the harvest to dispatch relief. A bond leaves only three stock, delaying the claim. The payer still needs the worker’s fig to recoup four food. Sending direct aid is possible at the same guard cost but forgoes this income.
+
 Run `node --test tests/server-compact.test.js`. At West hedge, honoring an offer costs the sponsor the nest to Cinder. Keeping the fig saves West hedge and leaves a record. Other cases check spoilage, taught routes, delivery limits, interrupted commitments, privacy and identity.
 
-After building, run `python tests/frontier-compact.py`. Four profiles use seed 42, including a 390 × 844 phone viewport for the worker's colony. Two replays restore the same SQLite checkpoint after a cold restart. At second 155, three parties approach the first sponsor. The outcome of that incoming attack has yet to be decided.
+After building, run `python tests/frontier-compact.py`. Add `--bond` to have Root bridge secure its first shipment. Four profiles use seed 42, each at a 1220 × 844 viewport. Two replays restore the same SQLite checkpoint after a cold restart. At second 155, three parties approach the first sponsor. The outcome of that incoming attack has yet to be decided.
 
 | Choice | Evidence | Fallen peach at second 181 |
 | --- | --- | --- |

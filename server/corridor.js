@@ -1,6 +1,6 @@
 // A corridor relays the same five guards along two ordinary trails. One
 // colony can sign only one at a time. The pledge occupies real pantry room.
-export const capacity=p=>80-(p.pledge??0)
+export const capacity=p=>80-(p.pledge??0)-(p.figBond?5:0)
 export function journey(a,b) {
   const crossing=a.region!==b.region
   const overhead=!crossing?0:Math.max(a.region,b.region)>=4?180:60

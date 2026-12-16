@@ -179,7 +179,7 @@ function openRoom(w) {
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
-export const VERSION=8
+export const VERSION=9
 export function migrate(w,seed=42) {
   if (w.version===VERSION) return w
   // A stationary leg can now represent waiting at a crop. Preserve old
@@ -190,7 +190,9 @@ export function migrate(w,seed=42) {
   // gate totals include previous workers. No assignment is carried over.
   // v8 allows one private route on a loss event. A past event cannot
   // recover a drawing from a new occupation. Record only future losses.
-  if (w.version===3||w.version===4||w.version===5||w.version===6||w.version===7) {
+  // v9 first-fig bonds are paid only on a new, explicit offer. Preserve
+  // prior signatures and all in-flight fruit as unsecured.
+  if ([3,4,5,6,7,8].includes(w.version)) {
     w.version=VERSION
     return w
   }
@@ -1707,7 +1709,9 @@ export function snapshot(w,p,scope,index=indexRegion(w)) {
     / founded at | earned |Captured from |A new outpost took root| opened their supply lines | transferred | planted for | withdrew from /.test(line))
   const log=[...new Set([...p.chronicle,...news])].slice(0,24)
   const evidence=players.filter(v=>w.players[v.id-1].evidence).map(v=>({id:v.id,events:w.players[v.id-1].evidence}))
-  const {records,former,evidence:history,...me}=p
+  const {records,former,evidence:history,figBond,...me}=p
+  // Clients subtract total pledged stock when predicting room for food.
+  if(figBond) me.pledge=(me.pledge??0)+5
   privateShifts(w,p,me)
   if(p.milestones)me.milestones=privateHistory(w,p)
   if(p.qualified&&!firstHome&&p.relief!=null)me.grants=grants(w,p,index)
@@ -1730,5 +1734,9 @@ export function snapshot(w,p,scope,index=indexRegion(w)) {
   const watches=harvestView(w,p,me,region??firstHome?.region??0)
   const honors=w.regions[region??firstHome?.region??0].honors??[]
   const field=[5,6].some(id=>w.nodes[id-1].owner===p.id)?fieldView(w,p):undefined
-  return {tick,nodes,routes,log,regions,wild,me,players,deals,region,honors,watches,field,shore:shoreView(w,p,nodes),grounds:grounds(w,p,nodes,region),evidence}
+  const agreements=deals.map(d=>{
+    const c=d.compact
+    return c && w.players[c.sponsor-1].figBond===c.id?{...d,compact:{...c,bonded:true}}:d
+  })
+  return {tick,nodes,routes,log,regions,wild,me,players,deals:agreements,region,honors,watches,field,shore:shoreView(w,p,nodes),grounds:grounds(w,p,nodes,region),evidence}
 }

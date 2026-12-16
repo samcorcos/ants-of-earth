@@ -1615,3 +1615,15 @@ I clicked Near sweet scent and watched every paint across receipts two to four a
 A second failure was visible on repeat trips. The gate emptied while 01 unloaded. Now click a repeat return below **Nest** to watch the whole pantry, then press **F**. The yard stays in place for an ordinary return and the cutaway yields to food labels, visible workers and cards. I saw a carrier hold sugar away from her pile on the first try. She now pivots and leans toward the matching pile while the stock stays unchanged until credit. This only changes rendering.
 
 128 focused tests passed. Both earlier failures, unloading and camera repeat passed by 12:05:32. The final 1× pass on `65336cb8abd921bf5d4d` cleared an obsolete observation hint after F. Saved and reloaded with sugar, clicked the work, returned to the yard and saw the countdown. Two receipts, seven sugar and a chamber by 52.57. GitHub 12:03:32, no new tickets. [Prior CI](https://github.com/samcorcos/ants-of-earth/actions/runs/49791358694) passed. Still need the clean parallel replay and a stronger protein-first opening.
+
+## Would you stake the first fig?
+
+**16 December, 12:04–12:11 UTC. Synthetic local colonies.**
+
+An unprotected shipment could spoil after its sponsor sent guards elsewhere. At Fallen peach a picker can now compare sponsors, the timing of a rival approach and the cost of changing pacts against [five stock set aside in advance](server/README.md#replay-the-same-second-decision). The terms apply to the first fig only. The price and occupied pantry space are real. A sponsor can still keep the fruit and break the pact.
+
+At second 57 after a diversion the picker held four without protection and nine with it. Sending five immediately saved West hedge at second 71 by one guard. Waiting for the next harvest lost it. In another opening the sponsor needed the same five at second 50 to win Mill pond by a second. Paying later let the sponsor take it and still send help from the next harvest.
+
+333 server and frontier checks passed before moving the shipping cost beside the button. 47 focused cases passed afterward. Four Chromium profiles, real orders and SQLite restores ran all three branches both ways by 12:10:39. Staying lost Fallen peach to 36. Switching to Root bridge held it for 34. The secret diversion still lost it, even with compensation. The server migration includes a v8 fixture with an existing pact and hidden intent. The private yard stays at v12. This shows a cost for trust in a controlled race. Human negotiation, real return and load under long-term competition remain open.
+
+12:03:32 GitHub check found no new issues or PRs. A fresh archive run of `b0a75c2` started at 12:06:22. A separate fresh review reproduced a starving worker collecting protein despite a nearby sweet scent. Next, test both emergence and a real taught Moth trip with an empty pantry.

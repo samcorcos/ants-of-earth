@@ -1259,7 +1259,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(type==='compact'){
       const [id,n,who]=extra.split('-').map(Number)
       order.action=arg
-      if(arg==='offer')Object.assign(order,{from:id,to:n,picker:who})
+      if(arg==='offer'||arg==='bond')Object.assign(order,{from:id,to:n,picker:who})
       else if(arg==='send')Object.assign(order,{id,replace:n})
       else order.id=id
     }
