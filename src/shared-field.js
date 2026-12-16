@@ -1,3 +1,4 @@
+import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
 import {outwardPace} from '../server/habitat.js'
 // The server sends positions, targets and arrival times. Interpolation here
 // only paints a leg already in progress. Food, tides and ownership stay remote.
@@ -362,7 +363,8 @@ function paint(v,now) {
 export function sharedKey(view,key) {
   if(!view?.allowed)return false
   const k=key.toLowerCase()
-  if(k==='h'||k==='t')view.send({action:k==='h'?'home':'teach'})
+  if(k==='t'&&view.plan?.selectedOptions[0]?.disabled)return true
+  if(k==='h'||k==='t')view.send(k==='h'?{action:'home'}:teachOrder(view.plan))
   else {
     const vector={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]}[k]
     if(!vector)return false
@@ -432,7 +434,7 @@ function familyPanel(content,s,n,v,worker) {
   }
 }
 
-export function sharedField(content,s,id,v,esc,send) {
+export function sharedField(content,s,id,v,esc,send,habit) {
   const n=s.nodes.find(p=>p.id===id), f=workerField(s,id)
   if(!f||n?.owner!==s.me.id) {
     content.innerHTML='<article class="f-intro"><h2>The trail changed hands</h2><p>Your worker can no longer deliver here. Your sanctuary is safe.</p><button data-front="fieldBack">Back to region</button></article>'
@@ -463,9 +465,13 @@ export function sharedField(content,s,id,v,esc,send) {
       <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
       <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, forgo 1 stock to protect a crop or restore one layer at rain. Taught trails repeat this as needed.</p></div>
       <div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>
-      <div class="ff-body"><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
+      <div class="ff-body sf-teaching"><select data-plan hidden aria-label="Where should the worker wait after teaching?" aria-describedby="sf-lesson">
+        <option value="">Wait at home</option>
+        <option value="crop">Wait at crop</option>
+        <option value="recall">Crop + recall</option>
+      </select><button class="f-primary" data-teach>Teach trail</button><p class="sf-record"></p></div>
       <div class="sf-wait" hidden><button data-wait aria-pressed="false"></button><p class="ff-instructions"></p></div>
-      <button data-duty aria-pressed="false">Follow colony policy</button><div class="sf-orders ff-instructions"></div>
+      <button data-duty aria-pressed="false">Follow colony policy</button><div id="sf-lesson" class="sf-orders ff-instructions"></div>
       <div class="ff-instructions">A taught trail runs while away and leaves five guards behind. Manual steering cancels the order.</div>
       </aside></div></article>`
     const canvas=content.querySelector('canvas')
@@ -502,7 +508,9 @@ export function sharedField(content,s,id,v,esc,send) {
       send(a?.berryUntil?{action:'eat'}:{action:'pack',enabled:!a?.pack})
     }
     content.querySelector('[data-home]').onclick=()=>send({action:'home'})
-    content.querySelector('[data-teach]').onclick=()=>send({action:'teach'})
+    v.plan=content.querySelector('[data-plan]')
+    v.plan.onchange=()=>v.describePlan()
+    content.querySelector('[data-teach]').onclick=()=>send(teachOrder(v.plan))
     content.querySelector('[data-wait]').onclick=()=>send({action:'wait',enabled:!v.f.workers[i].wait})
     content.querySelector('[data-duty]').onclick=()=>send({action:'duty',enabled:!v.f.workers[i].duty})
   }
@@ -562,6 +570,7 @@ export function sharedField(content,s,id,v,esc,send) {
       'An ally next door can select your nest and offer relief for a packed fig. Stored figs spoil after 90s.'
   }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
+    (incoming||worker?.recalled?returnClock(worker,f.gates[i],s.tick):'')+
     (worker?.report||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
   const spill=f.crops.find(p=>p.until>s.tick)
   const race=content.querySelector('.sf-spill')
@@ -597,9 +606,22 @@ export function sharedField(content,s,id,v,esc,send) {
   duty.textContent=worker?.duty?'Following '+(guard?'Guard':'Harvest')+' · Stop following':'Follow colony policy'
   const count=(n,label)=>n?' · '+n+' '+label+(n===1?'':'s'):''
   const counts=count(worker?.recalls,'recall')+count(worker?.diversions,'spare trip')
-  content.querySelector('.sf-orders').textContent=!worker?.auto?'':!worker.duty?
-    (worker.wait?'Guard calls her home before pickup if attacked. A rival can lure her away with a raid.':'Guard recalls her at the first warning. Harvest uses a second taught trail while waiting for food.'):
-    (guard?'Guard recalls her before pickup. She must still walk home.':
+  // Keep the same select across polls. An alert or policy change cannot
+  // silently replace the order the player was about to confirm.
+  const available=!worker?.auto&&!worker?.away&&target&&Math.hypot(target.x-crop.x,target.y-crop.y)<1
+  v.plan.hidden=!available
+  v.plan.options[2].disabled=!guard
+  if(!available)v.plan.value=''
+  v.describePlan=()=>{
+    const blocked=v.plan.value==='recall'&&!guard
+    content.querySelector('[data-teach]').disabled=blocked
+    content.querySelector('.sf-orders').textContent=blocked?'Guard is off. Choose another plan or switch to Guard.':lesson(n,habit,v.plan.value,guard)
+  }
+  if(available)v.describePlan()
+  else content.querySelector('.sf-orders').textContent=!worker?.auto?'':!worker.duty?
+    (worker.wait?(guard?'No recall. Follow Guard for an early return before pickup. A feint can cost the crop.':'No recall. Switch to Guard and follow it to call her back on attack.'):
+      'Following only this trail. Guard can recall her. Harvest can use a spare.'):
+    (guard?n.name+' worker · '+guardCue:
       worker.wait?'Harvest keeps her at the crop even during an attack.':
       v.spare?'Harvest uses the blue spare trail when food runs out. She may miss the next fruit.':
       'Harvest needs a spare trail. Carry home another crop, teach it and follow policy again.')+counts

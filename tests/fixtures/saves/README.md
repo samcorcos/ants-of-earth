@@ -22,3 +22,5 @@ The v4 pulling snapshot starts from beetle.json with a joint pull on source 2, s
 The v4 trace snapshot starts from the earned crossing at seed 77. Start the suggested trail investigation with openingOrder and advance one second. The automatic scout should resume Auto after returning.
 
 The v5 scent snapshot starts at two-nests.json, visits Pantry Lane, emerges with E and pauses at local tick 362. At 1440 × 900 click the NW savory scent (368, 210) and save before another tick. The client used to hold the intended pickup outside the simulation. Transfer it to this worker only. SHA-256 of the uncompressed save is 9a2c2eabfd876bce87d1e807a014a45df2226e781901de8f0db56cb457b06f90.
+
+`summer-v6.json.gz` was earned playing Oak Hollow in Chromium at 4× through the heat. At 1,800.33 seconds Red holds both approaches, with ten workers and seventeen sugar at home. See `tests/first-route-save.js` for the two-load branch. Uncompressed SHA-256 `c7097c4dc2aa60fd0228c10d93a4d2cf51070f7da2c0e969e577a9810963b337`.

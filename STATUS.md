@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **03:02 UTC.** About 225 active minutes. In a local shared field, reach the fig, deliver it and use [Teach trail](research/first-route.md). Choose to stay home, wait at the crop, or follow Guard and return before pickup if a raid comes. In two local Chromium profiles, one feint was enough to split the fruit. Compare an actual double claim. Server and old-save checks passed 188/188 on Node 24. A separate solo candidate passed 1,198 Node checks. Its full four-job desktop run is in progress. Fable's #16 is being replayed separately. No new human session or scale evidence.
+
 - **02:35 UTC.** About 199 active minutes. On the [shared recovery route](research/frontier-spill.md), a scout's interception now leaves a contestable ration for 36 seconds. Two Chromium profiles reconnected mid-carry. Racing for the second ration changed the final split from 6–0 to 3–3. The server v6 fixture, restart and replay checks passed. Build `12406e02842cf27f39b2` passed 166 Node checks covering all server test files plus the two soil tests. These are local experiments with synthetic colonies.
 
 - **02:34 UTC.** About 198 active minutes. [The yard comparison](PLAYTESTS.md#keeping-the-yard-while-opening-it-faster) found identical full terrain pixels in Chromium and 58.4% less CPU across four soil fills. Worker 01 still emptied the moth from one click. Two reference tests passed in a clean build. A separate integration run passed 92 of 116 browser cases. Replay those failures before putting that build in the preview. GitHub Actions passed on `db9477e`. No issue changes at 01:27, 01:38, 01:49, 02:02, 02:12, 02:22 or 02:31.

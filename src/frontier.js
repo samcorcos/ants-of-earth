@@ -802,7 +802,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   popup.addEventListener('keydown',e=>{
     e.stopPropagation()
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
-    if(global==='forage' && sharedKey(field,e.key)) e.preventDefault()
+    if(global==='forage' && !e.target.matches('[data-plan]') && sharedKey(field,e.key)) e.preventDefault()
     if(global!=='field')return
     const d=node(s,fieldId)?.detour
     const step=field?.live?carrierKey(d?.freight?.run,e.key):fieldKey(d,e.key)
@@ -831,7 +831,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       if(origin===target)target=null
       if(region===null)region=s.region??regionOf(node(s,origin))
       if(global==='forage'){
-        field=sharedField(content,s,fieldId,field,esc,sendForage)
+        field=sharedField(content,s,fieldId,field,esc,sendForage,flight?.habit)
         if(field){
           const below=field.canvas.parentElement
           if(!below.querySelector('[data-shifts]'))field.canvas.insertAdjacentHTML('afterend','<div class="f-options" data-shifts></div>')

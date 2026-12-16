@@ -305,6 +305,15 @@ export function fieldOrder(w,n,c,check) {
     if(a.away) a.report=a.duty?'Following colony policy.':'Following only the taught trail.'
   } else {
     check(c.action==='teach' && !a.away && a.route.length && !a.auto,'Bring food back before teaching this trail.')
+    // A combined teaching order uses only the trail the server saw her
+    // deliver. Resolve recall before the first automatic departure.
+    if(c.plan!==undefined){
+      check(c.plan==='crop'||c.plan==='recall','Choose how to wait for this crop.')
+      check(sourceOf(a,a.route)===0,'Wait only at the main crop.')
+      check(c.plan!=='recall'||w.players[n.owner-1].policy==='guard','Switch to Guard first.')
+      a.wait=true
+      a.duty=c.plan==='recall'
+    }
     // A spare path must have been walked home with a real load and taught.
     // Retain at most two distinct destinations per occupation.
     a.paths=[a.route,...(a.paths??[]).filter(path=>sourceOf(a,path)!==sourceOf(a,a.route))].slice(0,2)

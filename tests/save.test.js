@@ -11,11 +11,10 @@ import {advance,site} from '../src/campaign.js'
 
 const fixture=name=>readFileSync(new URL('./fixtures/saves/'+name+'.json',import.meta.url),'utf8')
 
-for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v3','trace-v4','pulling-v4','scent-v5']){
-  const isV2=['beetle','reserved'].includes(name)
-  const schema=name.endsWith('-v5')?5:name.endsWith('-v4')?4:name==='rose-v3'?3:isV2?2:1
+for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v3','trace-v4','pulling-v4','scent-v5','summer-v6']){
+  const schema=Number(name.match(/-v(\d+)$/)?.[1])||(['beetle','reserved'].includes(name)?2:1)
   test('v'+schema+' '+name+' migrates, simulates a minute and round-trips',()=>{
-    const raw=['rose-v3','trace-v4','scent-v5'].includes(name)?gunzipSync(readFileSync(new URL('./fixtures/saves/'+name+'.json.gz',import.meta.url))).toString():fixture(name)
+    const raw=['rose-v3','trace-v4','scent-v5','summer-v6'].includes(name)?gunzipSync(readFileSync(new URL('./fixtures/saves/'+name+'.json.gz',import.meta.url))).toString():fixture(name)
     assert.equal(JSON.parse(raw).version,schema===1?undefined:schema)
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)

@@ -1,3 +1,4 @@
+import {yardHabit} from './first-route.js'
 import {recommendation,branchAdvice} from './frontier-practice.js'
 // A local memory for the flight screen. Keep raw saves out of network code.
 const names={trail:'Pavement ant',guard:'Red wood ant',seed:'Red harvester',fungus:'Leafcutter'}
@@ -7,7 +8,8 @@ export function departure(realm){
   if(s?.over||!Number.isFinite(first)||first<0||!Object.hasOwn(names,realm.species))return null
   const minute=Math.floor(first/60)+':'+String(Math.floor(first%60)).padStart(2,'0')
   const role=recommendation(realm)
-  return {...(role?{role}:{}),species:realm.species,label:names[realm.species],minute,summer:!!s.history.won}
+  const habit=s.history.won&&yardHabit(s)
+  return {...(habit?{habit}:{}),...(role?{role}:{}),species:realm.species,label:names[realm.species],minute,summer:!!s.history.won}
 }
 
 export function invitation(flight,scene,button){
