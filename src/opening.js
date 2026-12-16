@@ -9,7 +9,7 @@ import {planRoute} from './trail.js'
 import {dist,exposed} from './terrain.js'
 import {gateWarning} from './recruit.js'
 import {repeatBlock} from './haul.js'
-import {onErrand} from './staffing.js'
+import {onErrand,onRelay} from './staffing.js'
 
 const period=120
 const team=s=>s.ants.filter(a=>!a.rival)
@@ -269,7 +269,7 @@ export function pairedFind(s){
   // committed helpers on their jobs while the player follows the scout.
   const ready=a=>!a.rival&&!a.load&&!a.haul&&!a.visiting&&!a.errand&&!a.afterDrop&&!a.nextJob&&
     !a.inspecting&&!a.marker&&a.cooldown<=s.time&&a.health>=.8&&
-    !s.group?.members.some(m=>m.id===a.id)&&a.id!==s.satellite?.outer&&a.id!==s.satellite?.inner&&
+    !s.group?.members.some(m=>m.id===a.id)&&!onRelay(s,a)&&
     (['scout','idle','forage','move'].includes(a.task)||a.task==='waiting'&&a.source===food.id)
   if(!ready(scout))return
   const partner=here===scout?s.ants.find(a=>a!==scout&&a.auto&&a.role==='general'&&ready(a)):here

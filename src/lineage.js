@@ -311,6 +311,27 @@ export function climateLoad(s,count) {
   return load/100
 }
 
+// An ordinary pickup takes today's plan. A relay keeps the walks
+// assigned when it started, even across an edit on the same paused tick.
+// A split can add one stop on a segment. Never discard a real turn.
+function markedPickup(s,a,f){
+  const plan=f?.planned,r=s.satellite
+  if(!plan||!(plan.placed>=(f.fell||0)))return false
+  if(!r||r.source!==f.id||a.id!==r.inner&&(a.id!==r.outer||r.closing))return true
+  const path=plan.path
+  if(!path||!r.innerPath?.length||!r.outerPath?.length)return false
+  const walk=r.innerPath.concat(r.outerPath.slice(1))
+  if(walk.length===path.length+1){
+    const i=r.innerPath.length-1,p=walk[i-1],q=walk[i],t=walk[i+1]
+    if(!p||!t)return false
+    const dx=q.x-p.x,dy=q.y-p.y,ex=t.x-q.x,ey=t.y-q.y
+    if(dx*ex+dy*ey<0||Math.abs(dx*ey-dy*ex)>1e-6)return false
+    walk.splice(i,1)
+  }
+  return walk.length===path.length&&walk.every((p,i)=>
+    Math.abs(p.x-path[i].x)<1e-7&&Math.abs(p.y-path[i].y)<1e-7)
+}
+
 export function traits(s,dt,afterCredit) {
   if(!s.lineage||s.over)return
   const l=s.lineage,e=l.economy
@@ -326,8 +347,14 @@ export function traits(s,dt,afterCredit) {
       if(!a.tripRecord || a.tripRecord.source!==a.source) {
         const f=s.foods[a.source]
         a.tripRecord={source:a.source,kind:a.load,before:a.career?.delivered??0,
-          marked:!!f?.planned&&f.planned.placed>=(f.fell||0),covered:false}
-        if(s.road)Object.assign(a.tripRecord,{road:s.road.run,pickup:s.time})
+          marked:markedPickup(s,a,f),covered:false}
+        if(s.road){
+          // A porter can complete a marked route, but takes the load at
+          // the cache. Only the worker at the patch gets a pickup time.
+          a.tripRecord.road=s.road.run
+          const r=s.satellite
+          if(!r||r.inner!==a.id||r.source!==a.source)a.tripRecord.pickup=s.time
+        }
         if((s.pathId||s.road)&&l.species==='trail')Object.assign(a.tripRecord,{
           started:s.pathStarted,repeat:a.haul?.source===a.source,placed:f?.planned?.placed
         })

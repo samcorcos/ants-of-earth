@@ -4,7 +4,8 @@ import {mismatch,moistureAdvice} from './culture.js'
 import {reserveTarget} from './economy.js'
 import {redGoal} from './red-reserve.js'
 import {strong} from './descent.js'
-import {onErrand} from './staffing.js'
+import {onErrand,waitForHelp,relayPicker} from './staffing.js'
+import {inboundLift,pendingHelper} from './lift-call.js'
 import {carriedReport,extraDew} from './recruit.js'
 import {patrolAdvice} from './wood.js'
 import {habitatRule} from './mechanics/index.js'
@@ -25,6 +26,16 @@ export function reserveLabel(s){
 // An idle worker checks demand every few seconds. The last carrier can
 // unload or be recalled between checks. Report only what is observable now.
 export function reservePause(s,a){
+  // Her saved reason describes the instant she reached the beetle. A
+  // partner may have answered, taken another order or lost her load since.
+  if(!a.rival&&a.task==='waiting'){
+    if(!s.foods[a.source]?.amount)return {label:'Patch empty',why:'The last portion is gone'}
+    const b=inboundLift(s,a)
+    if(b)return report(b,'coming to help lift the beetle')
+    const carrier=pendingHelper(s,a)
+    if(carrier)return {label:'Waiting for #'+number(carrier),why:'Worker '+number(carrier)+' will unload '+carrier.load+' before helping'}
+    return {label:'Waiting for help',why:'The beetle needs a second worker'}
+  }
   if(a.role==='guard')return posting(s,a)
   if(gardenDuty(s,a))return {label:'Tending emergency crop',why:'Refilling the fungal reserve for brood meals'}
   // Idle describes movement. An assigned Nurse can still be maintaining
@@ -47,7 +58,7 @@ export function reservePause(s,a){
     if(b.load){
       if(!needed(b.load))continue
       const unloading=b.task==='deposit'
-      const home=b.task==='home'&&b.id!==s.satellite?.outer||b.task==='tunnel'&&b.job==='deposit'
+      const home=b.task==='home'&&!relayPicker(s,b)||b.task==='tunnel'&&b.job==='deposit'
       const verb=unloading?'unloading':home?'bringing':'carrying'
       return report(b,verb+' '+b.load+(home?' home':''))
     }
@@ -60,9 +71,9 @@ export function reservePause(s,a){
   if(waiting)return report(waiting,'waiting for help at heavy prey')
   return {label:'Checking stores',why:'No active trip covers the shortfall'}
 }
+const number=b=>String(b.number??b.id+1).padStart(2,'0')
 function report(b,verb){
-  const number=String(b.number??b.id+1).padStart(2,'0')
-  return {label:'Waiting for #'+number,why:'Worker '+number+' is '+verb}
+  return {label:'Waiting for #'+number(b),why:'Worker '+number(b)+' is '+verb}
 }
 
 // Describe observable conditions now. Stores and orders can change between
@@ -90,9 +101,12 @@ function describe(s,a){
       return hungry+', '+c.protein+' protein stored. She stays in the nursery until a larva needs a meal and protein is available.'
     case 'dig':
       return 'The nest fits '+c.capacity+' now. In '+remaining(workTime(s,'dig',a.rival))+' seconds of digging she can spend 1 sugar to make space for three more.'
-    case 'deposit':
+    case 'deposit': {
+      const caller=s.liftCall?.helper===a.id&&s.ants.find(b=>b.id===s.liftCall.caller)
+      const helping=caller&&pendingHelper(s,caller)===a
       return 'Her load adds '+(a.load==='sugar'?'2 sugar':'1 protein')+' after '+remaining(workTime(s,'deposit'))+' seconds of unloading.'+
-        (a.afterDrop?' Your next order is queued.':'')
+        (helping?' She’ll help Worker '+number(caller)+' lift the beetle next.':a.afterDrop?' Your next order is queued.':'')
+    }
     case 'visit':
       return 'You sent her to the queen. The trip ends in the royal chamber.'
     case 'enter':
@@ -114,11 +128,16 @@ function describe(s,a){
         ? 'She searches for new supplies and shares finds with carriers. Each discovery or destination starts a fresh search.'
         : 'She checks for new supplies before the next trip. She can return to other work when she reaches her destination or finds food. '+stores
     case 'waiting': {
-      const partner=s.ants.some(b=>b!==a&&b.rival===a.rival&&b.source===a.source&&
-        (b.task==='forage'||b.task==='tunnel'&&b.outbound?.job==='forage'))
-      if(partner) return 'A sister is coming. Both can carry a share once they meet at the beetle.'
-      if(a.auto) return 'This lift needs two. Without a partner on the way she soon returns to colony duties.'
-      return 'This lift needs two. Call a sister within '+Math.ceil(a.wait)+' seconds or choose a lighter meal.'
+      if(!f?.amount)return 'No lift is needed.'
+      if(inboundLift(s,a))return f.amount<2?'Only one portion remains.':'Both can carry a share if they meet here.'
+      if(pendingHelper(s,a))return 'The call lasts up to '+Math.ceil(s.liftCall.until-s.time)+' more seconds.'+(a.id===s.player?' C cancels.':'')
+      if(!s.ants.some(b=>b!==a&&b.rival===a.rival))return 'She’s alone. Choose a lighter meal for now.'
+      if(a.id===s.player){
+        const cue=waitForHelp(s,a)
+        if(cue)return cue[1]
+        return 'Press C to call a sister.'+(a.auto?' Auto moves on soon.':' She waits up to '+Math.max(0,Math.ceil(a.wait))+' more seconds.')
+      }
+      return a.auto?'Without a partner she soon returns to colony duties.':'She waits up to '+Math.max(0,Math.ceil(a.wait))+' more seconds.'
     }
     case 'forage': {
       if(!a.rival&&a.auto&&!a.haul&&extraDew(s,f))

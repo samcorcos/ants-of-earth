@@ -8,7 +8,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=9
+export const version=10
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -132,6 +132,16 @@ const migrations=[
     // Handovers before v9 never preserved departure times. Keep existing
     // independent plans without reviving a cancelled one.
     for(const n of d.realm?.nodes??[])if(record(n))delete n.kinHold
+  },
+  d=>{
+    // A v9 cache ledger always reflected physical losses immediately.
+    // Preserve those counts without adding phantom uncollected loads.
+    const reset=s=>{if(record(s?.satellite))delete s.satellite.unseen}
+    reset(d.s)
+    for(const n of d.realm?.nodes??[]){
+      reset(n?.sim)
+      reset(n?.redNest)
+    }
   }
 ]
 function check(ok){
@@ -266,8 +276,15 @@ function validBreedingReports(s){
     n.restUntil>n.time&&n.restUntil<=n.time+211)
   return valid(s.recruit.reports)&&Object.values(s.recruit.memory??{}).every(valid)
 }
+// Missing loads are already absent from the stack. Only the colony’s
+// latest observation can lag. The two slots are a physical upper bound.
+function validCacheNews(r){
+  return r?.unseen===undefined||record(r)&&Number.isSafeInteger(r.unseen)&&
+    r.unseen>=1&&r.unseen<=2&&Number.isSafeInteger(r.stolen)&&r.unseen<=r.stolen&&
+    list(r.loads)&&r.loads.length+r.unseen<=2
+}
 function validBody(s){
-  return s && point(s.home) && point(s.rival) && record(s.stats) &&
+  return s && point(s.home) && point(s.rival) && record(s.stats) && validCacheNews(s.satellite) &&
     (s.groundAge===undefined||Number.isSafeInteger(s.groundAge)&&s.groundAge>=0)&&
     validSharedRoute(s)&&validKitchen(s)&&validPlanting(s)&&validLookout(s)&&validBreedingReports(s)&&
     (s.gateWatch==null||record(s.gateWatch)&&[0,1,2,4].includes(s.gateWatch.size)&&typeof s.gateWatch.last==='string')&&

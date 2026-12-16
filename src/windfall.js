@@ -1,3 +1,4 @@
+import {cacheCount} from './cache-news.js'
 import {aphidHost,preyStep,settlePrey,surfaceAge} from './prey.js'
 // The opening has a fixed food budget. After that, fruit falls every two
 // minutes. At two sugar per load, 20 loads cover 25 workers for one interval
@@ -27,7 +28,7 @@ export function windfall(s) {
   // A covered jam dish still occupies its site.
   const empty = s.foods.filter(f => !(f.id===0&&s.ecology?.kitchen?.coveredJam) &&
     !f.perennial && f.name!=='Honeydew' && f.kind === 'sugar' && !f.amount &&
-    !(s.satellite?.source===f.id&&s.satellite.loads.length) &&
+    !(s.satellite?.source===f.id&&cacheCount(s.satellite)) &&
     !s.ants.some(a => a.source === f.id && (a.load || a.task === 'forage' || a.outbound?.job === 'forage')))
   const east = index % 2 === 1
   const local = empty.filter(f => (f.x > 1900) === east)

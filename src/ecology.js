@@ -131,7 +131,7 @@ function staff(s,ants,target,description){
     return false
   }
   if(!a){
-    a=ants.find(freeTender)
+    a=ants.find(a=>freeTender(s,a))
     if(!a)return false
     e.staff=a.id
     Object.assign(a,{source:-1,task:'move',target:point(target),path:route(s,a,target),

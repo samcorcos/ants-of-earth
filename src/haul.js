@@ -1,8 +1,9 @@
+import {onRelay} from './staffing.js'
 import {strong} from './descent.js'
 // One named carrier, one source or scent. Keep the standing role for later.
 // Colony priorities and the other carriers are deliberately untouched.
 const busy=(s,a,redirect=false)=>a.rival||a.visiting||a.errand||a.afterDrop&&!(redirect&&queuedPatch(a))||
-  s.group?.members.some(m=>m.id===a.id)||[s.satellite?.inner,s.satellite?.outer].includes(a.id)
+  s.group?.members.some(m=>m.id===a.id)||onRelay(s,a)
 
 // The nursery and the first dig site share a tunnel. Let a carrier
 // spend the extra time there without giving up her proven route.

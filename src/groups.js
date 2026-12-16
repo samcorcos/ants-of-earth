@@ -1,3 +1,4 @@
+import {onRelay} from './relay-duty.js'
 import {wave,raidClock,gateStatus} from './raids.js'
 import {retryPatch,clashHTML} from './clash.js'
 import {releaseShift} from './opening.js'
@@ -141,7 +142,7 @@ function coordinate(s,g){
 // rendezvous before leaving, then release the escorts on delivery or interruption.
 function retryTeam(s){
   return s.ants.filter(a=>free(s,a)&&a.health===1&&['general','carrier','guard'].includes(a.role)&&
-    s.satellite?.outer!==a.id&&s.satellite?.inner!==a.id&&!onShift(s,a))
+    !onRelay(s,a)&&!onShift(s,a))
     .sort((a,b)=>dist(a,s.home)-dist(b,s.home)).slice(0,count(s))
 }
 function retryStep(s,g){
@@ -176,7 +177,7 @@ function gateTeam(s,entry,standing){
     ['general','guard'].includes(a.role)&&!a.grip&&!a.inspecting&&
     !(a.task==='escort'&&a.escortId!=null)&&
     !a.afterDrop&&!a.nextJob&&!a.resumeWork&&!a.outbound&&
-    s.satellite?.outer!==a.id&&s.satellite?.inner!==a.id&&!onShift(s,a)))
+    !onRelay(s,a)&&!onShift(s,a)))
     .sort((a,b)=>dist(a,entry)-dist(b,entry))
 }
 

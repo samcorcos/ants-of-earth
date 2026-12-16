@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. A later reconnect at 08:02:02–08:02:14 took 12 seconds. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** The current run began at 23:15:06 UTC on 15 December. The [eight-hour report](PLAYTESTS.md#eight-active-hours) went to the owner at 07:16:40 UTC on 16 December, after the earliest eligible instant of 07:16:27. Reconnects lasted 56 seconds at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Later reconnects took 12 seconds at 08:02:02 and 31 seconds at 09:11:32. Count further interruptions separately. Previous runs and game clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **09:13 UTC.** About 596 active minutes. [Relay and worker observations](PLAYTESTS.md#a-picker-a-porter-and-a-missing-load) cover the v10 migration, loss of sight, guarding a marked cache, opportunity costs, first invitations and family reunions. Run the [Oak comparison](research/relay-cache.md) and try both placements on a trail bend in Orders. GitHub green on eeb80e0. At 09:05 six issues remained and there were no open pull requests. Next repair interrupted Repeat, test ambiguous early controls, challenge Focus across a season, and show actual missing loads after an interruption. The full older browser run still has failures.
 
 - **08:50 UTC.** About 573 active minutes. [Living Road in the browser](PLAYTESTS.md#following-the-second-worker-to-the-pantry) confirmed Rose Garden and Pantry Lane on the same attempt after two different failures. All three Ford choices and map polling passed on the final build. The Red warning scenario is still stale. The first Peach run spent 98.5s on one unchanged goal during a passive agent run. Test a direct handoff and a meal detour without interrupting Repeat.
 

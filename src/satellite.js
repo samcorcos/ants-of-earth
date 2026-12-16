@@ -1,13 +1,16 @@
+import {cacheCount,cacheSeen} from './cache-news.js'
 // One temporary relay on a taught fruit trail. The stack contains physical
 // loads, never pantry units. Only a trip all the way underground earns credit.
 import {dist,point,route} from './terrain.js'
-import {planRoute} from './trail.js'
+import {planRoute,relayCircuit} from './trail.js'
+import {webRisk} from './webs.js'
 
 const crew=(s,id)=>s.ants.find(a=>!a.rival&&a.id===id)
 const active=(s,a)=>a&&a.auto&&!a.haul&&!a.errand&&['general','carrier'].includes(a.role)&&
   a.task!=='flee'&&a.cooldown<=s.time&&!s.group?.members.some(m=>m.id===a.id)&&
   !(s.opening?.active&&s.opening.id===a.id)
-const eligible=(s,a)=>active(s,a)&&!a.rival&&a.id!==s.player&&a.health>=.8&&!a.load&&
+const eligible=(s,a)=>active(s,a)&&!a.visiting&&!a.grip&&!a.inspecting&&!a.nextJob&&
+  !a.afterDrop&&!a.resumeWork&&!a.rival&&a.id!==s.player&&a.health>=.8&&!a.load&&
   ['idle','scout','forage'].includes(a.task)&&!(a.task==='forage'&&s.foods[a.source]?.heavy)
 const taught=f=>f?.seen&&f.taught&&f.kind==='sugar'&&f.amount>0
 const number=a=>'#'+String(a.number).padStart(2,'0')
@@ -28,14 +31,59 @@ function split(path){
   }
 }
 
+// planRoute puts the *reachable*, snapped waypoint objects in path. A
+// stone avoidance point is not a player's mark, even at a similar bearing.
+function divide(plan,mark){
+  if(!mark)return split(plan.path)
+  const cache=plan.waypoints[mark-1]
+  const i=plan.path.indexOf(cache)
+  if(i<1||i===plan.path.length-1||dist(cache,plan.path[0])<1||dist(cache,plan.path.at(-1))<1)return
+  return {cache,innerPath:plan.path.slice(0,i+1),outerPath:plan.path.slice(i)}
+}
+
+const crewFor=(s,f)=>s.ants.filter(a=>eligible(s,a)).sort((a,b)=>dist(a,f)-dist(b,f)).slice(0,2)
+
+function forecast(s,plan,mark){
+  const legs=divide(plan,mark)
+  if(!legs)return
+  const {innerPath,outerPath,cache}=legs
+  const inner=relayCircuit(s,innerPath,true),outer=relayCircuit(s,outerPath,false)
+  // At this distance even a brief wait can put a stored load within
+  // reach. Never consult an unobserved rival or hidden web.
+  let red=Infinity
+  for(const a of s.ants)if(a.rival&&a.visible&&!a.inside&&!a.visiting)red=Math.min(red,dist(a,cache))
+  // The outer limit is the local support radius in an encounter. A
+  // visible worker in that range can matter without intending to steal.
+  const warning=red<40?'Red at cache':webRisk(s,[cache])?'Web at cache':
+    webRisk(s,outerPath)?'Picker crosses web':webRisk(s,innerPath)?'Porter crosses web':
+    red<110?'Red near cache':inner.risk||outer.risk?'Red near route':inner.hot||outer.hot?'Hot crossing':
+    inner.mud||outer.mud?'Muddy crossing':''
+  return {mark,cache,pick:outer.seconds,haul:inner.seconds,warning}
+}
+
+export function relayOffer(s,f){
+  if(!taught(f)||s.satellite||s.over||s.searchNest)return
+  const [picker,porter]=crewFor(s,f)
+  if(!porter)return
+  const plan=planRoute(s,f,f.planned?.points)
+  const sites=[]
+  for(let i=0;i<=plan.waypoints.length;i++){
+    const row=forecast(s,plan,i)
+    if(row)sites.push(row)
+  }
+  if(sites.length)return {picker,porter,sites}
+}
+
 function end(s,text){
   const r=s.satellite
   // A dropped load is never a delivery. A sister still carrying a load
   // continues physically home via the ordinary return code.
-  s.lastRelay={at:s.time,source:r.source,passed:r.passed,stolen:r.stolen,
-    lost:r.loads.length,text}
+  // If the crew leaves before checking, the uncollected count is all
+  // they can report. Never recover or pay for a missing load here.
+  const lost=cacheCount(r)
+  s.lastRelay={at:s.time,source:r.source,passed:r.passed,stolen:r.stolen-(r.unseen||0),lost,text}
   delete s.satellite
-  return text+(r.loads.length?' · '+r.loads.length+' cached loads lost':'')
+  return text+(lost?' · '+lost+' uncollected':'')
 }
 
 export function satelliteOrder(s,key){
@@ -43,18 +91,19 @@ export function satelliteOrder(s,key){
   const r=s.satellite
   if(r){
     if(key!=='stop')return 'One relay at a time'
-    if(!r.loads.length)return end(s,'Relay stopped')
+    if(!cacheCount(r))return end(s,'Relay stopped')
     r.closing='Relay stopped'
     return 'Finishing the cached loads'
   }
-  const f=s.foods[Number(key)]
+  const selected=/^(0|[1-9]\d*)(?:-at-([1-8]))?$/.exec(key)
+  const f=selected&&s.foods[Number(selected[1])]
   if(s.over||!taught(f))return 'Bring home fruit to teach an active trail'
-  const pair=s.ants.filter(a=>eligible(s,a)).sort((a,b)=>dist(a,f)-dist(b,f))
+  const pair=crewFor(s,f)
   if(pair.length<2)return 'Need two free automatic haulers'
   const [picker,porter]=pair
-  const path=planRoute(s,f,f.planned?.points).path
-  const legs=split(path)
-  if(!legs)return 'No path to the fruit'
+  const plan=planRoute(s,f,f.planned?.points)
+  const legs=divide(plan,Number(selected[2]||0))
+  if(!legs)return selected[2]?'That turn is no longer on the trail':'No path to the fruit'
   for(const a of [picker,porter]){
     Object.assign(a,{task:'idle',wait:0,path:[],target:null,source:-1,reason:'Joining the fruit relay'})
   }
@@ -81,7 +130,7 @@ export function shuttle(s,a,surface){
   const approach=here?[]:a.inside||dist(a,s.home)<1?r.innerPath.slice(1):route(s,a,r.cache)
   a.source=r.source
   if(outer){
-    if(r.loads.length>=2)return wait(a,'Relay full · waiting for the porter')
+    if(cacheCount(r)>=2)return wait(a,'Relay full · waiting for the porter')
     a.markedTrip=true
     surface(s,a,f,'forage','Picking fruit for the relay',approach.concat(r.outerPath.slice(1)))
   }else if(!here){
@@ -135,12 +184,18 @@ export function cacheDrop(s,a,reset){
 
 export function advanceSatellite(s,nest,notify){
   const r=s.satellite,outer=crew(s,r.outer),inner=crew(s,r.inner)
+  let news=''
+  if(r.unseen&&cacheSeen(s,r)){
+    news='Relay checked · '+r.unseen+' missing'
+    delete r.unseen
+  }
   if(!active(s,inner)||inner.role!==r.porter||
     (!r.closing&&(!active(s,outer)||outer.role!==r.picker))){
     return notify(s,end(s,'Relay interrupted · crew unavailable'),'alarm')
   }
   if(s.time>=r.ends)r.closing??='Relay shift ended'
-  if(r.closing&&!r.loads.length)return notify(s,end(s,r.closing))
+  if(r.closing&&!cacheCount(r))return notify(s,end(s,r.closing)+(news?' · '+news:''))
+  if(news)notify(s,news,'alarm')
   if(!r.loads.length||s.tick%6)return
   const thief=s.ants.find(a=>a.rival&&!a.visiting&&!a.inside&&a.auto&&!a.load&&
     ['idle','forage','scout'].includes(a.task)&&dist(a,r.cache)<40)
@@ -150,36 +205,56 @@ export function advanceSatellite(s,nest,notify){
   thief.load='sugar'
   thief.source=-1
   nest(s,thief)
-  if(thief.visible)notify(s,'Red took a load at the fruit relay · guard the cache','alarm')
+  if(!cacheSeen(s,r))r.unseen=(r.unseen||0)+1
+  else if(thief.visible&&cacheSeen(s,r,thief))
+    notify(s,'Red took a load at the fruit relay · guard the cache','alarm')
+  else notify(s,'A load went missing from the fruit relay','alarm')
 }
 
 export function satelliteHTML(s,button){
   const r=s.satellite
   if(r){
     const a=crew(s,r.outer),b=crew(s,r.inner)
-    if(!a||!b)return ''
+    if(!b||!r.closing&&!a)return ''
+    const picker=r.closing?'':number(a)+' picks · '
+    const count=cacheCount(r),last=count&&!cacheSeen(s,r)?'Last seen · ':''
     return '<div class="list"><span><b>Fruit relay · '+s.foods[r.source].name+' '+(r.source+1)+'</b> · '+
       (r.closing?'Finishing':Math.ceil(r.ends-s.time)+'s')+
-      '<span class="detail">'+number(a)+' picks · '+number(b)+' hauls · '+r.loads.length+'/2 cached · '+
-      r.passed+' collected · '+r.stolen+' stolen</span></span>'+(r.closing?'':button('satellite:stop','Stop'))+'</div>'+
+      '<span class="detail">'+picker+number(b)+' hauls · '+last+count+'/2 cached · '+
+      r.passed+' collected · '+(r.stolen-(r.unseen||0))+' missing</span><span class="detail">The cache stays put if you change the trail.</span></span>'+(r.closing?'':button('satellite:stop','Stop'))+'</div>'+
       '<div class="choices">'+(r.closing?'':button('watch:'+a.id,'Watch picker '+number(a)))+
       button('watch:'+b.id,'Watch porter '+number(b))+'</div>'
   }
   const choices=s.foods.filter(taught)
   const p=s.lastRelay
-  const report=p&&s.time-p.at<120?'<p>'+p.text.replaceAll('<','&lt;')+' · '+p.passed+' collected · '+p.stolen+' stolen · '+p.lost+' left behind</p>':''
+  const report=p&&s.time-p.at<120?'<p>'+p.text.replaceAll('<','&lt;')+' · '+p.passed+' collected · '+p.stolen+' missing · '+p.lost+' uncollected</p>':''
   if(!choices.length)return report
-  const count=s.ants.filter(a=>eligible(s,a)).length
-  if(count<2)return report
+  if(s.searchNest||s.ants.filter(a=>eligible(s,a)).length<2)return report
+  const leaves=a=>a.task==='forage'&&s.foods[a.source]?.seen?
+    ' (leaves '+s.foods[a.source].name+' '+(a.source+1)+')':a.task==='scout'?' (leaves scouting)':''
+  const rows=choices.map(f=>{
+    const offer=relayOffer(s,f)
+    if(!offer)return ''
+    const {picker,porter,sites}=offer
+    return '<div class="relayPlan"><b>'+f.name+' '+(f.id+1)+'</b> · '+number(picker)+' picks'+leaves(picker)+' · '+number(porter)+' hauls'+leaves(porter)+
+      '<div class="policyChoices">'+sites.map(({mark,pick,haul,warning})=>{
+        const action='satellite:'+f.id+(mark?'-at-'+mark:'')
+        return button(action,(mark?'Turn '+mark:'Auto cache')+
+          '<span class="detail">Pick ~'+pick+'s · Haul ~'+haul+'s</span>'+
+          (warning?'<span class="relayRisk">'+warning+'</span>':''))
+      }).join('')+'</div></div>'
+  }).join('')
+  if(!rows)return report
   return report+'<details><summary>Fruit relay · two workers for 3 min</summary>'+
-    '<p>One sister picks, one hauls from a cache. Red can steal it. A long trail keeps the picker close to fruit. Reassigning either sister abandons the cache.</p>'+
-    '<div class="choices">'+choices.map(f=>button('satellite:'+f.id,f.name+' '+(f.id+1))).join('')+'</div></details>'
+    '<p>Mark a turn on the trail to put the cache there. Close to fruit, the picker can beat Red to the last portions. Only two loads fit. The slower trip sets the pace.</p>'+
+    rows+'<p>Red can steal cached fruit. Moving a trail won’t move the cache. Reassigning a worker leaves the fruit behind.</p></details>'
 }
 
 export function drawSatellite(ctx,s,zoom){
   const r=s.satellite
   if(!r)return
   ctx.save()
+  if(s.ants&&!cacheSeen(s,r))ctx.globalAlpha*=.65
   ctx.translate(r.cache.x,r.cache.y)
   ctx.scale(1/zoom,1/zoom)
   ctx.fillStyle='#302715ee'
@@ -192,7 +267,7 @@ export function drawSatellite(ctx,s,zoom){
   for(let i=0;i<2;i++){
     ctx.beginPath()
     ctx.arc(i*12-6,0,4,0,Math.PI*2)
-    if(r.loads.length>i){ctx.fillStyle='#ffc857';ctx.fill()}
+    if(cacheCount(r)>i){ctx.fillStyle='#ffc857';ctx.fill()}
     else ctx.stroke()
   }
   ctx.restore()

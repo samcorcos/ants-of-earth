@@ -1,3 +1,5 @@
+import {relayPicker} from '../staffing.js'
+import {cacheCount,cacheSeen} from '../cache-news.js'
 import {radius,warning,empty,clear,passages,webRisk,visibleWeb,homeWeb,redLoss} from '../webs.js'
 import {dist} from '../terrain.js'
 import {planRoute} from '../trail.js'
@@ -6,14 +8,16 @@ import {planRoute} from '../trail.js'
 // use the carrier's actual path. A new order won't move a load in transit.
 const atRisk=(s,f)=>f?.seen&&f.amount&&webRisk(s,planRoute(s,f,f.planned?.points).path)
 function crossing(s,w){
-  if(!s.foods[w.source]?.seen)return
-  const canGuide=a=>!a.rival&&!a.visiting&&!a.inside&&!a.errand&&a.id!==s.satellite?.outer
-  // Taking the final drop removes the planning button. Changing a
-  // Repeat plan also leaves the carrier's current return untouched.
+  const origin=s.foods[w.source],r=s.satellite
+  if(!origin?.seen&&!r)return
+  const canGuide=a=>!a.rival&&!a.visiting&&!a.inside&&!a.errand&&!relayPicker(s,a)
+  // Changing a plan leaves the carrier's current return untouched.
+  // A porter knows her own walk even if a rival drew the spider.
   const loaded=s.ants.find(a=>canGuide(a)&&a.load&&a.task==='home'&&s.foods[a.source]?.seen&&
-    (a.source!==w.source||a.haul?.source===w.source||!s.foods[w.source].amount)&&
+    (r&&a.id===r.inner&&a.source===r.source||
+     origin?.seen&&(a.source!==w.source||a.haul?.source===w.source||!origin.amount))&&
     a.path?.length&&webRisk(s,[a,...a.path]))
-  if(loaded)return loaded
+  if(loaded||!origin?.seen)return loaded
   // A crowd heading for the same fruit shares a single preview.
   const checked=new Set()
   for(const a of s.ants){
@@ -21,6 +25,30 @@ function crossing(s,w){
     checked.add(a.source)
     if(atRisk(s,s.foods[a.source]))return a
   }
+}
+// A marked route changes later pickups. The relay keeps its original
+// cache and both walks for this shift, even if the plan now looks safe.
+function exposedRelay(s,w){
+  const r=s.satellite
+  if(!r||!s.foods[r.source]?.seen)return
+  const picker=s.ants.find(a=>relayPicker(s,a)&&!a.rival&&!a.visiting&&a.load&&a.task==='home'&&
+    a.source===r.source&&!a.inside&&a.path?.length&&webRisk(s,[a,...a.path]))
+  if(picker)return workerName(picker)+' is carrying fruit into silk. '+
+    (r.closing?'Clear the silk to protect her last trip.':'Stopping the relay leaves her on this trip.')
+  if(r.closing&&!cacheCount(r))return
+  const inner=webRisk(s,r.innerPath)
+  const outer=!r.closing&&webRisk(s,r.outerPath)
+  if(!inner&&!outer)return
+  const line=dist(r.cache,w)<=radius?'The '+s.foods[r.source].name+' relay cache is on the silk.':
+    inner&&outer?'Both relay legs cross the silk.':
+    inner?'The relay porter crosses the silk.':'The relay picker crosses the silk.'
+  return line+(r.closing?' Clear it while the cache empties.':cacheCount(r)?
+    ' Clear the silk or finish the cache on this route.':' Stop the relay or clear the silk.')
+}
+function bendCost(s,r){
+  const n=cacheCount(r)
+  if(n&&!cacheSeen(s,r))return 'A bend ends the relay. Last seen · '+n+' cached.'
+  return 'A bend ends the relay'+(n?' and loses '+n+' cached load'+(n===1?'':'s')+'.':'. Cache empty.')
 }
 const workerName=a=>'Worker '+String(a.number).padStart(2,'0')
 
@@ -47,6 +75,10 @@ export function webHint(s){
     }
     return [label,'Red lost a load. If she gets home, her sisters may leave the patch open. Watch for stragglers.']
   }
+  const exposed=crossing(s,w),relay=exposedRelay(s,w)
+  if(exposed?.load&&exposed.id===s.satellite?.inner)
+    return [label,workerName(exposed)+' carries a relay load. '+bendCost(s,s.satellite),'orders']
+  if(relay&&!exposed?.load)return [label,relay,'orders']
   if(f?.seen){
     // Estimate the pressure from visible headings, never the rival's
     // target, recruitment count or route through the nest.
@@ -58,7 +90,6 @@ export function webHint(s){
     }
     if(incoming>=2)return [label,incoming+' Red workers moving toward the '+f.name.toLowerCase()+'. Watch for a gap after the spider strikes.']
     if(carriers)return [label,'Red carriers here too. Take food while the way is open or bend your trail around the silk.']
-    const exposed=crossing(s,w)
     if(exposed){
       const cargo=s.foods[exposed.source]
       if(!exposed.load)return [label,workerName(exposed)+' is heading for '+cargo.name.toLowerCase()+
@@ -77,16 +108,23 @@ export function webHTML(s){
   // Compare only what a player can preview in Orders. The calculation
   // never needs a Red itinerary or the spinner's history of passages.
   const origin=s.foods[w.source],carrier=crossing(s,w)
-  const watch=carrier?'<button data-act="watch:'+carrier.id+'">Follow '+workerName(carrier)+'</button>':''
+  const relay=exposedRelay(s,w),r=s.satellite
+  const stop=relay&&!r.closing?'<button data-act="satellite:stop">'+(cacheCount(r)?'Finish cache':'Stop relay')+'</button>':''
+  const shift=relay?(detail===relay?'':relay+' ')+
+    'A new mark leaves this relay on its old route. '+
+    (cacheCount(r)?'The porter finishes the cache before stopping.':'A load in motion keeps its route.'):''
+  const watch=carrier&&(!relay||carrier.load)?'<button data-act="watch:'+carrier.id+'">Follow '+workerName(carrier)+'</button>':''
   const options=s.foods.filter(f=>atRisk(s,f))
   const duty=homeWeb(s,w)?'A roving Guard here can clear the silk while her escort is safe. This helps Red too.':'A passing guard protects both sides.'
-  const run=carrier?.haul&&carrier.haul.source===carrier.source?' A snag ends her Repeat.':''
+  const run=carrier?.haul&&carrier.haul.source===carrier.source?' A snag ends her Repeat.':
+    carrier?.load&&carrier.id===r?.inner&&!detail.includes(bendCost(s,r))?' '+bendCost(s,r):''
   const label=origin?.seen?' · Spun over '+origin.name:''
   const orders=options.map(f=>'<button data-act="plan:'+f.id+'">Reroute '+f.name+' #'+(f.id+1)+'</button>').join('')
   const caution=options.length>1?'Several routes cross. A mark changes one trail from the next pickup. Clearing protects all of them. ':
     options.length?'One route in the planner crosses here. ':''
-  return '<div class="web"><div class="row"><strong>'+title+label+'</strong>'+watch+orders+'</div>'+
+  return '<div class="web"><div class="row"><strong>'+title+label+'</strong>'+watch+stop+orders+'</div>'+
     '<p class="detail">'+caution+detail+run+'</p>'+
+    (shift?'<p class="detail">'+shift+'</p>':'')+
     '<p class="detail">'+passages+' or more loaded crossings draw a spider. A snag costs the load and 15% health. '+duty+' A snagged Red carrier can warn her nest off the route for 35s. Empty trails clear in '+empty+'s. Rain breaks silk.</p></div>'
 }
 

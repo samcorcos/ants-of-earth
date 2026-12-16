@@ -1,5 +1,6 @@
 // Rain breaks exposed scent lines. The two forks and timing are a game
 // abstraction. A marker must actually reach dry ground and renew the trail.
+import {onRelay} from './relay-duty.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {runway} from './relief.js'
 import {dist,passable} from './terrain.js'
@@ -30,7 +31,7 @@ export function markerOrder(w,id,size){
 
 const ready=(s,a)=>local(a)&&a.auto&&!a.errand&&!a.load&&!a.haul&&!a.afterDrop&&
   (a.role==='general'||a.role==='carrier')&&a.task==='idle'&&a.health>=.8&&
-  !s.group?.members.some(m=>m.id===a.id)&&s.satellite?.outer!==a.id&&(a.inside||dist(a,s.home)<75)
+  !s.group?.members.some(m=>m.id===a.id)&&!onRelay(s,a)&&(a.inside||dist(a,s.home)<75)
 
 function markRun(w,from,to,p,walk,log){
   const first=!p.washout

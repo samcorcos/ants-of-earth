@@ -4,6 +4,8 @@ import {worker} from '../src/sim.js'
 import {load,dump} from '../src/save.js'
 import {inboundLift,pendingHelper} from '../src/lift-call.js'
 import {waitForHelp} from '../src/staffing.js'
+import {reservePause,explain} from '../src/reasons.js'
+import {inspectorHTML} from '../src/roles.js'
 import {beetleRun,original,compare} from './lift-call-run.js'
 
 test('Worker 01 turns around only after her real sugar deposit, across a reload',()=>{
@@ -44,6 +46,50 @@ test('Worker 01 turns around only after her real sugar deposit, across a reload'
     assert.equal(b.auto,true)
   }
   assert.deepEqual(JSON.parse(resumed.save()),JSON.parse(start.save()))
+})
+
+test('the inspector follows a real call from before unload through the walk and pickup',()=>{
+  const {s,caller:a,helper:b,order,tick}=beetleRun()
+  const inspect=()=>inspectorHTML(s,a,()=>'',()=>''),arrival=a.reason
+  assert.equal(reservePause(s,a).label,'Waiting for help')
+  assert.match(inspect(),/Press C to send her here after she unloads/)
+  order('help')
+  assert.equal(reservePause(s,a).label,'Waiting for #01')
+  assert.match(inspect(),/Worker 01 will unload sugar before helping.*C cancels/)
+  assert.match(explain(s,b),/help Worker 02 lift/)
+  order('help')
+  assert.doesNotMatch(inspect(),/will unload|C cancels/)
+  assert.doesNotMatch(explain(s,b),/help Worker 02/)
+  order('help')
+  tick(261)
+  assert.equal(b.task,'deposit')
+  assert.match(reservePause(s,a).why,/unload sugar/)
+  tick()
+  assert.equal(b.task,'tunnel')
+  assert.equal(a.reason,arrival)
+  assert.match(reservePause(s,a).why,/Worker 01 is coming/)
+  assert.doesNotMatch(inspect(),/Press C|C cancels|unload sugar|call a second/i)
+  tick(177)
+  assert.equal(a.load,'protein')
+  assert.equal(reservePause(s,a),undefined)
+})
+
+test('a diverted or expired partner vanishes from the live status without changing the saved reason',()=>{
+  const {s,caller:a,order}=beetleRun()
+  const arrival=a.reason
+  order('help')
+  s.liftCall.until=s.time
+  assert.equal(reservePause(s,a).label,'Waiting for help')
+  assert.doesNotMatch(explain(s,a),/C cancels/)
+  const fresh=worker(s)
+  order('help')
+  assert.equal(inboundLift(s,a),fresh)
+  assert.match(reservePause(s,a).why,/Worker 03 is coming/)
+  order('assign',{id:17})
+  assert.equal(a.task,'waiting')
+  assert.equal(reservePause(s,a).label,'Waiting for help')
+  assert.doesNotMatch(explain(s,a),/is coming|C cancels|carry a share/)
+  assert.equal(a.reason,arrival)
 })
 
 test('calling early saves a retry but takes a carrier away from fruit',()=>{
@@ -134,4 +180,18 @@ test('an older failed call grants no permission and invalid future calls cannot 
     d.s.liftCall={...call,...invalid}
     assert.throws(()=>load(dump(d)),/Incomplete colony save/)
   }
+})
+
+test('an unavailable sister and an empty or single portion cannot promise a paired haul',()=>{
+  const {s,caller:a,helper:b,order}=beetleRun()
+  s.ants=s.ants.filter(v=>v!==b)
+  assert.match(explain(s,a),/alone/)
+  assert.doesNotMatch(explain(s,a),/Press C/)
+  worker(s)
+  order('help')
+  s.foods[a.source].amount=1
+  assert.match(explain(s,a),/Only one portion/)
+  s.foods[a.source].amount=0
+  assert.equal(reservePause(s,a).label,'Patch empty')
+  assert.doesNotMatch(explain(s,a),/can carry|crew|coming/)
 })

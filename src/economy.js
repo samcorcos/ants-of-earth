@@ -1,3 +1,4 @@
+import {relayPicker} from './relay-duty.js'
 import {digTime} from './tunnels.js'
 import {shaftCost} from './entrances.js'
 import {woodDues} from './wood-path.js'
@@ -21,7 +22,7 @@ export function reserveTarget(s,count=s.ants.filter(a=>!a.rival).length){
 
 // Only the inner courier of a two-leg shuttle can reach the pantry.
 // Local workers and incoming convoys are separate estimates.
-export const sugarCarriers=s=>s.ants.filter(a=>!a.rival&&!a.visiting&&a.load==='sugar'&&a.id!==s.satellite?.outer)
+export const sugarCarriers=s=>s.ants.filter(a=>!a.rival&&!a.visiting&&a.load==='sugar'&&!relayPicker(s,a))
 export function sugarStatus(s){
   const loads=sugarCarriers(s)
   if(!loads.length)return 'No worker is bringing sugar home'

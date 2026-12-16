@@ -129,6 +129,9 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 #standing .policyChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}
 #standing .policyChoices button{text-align:left;display:block}
 #standing .policyChoices span{margin-top:5px}
+#standing .relayPlan{margin:14px 0}
+#standing .relayPlan .policyChoices{margin-top:6px}
+#standing .relayRisk{display:block;color:#ffaf96;font-size:13px}
 @media(max-width:520px){#panel .site.list{display:grid;grid-template-columns:22px 1fr 1fr 30px}
 #panel .site>span{grid-column:2/4}#panel .site>:is(.dispatchChoice,.dispatchPair,.dispatchSelf){grid-column:2}}
 .orderCost{font-size:13px;line-height:1.4;color:#efe3be;padding:8px 0}

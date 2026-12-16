@@ -6,6 +6,7 @@ import {raidFor,raiding,raidClock,timeLeft} from './raids.js'
 // ordinary expedition rules. Opening this panel never changes either worker.
 import {adjacent,site,order,workers} from './campaign.js'
 import {freeSpaces,readiness} from './migration.js'
+import {plumAfterMove} from './migrant-plum.js'
 import {eggWindow} from './brood.js'
 import {icon} from './icons.js'
 
@@ -58,7 +59,7 @@ function danger(w,n){
   return ''
 }
 
-function choice(a,n,amount){
+function choice(w,a,n,amount){
   const reason=readiness(a,n,amount)
   const left=workers(a.sim)-amount, sugar=a.sim.sugar-amount
   const projected=workers(n.sim)+(n.sim.incoming||0)+amount
@@ -74,9 +75,12 @@ function choice(a,n,amount){
   const gain='<span class="welcome-gain">'+projected+' here'+opportunity+space+'</span>'
   if(left<4)threats.push('Raids need 4 workers')
   else if(sugar<5)threats.push('Raids need 5 sugar')
-  if(left<6)threats.push('Founding needs 6 workers')
+  const plum=!reason&&plumAfterMove(w,a,amount)
+  if(left<6)threats.push(plum?'Regular flights need 6 workers':'Founding needs 6 workers')
+  if(plum&&!plum.open)threats.push(plum.detail)
   if(sugar<1)threats.push('Pantry empty')
-  const hint=reason?esc(reason.replace('workers here','workers there').replace('1 spaces','1 space')):count(left)+' and '+sugar+' sugar stay behind'
+  const hint=reason?esc(reason.replace('workers here','workers there').replace('1 spaces','1 space')):
+    count(left)+' and '+sugar+' sugar stay behind'+(plum?.open?'. '+plum.detail:'')
   return '<div>'+control('invite:'+amount+':'+a.id,'Invite '+amount+' · '+amount+' sugar',!!reason)+
     (reason?'':gain)+'<span>'+hint+'</span>'+(!reason&&threats.length?'<span class="welcome-risk">'+threats.join('. ')+'.</span>':'')+'</div>'
 }
@@ -110,7 +114,7 @@ export function welcomeHTML(w,notice=''){
       <b>${count(workers(a.sim))} · ${a.sim.sugar} sugar · ${migrationTime(a,n)}s away</b>
       ${shoreNote(a,n)?'<p>'+shoreNote(a,n)+'</p>':''}
       ${danger(w,a)}
-      <div class="welcome-options">${choice(a,n,1)}${choice(a,n,3)}</div>
+      <div class="welcome-options">${choice(w,a,n,1)}${choice(w,a,n,3)}</div>
     </section>`).join('')}
     ${arrived.length?'<h2>Settled here</h2>'+arrived.map(a=>'<div class="list"><span>Worker '+number(a)+' · '+esc(a.role)+' from '+esc(a.origin)+'</span>'+control('inspect:'+a.id,'Inspect')+'</div>').join(''):''}
     <footer>${control('workers','Workers')}</footer>

@@ -43,6 +43,7 @@ import {kinHTML} from './kin-trade.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
 import {readiness,freeSpaces,available} from './migration.js'
+import {plumAfterMove} from './migrant-plum.js'
 import {site,ours,workers,adjacent,cost,blocked,duration,mission,releaseDestination} from './campaign.js'
 import {mateHTML} from './mate-choice.js'
 import {foundingStatus} from './brood.js'
@@ -104,7 +105,7 @@ function placeButton(a,n,selected){
   const label=beds?'<span>'+n.name+'<br><span class="beds">'+beds+'</span></span>':n.name
   return button('site:'+n.id,label,(n===selected?'active ':'')+n.owner)
 }
-function migration(a,n){
+function migration(w,a,n){
   if(!adjacent(a.id,n.id))return ''
   const seconds=migrationTime(a,n),s=n.sim
   const one=readiness(a,n,1),three=readiness(a,n,3)
@@ -118,7 +119,7 @@ function migration(a,n){
   const moves=[1,3].map(num=>{
     const left=workers(a.sim)-num
     if(num===3&&three)return ''
-    const impact=left<6?'Flights stop':'Max raid '+(Math.floor(left/3)+a.defense)
+    const impact=plumAfterMove(w,a,num)?.brief??(left<6?'Flights stop':'Max raid '+(Math.floor(left/3)+a.defense))
     return button('move'+num+':'+n.id,'Move '+num+' · '+left+' left<br>'+impact)
   }).join('')
   return title+warn+'<div class="movers">'+moves+'</div>'+
@@ -254,7 +255,7 @@ function choices(w,n,next,view){
         (view.summer?button('lineages','Traits & adaptations'):'')+(early?'</details>':''):
         button('visit:'+n.id,'Visit '+n.name,'primary')+
         scentAdvice(w,barrier)+button('supply:'+n.id,route?(rushAvailable(s)?'Send 6 sugar · 1 packing':'Send 6 sugar')+(barrier?' · 4 arrive':'')+' · '+(supplyTime(route)-(rushAvailable(s)?8:0))+'s'+(route.length>2?' via '+route.slice(1,-1).map(id=>site(w,id).name).join(' → '):'')+crossingDeadline(w,n.id,(supplyTime(route)-(rushAvailable(s)?8:0))):'Route busy or disconnected','',!route||s.sugar<7)+
-        migration(a,n)+desc('Visiting returns your current worker to colony duty.')+
+        migration(w,a,n)+desc('Visiting returns your current worker to colony duty.')+
         delegateHTML(w,n)+caretakerHTML(w,n)+button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
         pledgeHTML(w,a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+independence(w,n))

@@ -1,3 +1,4 @@
+import {cacheCount,cacheSeen} from './cache-news.js'
 import {grainClock,grainTiming} from './grain-window.js'
 import {biasOf} from './worker-traits.js'
 import {harvestLink} from './harvest.js'
@@ -5,7 +6,7 @@ import {fedBy,batchHistory} from './brood.js'
 import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
 import { explain, reservePause } from './reasons.js'
-import {autoForager,onErrand,roseCost} from './staffing.js'
+import {autoForager,onErrand,roseCost,onRelay} from './staffing.js'
 import {patrolRest,patrolAdvice} from './wood.js'
 
 const duties = [
@@ -18,7 +19,7 @@ const duties = [
 
 const cap = word => word[0].toUpperCase() + word.slice(1)
 const canGather = a => autoForager(a) || a.auto && a.haul && !a.visiting
-const canFeed = a => a.auto && !a.haul && !a.visiting && !onErrand(a) && ['nurse','general'].includes(a.role || 'general')
+const canFeed = (s,a) => !onRelay(s,a) && a.auto && !a.haul && !a.visiting && !onErrand(a) && ['nurse','general'].includes(a.role || 'general')
 const team = s => s.ants.filter(a => !a.rival)
 const duty = a => a.haul ? 'Repeat' : cap(a.role || 'general')
 // A lost clash costs .35 strength. Report the worker's condition even
@@ -54,6 +55,7 @@ function history(a,batch) {
 }
 
 function activity(s,a,pause) {
+  if(onRelay(s,a))return s.satellite.outer===a.id?'Relay picker':'Relay porter'
   if(pause)return pause.label
   const rest=patrolRest(s,a)
   if(rest)return rest
@@ -74,6 +76,13 @@ function activity(s,a,pause) {
 
 function advice(s, worker) {
   const colony = team(s)
+  if(worker&&onRelay(s,worker)){
+    if(s.satellite.closing&&worker.id===s.satellite.outer)
+      return 'Taking the last load to the cache. Wait for the handoff before choosing Repeat.'
+    const n=cacheCount(s.satellite)
+    return 'On the fruit relay. Taking over or changing her job ends it.'+
+      (n?' That leaves '+n+(cacheSeen(s,s.satellite)?' cached ':' last reported ')+(n===1?'load':'loads')+' behind.':'')
+  }
   const cost=s.ecology?.policy&&roseCost(s)
   if(cost)return cost
   const othersGather = colony.some(a => a !== worker && canGather(a))
@@ -86,7 +95,7 @@ function advice(s, worker) {
   if (worker && !othersGather) {
     return 'Your only automatic forager. Switching to Nurse, Scout or Guard stops automatic food trips.'
   }
-  if (s.larvae && !colony.some(canFeed)) {
+  if (s.larvae && !colony.some(a=>canFeed(s,a))) {
     return 'No one is feeding larvae automatically. Assign a Nurse or General.'
   }
   if (woundedScout(worker) && othersGather && !s.scrap && !s.searchNest &&
@@ -168,7 +177,7 @@ export function colonyHTML(s, button, row) {
     <div class="worker-log">
       <b>${n} of ${colony.length} on auto</b>
       <span>${colony.filter(canGather).length} can forage</span>
-      <span>${colony.filter(canFeed).length} can nurse</span>
+      <span>${colony.filter(a=>canFeed(s,a)).length} can nurse</span>
     </div>
     ${tip(s)}
     ${s.lineage?.species==='guard'?button('lineages','Wood ant patrol · '+(s.wood?s.wood.relief?'Answering calls':'Holding trail':'Roaming'),'workers'):''}

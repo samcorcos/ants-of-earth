@@ -29,6 +29,12 @@ for(const file of readdirSync(saves).sort()){
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)
     assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3?7:['two-nests','scent-v5','pledge-v6','kitchen-v6'].includes(name)?2:1)
+    if(name==='relay-v9'){
+      assert.equal(w.tick,25794)
+      assert.equal(d.s.satellite.unseen,undefined)
+      assert.deepEqual(d.s.satellite,JSON.parse(raw).s.satellite)
+      assert.equal(d.s.satellite.loads.length,1)
+    }
     if(name==='beetle-call-v8'){
       assert.equal(d.s.liftCall,undefined)
       assert.equal(d.s.ants.find(a=>a.id===d.s.player).task,'waiting')
@@ -364,4 +370,44 @@ test('a pre-stop moth cannot acquire a dig, a chosen stop survives the tunnel an
   assert.equal(next.s.ants[0].career.fed,1)
   assert.equal(next.s.rooms,1)
   assert.deepEqual(load(dump(next)),JSON.parse(dump(next)))
+})
+
+
+test('a missing cache load survives only with a v10 ledger and two real slots',()=>{
+  const raw=gunzipSync(readFileSync(new URL('relay-v9.json.gz',saves))).toString()
+  const old=JSON.parse(raw)
+  old.s.satellite.unseen=1
+  const d=load(JSON.stringify(old))
+  const r=d.s.satellite
+  assert.equal(r.unseen,undefined)
+  r.unseen=r.stolen=1
+  assert.deepEqual(load(dump(d)).s.satellite,r)
+  for(const unseen of [null,0,-1,.1,'1',2,3]){
+    r.unseen=unseen
+    assert.throws(()=>load(dump(d)),/Incomplete colony save/)
+  }
+  r.unseen=1
+  for(const stolen of [0,-1,1.1,'1']){
+    r.stolen=stolen
+    assert.throws(()=>load(dump(d)),/Incomplete colony save/)
+  }
+  r.stolen=r.unseen=2
+  r.loads=[]
+  assert.deepEqual(load(dump(d)).s.satellite,r)
+  delete r.loads
+  assert.throws(()=>load(dump(d)),/Incomplete colony save/)
+})
+
+test('a remote colony migrates without inventing pending news',()=>{
+  const old=JSON.parse(fixture('two-nests'))
+  const raw=gunzipSync(readFileSync(new URL('relay-v9.json.gz',saves))).toString()
+  const d=load(JSON.stringify(old))
+  d.version=9
+  const remote=d.realm.nodes.find(n=>n.id!==d.realm.active&&n.sim)
+  remote.sim.satellite={...JSON.parse(raw).s.satellite,unseen:1}
+  const restored=load(JSON.stringify(d))
+  const r=site(restored.realm,remote.id).sim.satellite
+  assert.equal(r.unseen,undefined)
+  r.unseen=1
+  assert.throws(()=>load(dump(restored)),/Incomplete colony save/)
 })

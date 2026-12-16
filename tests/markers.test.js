@@ -3,6 +3,7 @@ import test from 'node:test'
 import {createGame,step,worker,command} from '../src/sim.js'
 import {campaign,site,advance,order} from '../src/campaign.js'
 import {seasonStep,seasonHTML} from '../src/seasons-long.js'
+import {satelliteOrder} from '../src/satellite.js'
 import {markerOrder,waitForTrail} from '../src/markers.js'
 import {pledgeOrder} from '../src/pledge.js'
 
@@ -176,4 +177,40 @@ test('late requests respect the time left, local reserve and three remaining wor
   check()
   assert.equal(sent.length,1)
   assert.equal(s.sugar,11)
+})
+
+test('renewing a trail cannot take the relay porter on her unloading tick',()=>{
+  function first(delay){
+    const w=world(),s=site(w).sim,p=s.pledge
+    p.packed=0
+    delete p.last
+    s.foods[p.source].taught=true
+    for(const a of s.ants)if(!a.rival)a.auto=[2,3].includes(a.number)
+    time(w,5940)
+    markerOrder(w,'home',1)
+    time(w,6900)
+    tick(w,delay/30)
+    assert.match(satelliteOrder(s,p.source),/picks fruit/)
+    const r=s.satellite,b=s.ants.find(a=>a.id===r.inner)
+    for(let i=0;i<45*30&&!b.career.delivered;i++)tick(w,1/30)
+    assert.equal(b.career.delivered,1)
+    assert.equal(p.packed,2)
+    return {w,s,p,r,b}
+  }
+  // The long-distance pledge checks only once a second. Align a real
+  // handoff with that check by changing when the player starts the crew.
+  const delay=(30-first(0).w.tick%30)%30
+  const {w,s,p,r,b}=first(delay)
+  assert.equal(w.tick%30,0)
+  assert.deepEqual(p.washout.workers,[])
+  assert.equal(b.errand,undefined)
+  const before=s.sugar
+  command(s,{type:'auto'})
+  tick(w,1)
+  assert.deepEqual(p.washout.workers.map(m=>m.id),[s.player])
+  assert.equal(s.sugar,before-1)
+  assert.equal(s.satellite,r)
+  tick(w,15)
+  assert.ok(p.washout.workers[0].until>w.time)
+  assert.ok(b.career.delivered>1)
 })

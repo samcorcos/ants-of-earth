@@ -1,3 +1,4 @@
+import {relayPicker} from './relay-duty.js'
 import {breeze} from './breeze.js'
 import {liftingPair} from './carrion.js'
 import {repeatBlock} from './haul.js'
@@ -115,7 +116,7 @@ function caption(s,a,lens,paused,action){
   const location=terrain(s,a)
   write(ui.title,(paused?'Paused · ':'')+subject+(location?' · '+location:''))
   const field=lens.side&&!a.inside
-  const detour=field&&a.task==='home'&&!a.errand&&s.satellite?.outer!==a.id
+  const detour=field&&a.task==='home'&&!a.errand&&!relayPicker(s,a)
   const status=a.load?'Carrying '+a.load+(detour?' · Right-click to bend':''):
     a.task==='idle'&&!a.auto?(field?'Click to walk · Wheel to zoom':'Choose a scent or release to Auto'):a.reason
   const lifting=a.task==='waiting'

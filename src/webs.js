@@ -1,3 +1,5 @@
+import {onRelay} from './staffing.js'
+import {cacheCount} from './cache-news.js'
 import {dist,point,route,shadedRoute} from './terrain.js'
 import {gate} from './entrances.js'
 import {atGate} from './search.js'
@@ -115,7 +117,7 @@ function abandon(s,p,text,delay){
 function snag(s,p,w,a){
   // No change to a player's chosen route. The carrier escapes by dropping
   // her load. Returning empty cannot count as a delivery or teach a route.
-  const load=a.load
+  const load=a.load,relay=onRelay(s,a)
   const repeat=!a.rival&&!a.visiting&&a.haul&&a.haul.source===a.source
   if(repeat)releaseRoute(s,a,snaggedRun)
   recordLoss(s,a,loss.silk)
@@ -130,8 +132,13 @@ function snag(s,p,w,a){
   w.losses++
   w.ready=s.time+reset
   w.strike=s.time
+  const r=s.satellite
   if(repeat)report(s,'Worker '+String(a.number).padStart(2,'0')+' lost '+load+' to silk · Repeat ended. Mark a detour or risk another trip.','alarm')
-  else if(!a.rival)report(s,'Silk snagged a carrier · '+load+' lost. Bend the trail or stand on the web.','alarm')
+  else if(!a.rival&&!a.visiting&&relay&&r.source===a.source){
+    const role=a.id===r.outer?'picker':'porter'
+    const action=r.closing?'Clear the silk.':cacheCount(r)?'Clear the silk or finish the cache.':'Clear the silk or stop the relay.'
+    report(s,'Relay '+role+' '+String(a.number).padStart(2,'0')+' lost '+load+' · '+action,'alarm')
+  }else if(!a.rival)report(s,'Silk snagged a carrier · '+load+' lost. Bend the trail or stand on the web.','alarm')
   else if(a.visible&&!a.visiting&&visibleWeb(s))report(s,redLoss)
 }
 

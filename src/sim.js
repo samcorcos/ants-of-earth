@@ -1,6 +1,6 @@
 import {inboundLift,carrierForLift,callAfterDrop,pendingHelper,checkCall} from './lift-call.js'
 import {spentSugar} from './sugar.js'
-import {autoForager,helpResponder,liftBlock} from './staffing.js'
+import {freeForager,helpResponder,liftBlock,relayPicker} from './staffing.js'
 import {handOff,finishHandOff} from './hand-off.js'
 import {pioneerReceipt,layClutch,clutchTime} from './founding.js'
 import {dragOrder,dragStep,scrapStep,takeScrap,dropGrip} from './drag.js'
@@ -239,7 +239,7 @@ function escort(s,a){
 }
 
 export function canBend(s,a){
-  return a?.load&&!a.inside&&a.task!=='flee'&&!a.errand&&s.satellite?.outer!==a.id
+  return a?.load&&!a.inside&&a.task!=='flee'&&!a.errand&&!relayPicker(s,a)
 }
 
 const noSugar='Digging needs one sugar'
@@ -342,7 +342,7 @@ function issue(s,c,continuing){
   // A repeated order must preserve the route and the unloading timer.
   const chamber=['feed','dig','shaft','visit'].includes(c.type)
   if(a.load&&(chamber||a.inside&&['food','move','east','exit','home','drop','enter'].includes(c.type))){
-    const returning=a.task==='home'&&a.job==='deposit'&&s.satellite?.outer!==a.id
+    const returning=a.task==='home'&&a.job==='deposit'&&!relayPicker(s,a)
     const depositing=a.task==='deposit'||(a.task==='tunnel'&&a.job==='deposit')
     if(!returning&&!depositing) nest(s,a)
     if(!['home','drop','enter'].includes(c.type)){
@@ -392,8 +392,8 @@ function issue(s,c,continuing){
     case 'assign':
       if(c.id!==-1&&(!f?.seen||!f.amount)) return notify(s,'Find an active food source first')
       s.focus=c.id
-      for(const b of s.ants) if(!b.rival&&autoForager(b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
-      if(f?.heavy&&!s.ants.some(v=>!v.rival&&autoForager(v)&&strong(v))&&s.ants.filter(v=>!v.rival&&autoForager(v)).length<2){
+      for(const b of s.ants) if(!b.rival&&freeForager(s,b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
+      if(f?.heavy&&!s.ants.some(v=>!v.rival&&freeForager(s,v)&&strong(v))&&s.ants.filter(v=>!v.rival&&freeForager(s,v)).length<2){
         return notify(s,'Beetles take two · pair a worker or lead the harvest')
       }
       if(f&&s.issued===1&&!a.auto)return notify(s,'Focus set · waiting for a worker on Auto')
@@ -704,7 +704,7 @@ function auto(s,a,c){
   // A new colony Focus explicitly replaces the shift.
   const committed=s.opening?.active&&s.focus<0?s.opening.id:null
   for(const b of team){
-    if(autoForager(b)&&b.id!==committed) available++
+    if(freeForager(s,b)&&b.id!==committed) available++
     if(b.load){
       carriers[b.load]++
       // The player has reached the pantry and will feed after unloading.
@@ -758,7 +758,7 @@ function auto(s,a,c){
     // the trail or carrying the first beetle cannot join a second pair.
     // The worker answering a waiting partner can still leave immediately.
     if(!a.rival&&s.focus===f.id&&f.heavy&&!partner&&!strong(a)&&
-      !team.some(b=>b!==a&&autoForager(b)&&!b.load&&b.task==='idle')){
+      !team.some(b=>b!==a&&freeForager(s,b)&&!b.load&&b.task==='idle')){
       pairBusy=true
       continue
     }
@@ -938,7 +938,7 @@ function arrive(s,a){
       }
       return pick(s,a,f)
     }
-    if(s.satellite?.outer===a.id)s.satellite.closing='The fruit ran out'
+    if(relayPicker(s,a))s.satellite.closing='The fruit ran out'
     if(!a.rival) notify(s,'This patch is empty')
     if(f&&!a.rival&&a.auto&&s.recruit&&s.recruit.mode!=='classic'&&
       s.pledge?.state==='packing'&&s.pledge.emigrant==null&&s.pledge.source===f.id){

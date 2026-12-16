@@ -41,4 +41,17 @@ node tests/clutch-reunion.js /tmp/rose
 node --test tests/kin-hold.test.js
 ```
 
-The full interval uses ordinary campaign orders. The small unit tests isolate the very last tick, save and restore, an occupied site and a lost source. The old `kin-notice-v8` fixture is the Canopy fruit run before any transfer. Campaign time and the kin flight rules are design choices. These trials do not measure human preference for either strategy.
+The full interval uses ordinary campaign orders. The small unit tests isolate the very last tick, save and restore, an occupied site and a lost source.
+
+For the desktop controls alone, build the game and start from the included `kin-notice-v8.json.gz`. This is the Canopy fruit run before any transfer. The browser test restores it at 1024×768.
+
+```sh
+node build.js
+python3 tests/clutch-reunion.py --screenshots /tmp/rose/shots
+```
+
+After the headless replay, `python3 tests/clutch-reunion.py /tmp/rose` also checks the newly generated pre-transfer save against the old one, ignoring only the save version. The browser always plays from the older save.
+
+In Chromium the first Atlas panel allowed a short vertical scroll. Both handover confirmations and the later release warning with an actual sister on the trail fit at 1024×768. I cancelled once in each direction, paid from Oak, reloaded with exactly one party in transit, waited for reunion, then restored care. Visiting Rose afterward showed Worker 05's three-egg batch, the two sugar it cost and her nurse on the same screen. She was large. The size adjustment of +22% and local climate adjustment of −7% put her sugar use 15% above the baseline.
+
+Campaign time and the kin flight rules are design choices. These trials do not measure human preference for either strategy.

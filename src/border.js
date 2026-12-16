@@ -160,9 +160,15 @@ export function borderHTML(w,n){
   if(n.id!=='house')return ''
   const s=w.nodes[0].sim,b=s.border
   if(!b)return ''
-  if(b.redLaunch!=null&&b.took!=null)return '<p>Both queens took the 26s shortcut. Each colony acted on its last report of three plum marks.</p>'
+  // Use the worker's number at delivery. She may have died or been
+  // renumbered in another nest by the time the queen takes off.
+  const r=b.ours
+  const named=r?.strength===3&&Number.isInteger(r.number)&&r.number>0&&r.number<=s.issued&&
+    Number.isFinite(r.at)&&r.at>=0&&r.at<=r.returned&&Number.isFinite(r.returned)&&r.returned<=s.time
+  const report=named?'At Oak Hollow, Worker '+String(r.number).padStart(2,'0')+' reported three plum marks.':''
+  if(b.redLaunch!=null&&b.took!=null)return '<p>Both queens took the 26s shortcut. '+(report||'Each colony acted on its last report of three plum marks.')+'</p>'
   if(b.redLaunch!=null)return '<p>Red opened a shortcut here. A carrier brought word of three marks from the border plum. Each of your pickups could erase one.</p>'
-  if(b.took!=null)return '<p>Your valley queen took the route opened by three plum marks at Oak Hollow.</p>'
+  if(b.took!=null)return '<p>'+(report?report+' Your valley queen took that route.':'Your valley queen took the route opened by three plum marks at Oak Hollow.')+'</p>'
   if(b.done||!b.view||w.active!=='home'||n.owner!=='wild'||w.trips.some(t=>t.to===n.id&&t.kind==='found'))return ''
   if(b.ours?.strength!==3){
     const r=plumReport(s)
@@ -172,7 +178,7 @@ export function borderHTML(w,n){
   }
   const ready=trailPermit(w)
   return '<section class="habitat"><small>Border plum · 3/3 · 26 seconds</small>'+
-    '<p>The last load carried three marks. A newer delivery can close the shortcut. At least four workers must stay home. Valley foragers soften strong specializations.</p>'+
+    '<p>'+(report||'The last load carried three marks.')+' A newer delivery can close the shortcut. At least four workers must stay home. Valley foragers soften strong specializations.</p>'+
     (ready?'<p'+(s.sugar<16?' class="alarm"':'')+'>'+(s.sugar<16?'Low reserve · '+inboundSugar(s):'')+'After flight · '+(s.sugar-10)+' sugar and '+(s.protein-2)+' protein.</p>'+
       '<button class="primary" data-act="flyPass">Send queen · 10 sugar + 2 protein</button>':
       '<p>'+(w.nodes[0].ready>w.time?'Next queen in '+Math.ceil(w.nodes[0].ready-w.time)+'s.':'Needs 4 workers, 10 sugar and 2 protein.')+'</p>')+

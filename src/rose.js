@@ -1,3 +1,4 @@
+import {cacheCount,cacheSeen} from './cache-news.js'
 // A tiny population model in accelerated game seconds. Aphids produce the
 // droplets. Predators eat aphids. Discovery responds to colony size, a proxy
 // for the cues an aphid aggregation leaves on a plant.
@@ -250,14 +251,15 @@ export default {
     return true
   },
   orders(s,actions,t){
-    const e=s.ecology
+    const e=s.ecology,relay=s.satellite
     actions.push({id:'thin',label:e.rose?.thin?'Stop extra harvesting':'Collect at 4 drops'})
     const traced=s.ants.some(a=>a.rival&&a.visible&&a.task==='trace')
     return (traced?'Red is following sugar. An escort can deter scouts next trip. ':'')+
       roseStatus(e)+' · '+s.foods[3].amount+'/6 drops. '+
       (e.success?'':'Bank 4 peach loads before 105s ('+e.harvest+'/4) or deliver fresh honeydew from the guarded stem. '+
         (s.ants.some(a=>a.roseDrop&&a.load)?'Fresh drop on the way. ':
-          s.satellite?.loads.some(d=>d.roseDrop)?'Fresh drop at relay. ':
+          relay?.source===3&&cacheCount(relay)&&!cacheSeen(s,relay)?'Check the relay for fresh drops. ':
+          relay?.loads.some(d=>d.roseDrop)?'Fresh drop at relay. ':
           e.rose?.fresh?'Fresh drop ready. Look for a white ring. ':
           s.foods[3].amount===6?'Take one to make room for fresh dew. ':
           t>=105?'Wait for bloom. ':'Guard the stem until a drop gains a ring. '))+

@@ -1,3 +1,4 @@
+import {onRelay} from './relay-duty.js'
 import {observeExits,lookoutOrder,lookoutHTML,drawExits,releaseLookout} from './lookout.js'
 // Follow the returning carrier's track in reverse. Red targets, food IDs and
 // route plans are private. We sample actual loaded movement and only give
@@ -35,7 +36,7 @@ function candidate(s,o){
   let best,distance=Infinity
   for(const a of s.ants){
     if(a.rival||a.inside||a.load||a.haul||!a.auto||a.health<.8||a.errand||
-       s.satellite?.outer===a.id||s.satellite?.inner===a.id||
+       onRelay(s,a)||
        !['scout','idle','forage'].includes(a.task)||s.group?.members.some(m=>m.id===a.id))continue
     const d=dist(a,o.mark)
     if(d<900&&d<distance){best=a;distance=d}
@@ -47,7 +48,7 @@ function candidate(s,o){
   if(a&&!a.auto&&!a.inside&&!a.visiting&&!a.load&&!a.haul&&!a.errand&&!a.marker&&!a.grip&&
      !a.afterDrop&&!a.nextJob&&!a.inspecting&&a.health>=.8&&a.cooldown<=s.time&&
      ['idle','shadow','drive'].includes(a.task)&&!s.group?.members.some(m=>m.id===a.id)&&
-     s.satellite?.inner!==a.id&&s.satellite?.outer!==a.id&&dist(a,o.mark)<380)return a
+     !onRelay(s,a)&&dist(a,o.mark)<380)return a
 }
 const taskKey=a=>(a.auto?'send-':'self-')+a.id
 

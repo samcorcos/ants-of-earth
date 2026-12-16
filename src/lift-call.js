@@ -1,5 +1,6 @@
 // A call reserves a single arriving load, never a permanent forager.
 // The sister must still be free to turn around when she reaches the pantry.
+import {onRelay} from './relay-duty.js'
 import {dist} from './terrain.js'
 
 export const inboundLift=(s,a)=>s.ants.find(b=>b!==a&&b.rival===a.rival&&!b.load&&b.source===a.source&&
@@ -12,7 +13,7 @@ const arriving=(s,b)=>b&&!b.rival&&b.auto&&b.load&&
   (b.task==='deposit'||(b.task==='home'||b.task==='tunnel')&&b.job==='deposit')&&
   !b.haul&&!b.errand&&!b.visiting&&!b.grip&&!b.inspecting&&!b.afterDrop&&!b.nextJob&&!b.resumeWork&&
   (b.role==='general'||b.role==='carrier')&&b.health>=.8&&b.cooldown<=s.time&&
-  s.satellite?.inner!==b.id&&s.satellite?.outer!==b.id&&!s.group?.members.some(m=>m.id===b.id)&&
+  !onRelay(s,b)&&!s.group?.members.some(m=>m.id===b.id)&&
   !(s.opening?.active&&s.opening.id===b.id)
 
 export function carrierForLift(s,a){

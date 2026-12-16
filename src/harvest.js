@@ -1,5 +1,6 @@
 // A common trail gives adoptees and residents a finite harvest. Measure
 // ordinary deliveries, never award food or infer a worker's speed from genes.
+import {relayPicker,onRelay} from './relay-duty.js'
 import {cost} from './lineage.js'
 import {biasOf} from './worker-traits.js'
 import {workerSeconds} from './economy.js'
@@ -17,7 +18,7 @@ const pct=v=>(v>0?'+':'')+v+'%'
 
 export function pickedFruit(s,a,f){
   if(a.sharedPick)delete a.sharedPick
-  if(f.kind!=='sugar'||!s.lineage||s.satellite?.outer===a.id)return
+  if(f.kind!=='sugar'||!s.lineage||relayPicker(s,a))return
   if(a.origin||s.harvestPair||s.ants.some(b=>b.origin&&resident(b)))
     a.sharedPick={id:f.id,time:s.time,fall:f.fell||0}
 }
@@ -103,7 +104,7 @@ export function sharedStep(w,n,order,log){
   }
   const away=a.sim,shift=away.opening?.active?away.opening.id:null
   const b=available(away).find(b=>family(away,b,r)&&free(b)&&b.id!==shift&&
-    away.satellite?.inner!==b.id&&away.satellite?.outer!==b.id)
+    !onRelay(away,b))
   r.wait=readiness(a,n,1)||(!b?'Waiting for a free forager':away.sugar<3?'Keep two sugar behind':'')
   if(r.wait)return
   const count=w.trips.length

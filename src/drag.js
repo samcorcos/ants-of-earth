@@ -1,5 +1,6 @@
 // A single rigid fragment has one path. Two workers take opposite grips
 // and must both reach the nest before anyone can cut it into portions.
+import {onRelay} from './relay-duty.js'
 import {dist,point,route,exposed} from './terrain.js'
 const radius=29
 const paths=new WeakMap()
@@ -17,7 +18,7 @@ const candidate=(s,a,id=null)=>!a.rival&&!a.visiting&&!a.marker&&
   !promised(s,a)&&!a.haul&&!a.errand&&!a.load&&!a.nextJob&&!a.afterDrop&&!a.inspecting&&
   a.health>=.8&&a.cooldown<=s.time&&['general','carrier'].includes(a.role)&&
   (id!=null&&approaching(a,id)||['idle','scout','forage'].includes(a.task)&&!(a.task==='forage'&&s.foods[a.source]?.heavy))&&
-  !s.group?.members.some(m=>m.id===a.id)&&s.satellite?.inner!==a.id&&s.satellite?.outer!==a.id&&
+  !s.group?.members.some(m=>m.id===a.id)&&!onRelay(s,a)&&
   !(s.opening?.active&&s.opening.id===a.id)
 const enabled=s=>!s.over&&s.habitat==='home'&&s.mode==='oak'&&s.lineage?.species==='trail'
 function volunteers(s,f){

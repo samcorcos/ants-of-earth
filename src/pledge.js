@@ -1,3 +1,4 @@
+import {cacheCount} from './cache-news.js'
 import {washLabel,markerHTML,stopMarkers,waitForTrail} from './markers.js'
 import {rememberPacker,lineBreak,lineReport} from './shipment.js'
 // A standing shipment is assembled at the pantry from actual returning loads.
@@ -121,7 +122,7 @@ function assess(w,a,p){
   const reports=byReport(s,p)
   const stock=b=>reports?deliveredReport(s,b)?.amount:b.amount
   if(!f?.seen||stock(f)===0){
-    if(s.satellite?.source===p.source&&s.satellite.loads.length)return {state:'packing'}
+    if(s.satellite?.source===p.source&&cacheCount(s.satellite))return {state:'packing'}
     if(s.ants.some(v=>!v.rival&&v.load===p.kind&&v.source===p.source))return {state:'packing'}
     // Switch only to a route sisters have already demonstrated, never to
     // undiscovered windfalls. Prefer nearby trails with a full batch left.

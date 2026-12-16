@@ -1,4 +1,6 @@
 import {hatchOrders} from './prey.js'
+import {workTime} from './tunnels.js'
+import {mealPortions} from './mechanics/index.js'
 import {terrainView,habitatView} from './mechanics/view.js'
 import {pullHTML} from './drag.js'
 import {icon} from './icons.js'
@@ -16,7 +18,7 @@ import {learnedCircuit,planRoute} from './trail.js'
 import {searchHTML as relocateHTML} from './resettle.js'
 import {satelliteHTML} from './satellite.js'
 import {inboundLift} from './lift-call.js'
-import {autoForager,roseCost} from './staffing.js'
+import {freeForager,roseCost} from './staffing.js'
 
 function searchHint(s,hands){
   const sweeps=hands.filter(sweepingGeneral)
@@ -24,6 +26,23 @@ function searchHint(s,hands){
   if(s.recruit?.mode==='gate'&&sweeps.every(a=>fansOut(s,a)))
     return 'No fruit listed. '+sweeps.length+' searching for scents. News spreads at either entrance. Scattered workers can leave carriers alone.'
   return 'No fruit listed. Try Standing orders → Search → Fan out with Recruitment → Scout reports. Searchers check sweet scents but may leave carriers alone.'
+}
+
+// A General waiting in the nest could serve the next meal. Compare the
+// Brood countdown with one feeding shift and count only actual outward trips.
+function hatchRisk(s,hands,sites){
+  if(s.sugar<3||s.larvae||!s.protein||!mealPortions(s)||
+    !hands.some(a=>a.inside&&!a.load&&a.task==='idle'&&a.role==='general')||
+    s.ants.some(a=>!a.rival&&a.auto&&!a.visiting&&!a.haul&&a.role==='nurse'))return
+  const hatch=Math.min(...s.brood.filter(b=>b.stage==='egg').map(b=>Math.ceil((1-b.progress)*55)))
+  if(hatch<=0||hatch>workTime(s,'feed'))return
+  for(const f of sites){
+    if(f.kind!=='sugar'||f.id===s.focus)continue
+    const out=s.ants.filter(a=>!a.rival&&!a.visiting&&!a.load&&a.source===f.id&&
+      (a.task==='forage'||a.task==='tunnel'&&a.outbound?.job==='forage')).length
+    if(out>=f.amount)return out+' heading to #'+(f.id+1)+', '+f.amount+' load'+(f.amount===1?'':'s')+
+      ' left. Egg hatches in '+hatch+'s. A rush can delay feeding.'
+  }
 }
 
 function rushCost(s,hands,realm,sites,current,hint){
@@ -48,6 +67,8 @@ function rushCost(s,hands,realm,sites,current,hint){
     return crew+' '+(s.larvae===1?'A larva needs':s.larvae+' larvae need')+' protein. A fruit rush can delay growth. '+action
   }
   if(hint)return hint
+  const risk=hatchRisk(s,hands,sites)
+  if(risk)return crew+' '+risk
   return crew+' Spare workers stop scouting and escorting. Specialists keep their roles.'
 }
 
@@ -63,7 +84,7 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
   const workers=s.ants.filter(a=>!a.rival)
   const fuel=pantryTime(s,workers.length)
   const current=workers.find(a=>a.id===s.player)
-  const hands=workers.filter(autoForager)
+  const hands=workers.filter(a=>freeForager(s,a))
   // Assign can interrupt either half of an approaching lift. If only
   // one can be recalled she may choose the same partner on her next step.
   const lifts=[]

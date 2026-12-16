@@ -1,3 +1,4 @@
+import {relayPicker} from './relay-duty.js'
 import {pantryTime,heatPlan,sugarPerLoad,lowSugarTime} from './economy.js'
 import {shaftCost} from './entrances.js'
 
@@ -48,7 +49,7 @@ function outlook(s,crew){
   const n=crew.length
   const cost=workCost(s,crew)
   const free={...s,sugar:s.sugar-cost}
-  const delivery=crew.some(a=>a.load==='sugar'&&a.id!==s.satellite?.outer)
+  const delivery=crew.some(a=>a.load==='sugar'&&!relayPicker(s,a))
     ?'Bring the sugar load home.':'Bring home fruit for '+sugarPerLoad+' sugar.'
   const sprouts=s.lineage?.economy.tray?.ripe
   if(!s.sugar&&!sprouts)return 'The pantry is empty. '+delivery

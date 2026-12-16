@@ -1,7 +1,7 @@
 // Independent branches have their own pantry and natural worker AI. A keeper
 // occasionally sends one free generalist on a specific job, or pays for local
 // protection. It never controls kin through the player's active nest.
-import {chamberStatus} from './staffing.js'
+import {chamberStatus,onRelay} from './staffing.js'
 import {mismatch} from './culture.js'
 import {timeLeft} from './trip-time.js'
 import {gardenDuty} from './garden-labor.js'
@@ -26,7 +26,7 @@ const workerName=a=>'Worker '+String(a.number).padStart(2,'0')
 const doing=(a,job)=>a.afterDrop?.type===job||a.task===job||(['home','tunnel'].includes(a.task)&&a.job===job)
 const standing=n=>n.owner==='us'&&n.delegated==='standing'
 const ordinary=(s,a,role='general')=>a.auto&&!a.haul&&a.role===role&&!a.load&&!a.errand&&!a.afterDrop&&
-  a.id!==s.satellite?.outer&&a.id!==s.satellite?.inner&&
+  !onRelay(s,a)&&
   !s.group?.members.some(m=>m.id===a.id)&&!(s.opening?.active&&s.opening.id===a.id)&&
   (a.task==='idle'||a.task==='scout'||a.task==='forage'&&!s.foods[a.source]?.heavy)
 const free=(s,a,role)=>a.health>=.8&&ordinary(s,a,role)

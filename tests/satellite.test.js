@@ -85,8 +85,18 @@ test('the station passes an old sample. Only real pantry work packs it and publi
   assert.equal(s.pledge.state,'packing')
   const copy=JSON.parse(JSON.stringify(s))
   for(const v of [s,copy]){
-    until(v,()=>v.pledge.packed===2)
+    // A distant porter cannot help lift heavy prey. The freed picker
+    // gets a small insect instead. Only the porter's load packs fruit.
+    const ant=id=>v.ants.find(a=>a.id===id)
+    until(v,()=>ant(picker.id).career.delivered===1)
     assert.equal(v.stats.delivered,1)
+    assert.equal(ant(porter.id).career.delivered,0)
+    assert.equal(v.pledge.packed,0)
+    assert.deepEqual(v.harvestReports.sugar,{})
+    assert.equal(Object.keys(v.harvestReports.protein).length,1)
+    until(v,()=>v.pledge.packed===2)
+    assert.equal(ant(porter.id).career.delivered,1)
+    assert.equal(v.stats.delivered,2)
     assert.equal(v.pledge.last.id,porter.id)
     assert.ok(v.recruit.reports[3])
     const sample=Object.values(v.harvestReports.sugar)[0]

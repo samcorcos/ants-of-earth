@@ -1,6 +1,6 @@
 import {pantryTime} from './economy.js'
 import {dist,point} from './terrain.js'
-import {autoForager} from './staffing.js'
+import {freeForager,onRelay} from './staffing.js'
 import {canInspect} from './recruit.js'
 // After the opening, a small group of insects colonizes fallen fruit. If
 // at least one remains with the same fermenting host a second group emerges.
@@ -76,7 +76,7 @@ export function restPrey(s,f,crew,a,clue){
 // An old report can send a free carrier after prey Red has since taken.
 // She can still spare the last breeder on arrival and carry the news home.
 export function spareBreeder(s,a,f){
-  if(!s.recruit||s.recruit.mode==='classic'||a.rival||!autoForager(a)||
+  if(!s.recruit||s.recruit.mode==='classic'||a.rival||!freeForager(s,a)||
      s.focus===f.id)return false
   const p=s.pledge
   if(p?.state==='packing'&&p.source===f.id&&p.packed<p.needed)return false
@@ -163,7 +163,7 @@ function unavailable(s,a,r,target=r.f){
   if(a.health<1||a.task==='flee'||a.cooldown>s.time)return 'Let your worker recover first.'
   if(target.alarm>s.time)return 'Trail alarm. Wait to check this site.'
   if(a.haul||a.resumeWork||a.grip||a.inspecting||a.errand||a.nextJob||a.afterDrop||
-     s.satellite?.inner===a.id||s.satellite?.outer===a.id||
+     onRelay(s,a)||
      s.group?.members?.some(m=>m.id===a.id)||s.group?.mode==='follow'&&s.group.lead===a.id||
      s.opening?.active&&s.opening.id===a.id||s.pledge?.state==='packing'&&s.pledge.emigrant===a.id||
      !['idle','scout','forage'].includes(a.task)||a.task==='forage'&&(!a.auto||a.source===r.f.id))

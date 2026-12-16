@@ -128,11 +128,15 @@ export function clutchHint(s,a){
   if(room.free<3){
     const held=s.incoming?'Arrivals hold '+s.incoming+(s.incoming===1?' place. ':' places. '):''
     const space=room.full?'No egg space. ':'Room for '+room.free+(room.free===1?' egg. ':' eggs. ')
+    const fruit=s.incoming&&!room.full&&s.rooms===1&&c.fed&&!c.sugar&&!a.auto&&!a.haul&&
+      s.habitat==='garden'&&s.foods[0]?.seen&&s.foods[0].amount>0&&!a.load
     const need=!s.sugar?'Bring sugar so the queen can lay.':
       room.working?'Chamber underway · '+room.dig+'.':
       s.rooms===4?'All chambers open. Brood and workers share the nest.':
       !room.full&&clutchTime-s.time<digTime(s)?'Too late to start another dig before laying.':
       s.sugar===1?'A dig takes your last sugar. Bring more for the queen.':
+      s.incoming&&!room.full&&!a.auto&&!a.haul&&a.load==='sugar'?'K now queues a dig after unloading · 1 sugar.':
+      fruit?'Fetch fruit for upkeep. K while carrying queues a dig · 1 sugar.':
       'Dig for more space · 1 sugar, '+digTime(s)+'s plus travel.'
     return [title,held+space+need]
   }

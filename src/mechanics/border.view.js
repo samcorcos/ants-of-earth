@@ -1,3 +1,4 @@
+import {relayPicker} from '../relay-duty.js'
 import {farSweet,openingFork,passText,pantryStep} from '../border.js'
 
 export function markRing(ctx,s,z){
@@ -34,7 +35,7 @@ export default {
   carried(s,a){
     if(a.load&&s.border&&!s.stats.delivered){
       if(a.source===s.border.food){
-        const guide=!a.inside&&!a.errand&&s.satellite?.outer!==a.id&&!globalThis.matchMedia?.('(pointer:coarse)').matches?
+        const guide=!a.inside&&!a.errand&&!relayPicker(s,a)&&!globalThis.matchMedia?.('(pointer:coarse)').matches?
           'Right-click to steer this load. ':'Return to teach this trail. '
         return ['Your first plum',guide+'Pantry Lane takes 3 marks, 4 workers, 10 sugar and 2 protein.']
       }

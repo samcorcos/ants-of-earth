@@ -50,10 +50,16 @@ export function learnedCircuit(s,f){
 // A marked path pays empty and loaded speed on every leg. A circuit has
 // separate legs on either side of the pickup. Fine footprints can also
 // consume the last fraction of a tick at each turn.
-function price(s,path,markers,pickup=0){
+// A relay picker never takes the tunnel. A porter pays the same pantry
+// leg as an ordinary forager. Neither forecast includes the first approach.
+export function relayCircuit(s,path,porter){
+  return price(s,path,[],0,porter?serviceSeconds:0)
+}
+
+function price(s,path,markers,pickup=0,service=serviceSeconds){
   const rivals=s.ants.filter(a=>a.rival&&a.visible&&!a.inside)
   const stretches=[]
-  let seconds=serviceSeconds, hot=false, risk=false, mud=false
+  let seconds=service, hot=false, risk=false, mud=false
   for(let i=1;i<path.length;i++) {
     const a=path[i-1], b=path[i], length=dist(a,b)
     // Resolve bends in the narrow shaded crack without adding artificial

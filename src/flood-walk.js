@@ -1,6 +1,7 @@
 // Read-only projection of the loaded leg at Willow Creek. Follow the same
 // geometry, daylight and one-second flood samples as a normal trip. No map
 // knowledge, worker position or cargo is copied from the recorded walk.
+import {relayPicker} from './relay-duty.js'
 import {dist,exposed,heat,route} from './terrain.js'
 import {pantryPath,shaftPath} from './tunnels.js'
 import {carryPace} from './descent.js'
@@ -108,7 +109,7 @@ export function compareCrossing(s,f,r,plan,direct){
 export function bendPreview(s,a,marker){
   if(!s.sunrise||s.habitat!=='creek'||!s.ecology||!a?.load||a.inside||
     a.task!=='home'||!a.target||!a.path?.length||a.grip||a.inspecting||a.errand||
-    s.satellite?.outer===a.id||Math.max(a.x,marker.x)<1700)return
+    relayPicker(s,a)||Math.max(a.x,marker.x)<1700)return
   const out=route(s,a,marker)
   if(!out.length)return
   const back=route(s,out.at(-1),a.target)
