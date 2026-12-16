@@ -1,3 +1,4 @@
+import {noiseRows,soilPixels} from './soil.js'
 import {groundPark,parkSky} from './mechanics/park.view.js'
 import {drawSilt} from './mechanics/natoma.view.js'
 import { coolY, slabLeft } from './terrain.js'
@@ -86,31 +87,8 @@ function paint(c, s) {
     c.lineTo(u,v)
     stroke(color,width)
   }
-  // Interpolated noise at several wavelengths for earth, fine grain and canopy.
-  function field(scale) {
-    const stride = Math.ceil(W/scale)+2
-    const map = Float32Array.from({length:stride*(Math.ceil(H/scale)+2)},rand)
-    return (x,y)=>{
-      x/=scale
-      y/=scale
-      const i = (x|0) + (y|0)*stride
-      let a=x-(x|0), b=y-(y|0)
-      a*=a*(3-2*a)
-      b*=b*(3-2*b)
-      return (map[i]*(1-a)+map[i+1]*a)*(1-b)+(map[i+stride]*(1-a)+map[i+stride+1]*a)*b
-    }
-  }
-  const macro=field(240), micro=field(40), fine=field(7)
   const base=c.createImageData(W,H)
-  let p=0
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    const a=macro(x,y), b=micro(x,y), d=fine(x,y)
-    const l=45*a+27*b+17*d+span(10)
-    base.data[p++]=111+l
-    base.data[p++]=65+l
-    base.data[p++]=35+l*.8
-    base.data[p++]=255
-  }
+  const fine=soilPixels(base.data,W,H,rand)
   c.putImageData(base,0,0)
   c.lineCap=c.lineJoin='round'
 
@@ -350,21 +328,24 @@ function paint(c, s) {
   c.restore()
 
   // Dappled light. The opening nest gets a reliable pool of sunlight.
-  const sky=field(130),twigs=field(31)
+  const sky=noiseRows(W,H,130,rand),twigs=noiseRows(W,H,31,rand)
   const light=document.createElement('canvas')
   light.width=W/4
   light.height=H/4
   const l=light.getContext('2d'), image=l.createImageData(light.width, light.height)
   let k=0
-  for(let y=0;y<H;y+=4)for(let x=0;x<W;x+=4){
-    const distance=Math.hypot(x-oak.x,y-oak.y)
-    const opening=Math.max(0,1-distance/380)
-    const v=sky(x,y)*.67+twigs(x,y)*.3+fine(x,y)*.1+opening*.6
-    const shadow=Math.min(1,Math.max(0,2.25-3.4*v))
-    image.data[k++]=255-shadow*123
-    image.data[k++]=255-shadow*105
-    image.data[k++]=246-shadow*72
-    image.data[k++]=255
+  for(let y=0;y<H;y+=4){
+    const canopy=sky(y),branches=twigs(y),grain=fine(y)
+    for(let x=0;x<W;x+=4){
+      const distance=Math.hypot(x-oak.x,y-oak.y)
+      const opening=Math.max(0,1-distance/380)
+      const v=canopy[x]*.67+branches[x]*.3+grain[x]*.1+opening*.6
+      const shadow=Math.min(1,Math.max(0,2.25-3.4*v))
+      image.data[k++]=255-shadow*123
+      image.data[k++]=255-shadow*105
+      image.data[k++]=246-shadow*72
+      image.data[k++]=255
+    }
   }
   l.putImageData(image,0,0)
   c.globalCompositeOperation='multiply'

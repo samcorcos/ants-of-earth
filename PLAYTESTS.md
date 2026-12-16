@@ -841,3 +841,26 @@ On the same local server rules, `node --test --test-concurrency=1 tests/server-r
 The [paired first-read results](research/frontier-recovery.md) were slower by 2.588 wall seconds and 0.900 CPU seconds in a 256-profile, one-day replay after adding progress and checkpointing. Both versions ended at the same tick with identical world and normalized view hashes. The change let the browser wait and recover safely in the tested cases. It did not fix the underlying long delay. A fresh profile can still get stranded if its cookie is lost after commit. Do not infer population capacity or human tolerance from these local runs.
 
 The previous solo release `0ec4278` passed GitHub Actions 49689827352, including the opening and expansion. On a separate, unreleased candidate, a resident scout offered a Red trail over the end of a shift, a flooded-garden replay timed out with the clock at 33:09, and a fresh navigation took over 30s. Keep those failures open until replay.
+
+## Keeping the yard while opening it faster
+
+**16 December, automated.** Four concurrent clients plus the running simulation experiments exposed repeated 30-second navigation timeouts. The previous ground painter sampled three fields independently at all 7,040,000 pixels, then returned to the fine grain to cast shadows. I kept the random stream, interpolation and colors, and reused each pair of horizontal rows up to the next grid boundary.
+
+Run `node --test tests/soil.test.js` for exact channel values, revisiting earlier rows, four-pixel shadow sampling and the random value used by the next detail. The independent Node comparison below ran the old sampler from `db9477e` and the new `soilPixels` at 3200 × 2200. Start with the same yard generator on each side (seed XOR `0x43c20827`), allocate the two clamped RGBA buffers before timing, measure `process.cpuUsage` over the fill and compare their SHA-256 digests and next random values.
+
+| Ground seed | Previous CPU ms | New CPU ms | Matching digest prefix |
+| --- | ---: | ---: | --- |
+| 42 | 1,391.2 | 518.1 | 24ade130943f |
+| 77 | 1,359.7 | 696.5 | 103af80033dd |
+| 1234 | 1,515.9 | 805.3 | e2689bb185e0 |
+| 12 | 1,919.4 | 550.6 | 951ea23dd1c4 |
+
+Full digests and the next random value matched on all four. The fill used 58.4% less aggregate CPU in this pair of runs. These are single samples for one part of loading on a busy shared machine. They cannot predict total browser startup, frame rate or server capacity.
+
+In the same Chromium process, load the previous offline solo site and then build `4069768b87414648fe27` in separate fresh pages at 1280 × 720. Capture the entire static 3200 × 2200 yard on its first draw. The final RGBA hashes including canopy and shadows were identical (`3d766c5aef3952b3ec60995e908311f96ada2cf841ed764ce0f06ae71a896401`). Page creation through a live clock took 21.4 and 11.4 wall seconds respectively. Browser warm-up and changing machine load make this observation unsuitable as a speed ratio. In the new page, pause, survey, click the northwest savory scent once, choose 4× and resume. Worker 01 brought back three loads and stopped at “Patch empty” at 67.4 simulated seconds. No browser errors.
+
+### Remaining failures on the separate integration build
+
+From 01:11 to 02:34 UTC, `python3 scripts/test-browser.py --jobs 4` on `12ce08e48b587992d7c4` passed 92 of 116 cases. Sixteen page openings or reloads exceeded their limits, two input deadlines elapsed, the summer scenario timed out before its rain, and the seven-colony pledge ran out of wall time. One HTTP seed run lost a pooled connection while placing 254 profiles. The remaining three failures were an obscured result, a starvation archive that left no time to act, and a test asking for two hungry larvae when there was one. This build predates the terrain change. The desktop run must be repeated from a clean checkout including the gameplay fixes.
+
+For the population setup, limiting simultaneous training to 16 still lost a connection. A diagnostic log showed older idle connections timing out during a later group of writes. Fresh HTTP connections then finished all 254 independent sessions in 443.76 wall seconds under contention. Keep the separate concurrent load experiment. Neither successful fixture setup nor opening a crowded map establishes throughput.

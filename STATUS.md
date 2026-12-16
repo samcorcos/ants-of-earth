@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:16:16 UTC on 16 December, allowing for the 56-second reconnect at 00:13:52 and the 14-second connection interruption at 01:05:17. Count further interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:16:27 UTC on 16 December, allowing for the 56-second reconnect at 00:13:52, 14 seconds at 01:05:17 and 11 seconds at 01:26:11. Count further interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **02:34 UTC.** About 198 active minutes. [The yard comparison](PLAYTESTS.md#keeping-the-yard-while-opening-it-faster) found identical full terrain pixels in Chromium and 58.4% less CPU across four soil fills. Worker 01 still emptied the moth from one click. Two reference tests passed in a clean build. A separate integration run passed 92 of 116 browser cases. Its deployment is on hold while the failures are replayed. GitHub Actions passed on `db9477e`. No issue changes at 01:27, 01:38, 01:49, 02:02, 02:12, 02:22 or 02:31.
 
 - **01:19 UTC.** About 123 active minutes. [Resumable replay](PLAYTESTS.md#reopening-a-sleeping-world) kept one pending Chromium join alive for 49.4 seconds, recovered an interrupted operator and rejected a stale click without applying it twice. All 61 local server checks passed in the clean index build. Long waits and a small CPU regression remain. GitHub Actions passed on `0ec4278`. Issue check 01:17 found no changes. A 116-case integrated solo and frontier browser run is in progress. The first failures are a hidden shift result and timeouts under heavy load.
 
