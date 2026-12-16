@@ -192,8 +192,12 @@ function finish(){
   if(choice==='roads'){
     for(const id of ['garden','house','home','creek']){
       const s=site(w,id).sim
+      // Two trips by each of two workers plus a margin for competitors.
+      // Above that stock, favor the shorter return. A distant windfall
+      // can leave no time for another sister to learn the route.
+      const distance=f=>Math.hypot(f.x-s.home.x,f.y-s.home.y)
       const sources=s.foods.filter(f=>f.seen&&f.amount>=3&&!f.heavy&&!(f.alarm>s.time))
-        .sort((a,b)=>b.amount-a.amount)
+        .sort((a,b)=>Math.min(8,b.amount)-Math.min(8,a.amount)||distance(a)-distance(b))
       const team=s.ants.filter(a=>!a.rival&&!a.visiting&&!a.load&&!a.haul&&!a.errand&&
         a.health>=.8&&['idle','move','scout','forage'].includes(a.task))
       if(sources.length<2||team.length<3)continue

@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from importlib.util import find_spec
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -88,6 +89,19 @@ def invoke(command, output, env, timeout):
             return 'TIMEOUT'
 
 
+def report_failure(name, result, log):
+    output = log.read_text(errors='replace')
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        # A failed artifact download must not hide which case and call
+        # failed. Only publish identifiers, never page text or signed URLs.
+        frames = re.findall(r'File "[^"]*/tests/' + re.escape(name) + r'\.py", line (\d+)', output)
+        line = ',line=' + frames[-1] if frames else ''
+        kinds = re.findall(r'(?:^|\.)([a-zA-Z]+Error):', output, flags=re.MULTILINE)
+        error = ' (' + kinds[-1] + ')' if kinds else ''
+        print(f'::error file=tests/{name}.py{line}::Desktop case {name} {result}{error}', flush=True)
+    print(output, flush=True)
+
+
 def run_case(name, origin, logs, timeout):
     started = monotonic()
     log = logs / (name + '.log')
@@ -156,7 +170,7 @@ def main():
                 print(f'{name:<27} {result:<12} {duration:8.1f}', flush=True)
                 if result != 'PASS':
                     failures.append(name)
-                    print(log.read_text(errors='replace'), flush=True)
+                    report_failure(name, result, log)
     print(f'{len(selected) - len(failures)} passed, {len(failures)} failed', *failures)
     return int(bool(failures))
 

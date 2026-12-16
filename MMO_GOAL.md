@@ -41,6 +41,10 @@ Show what the worker is doing at the workplace, especially while unloading. Keep
 
 Play through the browser. Keep an unmistakable, opt-in voice and game recorder available for the owner. Start only after a deliberate request, respect browser permission, show recording continuously, and let the player stop and download locally. No automatic sharing or capture of real sessions. Treat reports of confusion as reasons to replay and repair, without inferring retention.
 
+Preserve the reason to work by hand. In the [opening experiment](https://github.com/samcorcos/ants-of-earth/issues/17), walk a route, carry the first load and give a sister the path you used. Show which direction a bend changes and who will make the next pickup. A player who prefers one-click harvest can teach the job after the first delivery and spend the next trip choosing when to change food, tend a larva, dig or scout. Keep the first nest visit useful, then keep the yard visible during routine deliveries. Make refusals and a return to manual control unmistakable.
+
+Follow both starting brood through the same period. The older pupa has a developmental clock. Receipt of protein puts food on the shelf. A nurse serving the meal starts the younger sister’s development. Compare the same game minute across early, delayed and missing meals. Test competition for the final portion and the cost of diverting a worker. Separate player decisions, automatic work, intentional holds and idle time by colony. A faster clock or more clicks alone would say nothing about the quality of that opening.
+
 ## Desktop first
 
 Build for desktop browsers first. Produce the solo site in `dist/web` from source, check both online and offline play, and use the Node server for the shared frontier. Do not distribute a ZIP. Original work uses PolyForm Noncommercial 1.0.0. Test with a mouse and keyboard. Defer phone and tablet layouts, touch controls and mobile testing until the user returns to them. Preserve existing mobile support where practical.
