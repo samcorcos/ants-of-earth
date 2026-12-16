@@ -1,11 +1,11 @@
 import {claimSize,canRally,rallyStock,shift,nurseCost,richYield,nextHarvestAt} from './gate-rules.js'
-import {carry,arriveCarrier,repeat,extraUntil} from './carrier.js'
+import {planCarrier,arriveCarrier,repeat,extraUntil} from './carrier.js'
 import {yardRun} from './yard-run.js'
 import {endHarvest,harvestOrder,harvestView,arriveTeam,watchPartner,reliefWatch} from './harvest.js'
 import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { contest, fieldLayout, incumbent, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { contest, fieldLayout, incumbent, tiedGuard, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { feedOrchard, isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -940,7 +940,7 @@ function planOrder(w,p,c){
   if(c.type==='resettle')return ()=>resettle(w,p,c,target)
   if(c.type==='rear')return ()=>rear(w,p,target,c)
   if(c.type==='duty') return ()=>changeDuty(w,p,target,c.action)
-  if(c.type==='carrier')return ()=>carry(w,target,p,c,requireRule,newTrail)
+  if(c.type==='carrier')return planCarrier(w,target,p,c,requireRule,newTrail)
   if(c.type==='sweep') return ()=>sweep(w,p,target)
   if(c.type==='forage') {
     requireRule(target.owner===p.id,'Choose a nest you own.')
@@ -1148,7 +1148,9 @@ function arrive(w,r) {
       if(last) defeated.recovering=true
       const cut=n.detour?.taught&&n.detour.path[1]===4&&rootClosedUntil(w,n)
       const advice=n.detour?.freight?.run?' Your worker was still away. Bring relief home before their claim arrives.':cut?' A scout blocked Root. Teach the covered Moss trail or clear the scout next time.':''
-      remember(w,defeated,last?'defeat':'loss',p.name+' took '+n.name+(last?', your last nest.':'.')+advice,n)
+      const tied=n.guard===claimSize-1&&tiedGuard(w,n)
+      const detail=tied?' Field worker '+tied+' was due home that second. The claim settled first, with '+n.guard+' guards at the gate.':''
+      remember(w,defeated,last?'defeat':'loss',p.name+' took '+n.name+(last?', your last nest.':'.')+detail+advice,n)
     }
     remember(w,p,'capture','Took '+n.name+' from '+defeated.name+'.',n)
   }
@@ -1415,9 +1417,13 @@ function ai(w,p,owned,incoming,scratch) {
 export function advance(w,seconds,aiCount) {
   if(!seconds) return
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
-  // With no human profiles no gate can enter contact during this advance.
-  // Never skip a live field, including a restored worker or a visitor.
-  const contacts=agents.length&&w.players.some(p=>!p.ai)
+  // A new AI forager needs an occupied non-AI gate on the same patch
+  // or a neighboring trail. During this advance an absent founder can
+  // regain a nest only through an outstanding claim. Keep the regular
+  // checks for delegated benchmarks, where a profile can found itself.
+  const contacts=agents.length && nextHarvestAt(w.tick)<=w.tick+seconds && w.players.some(p=>!p.ai) &&
+    (aiCount || w.nodes.some(n=>n.owner&&!w.players[n.owner-1].ai) ||
+      w.routes.some(r=>r.type==='claim'&&!w.players[r.owner-1].ai))
   const jobs=w.players.filter(p=>p.job)
   const colonies=w.players.filter(p=>p.outpost)
   // A worker can begin a supply run only by explicit order or at harvest.
@@ -1498,7 +1504,7 @@ export function advance(w,seconds,aiCount) {
       }
       if(colonies.length) maintainOutposts(w,colonies,outpostSites??=holdingsFor(colonies))
       for(const p of jobs)work(w,p)
-      if(contacts||w.field||w.shore||w.grounds)clock=fieldHarvest(w)
+      if(contacts||w.field||w.shore||w.grounds)clock=fieldHarvest(w,contacts)
     }
   }
 }

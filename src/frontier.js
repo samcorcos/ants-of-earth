@@ -1,3 +1,6 @@
+import {riverLocator,valleyImage} from './frontier-locator.js'
+import {landmark} from './frontier-landmarks.js'
+import {atlasTrail,trailhead} from './frontier-paths.js'
 import {natomaMap,sunriseMap,firstCrossing} from './frontier-water.js'
 import {riverPreview} from './frontier-sunrise.js'
 import {neighboringLandings,offerHelp,supplyTerms} from './frontier-aid.js'
@@ -8,7 +11,7 @@ import {renderRegion} from './frontier-map.js'
 import {land} from './data/atlas-paths.js'
 import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
-import {conditions,invitation,landings,firstTrip,cropRace} from './frontier-flight.js'
+import {conditions,invitation,landings,firstTrip,cropRace,seedRace} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
 import {mentorHTML,nextLesson,firstLesson} from './founding-plan.js'
 // This client consumes public snapshots only. Solo saves, geography, and time
@@ -420,7 +423,7 @@ function regionButton(s,r,active){
   const news=r.incoming?'<b class="f-attack">'+r.incoming+' incoming</b>':own+' yours · '+wild+' wild'
   return button('region:'+r.id,esc(r.name)+'<span>'+news+'</span>',active)
 }
-function atlas(s,current){
+function atlas(s,current,selected){
   const all=regions(s)
   let paths='',pins='',cards=''
   const labels=[]
@@ -465,7 +468,8 @@ function atlas(s,current){
     <div class="f-split"><h2>Crossing oceans</h2>${button('atlas','Return to '+esc(current.name))}</div>
     <div class="f-world"><svg aria-hidden="true" viewBox="0 0 900 450">
       <path fill="#47694a" stroke="#93b87f" d="${land}"/>${paths}</svg>${pins}</div>
-    <p>Lead a worker in Fair Oaks (1) or on Vancouver Island (5). ${all.length>16?'Dashed routes connect your selected region.':'Follow dashed routes to other ports.'} Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
+    ${atlasTrail(s,selected,threats(s),esc,button)}
+    <p>Lead a worker from any nest. Find Lake Natoma in Folsom Lake (2) and Sunrise crossing in American River (3). ${all.length>16?'Dashed routes connect your selected region.':'Follow dashed routes to other ports.'} Protect both sites through the entire crossing to earn stock and 90 seconds of extra guards. A treaty can expire mid-voyage.</p>
     <div class="f-brief">Gold marks your view, green your holdings and red an attack. Bloom gives +1 stock per site each harvest. Public region anchors on Natural Earth. Sites and voyages are fictional.</div>
   </div><div class="f-index">${cards}</div></div>`
 }
@@ -655,7 +659,7 @@ function shared(s,from,to,region,global,role) {
   const current=regions(s).find(r=>r.id===region)
   if(global==='book')return lineageBook(s,current)
   if(global==='history')return privateHistory(s)
-  if(global)return atlas(s,current)
+  if(global)return atlas(s,current,to?.owner===s.me.id?to:from)
   const all=regions(s)
   const nearby=[...new Set([current.id,...(current.links??[]),...all.filter(r=>r.incoming||r.owned).map(r=>r.id),...all.map(r=>r.id)])]
   const tabs=button('atlas',icon('map')+'World · '+all.length)+nearby.slice(0,3).map(id=>regionButton(s,all.find(r=>r.id===id),id===current.id)).join('')
@@ -678,6 +682,7 @@ function shared(s,from,to,region,global,role) {
     </div>
     ${current.id===4?'<p class="f-brief">Ridge and Verge share a salmonberry shore. Runoff blocks the western shortcut in Bloom. Hold a port to lead a worker.</p>':''}
     ${board(s,from,to,region)}
+    ${riverLocator(s,button)}
     <div class="f-logs">
       ${card('ON THE MOVE','<ul>'+(party||'<li>No groups in sight</li>')+'</ul>')}
       ${card('COLONY HISTORY · LATEST FIRST',(s.me.milestones?button('history','Private record'):'')+'<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
@@ -778,6 +783,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   if(document.querySelector('#frontier'))return
   const popup=document.createElement('dialog')
   popup.id='frontier'
+  valleyImage(popup)
   popup.setAttribute('aria-labelledby','f-heading')
   popup.innerHTML=`<div class="f-top">${icon('ant')}<div>
     <small id="f-heading">SHARED FRONTIER · SITE-LEVEL EXPERIMENT</small><span id="f-who">Private yard</span>
@@ -843,7 +849,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(!s)content.innerHTML=flight?invitation(flight,landscape+icon('ant'),button):welcome()
     else if(flight && lesson!==null)content.innerHTML='<article class="f-intro"><h2>Preparing the flight</h2><p>'+(lesson?s.me.home.turn+' of 6 nursery orders confirmed.':'Checking six nursery actions and the charter.')+'</p></article>'
     else if(choosing && s.me.qualified && !s.me.recovering && !holdings(s).length)
-      content.innerHTML=landings(s,esc,button,flight?.role)
+      renderRegion(content,landings(s,esc,button,flight?.role))
     else if(global==='trial')showTrial(content,s.me.id,practice)
     else if(!s.me.qualified)content.innerHTML=sanctuary(s,mentor,lesson!==null)
     else{
@@ -870,7 +876,10 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
           content.querySelector('.ff-goal').textContent=s.me.job?.job==='roads' && s.me.job.from===fieldId?
             'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':
-            firstCrossing(field,node(s,fieldId))??firstTrip(forager(s,fieldId),field.f,node(s,fieldId).guard,s.tick,cropRace(s,field.f))
+            firstCrossing(field,node(s,fieldId))??seedRace(field)??firstTrip(forager(s,fieldId),field.f,node(s,fieldId).guard,s.tick,cropRace(s,field.f))
+        }else if(field){
+          const race=seedRace(field)
+          if(race)content.querySelector('.sf-report').append(' '+race)
         }
       }
       else if(global==='field'){
@@ -1066,7 +1075,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         popup.scrollTop=0
         const nest=holdings(s).find(n=>{
           const f=workerField(s,n.id)
-          return f&&(!f.cover||forager(s,n.id))
+          return f&&(!f.cover||landmark(n)||forager(s,n.id))
         })
         const first=nest||(request?.type==='found' && node(s,request.to))
         if(first && (join||request?.type==='found') && !threats(s).length){
@@ -1112,7 +1121,22 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(type==='browse'){
       choosing=false
       region=s.region
+      if(arg)target=Number(arg)
+      popup.scrollTop=0
       return render()
+    }
+    if(type==='trailhead'){
+      const n=trailhead(s,Number(arg),Number(extra))
+      if(!n)return
+      origin=fieldId=n.id
+      target=field=null
+      region=n.region
+      global='forage'
+      popup.scrollTop=0
+      if(s.region===region)return render()
+      switching=true
+      if(!busy)update(pending)
+      return
     }
     if(type==='ground'){
       global='forage'

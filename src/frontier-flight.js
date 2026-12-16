@@ -1,3 +1,6 @@
+import {guardReserve} from '../server/gate-rules.js'
+import {riverLocator} from './frontier-locator.js'
+import {landmarks,landmark,approach,occupiedBanks} from './frontier-landmarks.js'
 import {yardHabit} from './first-route.js'
 import {recommendation,branchAdvice} from './frontier-practice.js'
 // A local memory for the flight screen. Keep raw saves out of network code.
@@ -35,9 +38,10 @@ export function options(s,role){
     return {n,room,rivals,...(gate?{gate}:{})}
   })
   const patches=sites.filter(x=>x.n.patch).sort((a,b)=>b.n.yield-a.n.yield)
-  const alternative=sites.filter(x=>!x.n.patch).sort((a,b)=>
+  const approaches=sites.filter(x=>landmark(x.n))
+  const alternative=sites.filter(x=>!x.n.patch&&!landmark(x.n)).sort((a,b)=>
     Number(!!b.gate)-Number(!!a.gate)||Number(b.n.id===s.me?.landing?.id)-Number(a.n.id===s.me?.landing?.id)||a.rivals-b.rivals||b.room-a.room||b.n.yield-a.n.yield)[0]
-  return alternative?[...patches,alternative]:patches
+  return [...patches,alternative,...approaches].filter(Boolean)
 }
 
 // Only describe the part of another colony's journey visible on this patch.
@@ -58,6 +62,28 @@ export function cropRace(s,field){
   return moving?'Rival moving':''
 }
 
+// A turn can become a race only after a public leg points at the
+// actual seed. Its destination is visible, its later waypoints are not.
+export function seedRace({f,i,tick}){
+  const here=f.workers[i]
+  const heading=a=>a?.away&&!a.load&&a.leg?.end>tick&&!a.leg.blocked&&!a.leg.wait
+  if(!heading(here)||here.returning)return
+  const same=(a,p)=>Math.hypot(a.leg.to.x-p.x,a.leg.to.y-p.y)<1
+  const seed=f.crops.find((p,j)=>j>0&&same(here,p))
+  if(!seed||seed.until>tick)return
+  const ours=here.leg.end
+  let theirs=Infinity
+  for(const a of f.workers)if(heading(a)&&a.owner!==here.owner&&same(a,seed))
+    theirs=Math.min(theirs,a.leg.end)
+  if(!Number.isFinite(theirs)||seed.ready>Math.min(ours,theirs))return
+  const where=seed.x<450?'West seed':'East seed'
+  const times=where+' · You in '+(ours-tick)+'s · Rival in '+(theirs-tick)+'s. '
+  if(ours===theirs)return times+'Tied approach. Pickup priority rotates.'
+  if(ours>theirs)return times+(here.auto?'Recall stops repeats.':'Home calls her back.')+
+    ' Teach keeps a detour if she delivers.'
+  return times+'First pickup empties the cache, even if the load is lost later.'
+}
+
 export function conditions(n){
   if(!n.footing)return ''
   const {cover,occupied}=n.footing
@@ -73,19 +99,23 @@ export function landings(s,esc,button,role){
   const other=s.regions.find(r=>r.id===next)
   const cards=items.map(({n,rivals,room,gate})=>{
     const food=n.patch==='shore'?'salmonberry':'fig'
+    const water=approach(n,s.tick)
     const goal=gate?'Trade across the border with '+esc(gate.name)+' once both ends are friendly.':n.patch?'Lead a worker to the '+food+' or collect a nearby seed.':'Guide a worker to the stores for relief, or forage against other nests.'
-    return `<section><small>${gate?'TRADE CROSSING':n.patch?'WORKER TRAIL':'REGIONAL STRATEGY'}</small>
+    return `<section><small>${water?'MAPPED WATER':gate?'TRADE CROSSING':n.patch?'WORKER TRAIL':'REGIONAL STRATEGY'}</small>
       <h3>${esc(n.name)} · +${n.yield} yield</h3>
       <div class="f-brief">${room} wild links · ${rivals} occupied links</div>
       ${n.footing?'<div class="f-brief">'+conditions(n)+'</div>':''}
-      <p>${goal}</p>${button('settle:'+n.id,'Found at '+esc(n.name)+' · 8 stock',items.some(o=>o.gate)?!!gate:!!n.patch,s.me.stock<8)}</section>`
+      ${water||'<p>'+goal+'</p>'}${button('settle:'+n.id,'Found at '+esc(n.name)+' · 8 stock',items.some(o=>o.gate)?!!gate:!!n.patch,s.me.stock<8)}</section>`
   })
   return `<article class="f-flight"><small>${esc(region.name)} · ${s.me.stock} STOCK</small>
     <h2>Choose your first trail</h2>
     <p>Each nest starts with five guards. Other colonies can attack here. Your old yard stays safe.</p>
     <div>${cards.join('')||(suggested?'<p>No wild sites left here. Try '+esc(suggested.name)+' in '+esc(other?.name)+'.</p>':'<p>No wild sites left here. Look for a new landing on the map.</p>')}</div>
-    ${other?button('region:'+other.id,'Explore '+esc(other.name)):''}
-    ${button('browse','Choose on the map')}</article>`
+    ${occupiedBanks(s,button)}
+    ${riverLocator(s,button,true)}
+    <footer class="f-options">
+    ${other&&!landmarks.some(l=>l.region===other.id)?button('region:'+other.id,'Explore '+esc(other.name)):''}
+    ${button('browse','Choose on the map')}</footer></article>`
 }
 
 // Teach uses the last successful manual path. The latest attempt can
@@ -95,8 +125,10 @@ export function firstTrip(worker,field,guards,tick,race=''){
   const crop=end&&field.crops.find(c=>Math.hypot(c.x-end.x,c.y-end.y)<1)
   const place=!crop?'last delivery site':crop===field.crops[0]?crop.name.toLowerCase():
     (crop.x<450?'left':'right')+' seed site'
+  const reserve=guards<=guardReserve?
+    'Auto needs a sixth guard to leave. '+guards+' here now.':''
   if(worker?.auto){
-    const next=!worker.away&&guards<=5?'Five stay home. She needs a sixth guard to leave.':
+    const next=!worker.away&&reserve?reserve:
       !worker.away&&!worker.wait&&!worker.duty&&crop?.ready>tick&&!(worker.retry>tick)?
         'Food returns in '+(crop.ready-tick)+'s.':'The trail stays active while you’re away.'
     return 'The crew knows the path to the '+place+'. '+next
@@ -105,7 +137,7 @@ export function firstTrip(worker,field,guards,tick,race=''){
     'She’s returning empty. Only a successful delivery saves a new path.'
   if(worker?.away)return 'One guard is foraging. Steer around obstacles. She returns on her own after pickup.'
   if(end){
-    const note=crop!==field.crops[0]||field.cover?'Five guards stay home.':field.coast?'Packing fruit is optional.':'Reserving a fig is optional.'
+    const note=crop!==field.crops[0]||field.cover?(reserve||'Auto leaves at least five guards at home.'):field.coast?'Packing fruit is optional.':'Reserving a fig is optional.'
     return 'Delivered '+worker.trips+(worker.trips===1?' load':' loads')+'. Teach trail repeats her last successful path to the '+place+'. '+note
   }
   if(race){

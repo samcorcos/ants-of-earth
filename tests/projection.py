@@ -31,14 +31,14 @@ realm.unlocked=true
 delete site(realm).sim
 console.log(JSON.stringify({realm,s,muted:true}))
 """],cwd=root,text=True)
-origin='http://localhost'
+from browser_server import fixture_origin as origin, serve_fixture
 state={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':checkpoint}]}]}
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=which('chromium'),args=['--disable-gpu','--num-raster-threads=1'])
     errors=[]
     p=b.new_page(viewport={'width':1024,'height':720},storage_state=state)
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.route(origin+'/',lambda r:r.fulfill(path=root/'dist/index.html'))
+    serve_fixture(p,root/'dist/index.html')
     p.goto(origin+'/')
     p.set_default_timeout(45000)
     show_all(p)

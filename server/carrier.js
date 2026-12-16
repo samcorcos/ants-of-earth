@@ -43,40 +43,49 @@ function drop(w,r,at){
   leg(w,r,road,'retreat',at)
 }
 
-export function carry(w,n,p,c,check,newTrail){
+// Reject stale decisions in the read-only planning phase. Only commit
+// a new trail, payment or leg when the checked order is performed.
+export function planCarrier(w,n,p,c,check,newTrail){
   check(n.owner===p.id,'Lead a worker from a nest you own.')
   const d=n.detour??newTrail(), f=d.freight,r=f?.run
   if(c.action==='leave'){
     check(!r&&d.readyAt<=w.tick,'Relief is already committed.')
     check(n.guard>=2 && p.stock>=cost,'Send one guard with eight stock. Leave a guard at the nest.')
     check(valid(c.road),'Choose Moss or Root.')
-    n.detour=d
-    return launch(w,n,p,c.road,null,false)
+    return ()=>{
+      n.detour=d
+      launch(w,n,p,c.road,null,false)
+    }
   }
   if(c.action==='teach'){
     check(!r&&f?.last,'Bring a full load home first.')
-    f.auto={...f.last}
-    f.report='Route taught. Carriers launch at harvest with two to six guards and 20 stock.'
-    return
+    return ()=>{
+      f.auto={...f.last}
+      f.report='Route taught. Carriers launch at harvest with two to six guards and 20 stock.'
+    }
   }
   if(c.action==='stop'){
     check(f?.auto,'No repeat journeys scheduled.')
-    delete f.auto
-    f.report='Repeat trips stopped. The quick trail is available after recovery.'
-    return
+    return ()=>{
+      delete f.auto
+      f.report='Repeat trips stopped. The quick trail is available after recovery.'
+    }
   }
   check(r,'No worker on the supply trail.')
   if(c.action==='return'){
     check(!r.drop&&(r.phase==='out'||r.phase==='stores')&&valid(c.road),'Choose the road home before departing Stores.')
-    r.back=c.road
-    if(r.phase==='stores')depart(w,r)
-    return
+    return ()=>{
+      r.back=c.road
+      if(r.phase==='stores')depart(w,r)
+    }
   }
   check(c.action==='drop'&&!r.drop&&r.phase!=='retreat','The worker is already returning light.')
   // Never teleport through an exposed segment. The next marker is still
   // resolved on schedule even if the worker abandons the cargo.
-  if(r.phase==='stores')drop(w,r,6)
-  else r.drop=true
+  return ()=>{
+    if(r.phase==='stores')drop(w,r,6)
+    else r.drop=true
+  }
 }
 
 export function repeat(w,n,blocked){

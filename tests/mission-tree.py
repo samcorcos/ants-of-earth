@@ -28,7 +28,7 @@ for(const species of ['trail','guard','seed','fungus']){
 }
 console.log(JSON.stringify(out))
 """],cwd=root))
-origin='http://localhost'
+from browser_server import fixture_origin as origin, serve_fixture
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=which('chromium'),args=['--disable-gpu','--num-raster-threads=1'])
     errors=[]
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         state={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':json.dumps(data)}]}]}
         page=b.new_page(viewport={'width':w,'height':h},storage_state=state)
         page.on('pageerror',lambda error:errors.append(str(error)))
-        page.route(origin+'/',lambda r:r.fulfill(path=root/'dist/index.html'))
+        serve_fixture(page,root/'dist/index.html')
         page.goto(origin+'/')
         page.set_default_timeout(45000)
         show_all(page)

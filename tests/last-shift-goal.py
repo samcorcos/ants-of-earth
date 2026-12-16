@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     act('close')
     goal = page.locator('#goal')
     expect(goal).to_contain_text('2 workers aging')
-    expect(goal).to_contain_text('5 larvae · no protein')
+    expect(goal).to_contain_text('5 larvae, no protein. No room for relief')
     print(goal.inner_text(), flush=True)
     goal.click()
     expect(page.locator('.d-age [data-act="digRoom:garden"]')).to_be_visible()

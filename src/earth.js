@@ -470,13 +470,15 @@ function detailReady(ui,layer){
   if(ui.flying)ui.finer=true
   else draw(ui)
 }
-function groundLayer(ui,s){
+function groundLayer(s,ui){
+  // The Lake Natoma descent reads this layer on every animation frame.
+  // An open Atlas needs an explicit repaint when the terrain arrives.
   return yardLayer(s,c=>{
     drawBiome(c,s)
     drawShaft(c,s)
     if(s.ecology)drawHabitat(c,s,p=>p,1)
     for(const f of s.foods)if(f.seen&&f.amount&&!(s.habitat==='garden'&&f.id===3))drawFood(c,f,s.time)
-  },layer=>detailReady(ui,layer))
+  },layer=>{if(ui)detailReady(ui,layer)})
 }
 function workerSpot(s,a){
   return a?.inside||!a?s.home:a
@@ -515,7 +517,7 @@ function openGround(ui,closeUp=false){
   if(a)tracked.set(s,a)
   const point=workerSpot(s,a)
   ui.ocean=null
-  ui.ground={site:n,layer:groundLayer(ui,s),focus:a?.id,x:point.x,y:point.y,step:closeUp?2:0}
+  ui.ground={site:n,layer:groundLayer(s,ui),focus:a?.id,x:point.x,y:point.y,step:closeUp?2:0}
   fly(ui,from)
 }
 function groundZoom(ui,dir,at){
@@ -952,7 +954,7 @@ export function returnSunrise(canvas,worker){
   const n=siteTarget(ui)
   if(!owned(n)||!n.sim.sunrise||!validWorkers(n.sim).includes(worker))return
   tracked.set(n.sim,worker)
-  ui.sun={p:1,ground:groundLayer(ui,n.sim)}
+  ui.sun={p:1,ground:groundLayer(n.sim,ui)}
   draw(ui)
   canvas.focus({preventScroll:true})
 }
@@ -976,7 +978,7 @@ function sunTravel(ui,to){
   const z=ui.sun
   if(to===2){
     if(!s)return ui.onSelect('creek')
-    z.ground=groundLayer(ui,s)
+    z.ground=groundLayer(s,ui)
     return fly(ui,from)
   }
   if(z.ground){

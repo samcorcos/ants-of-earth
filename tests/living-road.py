@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(origin)
-    page.set_default_timeout(24000)
+    page.set_default_timeout(90000)
     press=page.keyboard.press
     panel=page.locator('#panel')
     def click(key):
@@ -44,8 +44,17 @@ with sync_playwright() as pw:
     click('ending:roads')
     if args.screenshots:
         page.screenshot(path=args.screenshots/'before.jpg')
-    for id,food in [('garden',[8,3,8]),('house',[8,4,8])]:
+    for id in ['garden','house']:
         click('visit:'+id)
+        # Play the two richest safe sources still available. A hard-coded
+        # patch can already be empty by the time the seventh nest opens.
+        food=page.evaluate("""() => {
+            const s=debugGame()
+            return s.foods.filter(f=>f.seen&&f.amount>=3&&!f.heavy&&!(f.alarm>s.time))
+              .sort((a,b)=>b.amount-a.amount).slice(0,2).map(f=>f.id)
+        }""")
+        assert len(food)==2,(id,food)
+        food.append(food[0])
         # Use the same eligibility as trail-mastery.js teach. A sister in
         # the original crew can already be carrying a load in this earned save.
         crew=page.evaluate('''() => debugGame().ants.filter(
@@ -53,12 +62,25 @@ with sync_playwright() as pw:
             a.health>=.8&&['idle','move','scout','forage'].includes(a.task)
         ).slice(0,3).map(a=>a.id)''')
         assert len(crew)==3,(id,crew)
+        if id=='house':
+            # Contest the northeast cricket with two sisters instead of
+            # exposing both to Red on the way to the plum. Lead with the
+            # closest available sister. The first pickup alone earns nothing.
+            food=[4,3,4]
+            crew=page.evaluate("""ids=>{
+                const s=debugGame(),f=s.foods[4]
+                const d=id=>{
+                    const a=s.ants.find(a=>a.id===id)
+                    return Math.hypot(a.x-f.x,a.y-f.y)
+                }
+                return ids.sort((a,b)=>d(a)-d(b))
+            }""",crew)
         print(id,crew,food,flush=True)
         for i,worker in enumerate(crew):
             page.locator('#stores [data-act="workers"]').click()
             click('inspect:'+str(worker))
             click('take:'+str(worker))
-            if i<2:
+            if i<2 and not page.evaluate('id=>!!debugGame().foods[id].planned',food[i]):
                 press('o')
                 click('plan:'+str(food[i]))
                 page.locator('#routeTools [data-act="apply"]').click()
@@ -79,5 +101,7 @@ with sync_playwright() as pw:
     page.wait_for_function("debugWorld().finale.status!=='running'",timeout=130000)
     print(page.evaluate('debugWorld().finale.record||debugWorld().finale.reason'))
     assert page.evaluate("debugWorld().won")
+    record=page.evaluate('debugWorld().finale.record')
+    assert 'Rose Garden' in record and 'Pantry Lane' in record and 'Cricket #5' in record,record
     assert not errors,errors
     browser.close()

@@ -1235,3 +1235,33 @@ An early call alone converted waiting into **more manual idle**. Worker 02 can h
 The other v8 fixture has a queen announced for Pantry Lane. The exploit was switching to Oak, switching back immediately and restoring care at 1132.03s while paused. That pushed 1157 to 1178 with no time or provisions spent. `node tests/clutch-reunion.js DIR shade-fruit`, after the [earned worker histories](research/clutch-workers.md), now launched once at 1157 after the same reversal. If I backed the richer Oak at 1112, I could instead spend 12 sugar, lead both colonies by 1137 and restore care at 1138. A migrant blocked control until 1151.1, leaving 5.9s to decide. With no intervention the queen departed at 1157 and kin owned Pantry by 1192. Holding actual control through the deadline cancels her plan.
 
 The two v8 saves load without invented calls or holds. All 37 cases in `tests/save.test.js` and 63 focused cases passed, including interrupts, malformed saves and commitments before a third sister arrives. Follow up on the stale inspector text during a call, controls when a relay crew is the only available labor, the wider browser run and live kin controls. No evidence of real retention.
+
+## One guard short at Sunrise
+
+16 December 2026, 08:21–08:48 UTC. Scripted local HTTP clients, seed 42, with a controlled server clock. The lead ran the first two-client build at 08:28, a map repair at 08:31 and the two subsequent versions after 08:39. The final solo web hash for this group is `9d645a7101cc7bf1762b`. Actual people have yet to try these choices. [Reproduction, costs and loss receipt](research/ford-guard.md) · [first seed race](research/seed-race.md) · [locator and exposure](research/frontier-locator.md).
+
+Two qualified colonies spent stock at Ford and Heron. Ford paid for a daughter, taught the ledge and sent the next worker toward the east seed after paying for another daughter and dispatching five guards. At 213 the player saw **one guard short** on both the World card and the actual ground. Heron’s paid claim made the return time matter.
+
+| Worker 2 at 213 | Claim | Observed by 224 |
+| --- | --- | --- |
+| Take east cache | Due 223 | Return at 223 loses the tie. Heron takes Ford. The former owner alone can read which worker was due back |
+| Home, empty | Due 223 | Worker home at 219. Ford survives with its daughter and zero guards |
+| Take east cache | Due 224 | Seed arrives at 223 and pays for real. Ford survives with zero guards |
+
+A one-second delay by the rival reversed whether taking a seed cost the whole nest. The buyer can see the current footing and the time left from a USGS aerial of the American River. Lake Natoma and Sunrise use mapped locations. Flood clocks, trails, nests and rivals are simulated. The narrow locator passed at 390×844. The wider world still needs a crowding pass.
+
+I saw three defects on the way. An Atlas update detached the route while I was following the worker. After a held press survived a countdown change, another refresh detached the landing map. I extended the same protection to the landing choices and held a lake marker through a poll. A changed gate or occupation still replaces the action. Also, the banner promised five guards home after a real defense had spent them all. The replay now shows zero, the six needed for Auto and a completed return. The take, empty recall and delayed attack all passed again.
+
+A prior terrain change left the Lake Natoma descent calling the painting function without its colony. Chromium reported an undefined obstacle list. I repaired the live layer and replayed five locations, the lake scouting and route decision, reload and random choice. Other HTTP replays covered the veteran projection, moving to Stone lip, the four mission trees, a nest viewing tool and the two aging worker alert. Focused groups of 73, 17 and 35 Node cases passed on successive candidates, with overlap. The older full browser sweep still has failures, including a stale setup for a Red warning, a Living Road using a depleted plum and an overdue campaign run. A targeted replay does not erase the suite failures.
+
+### Two limits on multiplayer response time
+
+[Three days after losing territory](research/frontier-contact-gap.md) used three one-day returns and compared 2,160 replay slices. Skipping impossible new AI searches retained the two different owners after resettlement. Removing the pending claim exception broke the result at second 90. [Eight local profiles](research/frontier-carrier-window.md) sent four timely choices, three stale ones and a returning client. Testing stale orders before scheduling payment cut the required writes from four to one in a shared burst. The expiry control took 448.0 ms against 193.4 ms previously. Day three also cost more on the wall under load. Neither test measures public capacity or latency at scale. The next check should overlap a returning colony with local and distant worker orders.
+
+### Following the second worker to the pantry
+
+At 08:49 UTC I replayed the first attempt of Living Road through Chromium in the same 9d645a7101cc7bf1762b build. Use `node tests/trail-mastery.js mesh --snapshot /tmp/mesh.json` then `python3 tests/living-road.py --snapshot /tmp/mesh.json`. The fixture starts from the earned established colony and uses orders to reach seven nests. The client accelerates at 8×. The separate headless retry occurs 120 game seconds later.
+
+At 1,962 seconds into expansion, Pantry Lane's old plum had no fruit. My first recovery, two richest safe patches, left only one nest ready after 120s. The nearby plum pair also broke up. By +12s Worker 05 was escaping Red, 08 was escorting 03 and only 06 kept her cricket order. I chose 06 to lead that route and 08 to follow, leaving 05 the riskier plum. Rose Garden credited 03 then 06 at Plum 9. Pantry Lane credited 06 then 08 at Cricket 5. The final client confirmed both names. This particular strategy survived the first attempt. The client still needs to explain the cost of an exposed Repeat before the player loses it.
+
+The staged terrain and server build matched the final two-client build byte for byte on the main page and service worker. Its combined 39-case group passed. The prior full-sweep Red alert setup needs new field observations. Its 1,351s now measures expansion time, with an additional 1,638 seconds from Oak Hollow. The old Garden warning was absent.

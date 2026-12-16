@@ -1,3 +1,4 @@
+import {guardReturn} from './frontier-guard.js'
 import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn} from './frontier-sunrise.js'
 import {lastLayer,nurseWatch,claimWatch} from './frontier-laurel.js'
 import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
@@ -578,7 +579,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     r.owner!==s.me.id && !s.deals.some(d=>d.accepted && (d.from===r.owner||d.to===r.owner)))
   const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]
   const waves=attacks.filter(a=>a.arrival===incoming.arrival).length
-  const choice=fordReturn(s,n,f,worker,incoming)||riverReport||
+  const choice=guardReturn(s,n,f,worker,incoming)||fordReturn(s,n,f,worker,incoming)||riverReport||
     claimWatch(s,n,f,worker,attacks)||nurseWatch(s,n,f,worker,attacks)
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
   const tide=f.coast?(f.wet?'Wet (Bloom) · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Wet · Water recedes in ':'Dry · Pools flood in ')

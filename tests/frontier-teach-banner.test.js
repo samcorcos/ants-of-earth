@@ -53,3 +53,32 @@ test('a main crop can be taught without reserving food',()=>{
   order('teach',{plan:'crop'})
   assert.match(text(20),/crew knows.*split fig/)
 })
+
+test('a successful defense with no guards does not promise a working shift',()=>{
+  const {walk,text,state}=opening()
+  walk(2)
+  text(14)
+  const {field,tick}=state()
+  const worker=field.workers[1]
+  for(const auto of [false,true]){
+    const hint=firstTrip({...worker,auto},field,0,tick)
+    assert.match(hint,/sixth guard.*0 here now/)
+    assert.doesNotMatch(hint,/Five.*home/)
+  }
+})
+
+test('a manual recall ends when she arrives and a grounded shift can stop in place',()=>{
+  const {walk,order,text,state}=opening()
+  const report=()=>state().field.workers[1].report
+  walk(2)
+  text(2)
+  order('home')
+  assert.equal(report(),'Returning to guard duty.')
+  text(8)
+  assert.equal(report(),'Back at the gate.')
+  walk(2)
+  text(22)
+  order('teach')
+  order('home')
+  assert.equal(report(),'At the gate.')
+})

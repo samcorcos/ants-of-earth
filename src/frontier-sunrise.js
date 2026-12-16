@@ -5,7 +5,8 @@ import {outwardPace} from '../server/habitat.js'
 export const atRiver=f=>f.region==='American River'&&f.names[0]==='Laurel'
 export const ledgeAt=(f,x,y)=>atRiver(f)&&Math.hypot(x-turn.x,y-turn.y)<=23?turn:null
 const water=t=>t%120>=60
-const phase=t=>(water(t)?'Low water':'Flood')+' in '+(60-t%60)+'s'
+export const riverClock=t=>({wet:water(t),changeIn:60-t%60})
+const phase=t=>(water(t)?'Low water':'Flood')+' in '+riverClock(t).changeIn+'s'
 const onLedge=p=>p?.x===turn.x&&p?.y===turn.y
 
 export function riverPreview(n,tick){
@@ -81,23 +82,35 @@ export function drawBend(c,f,i){
 
 // Public clock only. Solve each empty leg with that worker's family and
 // departure weather. Test each loaded leg at contact, even across a turn.
+function seedTrip(path,tick,bias,first=1){
+  let t=tick
+  const distance=i=>Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y)
+  for(let i=first;i<path.length;i++){
+    const pace=outwardPace(water(t)?-bias:bias,true)
+    t+=Math.ceil(distance(i)/(48*pace))
+  }
+  const pickup=t
+  for(let i=path.length-1;i>0;i--){
+    const span=Math.ceil(distance(i)/34)
+    if(floodAt(path[i],path[i-1],t,span)<1)return {pickup,lost:true}
+    t+=span
+  }
+  return {pickup,seconds:t-tick}
+}
 export function seedForecast(f,tick,bias=0){
   const gate=f.gates[1],seed=f.crops[2]
-  return [[gate,seed],[gate,turn,seed]].map(path=>{
-    let t=tick
-    const distance=i=>Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y)
-    for(let i=1;i<path.length;i++){
-      const pace=outwardPace(water(t)?-bias:bias,true)
-      t+=Math.ceil(distance(i)/(48*pace))
-    }
-    const pickup=t
-    for(let i=path.length-1;i>0;i--){
-      const span=Math.ceil(distance(i)/34)
-      if(floodAt(path[i],path[i-1],t,span)<1)return {pickup,lost:true}
-      t+=span
-    }
-    return {pickup,seconds:t-tick}
-  })
+  return [[gate,seed],[gate,turn,seed]].map(path=>seedTrip(path,tick,bias))
+}
+
+// Her first leg is already paid. Offer a conditional estimate only on the
+// exact turn from Ford. A detour adds another return leg, even from here.
+export function ledgeChoice(f,a,tick){
+  if(!atRiver(f)||a?.site!==f.sites[1]||!a.away||a.leg||a.returning||a.auto||
+     a.load||!onLedge(a)||a.steps?.length!==1||!onLedge(a.steps[0]))return
+  const gate=f.gates[1],seed=f.crops[2]
+  const trip=seedTrip([gate,turn,seed],tick,a.cohort?.bias??0,2)
+  if(seed.until||trip.lost||trip.pickup<seed.ready)return
+  return {loaded:tick+trip.seconds,home:tick+Math.ceil(Math.hypot(gate.x-turn.x,gate.y-turn.y)/48)}
 }
 
 const direct=(a,cache)=>a?.route?.length===1&&a.route[0].x===cache.x&&a.route[0].y===cache.y

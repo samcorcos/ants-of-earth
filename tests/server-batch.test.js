@@ -397,3 +397,47 @@ test('a returning profile and an old receipt read the current state without rewr
   assert.equal(writes(),5)
   assert.equal(db.prepare('SELECT count(*) n FROM sessions').get().n,4)
 })
+
+test('expired carrier decisions do not roll back a neighboring journey with five seconds left',async t=>{
+  let now=100
+  const {post,db}=await group(t,()=>now)
+  const players=[...'abcdefgh']
+  const send=(i,action,road)=>post({type:'carrier',to:i+2,action,road},players[i])
+  async function turn(fn,indices=players.map((_,i)=>i)) {
+    const replies=await Promise.all(indices.map(fn))
+    for(const r of replies)assert.equal(r.status,200,r.data.error)
+    return replies
+  }
+  await turn(i=>post(null,players[i]))
+  for(const action of ['defend','defend','forage','nurse','nurse','nurse']){
+    await turn(i=>post(action,players[i]))
+    await turn(i=>post(null,players[i]))
+  }
+  await turn(i=>post({type:'found',to:i+2},players[i]))
+  await turn(i=>post(null,players[i]))
+  await turn(i=>send(i,'leave','root'),[1,3,5])
+  now=105
+  await turn(i=>send(i,'leave','root'),[2,4,6,7])
+  now=111
+  await turn(i=>post(null,players[i]))
+  const count=table=>db.prepare('SELECT count(*) n FROM '+table).get().n
+  const before=count('receipts'),writes=count('writes')
+  now=126
+  const replies=await Promise.all(players.map((p,i)=>i===0?post(null,p,true):send(i,'return','moss')))
+  assert.deepEqual(replies.map(r=>r.status),[200,409,200,409,200,409,200,200])
+  for(const i of [1,3,5])assert.match(replies[i].data.error,/before departing Stores/)
+  assert.equal(count('receipts')-before,4)
+  assert.equal(count('writes')-writes,1)
+  const retry=await send(7,'return','moss')
+  assert.deepEqual(retry,replies[7])
+  const conflict=await send(7,'return','root')
+  assert.equal(conflict.status,409)
+  assert.equal(conflict.data.code,'stale_order')
+  assert.equal(count('receipts')-before,4)
+  assert.equal(count('writes')-writes,1)
+  now=138
+  await post(null,'a')
+  const w=JSON.parse(db.prepare('SELECT data FROM region').get().data)
+  for(const i of [1,3,5])assert.equal(w.nodes[i+1].detour.uses,0)
+  for(const i of [2,4,6,7])assert.equal(w.nodes[i+1].detour.uses,1)
+})

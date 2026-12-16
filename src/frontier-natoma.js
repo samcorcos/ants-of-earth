@@ -3,6 +3,8 @@ import {outwardPace} from '../server/habitat.js'
 
 export const atLake=f=>f.region==='Folsom Lake'&&f.names[0]==='Cove'
 export const sticky=f=>soft(f.wet,f.changeIn)
+export const shoreState=f=>sticky(f)?'Soft mud · firms in '+(f.changeIn+(f.wet?30:-30))+'s':
+  'Firm ground · softens in '+f.changeIn+'s'
 function conditions(f,t){
   // Each seed circuit fits inside a single 60s phase or crosses once.
   const wet=t<f.changeIn?f.wet:!f.wet
@@ -86,7 +88,7 @@ export function pointAdvice(content,v,n,a){
     v.send({action:'move',x,y})
   }
   const [cut,around]=seedTimes(f,a?.keptFor&&a.keptFor===n.family?.generation?a.cohort?.bias:n.family?.bias)
-  const ground=sticky(f)?'Soft mud · firms in '+(f.changeIn+(f.wet?30:-30))+'s. ':'Firm ground · softens in '+f.changeIn+'s. '
+  const ground=shoreState(f)+'. '
   text.textContent=ready?'At the point. Choose the west seed to finish the turn.':
     toward&&!a.auto?'Point in '+(a.leg.end-tick)+'s. Choose Seed once she reaches it.':
     ground+'West seed from the gate · '+cut+'s across or '+around+'s via the point, plus any wait there.'+

@@ -42,6 +42,15 @@ export function taught(w,n){
   return a?.owner===n.owner&&a.auto&&a.route?.length
 }
 const gate=a=>(a.land?habitat(a.land).gates:gates)[a.i]
+// Called during contact before the field advances. A blocked segment,
+// an intermediate turn or a different post cannot supply the missing guard.
+export function tiedGuard(w,n){
+  const a=worker(w,n)
+  if(!a?.away||a.owner!==n.owner||!a.returning||a.queue?.length||
+     a.leg?.end!==w.tick||a.leg.blocked)return 0
+  const {x,y}=gate(a)
+  return a.leg.to.x===x&&a.leg.to.y===y?(a.cohort?.generation??0)+1:0
+}
 const atCrop=(a,i,t)=>a.land?habitat(a.land).food(i,t):cropAt(i,t,a.coast)
 const ids=(w,coast)=>coast?w.shore?.ids??ports.map(name=>w.nodes.find(n=>n.region===4&&n.name===name).id):[5,6]
 const plants=a=>a.land?habitat(a.land).crops:a.coast?berries:crops
@@ -215,6 +224,7 @@ function candidate(i,owner,land) {
   return {...(land?habitat(land).gates:gates)[i],i,owner,away:false,auto:false,load:null,route:[],steps:[],queue:[],trips:0,earned:0,report:''}
 }
 
+const returningToDuty='Returning to guard duty.'
 function recall(w,a) {
   if(!a.away||a.returning) return
   Object.assign(a,point(position(w,a,w.tick)))
@@ -336,7 +346,7 @@ function performFieldOrder(w,n,c,check,local,i,coast,f,a) {
     a.auto=false
     a.duty=false
     recall(w,a)
-    a.report='Returning to guard duty.'
+    a.report=a.away?returningToDuty:'At the gate.'
   } else if(c.action==='wait') {
     check(a.auto && sourceOf(a,a.route)===0 && typeof c.enabled==='boolean','Teach a trail to the main crop first.')
     if(c.enabled)a.wait=true
@@ -466,7 +476,7 @@ function arrive(w,f,a,log,remember) {
     if(a.recalled) {
       a.report='Returned to defend. The taught route is saved.'
       delete a.recalled
-    }
+    }else if(a.report===returningToDuty)a.report='Back at the gate.'
     if(a.load) {
       const food=a.ration?ration:atCrop(a,a.load-1,a.picked)
       const ripe=a.coast && a.load===1 && food.value===6
@@ -668,8 +678,10 @@ export function contest(w,landing){
     fieldOrder(w,n,{action:'move',ground:local?.id,...goal},ok=>{if(!ok)throw Error('Invalid AI forage order')})()
   }
 }
-export function fieldHarvest(w) {
-  contest(w)
+export function fieldHarvest(w,contacts=true) {
+  // Restored workers, spills and ordinary harvests still advance after
+  // a final foothold falls. Only the new expedition search can be empty.
+  if(contacts)contest(w)
   const clock=w.grounds?{next:Infinity,due:new Map()}:undefined
   if(w.field) harvest(w,w.field,false)
   if(w.shore) harvest(w,w.shore,true)

@@ -61,7 +61,7 @@ assert.equal(born.number,4)
 assert.equal(s.ants.find(a=>a.id===born.id).career.nurses,sister.nurses)
 console.log(JSON.stringify(saves))
 """], cwd=root))
-origin='http://localhost'
+from browser_server import fixture_origin as origin, serve_fixture
 build=root/'dist/index.html'
 errors=[]
 width,height=1440,900
@@ -77,7 +77,7 @@ with sync_playwright() as pw:
             {'name':'ants-of-earth.1','value':checkpoints[key]}]}]}
         page=browser.new_page(viewport={'width':width,'height':height},storage_state=state)
         page.on('pageerror',lambda error:errors.append(str(error)))
-        page.route(origin+'/',lambda r:r.fulfill(path=build))
+        serve_fixture(page,build)
         page.add_init_script("""(()=>{
           const queue=new Map(),proto=CanvasRenderingContext2D.prototype,draw=proto.fillText
           let time=0,id=0
