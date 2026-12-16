@@ -37,6 +37,7 @@ import {departureBlock,depart,arriveSpecial} from './budding.js'
 import {recordTrace} from './tracememory.js'
 import {endingStep} from './endings.js'
 import {arriveParty,withdrawParty} from './incursion.js'
+import {livingBranch,migrationRecipient} from './kin-journey.js'
 import {readiness,relocate,settle} from './migration.js'
 import {stepGroup,standDown} from './groups.js'
 // The atlas owns one ordinary simulation per inhabited patch. No simulation
@@ -274,7 +275,7 @@ export function order(w,kind,id,pick){
   }
   if(kind==='raid'&&n.owner==='red'&&adjacent(a.id,id)){
     if(w.trips.some(t=>t.kind==='raid'&&t.from===a.id||t.kind==='return'&&t.to===a.id))return 'Party still away'
-    const team=mobilize(a)
+    const team=mobilize(a,pick==='hold')
     if(team.reason)return team.reason
     send(w,a,n,'raid',22,team)
     return log(w,partyNames(team.party)+' contesting '+n.name+' · strength '+team.power,id)
@@ -314,7 +315,10 @@ function endOrders(w,n){
 function arrive(w,t){
   const n=site(w,t.to),a=site(w,t.from)
   if(t.kinEndpoint)return kinArrival(w,t,n,log)
-  if(t.kind==='move')return log(w,settle(a,n,t),n.id)
+  if(t.kind==='move'){
+    const recipient=migrationRecipient(a,n,t)
+    return log(w,settle(a,n,t),recipient?.id??n.id)
+  }
   if(t.kind==='found'||t.kind==='kin'){
     if(n.owner!=='wild'){
       if(t.guided)delete w.journey
@@ -397,16 +401,17 @@ function arrive(w,t){
     if(!red)return log(w,'No rivals left at '+n.name+' · party turned back',a.id)
     if(won){
       n.owner='wild';n.stores=0
-      return log(w,'Red withdrew from '+n.name+' · send a queen now',n.id)
+      return log(w,'Red withdrew from '+n.name+' · site open to queens',n.id)
     }
     return log(w,'Red held '+n.name+' · '+n.defense+' defense remains',n.id)
   }
   if(t.kind==='theft'){
-    if(!n.sim)return redReturn(a,t,'cancel')
+    // An old party must never withdraw this site's new visitors.
+    if(!n.sim||t.destSeed!=null&&n.sim.seed!==t.destSeed)return redReturn(a,t,'cancel')
     const held=withdrawParty(n.sim,t)
     standDown(n.sim,t)
-    if(n.owner!=='us'||!raiding(w,t))return redReturn(a,t,'cancel')
-    if(held)return log(w,'Your workers scattered Red at '+n.name+redReturn(a,t,'scattered'),n.id)
+    if(!livingBranch(n)||!raiding(w,t))return redReturn(a,t,'cancel')
+    if(held)return log(w,(n.owner==='kin'?'Kin':'Your workers')+' scattered Red at '+n.name+redReturn(a,t,'scattered'),n.id)
     const guards=n.sim.shaft?2:1
     if(n.defense>=guards){n.defense-=guards;return log(w,'Guards repelled Red at '+n.name+redReturn(a,t,'guarded'),n.id)}
     const amount=Math.min(n.sim.shaft?12:8,n.sim.sugar)
@@ -599,9 +604,9 @@ function advanceTick(w,dt){
     t.progress=Math.min(1,t.relayStart==null?(w.time-t.start)/t.duration:(w.tick-t.relayStart)/(30*t.duration))
     if(t.field&&!t.raiders&&t.progress>=1-raidFieldTime/t.duration&&t.progress<1){
       const n=site(w,t.to)
-      if(n.owner==='us'&&raiding(w,t)){
+      if(livingBranch(n)&&raiding(w,t)){
         if(!arriveLocal(n.sim,t))arriveParty(n.sim,t)
-        log(w,'Red at '+n.name+' · intercept at the glowing entrance',n.id)
+        log(w,'Red at '+n.name+(n.owner==='kin'?' · kin defend the entrance':' · intercept at the glowing entrance'),n.id)
       }
     }
     if(t.progress===1)arrive(w,t)

@@ -83,8 +83,9 @@ with game_origin(args.dist) as origin, sync_playwright() as pw:
 
     before=page.evaluate('debugWorld()')
     label=atlas.get_attribute('aria-label')
-    for phrase in ['Supply schematic','Out of sugar','Packing 1/3','Red raid','Protein','Rose Garden','Relay · 2 loads']:
+    for phrase in ['Supply schematic','Out of sugar','Packing 1/3','Red raid in 25s','Protein','Rose Garden','Relay · 2 loads']:
         assert phrase in label, label
+    expect(page.locator('.dispatch .moving').filter(has_text='Red raid')).to_contain_text('entry 25s · theft 45s')
     capture('supply-1024')
     # The gold courier is on the second leg, from Rose Garden to Willow Creek.
     click(228,145)

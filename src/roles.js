@@ -1,7 +1,7 @@
 import {grainClock,grainTiming} from './grain-window.js'
 import {biasOf} from './worker-traits.js'
 import {harvestLink} from './harvest.js'
-import {fedBy} from './brood.js'
+import {fedBy,batchHistory} from './brood.js'
 import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
 import { explain, reservePause } from './reasons.js'
@@ -28,7 +28,7 @@ const woundedScout = a => a?.auto && a.task==='scout' && a.health<=.35 &&
   ['general','carrier','scout'].includes(a.role || 'general')
 // Older saves may have no personal record. Never infer a worker's past
 // from her current job or from colony totals.
-function history(a) {
+function history(a,batch) {
   const c = a.career || {}
   const facts = [
     ['finds', 'found', 'patch', 'patches'],
@@ -40,7 +40,7 @@ function history(a) {
   ].filter(([key])=> c[key]>0)
   const born = Number.isFinite(c.born) ? Math.floor(c.born) : null
   const start = a.origin ? 'Migrated from '+a.origin : a.number===1 ? 'First worker' : c.brood==='founding' ? 'Emerged from founding brood' :
-    c.brood==='local' ? 'Raised from an egg laid here' : born===null ? '' :
+    c.brood==='local' ? batch||'Raised from an egg laid here' : born===null ? '' :
     'Emerged at '+Math.floor(born/60)+':'+String(born%60).padStart(2,'0')
   const count = ([key,,one,many]) => c[key]+' '+(c[key]===1 ? one : many)
   const verbs = facts.map(f => f[1]+' '+count(f))
@@ -119,7 +119,7 @@ export function inspectorHTML(s, a, button, row, mealButton='') {
     '<br>Local climate '+signed(climate)+' · sugar use with body size '+signed(total)+
     (s.searchPolicy?' · scouting order overrides her preference':'')+'</div>':''
   const strength = Math.round(a.health*100)
-  const {story} = history(a)
+  const {story} = history(a,batchHistory(s,a))
   return `<section class="labor">
     <div class="worker-log">
       <b>${a.auto ? duty(a) : 'Manual'} · ${activity(s,a,pause)}</b>

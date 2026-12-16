@@ -1,5 +1,5 @@
 import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn} from './frontier-sunrise.js'
-import {lastLayer,nurseWatch} from './frontier-laurel.js'
+import {lastLayer,nurseWatch,claimWatch} from './frontier-laurel.js'
 import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
 import {outwardPace} from '../server/habitat.js'
 // The server sends positions, targets and arrival times. Interpolation here
@@ -578,7 +578,8 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     r.owner!==s.me.id && !s.deals.some(d=>d.accepted && (d.from===r.owner||d.to===r.owner)))
   const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]
   const waves=attacks.filter(a=>a.arrival===incoming.arrival).length
-  const choice=fordReturn(s,n,f,worker,incoming)||nurseWatch(s,n,f,worker,attacks)
+  const choice=fordReturn(s,n,f,worker,incoming)||riverReport||
+    claimWatch(s,n,f,worker,attacks)||nurseWatch(s,n,f,worker,attacks)
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
   const tide=f.coast?(f.wet?'Wet (Bloom) · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Wet · Water recedes in ':'Dry · Pools flood in ')
   content.querySelector('.sf-tide').textContent=tide+f.changeIn+'s'
@@ -609,7 +610,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
     (incoming||worker?.recalled?returnClock(worker,f.gates[i],s.tick):'')+
-    (choice||riverReport||worker?.report||raidCue(s,n,attacks)||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
+    (choice||worker?.report||raidCue(s,n,attacks)||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
   const spill=f.crops.find(p=>p.until>s.tick)
   const race=content.querySelector('.sf-spill')
   race.hidden=!spill
@@ -620,7 +621,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     const first=Math.min(...holders.map(a=>a.start))
     const lead=holders.filter(a=>a.start===first).map(a=>a.name)
     const report=content.querySelector('.sf-report')
-    if(!worker?.report&&!incoming)report.textContent=''
+    if(!worker?.report&&!incoming&&!choice)report.textContent=''
     report.textContent+=' '+lead.join(' and ')+(lead.length>1?' tied for first pick':' first in line')+' · '+(crop.ready-s.tick)+'s.'
     if(!worker?.away&&!lead.includes(n.name))report.textContent+=' Try a seed. A raid can draw away a rival on Guard.'
   }

@@ -3,6 +3,7 @@ import {rememberPacker,lineBreak,lineReport} from './shipment.js'
 // A standing shipment is assembled at the pantry from actual returning loads.
 // Goods in the basket cannot be spent locally or pledged a second time.
 import {supplyRoute,supplyTime} from './supply.js'
+import {deliveredReport} from './recruit.js'
 import {seasonForecast} from './seasons-long.js'
 
 const node=(w,id)=>w.nodes.find(n=>n.id===id)
@@ -88,6 +89,17 @@ function interruption(s,n,p){
     return f.alarm>s.time?'Alarm on the trail':'The migrant left Repeat'
 }
 
+// A standing order lets one worker check a known trail after its
+// report expires. It cannot recruit on the strength of a remote count.
+const byReport=(s,p)=>p.emigrant==null&&s.recruit&&s.recruit.mode!=='classic'
+function lineNews(s,f,p){
+  if(!byReport(s,p))return ''
+  const note=deliveredReport(s,f)
+  if(!note)return '<br>Waiting for a fresh report at the nest'
+  const who=Number.isSafeInteger(note.worker)&&note.worker>0?'Worker '+String(note.worker).padStart(2,'0'):'Nest report'
+  const amount=!note.amount?'empty':note.amount>=3?'rich':'a little left'
+  return '<br>'+who+' · '+amount+' · seen '+Math.floor(s.time-note.time)+'s ago'
+}
 function assess(w,a,p){
   const n=node(w,p.to),s=a.sim
   const kin=kinGift(n,p)?n.id:null
@@ -106,13 +118,15 @@ function assess(w,a,p){
   if(!route)return {state:w.trips.some(t=>t.kind==='supply'||t.kinEndpoint)&&supplyRoute({...w,trips:[]},a.id,p.to,kin)?'busy':'blocked'}
   if(p.packed===p.needed)return {state:'packing',route}
   const f=s.foods[p.source]
-  if(!f?.seen||!f.amount){
+  const reports=byReport(s,p)
+  const stock=b=>reports?deliveredReport(s,b)?.amount:b.amount
+  if(!f?.seen||stock(f)===0){
     if(s.satellite?.source===p.source&&s.satellite.loads.length)return {state:'packing'}
     if(s.ants.some(v=>!v.rival&&v.load===p.kind&&v.source===p.source))return {state:'packing'}
     // Switch only to a route sisters have already demonstrated, never to
     // undiscovered windfalls. Prefer nearby trails with a full batch left.
-    const fresh=s.foods.filter(b=>b.seen&&b.taught&&b.kind===kind&&b.amount&&!(b.alarm>s.time))
-      .sort((l,r)=>Math.min(3,r.amount)-Math.min(3,l.amount)||
+    const fresh=s.foods.filter(b=>b.seen&&b.taught&&b.kind===kind&&stock(b)>0&&!(b.alarm>s.time))
+      .sort((l,r)=>Math.min(3,stock(r))-Math.min(3,stock(l))||
         Math.hypot(l.x-s.home.x,l.y-s.home.y)-Math.hypot(r.x-s.home.x,r.y-s.home.y))[0]
     if(!fresh)return {state:'dry'}
     p.source=fresh.id
@@ -181,7 +195,7 @@ export function pledgeHTML(w,a,n){
   let html=lineReport(w,a)
   if(p){
     const f=s.foods[p.source]
-    html+='<hr><small>SUPPLY LINE · '+node(w,p.to).name+'</small><p>'+named(f)+' · '+(washLabel(w,p)||describe(p))+
+    html+='<hr><small>SUPPLY LINE · '+node(w,p.to).name+'</small><p>'+named(f)+' · '+(washLabel(w,p)||describe(p))+lineNews(s,f,p)+
       (p.emigrant!=null?'<br>Shared harvest · one shipment from Worker '+s.harvestPair.guest.number+' only':'<br>Any worker returning from this patch can pack')+
       '<br>'+p.packed+'/'+p.needed+' '+p.kind+' packed · '+p.sent+' sent'+
       (p.last?'<br>Last load by Worker '+p.last.number:'')+'</p><button data-act="pledge:stop">Stop · unpack '+p.packed+'</button>'+followLine(a)+markerHTML(w,a)

@@ -2,6 +2,7 @@
 // ladybirds and physical guard radius. The dry stem gets no rain reprieve.
 import {dist} from './terrain.js'
 import {roseStep,stemDefense} from './rose.js'
+import {crowdedDew,dewNews} from './recruit.js'
 import {biasOf} from './worker-traits.js'
 
 const site=w=>w.nodes.find(n=>n.id==='desert')
@@ -41,7 +42,7 @@ export function watchOrder(s,key){
   if(m.report?.aphids===0)return 'The stem is bare'
   if(key==='harvest'){
     m.thin=!m.thin
-    return m.thin?'Collect at four drops':'Collect only on demand'
+    return m.thin?dewNews(s,s.foods[m.id])||'Collect at four drops':'Collect only on demand'
   }
   if(!['0','1','2'].includes(key))return 'Choose a patrol size'
   if(team(s).length<Number(key))return 'Assign another Guard on Auto in Workers'
@@ -133,12 +134,14 @@ export function watchPanel(s,local=true,trial=false){
   const news=m.report,guards=sentries(s)
   if(news?.aphids===0)return '<h2>Mesquite watch</h2><p>'+news.witness+' found the stem bare. The outpost has stopped producing honeydew.</p>'
   const key=trial?'ending:watch-':'lineage:wood-watch-'
+  const note=m.thin&&dewNews(s,s.foods[m.id])
   const summary=!news?(guards.length?'Patrol sent northeast. Waiting for a sighting.':'Send a Guard to scout the wild stem northeast of the nest.'):
     news.witness+' · '+(m.age-news.at?m.age-news.at+'s ago · ':'')+news.aphids+' aphids · '+news.guards+' defending · '+news.hunters+' hunting'+(news.rival?' · Red spotted':'')
   return '<h2>Mesquite watch</h2><p>'+summary+'</p>'+
     '<p>'+(guards.map(a=>label(a)+(a.health<.66?' (hurt)':'')).join(' and ')||'No Guard assigned')+' · '+m.loads+(m.loads===1?' load':' loads')+' home</p>'+
     '<div class="choices">'+[0,1,2].map(i=>button(key+i,['Release','Send one','Send two'][i],m.posts===i,team(s).length<i)).join('')+
       button(key+'harvest',m.thin?'Stop extra harvest':'Collect at 4 drops',!!m.thin)+'</div>'+
+    (note?'<p>'+note+'</p>':'')+
     '<p>A sticky stem attracts a pair. Collect early or station two workers. Red can discover this route. Extra trips cost energy at noon and pause at 60 sugar or when you focus a trail.</p>'+
     (local?button('workers','Assign Guards')+(guards.length?button('watch:'+guards[0].id,'Watch '+label(guards[0])):''):button('visit:desert','Visit Mojave Wash'))
 }
@@ -165,8 +168,8 @@ export default {
   receipts(s,delivered,report){
     if(s.mesquite)watchStep(s,delivered,report)
   },
-  foodPriority(s,f,routes,carriers){
-    if(f.perennial&&s.mesquite?.thin&&s.focus<0&&f.amount>=4&&
+  foodPriority(s,f,routes,carriers,clue){
+    if(f.perennial&&s.mesquite?.thin&&s.focus<0&&crowdedDew(s,f,clue)&&
       !routes.get(f.id)&&s.sugar+2*carriers.sugar<60)return 'focus'
   },
   orders(){

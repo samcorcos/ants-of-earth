@@ -3,6 +3,7 @@ import {releaseShift} from './opening.js'
 // Cross-nest adoption is a campaign abstraction. Move individuals with their
 // careers, reserving space at both ends until a flight is safely received.
 import {worker} from './sim.js'
+import {migrationRecipient} from './kin-journey.js'
 
 const local=s=>s.ants.filter(a=>!a.rival)
 export const available=s=>local(s).filter(a=>!a.visiting&&a.id!==s.player&&a.auto&&!a.haul&&!a.load&&!a.errand&&a.health>=.8&&
@@ -62,7 +63,7 @@ export function settle(a,n,t){
   if(source)a.sim.outgoing=Math.max(0,(a.sim.outgoing||0)-count)
   const introduction=source&&a.sim.introducing?.[n.id]===t.destSeed
   if(introduction)delete a.sim.introducing[n.id]
-  const recipient=valid&&n.owner==='us'&&!n.sim.over?n:source&&a.owner==='us'&&!a.sim.over?a:null
+  const recipient=migrationRecipient(a,n,t)
   if(!recipient)return 'The migration was lost when both routes closed'
   const s=recipient.sim
   let arrival
@@ -73,7 +74,7 @@ export function settle(a,n,t){
     b.career={...migrant.career,born:s.time-migrant.age-t.duration}
     b.health=migrant.health
     b.role=migrant.role
-    b.reason='Resettling from '+migrant.origin
+    b.reason=recipient===a?'Returned from '+n.name:'Resettling from '+migrant.origin
   }
   // Record the receiving nests, never alter a worker's inherited lineage.
   // Check the seeds at both ends so a replacement nest starts unfamiliar.
@@ -85,5 +86,6 @@ export function settle(a,n,t){
     n.sim.familiar[a.id]=a.sim.seed
     if(introduction)return 'One worker settled at '+n.name+' · shared scent now admits groups both ways'+change
   }
-  return count+' '+(count===1?'worker':'workers')+(recipient===n?' settled at ':' returned to ')+recipient.name+change
+  const why=recipient===n?'':valid&&n.owner==='kin'?' · '+n.name+' is independent':' · original nest at '+n.name+' lost'
+  return count+' '+(count===1?'worker':'workers')+(recipient===n?' settled at ':' returned to ')+recipient.name+change+why
 }

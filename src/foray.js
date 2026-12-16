@@ -14,11 +14,18 @@ export function muster(a){
   const reason=local.length<4?'Raise four workers before contesting a site':
     s.sugar<5?'Need five sugar to outfit a party':
     party.length===0?'Wait for a healthy free worker on Auto':''
-  return {party,power,reason,cap}
+  // During the heat watch the last available sisters can matter more
+  // here than on a raid. Keep the same eligibility and priority order.
+  const spare=local.length-8
+  const smaller=!reason&&s.history?.holding&&spare>0&&spare<party.length?
+    {party:party.slice(0,spare),power:spare+a.defense}:null
+  return {party,power,reason,cap,smaller}
 }
-export function mobilize(a){
-  const {party,power,reason}=muster(a)
-  if(reason)return {reason}
+export function mobilize(a,hold=false){
+  const full=muster(a)
+  if(full.reason)return {reason:full.reason}
+  if(hold&&!full.smaller)return {reason:'No smaller heat party available now'}
+  const {party,power}=hold?full.smaller:full
   const s=a.sim
   s.sugar-=5
   s.outgoing=(s.outgoing||0)+party.length

@@ -1,5 +1,5 @@
 import {timeLeft,launchWindow} from './trip-time.js'
-import {raidFieldTime,raiding} from './raids.js'
+import {raidFieldTime,raiding,tripClock} from './raids.js'
 import {nurseryOrders} from './brood-relief.js'
 import {atlasView} from './unlocks.js'
 import {recoveryHTML} from './recovery.js'
@@ -147,13 +147,23 @@ function openingAtlas(w,n,next){
 // the source before entry, between entry and theft, or after both.
 const contestTime=22
 const partyAway=(w,id)=>w.trips.some(t=>t.kind==='raid'&&t.from===id||t.kind==='return'&&t.to===id)
-function repairAdvice(n,power,brief){
+function repairAdvice(n,power,brief,party){
   // Use the population and quiet period reported here. No prediction
   // from the hidden repair clock or the loads coming back to Red.
   const s=n.redNest
   if(power!==n.defense||power>=5||!s||s.ants.length<3||s.rival.outgoing||
       Math.ceil(s.quiet-s.time)>contestTime)return ''
+  if(party)return 'A repair could stop the '+party+' party. '
   return 'A repair before arrival could stop this party. '+(brief?'':'Red needs 3 workers and 10 sugar. ')
+}
+function heatChoice(n,a,team,left,timing){
+  const {party,power,smaller}=team
+  const sugar=a.sim.sugar-5
+  const repair=timing?'':repairAdvice(n,power,true,'full')||repairAdvice(n,smaller.power,true,'smaller')
+  return button('raid:'+n.id+':hold','Keep 8 home · '+smaller.power+' vs '+n.defense+' · 5 sugar'+(sugar<3?' · Heat risk':''))+
+    desc('Home after full launch · '+left+' workers (need 8) · '+sugar+' sugar (need 3) either way. '+repair+
+      partyNames(party)+' or just '+smaller.party.map(b=>b.number).join(', ')+' · '+contestTime+'s each way'+
+      (a.defense?' · +'+a.defense+' from posts':'')+'.')
 }
 function counterAdvice(w,n,power,view){
   const raid=w.trips.find(t=>t.from===n.id&&t.kind==='theft'&&t.field&&t.progress<1&&
@@ -167,7 +177,9 @@ function counterAdvice(w,n,power,view){
     t.power>0&&site(w,t.from)?.owner==='us')
   if(sent){
     const eta=timeLeft(sent)
-    const cover=eta+raidFieldTime>=timeLeft(raid)?' Cover the entrance.':
+    // Both displays can round to 22s even with a full tick in hand.
+    const first=(1-sent.progress)*sent.duration+raidFieldTime<(1-raid.progress)*raid.duration-1e-6
+    const cover=!first?' Cover the entrance.':
       sent.power<n.defense&&power&&window?' At most '+window+'s to launch support.':''
     return desc(site(w,sent.from).name+' sent a party · strength '+sent.power+' · arrives in '+eta+'s.'+cover)
   }
@@ -251,7 +263,7 @@ function choices(w,n,next,view){
     desc('This branch governs itself. With six workers, five brood meals and enough stores to keep 12 sugar and 2 protein, it can settle neighboring sites.')+relayNotice(w,n)+
     button('backBranch:'+n.id,'Back this branch instead…','primary')+kinHTML(w,a,n,button,cost)+queenHTML(w,n)
   if(n.owner==='red'){
-    const {party,power,reason,cap}=muster(a)
+    const team=muster(a),{party,power,reason,cap,smaller}=team
     const away=partyAway(w,a.id)
     const block=away?'Party still away':reason
     const left=workers(s)-party.length
@@ -264,10 +276,10 @@ function choices(w,n,next,view){
     const timing=counterAdvice(w,n,near&&!block?power:0,view)
     const heat=s.history?.holding&&(left<8||s.sugar-5<3)
     const cost=heat?'Heat watch after launch · '+left+' workers (need 8) · '+(s.sugar-5)+' sugar (need 3). ':''
-    const repair=near&&!block&&!timing?repairAdvice(n,power,heat):''
+    const repair=near&&!block&&!timing&&!smaller?repairAdvice(n,power,heat):''
     return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+redRegionHTML(n)+
       (near?button('raid:'+n.id,block||'Contest · '+power+' vs '+n.defense+' · 5 sugar'+(heat?' · Heat risk':''),'primary',!!block)+timing+
-        (block?'':
+        (block?'':smaller?heatChoice(n,a,team,left,timing):
         desc(cost+repair+partyNames(party)+' away for '+(2*contestTime)+'s'+(heat?'':' · '+left+' stay')+(left<6?' · flights stop':'')+'. Arrive in '+contestTime+'s. A win brings back up to two sugar.')+
         desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
           (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.')+timing)+refuel
@@ -293,7 +305,9 @@ function choices(w,n,next,view){
     (flightWarning(w,n)?desc(flightWarning(w,n)):''))+
     (locked?'<strong>'+locked+'</strong>'+plan+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+
-      (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
+      (s.history?.holding&&s.sugar-c.sugar<3?
+        '<p class="alarm">Flying now risks the heat watch. Keep 3 sugar until cooling.</p>':
+        s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
       cuttingHTML(s,n.id,true,weather)+mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>'<article class="flight plan"><b>'+f.name+'</b><span>'+f.detail+'</span>'+
         button('guideFound:'+i,'Follow queen','primary')+button('found:'+i,'Delegate founding')+'</article>').join('')+specialHTML(s,n.id,duration(n),weather))
 }
@@ -310,7 +324,7 @@ export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,
     (notice?'<p class="notice">'+notice+'</p>':'')+relayNote(w)+
     (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
       (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+
-    map.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+timeLeft(t)+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
+    map.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+tripClock(w,t)+'<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
     '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+(n.owner==='us'?'':desc(n.detail)))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+shoreAdvice(w,n)+reclaimHTML(w,n)+choices(w,n,next,view)+(view.network&&n.sim?.stats.delivered?button('memory','Trail memories'):'')+
     (view.network?seasonHTML(w):'')+
     (!view.network||!w.unlocked&&!w.log.length?'':'<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+

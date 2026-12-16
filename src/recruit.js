@@ -76,7 +76,13 @@ export function carriedReport(s,a){
   let match
   for(const id in notes){
     const n=notes[id],old=r.reports[id],f=s.foods[id]
-    if(!f?.seen||!n.amount||!recent(s,f,n)||!canShare(s,a,f,n,old))continue
+    if(!f?.seen||!recent(s,f,n)||!canShare(s,a,f,n,old))continue
+    if(extraDew(s,f)&&!match){
+      const rich=deliveredReport(s,f)?.amount>=3
+      if(rich&&n.amount<4)match='She saw fewer than 4 drops. The gate still expects plenty. Return to an entrance to update her sisters.'
+      if(!rich&&n.amount>=4)match='She saw at least 4 drops. Return to an entrance to call a hauler.'
+    }
+    if(!n.amount)continue
     const name=f.name+' #'+(+id+1)
     if(n.restUntil>s.time&&old?.restUntil!==n.restUntil&&!match)
       match='She saw one insect left at '+name+'. Reach an entrance to report a possible hatch.'
@@ -184,7 +190,10 @@ export function sampleTrails(s,surface){
           else if(fresh(s,old?.redAt)&&old.redAt>=(f.fell||0))note.redAt=old.redAt
         }
         if(mode==='gate'&&a.role==='scout'&&a.auto){
+          // Bring back a change that starts or stops a standing harvest.
+          // Other changes within the same category can wait for the next trip.
           const send=!recent(s,f,old)||old.send||!!old.amount!==!!f.amount||
+            extraDew(s,f)&&(old.amount>=4)!==(f.amount>=4)||
             fresh(s,note.redAt)&&!fresh(s,old.redAt)
           if(send)note.send=true
         }
@@ -216,6 +225,32 @@ function recent(s,f,n){
 export function deliveredReport(s,f){
   if(!active(s)||!f?.seen)return
   return recent(s,f,s.recruit.reports[f.id])
+}
+
+// A rich Scout report means at least four drops were seen. Its capacity
+// can still be one. Never turn that capacity back into a remote stock count.
+export function extraDew(s,f){
+  return active(s)&&s.focus<0&&f?.name==='Honeydew'&&
+    (s.habitat==='garden'?s.ecology?.rose?.thin:s.mesquite?.thin)
+}
+
+export function crowdedDew(s,f,clue){
+  return active(s)?!!clue?.rich:f.amount>=4
+}
+
+export function dewNews(s,f){
+  if(!active(s))return ''
+  if(s.focus>=0)return 'Food focus pauses extra collecting.'
+  if(!f.perennial&&f.alarm>s.time)return 'A trail alarm pauses extra collecting.'
+  if(f.perennial&&s.sugar>=60)return 'Extra collecting pauses at 60 sugar.'
+  const note=deliveredReport(s,f)
+  if(!note)return 'No recent count at the gate. Check the stem and return to an entrance.'
+  if(s.recruit.mode==='gate'&&fresh(s,note.redAt)&&gatePlan(s).avoid)
+    return 'Red was spotted. Gate recruits try another trail first.'
+  const rich=note.amount>=(s.recruit.mode==='gate'||note.estimate?3:4)
+  const age=Math.floor(s.time-note.time)
+  return 'Gate report · '+(rich?'4+ drops':'Fewer than 4 drops')+' seen '+age+'s ago. '+
+    (rich?'A free hauler may check the stem before scouting.':'Bring back news of 4 drops to call a hauler.')
 }
 
 export function gateWarning(s,f){
@@ -277,7 +312,9 @@ export function recruitSense(s,a){
           why='#'+note.peer.worker+' and #'+note.worker+' agree'
         }else if(plan.avoid)why='Changing trails after #'+plan.avoid.r.worker+' saw Red at fruit #'+(plan.avoid.id+1)
       }
-      clues.set(f.id,passRest(note,{amount:capacity,score:amount>=3?4:1,why:why+' · '+f.name+' #'+(f.id+1)}))
+      const clue=passRest(note,{amount:capacity,score:amount>=3?4:1,why:why+' · '+f.name+' #'+(f.id+1)})
+      if(f.name==='Honeydew'&&amount>=3)clue.rich=true
+      clues.set(f.id,clue)
       continue
     }
     const explore=mode==='discovery'&&!note&&!local
@@ -285,7 +322,9 @@ export function recruitSense(s,a){
     const why=local?'Food in reach':explore?'Checking an untested patch':
       signal>=.5?'Checking fresh scent nearby':signal>0?'Checking faint scent nearby':
       !note?(mode==='gate'?'Rechecking an old site':'Checking an untested patch'):note===own?'Remembering my visit':'Following a nest report'
-    clues.set(f.id,passRest(note,{amount,score,why:why+' · '+f.name}))
+    const clue=passRest(note,{amount,score,why:why+' · '+f.name})
+    if(f.name==='Honeydew'&&amount>=(!local&&note?.estimate?3:4))clue.rich=true
+    clues.set(f.id,clue)
   }
   return clues
 }

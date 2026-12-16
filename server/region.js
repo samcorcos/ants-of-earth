@@ -1,3 +1,4 @@
+import {claimSize,canRally,rallyStock,shift,nurseCost,richYield,nextHarvestAt} from './gate-rules.js'
 import {carry,arriveCarrier,repeat,extraUntil} from './carrier.js'
 import {yardRun} from './yard-run.js'
 import {endHarvest,harvestOrder,harvestView,arriveTeam,watchPartner,reliefWatch} from './harvest.js'
@@ -603,8 +604,8 @@ function changeDuty(w,p,n,action) {
   requireRule(action==='start' && !p.duty,'Choose one nest for the nurse shift.')
   requireRule(p.policy==='guard' && n.readyAt<=w.tick,'Choose Guard at a mature nest.')
   requireRule(!(p.dutyReady>w.tick),'Nurses can mobilize once per world day.')
-  requireRule(p.stock>=12,'Mobilizing nurses costs 12 stock.')
-  p.stock-=12
+  requireRule(p.stock>=shift.start,'Mobilizing nurses costs '+shift.start+' stock.')
+  p.stock-=shift.start
   p.dutyReady=w.tick+86400
   p.duty={to:n.id,until:w.tick+28800,calls:0}
   remember(w,p,'duty',n.name+' · Mobilized nurses for 12 stock.',n)
@@ -1006,7 +1007,7 @@ function planOrder(w,p,c){
     if (c.type==='raid') requireRule(target.owner,'There are no stores to raid here.')
     if (!target.owner) requireRule(lastLanding(w)>1,'The last landing is reserved for founders.')
   }
-  const cost=c.type==='watch'?1:c.type==='raid'||c.type==='trade'?3:5
+  const cost=c.type==='watch'?1:c.type==='raid'||c.type==='trade'?3:c.type==='claim'?claimSize:5
   requireRule(origin.guard>cost,'Leave a guard behind. This trip needs '+cost+' more.')
   requireRule(p.stock>=cost,'This trip costs '+cost+' stores.')
   const arrival=w.tick+journey(origin,target)
@@ -1032,12 +1033,11 @@ function besiege(w,n) {
   n.siegeUntil=w.tick+75
   const p=w.players[n.owner-1]
   progress(w,p,'guard',n)
-  if(p.policy!=='guard' || !n.mustered || n.readyAt>w.tick || n.guard>=5 ||
-     (p.relief??2)<=0 || p.stock<12 || w.nodes.some(o=>o!==n && o.owner===p.id)) {
+  if(!canRally(p,n,w.tick) || w.nodes.some(o=>o!==n && o.owner===p.id)) {
     deliverRelief(w,n)
     return reliefWatch(w,n,watchApi)
   }
-  p.stock-=12
+  p.stock-=rallyStock
   p.relief=(p.relief??2)-1
   n.siegeUntil=0
   n.guard=fieldLimit(w,n)
@@ -1134,9 +1134,9 @@ function arrive(w,r) {
     return dispatch('Carried off '+amount+' stores from '+victim.name+'.')
   }
   if (!n.owner && lastLanding(w)===1) return dispatch('The last landing is reserved.')
-  witness(w,p,n,n.guard>=5?'repelled claim':'capture',r)
-  if (n.guard>=5) {
-    n.guard-=5
+  witness(w,p,n,n.guard>=claimSize?'repelled claim':'capture',r)
+  if (n.guard>=claimSize) {
+    n.guard-=claimSize
     besiege(w,n)
     return dispatch('The defenders held. '+n.guard+(n.guard===1?' guard remains.':' guards remain.'))
   }
@@ -1164,7 +1164,7 @@ function arrive(w,r) {
   n.owner=p.id
   n.mustered=false
   n.readyAt=w.tick+(bare(n)?0:120)
-  n.guard=5-n.guard
+  n.guard=claimSize-n.guard
   n.siegeUntil=0
 }
 
@@ -1181,10 +1181,6 @@ function settlement(p,gross,demand) {
   const paid=Math.min(demand,gross+Math.max(0,p.stock-12))
   const nextStock=Math.min(capacity(p),p.stock+gross-paid)
   return {gross,demand,paid,net:nextStock-p.stock,nextStock,shortage:demand>0 && p.stock+gross-demand<12}
-}
-function nurseCost(p,n,tick,stock) {
-  return p.duty?.to===n.id && p.duty.until>tick && n.siegeUntil>tick &&
-    n.guard<9 && stock>=17?5:0
 }
 function income(w,reliefSites) {
   const gross=w.players.map(p=>Number(p.qualified))
@@ -1214,9 +1210,10 @@ function income(w,reliefSites) {
     }
     // A timed nurse shift maintains only one besieged garrison. It draws
     // from actual food after meals, leaves 12, and never lifts the siege.
-    if(nurseCost(p,n,w.tick,p.stock)) {
+    const cost=nurseCost(p,n,w.tick,p.stock)
+    if(cost) {
       n.guard+=2
-      p.stock-=5
+      p.stock-=cost
       p.duty.calls++
     }
     if(n.guard===12) n.mustered=true
@@ -1366,11 +1363,11 @@ function ai(w,p,owned,incoming,scratch) {
   // a fresh round. The first eligible trail fixes the order for ties.
   const round=++scratch.round
   let size=0
-  for(const from of owned) if(from.guard>5) for(const id of from.links) {
+  for(const from of owned) if(from.guard>claimSize) for(const id of from.links) {
     const to=w.nodes[id-1]
     if(to.owner===p.id || incoming?.has(id))continue
     if(to.owner&&truceWith(w,w.players[to.owner-1],p.id))continue
-    if(to.owner && rationing && to.yield<3)continue
+    if(to.owner && rationing && to.yield<richYield)continue
     if(to.owner && bare(to) && (p.stock<28 || to.yield===1 && (p.id%4 || p.stock<65)))continue
     if (!to.owner && !(open??=lastLanding(w)>1)) continue
     if (memory?.to===id && memory.owner===to.owner && memory.phase==='avoid') continue
@@ -1381,7 +1378,7 @@ function ai(w,p,owned,incoming,scratch) {
       choice.waves.length=0
       scratch.list[size++]=choice
     }
-    for(let guards=from.guard;guards>5;guards-=5) choice.waves.push(from)
+    for(let guards=from.guard;guards>claimSize;guards-=claimSize) choice.waves.push(from)
   }
   let best,high=-Infinity
   for(let i=0;i<size;i++){
@@ -1389,7 +1386,7 @@ function ai(w,p,owned,incoming,scratch) {
     const {to,waves}=choice
     if(memory?.to===to.id && memory.owner===to.owner) { best=choice; break }
     let score=to.yield*3-to.guard+(to.owner?2:0)+orchardInterest(p,to)
-    if(to.guard>=5 && Math.min(p.stock,waves.length*5)>to.guard) score+=12
+    if(to.guard>=claimSize && Math.min(p.stock,waves.length*claimSize)>to.guard) score+=12
     if(score>high) { best=choice; high=score }
   }
   if (!best) return
@@ -1407,8 +1404,8 @@ function ai(w,p,owned,incoming,scratch) {
     apply(w,p,{type:'raid',from,to:to.id})
     return
   }
-  const needed = Math.floor(to.guard/5)+1
-  if (needed<=waves.length && p.stock>=needed*5) {
+  const needed = Math.floor(to.guard/claimSize)+1
+  if (needed<=waves.length && p.stock>=needed*claimSize) {
     for(let i=0;i<needed;i++) apply(w,p,{type:'claim',from:waves[i].id,to:to.id})
   } else if(to.owner) apply(w,p,{type:'raid',from,to:to.id})
 }
@@ -1434,7 +1431,7 @@ export function advance(w,seconds,aiCount) {
     .map(p=>({p,until:p.duty.until})).sort((a,b)=>b.until-a.until)
   let clock=groundClock(w),agentSites,outpostSites,scratch,reliefSites
   while (w.tick<end) {
-    const cycle=15*(Math.floor(w.tick/15)+1)
+    const cycle=nextHarvestAt(w.tick)
     w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity)
     let arrival=Infinity,expiry=Infinity
     for(const r of w.routes)if(r.arrival<arrival)arrival=r.arrival
@@ -1621,7 +1618,7 @@ export function snapshot(w,p,scope,index=indexRegion(w)) {
     const {chain,...publicTrip}=r
     return publicTrip
   })
-  const nextHarvest=(Math.floor(tick/15)+1)*15
+  const nextHarvest=nextHarvestAt(tick)
   let gross=Number(p.qualified),demand=0
   const nodes=(scoped?[...visible].sort((a,b)=>a-b).map(id=>w.nodes[id-1]):w.nodes).map(n=>{
     const orchard=isOrchard(w,n)

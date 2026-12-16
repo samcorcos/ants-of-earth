@@ -47,13 +47,21 @@ test('staffing consequences, incoming raids and an alternate donor',()=>{
   const a=site(w,'home'), neighbor=site(w,'garden')
   a.sim.ants=a.sim.ants.filter(b=>!b.rival).slice(0,6)
   for(const b of a.sim.ants)Object.assign(b,{auto:true,task:'idle',load:null,health:1})
-  Object.assign(neighbor,{owner:'us',sim:structuredClone(a.sim)})
-  w.trips.push({kind:'theft',to:'home',duration:45,progress:.5})
+  neighbor.owner='red'
+  const raid={kind:'theft',from:'garden',to:'home',duration:45,progress:.5}
+  w.trips.push(raid)
   const html=welcomeHTML(w)
   assert.match(html,/3 workers and .* stay behind/)
   assert.match(html,/Raids need 4 workers/)
   assert.match(html,/Founding needs 6 workers/)
   assert.match(html,/Raid in 23s/)
+  raid.field=true
+  assert.match(welcomeHTML(w),/Raid · Red in 3s/)
+  raid.progress=1
+  assert.doesNotMatch(welcomeHTML(w),/Raid · Red in|Raid in|0s left/)
+  raid.progress=.5
+  Object.assign(neighbor,{owner:'us',sim:structuredClone(a.sim)})
+  assert.doesNotMatch(welcomeHTML(w),/Raid · Red in|Raid in/)
   assert.match(inviteSisters(w,3,'garden'),/on the way/)
   assert.equal(workers(neighbor.sim),3)
   assert.equal(workers(a.sim),6)

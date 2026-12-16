@@ -12,6 +12,7 @@ import {raiding,raidFor} from '../src/raids.js'
 import {ordersHTML} from '../src/orders.js'
 import {expeditionHTML} from '../src/expedition.js'
 import {atlasView} from '../src/unlocks.js'
+import {welcomeHTML} from '../src/welcome.js'
 
 function restore(raw){
   const {s,realm:w}=load(raw)
@@ -54,17 +55,24 @@ test('arriving one tick before Red enters stops the raid but a tied arrival does
   const w=approach(),source=raidFor(w).from
   const atlas=w=>expeditionHTML(w,source,'',['',''])
   assert.match(atlas(w),/keep Red out of Oak Hollow. At most 3s to launch/)
+  assert.match(welcomeHTML(w),/Raid · Red in 25s/)
   play(w,89/30)
   const early=fork(w)
   assert.match(atlas(early),/At most 1s to launch/)
   order(early,'raid',source)
   assert.doesNotMatch(atlas(early),/keep Red out/)
+  const underway=fork(early)
+  play(underway,1/30)
+  assert.match(atlas(underway),/arrives in 22s/)
+  assert.doesNotMatch(atlas(underway),/Cover the entrance/)
   play(w,1/30)
   assert.match(atlas(w),/Red reaches Oak Hollow first. A win can prevent theft/)
   order(w,'raid',source)
+  assert.match(atlas(w),/arrives in 22s. Cover the entrance/)
   for(const branch of [early,w]){
     play(branch,23)
     assert.equal(site(branch,source).owner,'wild')
+    assert.ok(branch.log.some(e=>e.id===source&&e.text.endsWith('site open to queens')))
   }
   assert.equal(site(early).sim.incursion,undefined)
   assert.equal(raidFor(early),undefined)
@@ -74,7 +82,9 @@ test('arriving one tick before Red enters stops the raid but a tied arrival does
     assert.ok(atlasView(w,{network}).trips.includes(raidFor(w)))
   }
   assert.doesNotMatch(atlas(early),/Red raid → Oak Hollow/)
-  assert.match(atlas(w),/Red raid → Oak Hollow/)
+  assert.doesNotMatch(welcomeHTML(early),/Raid ·|Raid in|Red still at/)
+  assert.match(welcomeHTML(w),/Red still at Oak Hollow · 19s left. No theft possible/)
+  assert.match(atlas(w),/Red raid → Oak Hollow · no theft · 19s left/)
   assert.equal(raidFor(w)?.raiders.length,3)
   assert.ok(site(w).sim.incursion)
 })

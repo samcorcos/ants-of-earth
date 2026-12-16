@@ -1,3 +1,4 @@
+import {rainAfter,guardReserve} from './gate-rules.js'
 import {riverSite,floodAt,fruitSteps} from './sunrise.js'
 import {crossing,lakeSite,soft} from './natoma.js'
 import {needsTeam,fundTeam} from './harvest.js'
@@ -77,9 +78,7 @@ function cropView(f,i,t,crop){
 export function sow(w,n){
   const tick=w.tick
   if(!n.ground||n.ground.sown)return false
-  const period=n.region<4?120:600
-  const rain=n.region<4?60:w.regions[n.region].lat<0?300:0
-  n.ground.until=Math.min(n.ground.pending?Infinity:n.ground.until,tick+period-((tick+period-rain)%period))
+  n.ground.until=Math.min(n.ground.pending?Infinity:n.ground.until,rainAfter(tick,n.region,w.regions?.[n.region]?.lat))
   n.ground.sown=true
   return true
 }
@@ -400,7 +399,7 @@ function delegate(w,a,f) {
     return
   }
   if(p.stock>=capacity(p)&&!planting&&!(needsTeam(w,n)&&!threatened(w,n))&&!(source===0 && (a.reserveFig || (a.pack && wet(w.tick,true))))) a.report='Pantry full. Waiting at the nest.'
-  else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
+  else if(n.guard<=guardReserve || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry){
     // Keep the actual flood or stump report visible until this retry.
     if(!riverSite(n))a.report='Waiting for the hollows to drain.'
@@ -637,7 +636,7 @@ const reserve=36
 export function contest(w,landing){
   let positions
   for(const n of w.nodes){
-    if(!n.owner||n.guard<=5||n.siegeUntil>w.tick)continue
+    if(!n.owner||n.guard<=guardReserve||n.siegeUntil>w.tick)continue
     const p=w.players[n.owner-1]
     if(!p.ai||p.stock>=reserve)continue
     const {local,i}=(positions??=layout(w))[n.id]??{i:index(n)}

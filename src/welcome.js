@@ -1,6 +1,7 @@
 import {digTime} from './tunnels.js'
 import {harvestHTML} from './harvest.js'
 import {migrationTime,shoreNote} from './shoreline.js'
+import {raidFor,raiding,raidClock,timeLeft} from './raids.js'
 // A receiver's view of migration. All constraints and transfers use the
 // ordinary expedition rules. Opening this panel never changes either worker.
 import {adjacent,site,order,workers} from './campaign.js'
@@ -44,8 +45,14 @@ function chamber(s){
 }
 
 function danger(w,n){
-  const raid=w.trips.find(t=>t.kind==='theft'&&t.to===n.id)
-  if(raid)return '<p class="welcome-risk">Raid in '+eta(raid)+'s · '+n.defense+' guard posts covering '+(n.sim.shaft?'two entrances':'one entrance')+'.</p>'
+  // Older journeys have only a theft deadline. Field raiders enter
+  // earlier, and can still be here after their home has fallen.
+  const raid=raidFor(w,n.id)||w.trips.find(t=>t.kind==='theft'&&t.to===n.id&&!t.field&&t.progress<1&&raiding(w,t))
+  if(raid){
+    if(!raiding(w,raid))return '<p class="welcome-risk">Red still at '+esc(n.name)+' · '+raidClock(n.sim,raid)+'. No theft possible. Workers can still be hurt.</p>'
+    const clock=raid.field?'Raid · '+raidClock(n.sim,raid):'Raid in '+timeLeft(raid)+'s'
+    return '<p class="welcome-risk">'+clock+' · '+n.defense+' guard posts · '+(n.sim.shaft?'two entrances':'one entrance')+'.</p>'
+  }
   if(w.nodes.some(a=>a.owner==='red'&&adjacent(a.id,n.id)))return '<p class="welcome-risk">Red holds a neighboring site. Keep workers to defend the pantry.</p>'
   return ''
 }

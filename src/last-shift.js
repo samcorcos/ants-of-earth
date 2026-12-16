@@ -82,3 +82,14 @@ export function reliefOrigin(w,n,pick){
   if(!deadline(n)||!pick)return
   return candidates(w,n).find(({a,worker})=>a.id===pick.from&&worker.id===pick.id)?.a
 }
+
+// A completed habitat can still lose its last generation. Keep the
+// journal and the next available action on the same clock as Alerts.
+export function lastShiftGoal(w,n){
+  if(!w.unlocked)return
+  const alert=lastShift(w,n)
+  if(!alert)return
+  const s=n.sim,count=s.ants.filter(a=>!a.rival&&!a.visiting).length
+  const hunger=s.larvae&&!s.protein?s.larvae+(s.larvae===1?' larva':' larvae')+' · no protein. ':''
+  return [count===1?'Last worker aging':count+' workers aging',hunger+alert.status+'.','distress']
+}

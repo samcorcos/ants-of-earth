@@ -1,4 +1,5 @@
 import {raiding,raidClock,gateStatus,inField} from './raids.js'
+import {independentArrival} from './kin-journey.js'
 import {lastShift} from './last-shift.js'
 import {pantryTime} from './economy.js'
 import {kinWarning} from './kin-flight.js'
@@ -111,6 +112,11 @@ export function distressQueue(w,full=false){
   for(const t of w.trips){
     if(t.kind!=='theft'&&t.kind!=='move')continue
     const n=site(w,t.to)
+    if(n?.owner==='kin'){
+      const risk=independentArrival(w,n,t)
+      if(risk)items.push({...risk,kind:'kin',id:n.id,actions:button('inspectSite:'+n.id,'Review branch')})
+      continue
+    }
     if(n?.owner!=='us'||!n.sim||n.sim.over||t.destSeed!=null&&t.destSeed!==n.sim.seed)continue
     if(t.kind==='theft'){
       if(raiding(w,t))items.push(raid(n,t))

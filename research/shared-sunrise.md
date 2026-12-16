@@ -178,3 +178,24 @@ A supply sent at +802 leaves five guards at Ford and costs five stock. It arrive
 | Supply at +841 or +842 | At +841 the team ties both claims. The earlier orders resolve first. Either departure loses Laurel at +852. |
 
 The narrow +840 boundary tests arrival order. It gives a human little time to react. The earlier supply is a decision the donor could make with a visible raid still 30 seconds away. A single trip alone could buy time. The two players still had to agree and decide who would pay for the next defense.
+
+### Choosing where to live after the seed sprouts
+
+Run `node tests/ford-lease.js --yield --opening` or include the pact experiment with `node tests/ford-lease.js --pact --opening`. The times below still start at the end of the truce, world second 89070. Each branch starts with a closed copy of the planted or deferred database at +510. Both owners read their own views again after a restart at +650.
+
+At +600, the planter sees two claims from Brook reaching Laurel at +612. Brook has two guards. The owner of Ford cannot see those guards and sees neither route unless there's a pact. Laurel has eight guards. Sending a claim now leaves three, too few to repel the first wave. If the player waits with Guard, the first repelled claim triggers a last-nest rally for 12 stock. The second leaves seven guards and a new siege. Acting immediately, waiting and trying a different landing all have real costs.
+
+| Order from Laurel | At arrival | At +852 | At +960 | At +1320 |
+|---|---|---|---|---|
+| Defer planting at +410. Claim Brook at +614 | Laurel only | Laurel | Laurel | Laurel, 78 stock |
+| Plant. Claim Brook at +601 | Brook only | Brook | Brook | Brook, 36 stock |
+| Plant. Claim Brook at +614 | Both | Both | Brook | Brook, 52 stock |
+| Plant. Claim Moss at +614 | Both | Neither | Neither | Neither, 80 stock |
+| Plant. Claim Brook at +622 | Laurel only | Neither | Neither | Neither, 80 stock |
+| Plant. Offer a pact at +570, accept at +580, claim Brook at +616, supply Laurel from Ford at +620 | Both | Both | Both | Brook, 68 stock |
+
+At +614 the field lists Brook with two guards 12 seconds away and Moss under siege with three guards 11 seconds away. The next harvest is one second away. Both claims cost five stock, leaving two defenders behind. Moss looks promising because a siege stops growth. It falls to a third party shortly after capture. At +622 Brook already has four guards and the next harvest precedes the claim. The field cannot see future orders or a rival's pantry. These outcomes do not establish how often each tactic pays.
+
+A separate manual probe on the same planted history sent a raid to Brook at +601, leaving exactly five guards. Staying home repelled both claims and left seven guards, 65 stock and one relief team at +612. Walking to the west seed at +601 returned at +611, adding one stock. Starting at +602 lost Laurel. A claim resolves before a worker arriving on the same second. The visible clocks agree at +611, but at this revision they do not explain which event wins.
+
+Chromium at 1366 × 768 on the stepped test clock showed the planting choice and **Stop scattering** together at +410. Toggling off and on left time for the +415 unload. At +780 the two-raid warning sat beside the worker. **Back to region** and scrolling down reached **Call nurses** at +800. Laurel retained eight guards at +852 and ten at +1320. This checks controls and visibility only. It leaves human recognition, reaction time and lasting interest open.

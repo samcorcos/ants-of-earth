@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **07:34 UTC.** About 498 active minutes. [The message reaches the gate](PLAYTESTS.md#the-message-reaches-the-gate) covers an autonomous worker reconsidering an export, a raid that survives independence, a choice of party size, and a public landing held or lost by one action. The private preview is still 65b0720. GitHub showed no changes to open issues at 07:29:40. Verify the altered return after three server days, fix interruptions on Repeat and finish the offline and browser reruns.
+
 - **07:16 UTC, eight active hours.** Master and the private web preview both carry 65b0720, web build `49b8a4a67606c85fc476`. Confirmed the served page, app manifest and worker match the clean build. GitHub passed this build in [run 49742024599](https://github.com/samcorcos/ants-of-earth/actions/runs/49742024599). Archive and write-failure checks passed again. A broad local rerun remains open. No issue changes at 07:20:06. See [the report](PLAYTESTS.md#eight-active-hours) for the next work and missing evidence.
 
 - **07:14 UTC.** About 477 active minutes. [Teach a stop and walk away](PLAYTESTS.md#teach-a-stop-and-walk-away) covers the new v8 migration, reversible nursery lesson, leaving Peach to scout and what lives on after a site falls. GitHub passed 6b6446e and the issue check at 07:12:46 found no changes. Keep #17 open for normal-speed stalls and the full five minutes. Check the clean run, the incoming raid on release and stale intelligence on supply lines.

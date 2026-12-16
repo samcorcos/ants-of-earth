@@ -25,7 +25,7 @@ import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {nutrition,meal,rememberMeal} from './brood.js'
 import {hatchFrame,strong,frameLoad,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
-import {sampleTrails,recruitSense,gateScout} from './recruit.js'
+import {sampleTrails,recruitSense,gateScout,deliveredReport} from './recruit.js'
 import {prepareTraffic} from './traffic.js'
 import {gate,startShaft,finishShaft,shaftCost} from './entrances.js'
 import {shaftPath,workTime} from './tunnels.js'
@@ -641,6 +641,15 @@ function travelTunnel(s,a,dt){
     const out=a.outbound
     a.outbound=null
     if(out){
+      // A returning sister may have reached the entrance while this
+      // forager was still walking the tunnel. Reconsider here, never by
+      // calling back a sister already outside. Personal routes stay hers.
+      if(out.job==='forage'&&a.auto&&!a.rival&&!a.haul&&s.focus<0&&
+        !(s.opening?.active&&s.opening.id===a.id)&&deliveredReport(s,s.foods[a.source])?.amount===0){
+        a.source=-1
+        a.reason='Trail reported empty · choosing again'
+        return
+      }
       surface(s,a,out.to,out.job,out.reason,out.via)
       if(clue!=null&&out.job==='move')a.scentId=clue
       if(out.relieveAt!=null)a.relieveAt=out.relieveAt
@@ -717,7 +726,7 @@ function auto(s,a,c){
   for(const f of s.foods){
     const clue=signals?.get(f.id),amount=clue?.amount??(a.rival?0:f.amount)
     if(!amount||(a.rival?!clue:!f.seen))continue
-    const choice=priority?.(s,f,routes,carriers)
+    const choice=priority?.(s,f,routes,carriers,clue)
     if(choice==='avoid')continue
     const focus=(!paused&&c.focus===f.id)||choice==='focus'||(!a.rival&&c.focus<0&&s.opening?.active&&s.opening.id===a.id&&s.opening.fruit===f.id)
     if(!a.rival&&f.alarm>s.time&&!focus)continue
@@ -909,6 +918,12 @@ function arrive(s,a){
     }
     if(s.satellite?.outer===a.id)s.satellite.closing='The fruit ran out'
     if(!a.rival) notify(s,'This patch is empty')
+    if(f&&!a.rival&&a.auto&&s.recruit&&s.recruit.mode!=='classic'&&
+      s.pledge?.state==='packing'&&s.pledge.emigrant==null&&s.pledge.source===f.id){
+      nest(s,a)
+      a.reason='Returning with news · '+f.name+' is empty'
+      return
+    }
   }
   reset(a)
 }

@@ -8,7 +8,7 @@ import argparse
 from playwright.sync_api import expect,sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-ORIGIN='http://localhost'
+from browser_server import fixture_origin as ORIGIN, serve_fixture
 FIXTURE="""
 import {mature} from './src/mature.js'
 import {campaign,launch,advance,site} from './src/campaign.js'
@@ -22,14 +22,14 @@ console.log(JSON.stringify({s,realm:w,muted:true,scents:true}))
 """
 
 def play(browser,folder):
-    build=(ROOT/'dist'/'Ants-of-Earth.html').read_bytes()
+    build=(ROOT/'dist'/'Ants-of-Earth.html')
     save=check_output(['node','--input-type=module','-e',FIXTURE],cwd=ROOT,text=True)
     storage={'cookies':[],'origins':[{'origin':ORIGIN,'localStorage':[
         {'name':'ants-of-earth.1','value':save}]}]}
     p=browser.new_page(viewport={'width':1280,'height':720},storage_state=storage)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.route(ORIGIN+'/',lambda r:r.fulfill(body=build,content_type='text/html'))
+    serve_fixture(p,build)
     p.goto(ORIGIN+'/',timeout=90000)
     press=p.keyboard.press
     p.set_default_timeout(16000)

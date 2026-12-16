@@ -1,4 +1,5 @@
 import {learnedWalk} from './trail-origin.js'
+import {travelProgress,raidSchedule,tripClock,raiding} from './raids.js'
 import {landmark} from './hazel.js'
 import {riverBand} from './breeze-view.js'
 import {washLabel} from './markers.js'
@@ -237,8 +238,11 @@ function report(n,w){
   const t=w.trips.filter(t=>t.to===n.id).sort((a,b)=>arrival(a)-arrival(b))
   const raid=t.find(t=>t.kind==='theft'||t.kind==='red')
   const reason=(tag,detail,priority=0)=>({tag,detail,priority})
-  if(raid)return reason(travelNames[raid.kind]+' · '+arrival(raid)+'s',
-    raid.kind==='theft'?'Defend the entrance or intercept Red before the pantry is raided.':'Red is sending a queen here.',8)
+  if(raid?.kind==='theft'){
+    const {tag,clock}=raidSchedule(w,raid)
+    return reason(tag,(raiding(w,raid)?'Defend the entrance':'Protect the workers')+' · '+clock,8)
+  }
+  if(raid)return reason(travelNames[raid.kind]+' · '+arrival(raid)+'s','Red is sending a queen here.',8)
   if(t.length&&!owned(n))return reason(travelNames[t[0].kind]||'In transit',n.detail,1)
   if(!owned(n))return reason(({red:'Red · '+n.defense+' defense',kin:'Independent kin',wild:'Open ground'})[n.owner]||'Abandoned',
     n.owner==='red'?'Raid from a neighboring nest to reopen this ground.':n.detail)
@@ -367,14 +371,14 @@ function drawNetwork(c,ui,action){
     const path=t.path
     const hostile=t.kind==='theft'||t.kind==='red'
     const color=t.broken||hostile?danger:t.kind==='supply'?cargoColor(t.cargo):sky
-    const step=Math.max(0,Math.min(t.progress??0,1))*(path.length-1)
+    const step=Math.max(0,Math.min(travelProgress(t)??0,1))*(path.length-1)
     const leg=Math.min(path.length-2,Math.floor(step))
     for(let i=0;i<path.length-1;i++){
       const a=path[i],b=path[i+1]
       const counter=active.some(v=>v.path.some((id,k)=>id===b&&v.path[k+1]===a))
       const pin=lane(c,a,b,color,concerned(t)?4:3,t.broken?[3,4]:[],leg===i?step-leg:null,counter?11:0)
       if(pin){
-        const title=(t.kind==='supply'?t.cargo||'sugar':travelNames[t.kind])+' · '+t.path.map(name).join(' → ')+' · '+arrival(t)+'s'
+        const title=(t.kind==='supply'?t.cargo||'sugar':travelNames[t.kind])+' · '+t.path.map(name).join(' → ')+' · '+tripClock(w,t)
         action(pin.x,pin.y,22,22,()=>{freight.set(w,t.trip);onSelect(t.to)},title)
       }
     }
@@ -416,7 +420,7 @@ function drawNetwork(c,ui,action){
   }
   if(trip){
     const load=trip.kind==='supply'?trip.cargo||'sugar':travelNames[trip.kind]
-    note=load[0].toUpperCase()+load.slice(1)+' · '+arrival(trip)+'s · '+trip.path.map(name).join(' → ')
+    note=load[0].toUpperCase()+load.slice(1)+' · '+tripClock(w,trip)+' · '+trip.path.map(name).join(' → ')
     if(trip.broken)note='Relay lost · '+note
     if(moving.length>1)primary+=' · '+moving.length+' trips'
   }else if(plan){
@@ -1301,7 +1305,7 @@ function draw(ui,pose){
     }
     for(const t of world.trips||[]){
       const path=t.route||[t.from,t.to]
-      const progress=Math.max(0,Math.min(t.progress,1))*(path.length-1)
+      const progress=Math.max(0,Math.min(travelProgress(t),1))*(path.length-1)
       const leg=Math.min(path.length-2,Math.floor(progress)),p=progress-leg
       const a=sites[region(path[leg])],b=sites[region(path[leg+1])]
       if(!a||!b||a===b||!Number.isFinite(p))continue

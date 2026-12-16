@@ -54,6 +54,29 @@ export function fedBy(record){
   return 'Fed by '+(ids.length===1?'Worker ':'Workers ')+ids.join(' & ')
 }
 
+// Both clocks are local to this nest. grow() resets laying at this batch,
+// then takes at least 100s to lay again, 55s to hatch and 240s to pupate.
+// Feeding, a second meal or a queen on the move can only add time. Omit
+// borderline births and late sisters rather than guessing from worker IDs.
+export function batchHistory(s,a){
+  const c=s.firstClutch,r=a.career
+  if(!c||s.founding?.adults!==0||!(s.founding.local>0)||!(s.founding.eggs>=c.batch)||
+    a.rival||a.visiting||a.origin||r?.brood!=='local'||r.homeSeed!=null||r.originNumber!=null||
+    !Array.isArray(r.nurses)||r.nurses.length!==(r.frame?.raised?2:1)||
+    !r.nurses.every(n=>Number.isInteger(n?.number)&&n.number>0))return
+  if(![1,2,3].includes(c.batch)||typeof c.sugar!=='boolean'||typeof c.protein!=='boolean'||
+    c.batch>1&&(!c.protein||c.fed!==true)||c.batch===3&&!c.sugar)return
+  if(![c.at,r.born,s.time].every(Number.isFinite)||c.at<=0||r.born>s.time)return
+  const elapsed=Math.round((r.born-c.at)*30)
+  const development=55+240
+  // The first growth tick can coincide with laying or feeding. Leave
+  // a full second before the next possible batch, even on a tie.
+  if(elapsed<(development+(r.frame?.raised?45:0))*30||elapsed>=(100+development-1)*30)return
+  return c.batch===1?'Raised here · Only egg in the second batch':
+    c.batch===2?'Second batch here · 2 eggs after a meal · 1 sugar for the extra egg':
+    'Second batch here · 3 eggs after both food runs · 2 sugar for the extra eggs'
+}
+
 // Match grow() in sim.js. A reserved place can block laying, a visitor
 // cannot. The clock keeps running at capacity, but only one egg waits.
 export function eggWindow(s){

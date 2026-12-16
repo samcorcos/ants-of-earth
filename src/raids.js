@@ -35,6 +35,24 @@ export function raidClock(s,t){
   return left+'s left'
 }
 
+// A route ends on entering the yard. The campaign still tracks the party until
+// the theft check, or until stranded visitors leave the yard.
+export function travelProgress(t){
+  if(t.kind!=='theft'||!t.field)return t.progress
+  const travel=t.duration-raidFieldTime
+  return travel>0?Math.min(1,t.progress*t.duration/travel):1
+}
+export function raidSchedule(w,t){
+  const left=timeLeft(t)
+  if(!raiding(w,t))return {tag:'Red stranded',clock:'no theft · '+left+'s left'}
+  const theft='theft '+left+'s'
+  if(!t.field)return {tag:'Theft in '+left+'s',clock:theft}
+  const gate=left-raidFieldTime
+  if(!t.raiders&&gate>0)return {tag:'Red raid in '+gate+'s',clock:'entry '+gate+'s · '+theft}
+  return {tag:'Red in yard',clock:'in yard · '+theft}
+}
+export const tripClock=(w,t)=>t.kind==='theft'?raidSchedule(w,t).clock:timeLeft(t)+'s'
+
 // Measure the assigned party against the same ring drawn in the field.
 // A worker inside the nest can still have the surface coordinates of a door.
 export function gateStatus(s){

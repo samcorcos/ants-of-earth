@@ -5,6 +5,7 @@ import {holdPair,repelPair} from './wood-path.js'
 import {dist} from './terrain.js'
 import {stepWeb,guardPost} from './webs.js'
 import {traceSugar} from './rose-trace.js'
+import {crowdedDew,dewNews} from './recruit.js'
 const capacity=6
 export function roseCommunity(e){
   return e.rose??={aphids:4,growth:0,cues:0,lost:0,repelled:0,visits:0,rest:0}
@@ -151,7 +152,7 @@ export function roseStatus(e){
   let state=!r.aphids?'Stem empty':e.guarded?'Tended':'Exposed'
   if(b&&!b.retreat){
     const eta=b.distance?' · '+Math.ceil(b.distance/13)+'s':' feeding'
-    if(b.pair)return 'Two ladybirds'+eta+'. '+(b.keeper?'Stem keeper on watch':r.guards>=2?'Both sides guarded':r.guards+'/2 defenders. Stand on the marked leaf')
+    if(b.pair)return 'Two ladybirds'+eta+'. '+(b.keeper?'Stem keeper on watch':r.guards>=2?'Both sides guarded':r.guards+'/2 defenders. Stand on the marked leaf. Keep jaws empty until they turn.')
     state='Ladybird'+eta
   }else if(b)state='Ladybird retreating'
   else if(r.sticky>=24)return 'Sticky stem · collect now or face two ladybirds.'
@@ -236,15 +237,15 @@ export default {
   discard(s,a){
     if(a.roseDrop)delete a.roseDrop
   },
-  foodPriority(s,f,routes){
-    if(s.focus<0&&s.ecology?.rose?.thin&&f.id===3&&f.amount>=4&&
+  foodPriority(s,f,routes,carriers,clue){
+    if(s.focus<0&&s.ecology?.rose?.thin&&f.id===3&&crowdedDew(s,f,clue)&&
       !routes.get(f.id)&&!(f.alarm>s.time))return 'focus'
   },
   order(s,id,report){
     if(id!=='thin')return false
     const r=roseCommunity(s.ecology)
     r.thin=!r.thin
-    report(s,r.thin?'Free haulers will collect at four drops unless focused elsewhere':'Honeydew left to ordinary demand')
+    report(s,r.thin?dewNews(s,s.foods[3])||'Free haulers will collect at four drops unless focused elsewhere':'Honeydew left to ordinary demand')
     return true
   },
   orders(s,actions,t){
@@ -259,7 +260,7 @@ export default {
           e.rose?.fresh?'Fresh drop ready. Look for a white ring. ':
           s.foods[3].amount===6?'Take one to make room for fresh dew. ':
           t>=105?'Wait for bloom. ':'Guard the stem until a drop gains a ring. '))+
-      (e.rose?.thin?(s.focus>=0?'Food focus overrides extra collecting.':'Free haulers collect at 4 drops.'):
+      (e.rose?.thin?dewNews(s,s.foods[3])||(s.focus>=0?'Food focus overrides extra collecting.':'Free haulers collect at 4 drops.'):
         e.rose?.beetle?.pair?'An extra hand can save the aphids.':'A full stem attracts more ladybirds.')
   }
 }

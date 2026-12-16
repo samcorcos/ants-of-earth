@@ -53,6 +53,13 @@ export async function lastPlanting({tag,t,a,b,db,start,stop,send,compare,log}){
     assert.equal(site(rain).yield,deferred?2:3)
     const routes=s=>threats(s).map(r=>[r.type,r.from,r.arrival-t])
     assert.deepEqual(routes(rain),deferred?[]:[['raid',10,592]])
+    if((deferred||order==='plant')&&process.argv.includes('--opening')){
+      await stop()
+      const {opening}=await import('./ford-opening.js')
+      await opening({order,t,p,q,db,start,stop,send,compare,log})
+      await start(order,t+510)
+      await compare(p,q,t+510)
+    }
     const warning=await read(780)
     if(!deferred)assert.match(defense(warning),/2 raids.*Call nurses/)
     if(order==='plant'&&process.argv.includes('--pact')){

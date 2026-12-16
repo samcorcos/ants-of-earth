@@ -21,6 +21,8 @@ import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
 import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
 import {relayNotice} from './kin-relay.js'
+import {releaseRisk} from './kin-journey.js'
+import {lastShiftGoal} from './last-shift.js'
 import {releaseAdvice} from './caretaker.js'
 import {veterans} from './founding-plan.js'
 import {crossingHTML,introduction} from './estrangement.js'
@@ -971,6 +973,8 @@ function objective(a){
   if(full)return full
   if(s.ecology && !s.rooms && s.sugar>0)return ['Make room for settlers','Dig a chamber. A neighboring nest can then send workers through the Atlas.']
   if(s.ecology?.success){
+    const relief=lastShiftGoal(realm,site(realm))
+    if(relief)return relief
     return ['Habitat secured','Open Atlas to check supplies, guide selection or plan the next flight.']
   }
   if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
@@ -1155,6 +1159,7 @@ function hud(){
       goalAction?.startsWith('take:')?'TAKE OVER · T '+icon('ant'):
       goalAction?.startsWith('pickupOnce:')?'TAKE ONE · E '+icon('ant'):
       goalAction?.startsWith('teachFirst:')?'TEACH ROUTE '+icon('order'):
+      goalAction==='distress'?'OPEN ALERTS '+icon('journal'):
       goalAction==='groupPanel'?'FIELD PARTY · P '+icon('workers'):
       goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
@@ -1301,7 +1306,7 @@ function openPanel(name,interruption=false){
         'You stay at '+site(realm).name+'.'+(selected==='home'?' This releases your original nest.':'')
       body='<p><strong>'+destination+'</strong> '+nest.name+' will govern itself and can found independent nests nearby. Pledges and relief orders end. Convoys can lose their route. Flight settings stay in place.</p>'+
         '<p>You can switch which branch you lead for free. To lead both again, send 12 sugar along an open supply route. You can also trade for protein or invite a son at succession if their flights overlap. If all your colonies fall, surviving kin will take you in.</p>'+
-        relayNotice(realm,nest,true)+releaseAdvice(realm,nest)+
+        releaseRisk(realm,nest)+relayNotice(realm,nest,true)+releaseAdvice(realm,nest)+
         btn(here?'releaseHere:'+selected:'split:'+selected,'Grant independence to '+nest.name)+btn('campaign','Keep control')
       break
     }
@@ -1871,6 +1876,7 @@ function action(key){
     if(type==='site')selected=arg
     else if(type==='found')notice=launch(realm,selected,id)
     else if(type==='habitat')notice=ecologyOrder(s,arg)?'Orders updated':'Order unavailable'
+    else if(type==='raid')notice=order(realm,type,arg,key.split(':')[2])
     else notice=order(realm,type==='planwork'?'plan':type,arg,type==='chooseMigrant'?Number(key.split(':')[2]):undefined)
     save()
     openPanel('campaign')

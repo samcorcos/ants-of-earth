@@ -30,7 +30,7 @@ rose rose-trace satellite-start hazel satellite server-honeydew server-landings-
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
 sunrise ui-ladder web welcome wood-path wood launcher frontier-restart frontier-wait
 unloading camera-repeat worker-pointer moth-loop meal-stop teach-meals pass-route redirect lookout away-scent canopy red-silk narration narration-access frontier-trial frontier-blockade frontier-grace frontier-replay frontier-carrier frontier-spill frontier-first-route frontier-map-polls frontier-natoma frontier-sunrise frontier-aid frontier-assignment
-shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss flood-walk scout-agreement yard-worker
+last-shift-goal shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss flood-walk scout-agreement yard-worker
 """.split()
 
 
@@ -55,7 +55,7 @@ GENERATED = {
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
     'saved game': '''ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
-        hopper hunt kin-males pacific-atlas paired queens recovery refuge relief
+        hopper hunt kin-journey kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),
     'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter
         earth-memory exodus fall field3d-client field3d-input field3d-shore fieldbook fork

@@ -5,7 +5,7 @@ import {reserveTarget} from './economy.js'
 import {redGoal} from './red-reserve.js'
 import {strong} from './descent.js'
 import {onErrand} from './staffing.js'
-import {carriedReport} from './recruit.js'
+import {carriedReport,extraDew} from './recruit.js'
 import {patrolAdvice} from './wood.js'
 import {habitatRule} from './mechanics/index.js'
 
@@ -121,6 +121,8 @@ function describe(s,a){
       return 'This lift needs two. Call a sister within '+Math.ceil(a.wait)+' seconds or choose a lighter meal.'
     }
     case 'forage': {
+      if(!a.rival&&a.auto&&!a.haul&&extraDew(s,f))
+        return 'Extra collecting is on. A report of 4 drops can delay the search for new food. She checks the count on arrival.'
       if(!f?.amount) return 'The patch is empty. This trip ends when she reaches it.'
       const stock=f.kind==='sugar'?c.sugar+' of '+(a.rival?redGoal(s):reserveTarget(s))+' sugar':c.protein+' of 6 protein'
       const news=a.outbound?.reason||a.reason

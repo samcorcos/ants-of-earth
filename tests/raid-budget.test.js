@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {order,site,visit} from '../src/campaign.js'
 import {expeditionHTML} from '../src/expedition.js'
 import {muster} from '../src/foray.js'
+import {raidSchedule,travelProgress} from '../src/raids.js'
 
 // Recreate a public raid warning while six Pantry workers are carrying.
 function warning(){
@@ -142,4 +143,23 @@ test('Expired and canceled thefts lose their Atlas warning without deleting the 
   raid.redSeed++
   assert.doesNotMatch(atlas(w),/Red raid → Oak Hollow|Check Oak Hollow/)
   assert.equal(w.trips.at(-1),raid)
+})
+
+test('The route reaches the yard twenty seconds before the theft check',()=>{
+  const w=warning(),raid=w.trips.at(-1)
+  assert.match(atlas(w),/Red raid → Oak Hollow · entry 25s · theft 45s/)
+  assert.equal(raidSchedule(w,raid).tag,'Red raid in 25s')
+  raid.progress=12.5/45
+  assert.equal(travelProgress(raid),.5)
+  assert.match(atlas(w),/entry 13s · theft 33s/)
+  raid.progress=25/45
+  assert.equal(travelProgress(raid),1)
+  assert.equal(raidSchedule(w,raid).tag,'Red in yard')
+  assert.match(atlas(w),/in yard · theft 20s/)
+  raid.progress=30/45
+  assert.equal(travelProgress(raid),1)
+  assert.match(atlas(w),/in yard · theft 15s/)
+  delete raid.field
+  assert.equal(travelProgress(raid),raid.progress)
+  assert.match(atlas(w),/Red raid → Oak Hollow · theft 15s/)
 })
