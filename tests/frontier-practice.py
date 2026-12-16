@@ -3,6 +3,7 @@
 Chromium walks the first worker route and selects each shift. Four authenticated
 HTTP contexts then replay attacks against a restored DB. Only the clock is set.
 """
+from json import loads
 from pathlib import Path
 from shutil import which, copyfile
 from tempfile import TemporaryDirectory
@@ -25,7 +26,40 @@ def play(browser, tmp, standard, alternate, shots=None):
         if save:
             storage['origins'].append({'origin':base,'localStorage':[
                 {'name':'ants-of-earth.1','value':save.read_text()}]})
-        return browser.new_context(viewport={'width':1280,'height':720},storage_state=storage)
+        ctx=browser.new_context(viewport={'width':1280,'height':720},storage_state=storage)
+        ctx.set_default_navigation_timeout(90000)
+        return ctx
+
+    def invite(ctx,save,job):
+        # A generic post-summer colony can have the same first delivery
+        # clock as a winner. Never seed that fallback on these profiles.
+        raw=save.read_text()
+        assert any(item['name']=='ants-of-earth.1' and item['value']==raw
+                   for origin in ctx.storage_state()['origins'] if origin['origin']==base
+                   for item in origin['localStorage']),f'Missing {job} winner at game origin'
+        fixture=loads(raw)['realm']
+        assert fixture['species']=='trail' and fixture['won'] and fixture['finale']['status']=='won'
+        assert fixture['finale']['id']==job,(save,job,fixture['finale']['id'])
+        first=next(n for n in fixture['nodes'] if n['id']=='home')['sim']['history']['firsts']['store']['time']
+        page=ctx.new_page()
+        page.on('pageerror',lambda error:errors.append(str(error)))
+        page.goto(base+'/')
+        identity="""() => {
+            const w=debugWorld()
+            const home=w.nodes.find(n=>n.id==='home').sim
+            return [w.species,w.won,w.finale?.status,w.finale?.id,w.active,home.history.firsts.store.time]
+        }"""
+        expected=['trail',True,'won',job,fixture['active'],first]
+        actual=page.evaluate(identity)
+        assert actual==expected,(save,expected,actual)
+        page.locator('#brand').click()
+        page.locator('#panel [data-act="frontier"]').click()
+        dialog=page.locator('#frontier')
+        expect(dialog).to_contain_text('The living road' if job=='roads' else 'The last crossing')
+        expect(dialog).to_contain_text(f'FIRST DELIVERY AT {int(first)//60}:{int(first)%60:02d}')
+        print('Invitation',job,fixture['active'],f'{first:.2f}s',flush=True)
+        capture(page,job+'-invitation.png')
+        return page
 
     def api(ctx,kind=None,**args):
         def send(command,route='order'):
@@ -53,8 +87,7 @@ def play(browser, tmp, standard, alternate, shots=None):
     with game.server(tmp, seed=2) as port:
         base = f'http://127.0.0.1:{port}'
         a,b,c,d = home(alternate),home(),home(),home()
-        page = frontier(a,port,errors,invite=True)
-        expect(page.locator('#frontier')).to_contain_text('The living road')
+        page=invite(a,alternate,'roads')
         private = page.evaluate('JSON.stringify(debugWorld())')
         sent = []
         page.on('request', lambda req:sent.append(req.post_data_json) if req.url.endswith('/api/order') else None)
@@ -83,16 +116,26 @@ def play(browser, tmp, standard, alternate, shots=None):
             page.locator('[data-teach]').click()
         assert taught.value.ok
         expect(control(page,'practice:roads')).to_have_count(0)
+        # A tick or another player's order reaches the UI via a later poll.
+        # Give loaded browser workers time to receive it without advancing the clock.
+        poll_timeout=30000
         tick(60)
-        expect(control(page,'practice:roads')).to_be_enabled()
+        expect(control(page,'practice:roads')).to_be_enabled(timeout=poll_timeout)
         tick(202)
-        expect(control(page,'practice:relay')).to_be_disabled()
+        expect(control(page,'practice:relay')).to_be_disabled(timeout=poll_timeout)
         expect(page.locator('[data-shifts]')).to_contain_text('No automatic departure')
         capture(page,'waiting.png')
         tick(300)
         control(page,'fieldBack').click()
         order(page,'offer:'+str(partner))
+        control(page,'ground:50').click()
+        relay=control(page,'practice:relay')
+        expect(relay).to_be_disabled()
+        blocked=relay.element_handle()
         order(neighbor,'accept:'+str(me))
+        expect(relay).to_be_enabled(timeout=poll_timeout)
+        assert not blocked.evaluate('el => el.isConnected')
+        control(page,'fieldBack').click()
         order(neighbor,'policy:harvest')
         order(page,'policy:harvest')
         control(page,'leave').click()
@@ -107,9 +150,10 @@ def play(browser, tmp, standard, alternate, shots=None):
         copyfile(tmp/'choice.db',tmp/'region.db')
         with game.server(tmp, port, seed=2):
             a=home(save,cookies)
-            page=frontier(a,port,errors,invite=True)
-            expect(page.locator('#frontier')).to_contain_text('The living road' if job=='roads' else 'The last crossing')
+            page=invite(a,save,job)
+            private=page.evaluate('JSON.stringify(debugWorld())')
             assert order(page,'join')['me']['id']==me
+            assert page.evaluate('JSON.stringify(debugWorld())')==private
             chosen=control(page,'practice:'+job)
             expect(chosen).to_be_enabled()
             expect(chosen).to_have_class('f-primary')
