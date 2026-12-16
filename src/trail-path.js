@@ -71,3 +71,29 @@ export function describePath(w,p){
     return n.name+' · '+(r?.story?'✓ '+r.story:r?.first||hint)
   }).join(' / ')+(nests.length<2?' Establish a second nest.':'')
 }
+
+// Keep the picked-up walk even if Orders changes while she is outside.
+// H can reissue the same return. Ignore duplicate points and extra stops
+// on straight segments, but keep any real bend or reversal.
+function turns(a,path){
+  const walk=[a]
+  for(const q of path){
+    const p=walk.at(-1),t=walk.at(-2)
+    const dx=q.x-p.x,dy=q.y-p.y
+    if(Math.hypot(dx,dy)<1e-6)continue
+    if(t&&dx*(p.x-t.x)+dy*(p.y-t.y)>=0&&Math.abs(dx*(p.y-t.y)-dy*(p.x-t.x))<1e-6)walk.pop()
+    walk.push(q)
+  }
+  return walk
+}
+export function redirectMarkedReturn(a,next){
+  const t=a.tripRecord
+  if(a.inside||a.task!=='home'||!a.path.length)return
+  if(next){
+    const old=turns(a,a.path),walk=turns(a,next)
+    if(old.length===walk.length&&old.every((p,i)=>Math.hypot(p.x-walk[i].x,p.y-walk[i].y)<1e-6))return
+  }
+  // Diverting still feeds the pantry. It ends the Mesh speed bonus,
+  // marked-trip credit and any chance of sharing this particular return.
+  t.marked=false
+}

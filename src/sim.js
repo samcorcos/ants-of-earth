@@ -8,7 +8,7 @@ import {cropReceipt,cropPause} from './crop.js'
 import {searchStep,interruptSearch} from './resettle.js'
 import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
-import {meshPace} from './trail-path.js'
+import {redirectMarkedReturn,meshPace} from './trail-path.js'
 import {firstDigRun,nurseryDig,queuePatch,releaseRoute,startRoute,followScent,haulStep,soloCarrier,repeatBlock} from './haul.js'
 import {handler,stepMechanics,habitatRule,terrainRule,returnCarrier,afterAging,
   speciesRule,mealPortions,feedCrop,upkeepRule,groundPace} from './mechanics/index.js'
@@ -82,7 +82,8 @@ export function createGame(seed=42,mode='oak',groundSeed=seed){
   return s
 }
 
-function reset(a,task='idle',reason='Awaiting orders'){
+function reset(a,task='idle',reason='Awaiting orders',nextPath){
+  if(a.load&&a.tripRecord?.marked)redirectMarkedReturn(a,nextPath)
   // Close a freehand stroke at key-up or when a click takes over. A
   // visibility-graph route already supplies all its own endpoints.
   if(a.task==='drive'&&task!=='drive'&&!a.load&&!a.rival&&a.crumbs?.length&&dist(a,a.crumbs.at(-1))>.01){
@@ -94,14 +95,16 @@ function reset(a,task='idle',reason='Awaiting orders'){
   if(a.nextJob&&!(a.task==='tunnel'&&task===a.job))delete a.nextJob
   Object.assign(a,{task,reason,shadowId:null,path:[],target:null,progress:0,wait:0,moving:false,drive:null})
 }
-function walkNest(a,path,job,reason){
+function walkNest(a,path,job,reason,door){
   a.outbound=null
   const old=a.walked
   let i=0
   while(i<Math.min(old.length,path.length)&&dist(old[i],path[i])<.01) i++
   const back=old.slice(Math.max(0,i-1)).reverse()
   if(a.inside && back.length && dist(back[0],{x:a.ux,y:a.uy})<.01) back.shift()
-  reset(a,'tunnel',reason)
+  // Home can enter directly within 15 units. If she was already on the
+  // final leg to this entrance, it is the same marked return.
+  reset(a,'tunnel',reason,door&&a.tripRecord?.marked?[door]:undefined)
   a.inside=true
   a.path=back.concat(path.slice(i))
   a.job=job
@@ -116,10 +119,11 @@ export function surface(s,a,to,job,reason,via=null){
     a.outbound={to:point(to),job,reason,via}
     return
   }
-  reset(a,job,reason)
-  a.path=via?.length?via.map(point):route(s,a,to)
+  let path=via?.length?via.map(point):route(s,a,to)
+  if(a.auto&&!via)path=shadedRoute(s,a,to,path)
+  reset(a,job,reason,path)
+  a.path=path
   a.target=point(to)
-  if(a.auto&&!via) a.path=shadedRoute(s,a,to,a.path)
 }
 
 function nest(s,a,job='enter',door=gate(s,a)){
@@ -139,7 +143,7 @@ function nest(s,a,job='enter',door=gate(s,a)){
   }
   const paths={deposit:pantryPath,feed:nursePath,attend:nursePath,dig:digPaths[c.rooms],visit:queenPath}
   const reasons={deposit:'Delivering to the pantry',feed:'Walking to the nursery',attend:'Taking a shift in the nursery',dig:'Reaching the dig site',visit:'Visiting the queen'}
-  walkNest(a,paths[job]||pantryPath,job,reasons[job]||'Entering the nest')
+  walkNest(a,paths[job]||pantryPath,job,reasons[job]||'Entering the nest',door)
 }
 
 export function harvest(s,a,f,reason){

@@ -67,6 +67,7 @@ import {placeHTML,placeStart,placeName,placeDescription} from './place.js'
 import {activeKey,dump,readActive,recoveryDialog,staleDialog} from './save.js'
 import {archiveRun,archiveHTML,restoreRun,rememberShortage} from './archive.js'
 import {traceHTML,mountTrace,replayList,reviewLoss,mealMemory,mealButton} from './tracememory.js'
+import {roadHint} from './living-road.js'
 import {endingOrder} from './endings.js'
 import {drawIncursion} from './incursion.js'
 import {drawContact} from './contact.js'
@@ -954,7 +955,7 @@ function objective(a){
   const hazard=mechanicHint(s,a,'hazard')
   if(hazard)return hazard
   const f=realm.finale
-  if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),'Menu → Missions for the next challenge and your progress.']
+  if(f?.status==='running')return [f.title+' · '+clock(f.duration-f.elapsed),roadHint(s,a)||'Menu → Missions for the next challenge and your progress.']
   if(realm.qualified&&!realm.won)return ['Your final chapter','Menu → Missions to choose a challenge for your lineage.']
   if(a.task==='waiting'){
     const hint=liftHint(s,a)

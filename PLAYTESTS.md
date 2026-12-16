@@ -1413,3 +1413,28 @@ On a 314-tick approach in the 3D lens the original head, rear, food and foot lin
 The combined candidate passed five browser cases covering the daughter, cold recapture, slow join, archive and failed saves. I ran focused groups of 92 and 46 Node tests and 111 on an export. With the family changes the 30 family-related checks and the real archive follow passed. The final clean index install produced `e518b0e8ecf99b637b48` and passed 40 overlapping checks, desktop first trip and Frontier replay. The latter rejected a stale order, took the reviewed one once and kept the identity through interruption. I started `npm run test:all -- --jobs 2 --timeout 1500` at 10:23:37.
 
 The independent review found a real contradiction in Living Road. Two workers could ignore a newly marked bend on their returns and still finish the sharing objective. My local pre-fix run failed all four H and manual-bend cases for leader and follower. Both honest controls passed. Keep food credit and repair the shared trail condition separately. This checkpoint still has the defect.
+
+## Two shortcuts and one honest road
+
+16 December, 10:17–10:38 UTC. Independent agent challenge, local clients. The original rule promised that a second worker would pick up after a Repeat delivery and follow the same marked trail home. In the seven-site Mesh campaign it actually checked a stamp from pickup.
+
+```sh
+npm run build
+node tests/trail-mastery.js mesh --snapshot /tmp/mesh.json
+node tests/road-return.js /tmp/mesh.json /tmp/return
+python3 tests/road-return.py /tmp/return /tmp/shots home follow early both
+node --test tests/living-road-return.test.js tests/practice-return.test.js
+```
+
+The reviewer and I earned identical Mesh starts on the old and new rules. SHA-256 starts `7fd77a41b3a90819`. These are campaign seconds from starting Living Road. The common deadline is 120.
+
+| Rose Garden on Plum #9 | What reached the pantry | Old result | New result |
+| --- | --- | --- | --- |
+| Start 04 at 56. Both follow (550,1490) | 02 at 65.33. 04 still unloading at 120 | 1/2 | 1/2 |
+| Same pickup for 04 at 91.90. Press H | 04 via shortcut at 108.77 before the change, 111.90 after | Won | 1/2 |
+| Start 04 at 50. Both take the bend | 04 at 113.40 after 02 | Won | Won |
+| Mark (2480,1200) after both leave. Both press H | 02 at 43.17 and 04 at 72.10. Neither touched the bend | Won | 1/2 |
+
+Real loads still pay. Replacing a loaded path now removes the marked trip, practice and speed bonuses for that load. Changing the next standing route while a worker carries the previous one leaves her alone. The first repair still gave the 25% speed boost. The next disqualified an honest H just 1.70 units from the correct entrance after taking the bend at 98.90. After repairing the last segment all five arrival timings qualified, including that H with a receipt at 113.37. H near the same entrance while a full loop is still due fails. Controls also cover a retreat, one-load detour, collinear stops, Trunk and Mesh training.
+
+One browser replay started an empty Oak instead of the pickup and hit its 120s timeout. The test now installs its earned slot before game startup and verifies the initial world. All four Chromium arms above passed on `b1b4509dd61c46459df3`, including both shortcut results after save and reload. The export passed 105 overlapping checks and the nine separate practice regressions passed. A second valid seven-nest win via 03 and 06 at Rose also passed on the preceding candidate. The Atlas can still forget the decisive trips in favor of newer deliveries. A victory record does not yet let the player revisit every winning trail.

@@ -8,6 +8,14 @@ export function closeRoad(w){
   for(const n of w.nodes)if(n.sim?.road?.run===w.finale.road)delete n.sim.road
 }
 
+export function roadHint(s,a){
+  const t=a.tripRecord
+  if(!s.road||s.road.shared||s.road.run!==t?.road||!a.load||a.inside)return
+  if(!t.marked)return t.placed!=null?'Off the marked trail. Bring the load home for food. The next trip can still follow the trail.':undefined
+  if(t.pickup==null)return 'This load can count for the patch. Sharing needs two workers who follow the marked return from the food.'
+  if(a.task==='home'&&a.path.length>1)return 'Stay on the marked trail to share it. A shortcut still feeds the nest, but loses this return.'
+}
+
 const identity=(s,a)=>a.career?.originKey||s.seed+'/'+a.id
 const following=(s,a,t,p)=>p?.leader&&t.road===s.road.run&&t.marked&&
   t.placed===p.placed&&t.pickup>p.at&&identity(s,a)!==p.leader
