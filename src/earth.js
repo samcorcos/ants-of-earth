@@ -652,8 +652,11 @@ function crossingControls(ui,c,action,focus){
   if(p.bridge){
     const direct='1  Direct · ~'+(carrier?.direct??p.direct.seconds)+'s'
     const bridge=(park?'2  '+p.label+' · ~':lake?'2  East tip · ~':'2  Log · ~')+(carrier?.bridge??p.bridge.seconds)+'s'
-    label(216,284,197,direct,false,()=>inspectRoute(ui,false))
-    label(423,284,204,bridge,true,()=>inspectRoute(ui,true))
+    // A seed comparison can favor either line. Its caption names the
+    // current mark separately. Without a forecast, neither wins by default.
+    const seed=park&&g.site.sim.lineage?.species==='seed'
+    label(216,284,197,direct,carrier?.grain?.direct===true,()=>inspectRoute(ui,false))
+    label(423,284,204,bridge,!seed||carrier?.grain?.direct===false,()=>inspectRoute(ui,true))
     return [p.phase,p.scent,note,direct,bridge,east,detail].filter(Boolean).join('. ')
   }
   if(p.scout&&focus&&!focus.inside&&!focus.load){

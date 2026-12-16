@@ -42,7 +42,12 @@ with game_origin(root/'dist') as origin,sync_playwright() as pw:
     card=orders()
     expect(card).to_contain_text('Web at cache')
     expect(card).to_contain_text('#02 picks')
-    expect(card).to_contain_text('#04 hauls')
+    expect(card).to_contain_text('#06 hauls')
+    lead,lost,paid=p.evaluate('''()=>{
+        const s=debugGame(),porter=s.ants.find(a=>!a.rival&&a.number===6)
+        return [s.web.ready-s.time,s.spider.lost,porter.career.delivered]
+    }''')
+    assert abs(lead-15.8)<0.01
     capture('risk')
     action('plan:17').click()
     expect(action('apply')).to_be_visible()
@@ -67,11 +72,15 @@ with game_origin(root/'dist') as origin,sync_playwright() as pw:
     p.reload()
     expect(p.locator('#pauseLabel')).to_be_visible()
     assert p.evaluate('debugGame().satellite')==chosen
+    assert p.evaluate('debugGame().tick')==tick
     for _ in range(2):p.keyboard.press('x')
     p.keyboard.press('Space')
     p.wait_for_function('debugGame().satellite?.passed>=2',timeout=150000)
     p.keyboard.press('Space')
     capture('walking')
+    assert p.evaluate('debugGame().spider.lost')==lost
+    assert p.evaluate('debugGame().ants.find(a=>!a.rival&&a.number===6).career.delivered')>paid
+    print('seconds before web armed',round(lead,2))
     print('relayed',p.evaluate('[debugGame().time,debugGame().satellite.passed,debugGame().satellite.stolen]'),flush=True)
     assert not errors,errors
     browser.close()

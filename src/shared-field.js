@@ -2,6 +2,8 @@ import {formerTrail,oldTurnAt} from './frontier-memory.js'
 import {guardReturn} from './frontier-guard.js'
 import {activeSpare,spareChoice} from './frontier-spare.js'
 import {guardReserve} from '../server/gate-rules.js'
+import {rotationPanel} from './frontier-rotation.js'
+import {willowPanel} from './frontier-crossing.js'
 import {fineTurn} from './frontier-aim.js'
 import {turn as ledge} from '../server/sunrise.js'
 import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn,riverTrip} from './frontier-sunrise.js'
@@ -480,7 +482,7 @@ function familyPanel(content,s,n,v,worker) {
   }
 }
 
-export function sharedField(content,s,id,v,esc,send,habit) {
+export function sharedField(content,s,id,v,esc,send,habit,willow,repeat) {
   const n=s.nodes.find(p=>p.id===id), f=workerField(s,id)
   if(!f||n?.owner!==s.me.id) {
     content.innerHTML='<article class="f-intro"><h2>The trail changed hands</h2><p>Your worker can no longer deliver here. Your sanctuary is safe.</p><button data-front="fieldBack">Back to region</button></article>'
@@ -495,6 +497,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
       ${atRiver(f)&&i===1||atLake(f)&&i===0?'<div class="sf-aim"></div>':''}
+      ${willow&&atRiver(f)&&i===1?'<div class="sf-willow" hidden></div>':''}
       <div class="sf-former ff-body" hidden><button data-former aria-pressed="false"></button> <span></span></div>
       <div class="sf-assignment ff-body" hidden><p></p><button></button></div>
       <details class="sf-family" hidden><summary></summary><p class="sf-line"></p><p class="sf-stake"></p>
@@ -510,6 +513,17 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       <div class="sf-band f-brief"></div>
       <p class="sf-spill f-caution" hidden></p>
       <p class="sf-report" role="status"></p>
+      <div class="ff-body" data-after-load hidden>
+        <div class="sf-teaching">
+          <select data-rotation aria-label="Next harvest after this load" aria-describedby="sf-next">
+            <option value="home">Wait at home</option>
+            <option value="crop">Wait at crop</option>
+            <option value="recall">Crop + recall</option>
+          </select>
+          <button></button>
+        </div>
+        <p id="sf-next"></p>
+      </div>
       <div class="ff-buttons"><button data-food="0">${f.cover?esc(f.crops[0].name):f.coast?"Berry":"Fig"}</button><button data-food="${i%2+1}">Seed</button><button data-home>Home</button></div>
       ${atLake(f)&&!i?'<div data-tip class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
       ${atRiver(f)&&i===1?'<div data-river class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
@@ -536,6 +550,9 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       cancelAnimationFrame(v.frame)
       paint(v,performance.now())
     }
+    v.rotation=rotationPanel(content.querySelector('[data-after-load]'),send,repeat)
+    const compare=content.querySelector('.sf-willow')
+    if(compare)v.compare=willowPanel(compare,willow)
     const aim=content.querySelector('.sf-aim')
     if(aim)v.aim=fineTurn(aim,v,i?ledge:turn,i?riverTrip:lakeTrip,()=>{
       cancelAnimationFrame(v.frame)
@@ -594,6 +611,8 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   if(v.tick!==s.tick||v.f?.visitor?.end!==f.visitor?.end)v.epoch=performance.now()
   Object.assign(v,{f,tick:s.tick,allowed:true,plots,occupied})
   v.aim?.update(n,worker)
+  v.compare?.(s,n,f,worker)
+  v.rotation(s,n,f,worker)
   const visitor=content.querySelector('.sf-visitor')
   visitor.hidden=!f.visitor
   visitor.textContent=creatureReport(f,s.tick)
@@ -713,7 +732,8 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       'Harvest needs a spare trail. Carry home another crop, teach it and follow policy again.')+counts)
   for(const b of content.querySelectorAll('[data-food]')) b.disabled=!!worker?.returning
   const trips=worker?.trips??0
-  content.querySelector('.sf-record').textContent='Gate total · '+trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'
+  content.querySelector('.sf-record').textContent='Gate total · '+trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'+
+    (f.cover&&worker?.auto&&worker.paths?.[1]&&!worker.returning?' · While carrying the main load home, switch to the other taught food for 1 stock.':'')
   cancelAnimationFrame(v.frame)
   paint(v,performance.now())
   return v

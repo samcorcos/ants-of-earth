@@ -22,7 +22,7 @@ DESKTOP = """
 played-founding red-flight save unlocked-keys playtest teach-return desktop-first-trip founder-loss beetle-client nursery-aid
 archive bend desktop-orders biology-turns border caretaker earth-lock earth field-sound
 field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
-frontier-guard frontier-aim frontier-spare frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
+frontier-correction frontier-rotation frontier-guard frontier-aim frontier-spare frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
 frontier-memory frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
 frontier fungus groups handoff intercept kitchen jam-rim living-road mission-tree nursery-lens
 compare-flights daughter-review place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
@@ -37,6 +37,8 @@ opening-split scent-order lift-call clutch-reunion last-shift-goal shift-choice 
 # These cases need a campaign in a particular state. Their own controllers
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
+    'frontier-crossing': (['sunrise-run.js', '{tmp}'], '.'),
+    'park-grain': (['park-grain-run.js', '{tmp}'], '.'),
     'independent-return': (['release-opportunity.js', '{tmp}'], '.'),
     'founder-link': (['release-opportunity.js', '{tmp}', '--landing'], '.'),
     'first-invitation': (['clutch-cost.js', '{tmp}', '--prepare', '--rose'], '.'),

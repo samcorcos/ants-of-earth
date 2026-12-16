@@ -215,14 +215,21 @@ export function rivalPartner(s,a,f,clue){
   return b
 }
 
+// The same visible scout can still see a backup worker at this patch.
+// Never read her private race report, destination or future recruitment.
+export function watchingScout(s,patch){
+  const r=s.redScout
+  return !!(r&&patch&&r.patch===patch.id&&s.time-r.time<20&&
+    s.ants.some(a=>a.id===r.scout&&a.visible&&!a.inside&&dist(a,patch)<180))
+}
+
 export function rivalNote(s){
   const seen=s.redSight
   if(s.redScout&&s.time-s.redScout.time<20&&(!seen||seen.time<s.redScout.time-10)){
     if(s.redScout.defended)return 'Red saw backup at '+s.redScout.name+'. Watch nearby food for a detour.'
     const patch=s.foods[s.redScout.patch]
     const here=patch&&s.ants.find(a=>a.id===s.player&&!a.inside&&dist(a,patch)<175)
-    const watching=patch&&s.ants.some(a=>a.id===s.redScout.scout&&a.visible&&!a.inside&&dist(a,patch)<180)
-    const responder=here&&watching&&helpResponder(s,here)
+    const responder=here&&watchingScout(s,patch)&&helpResponder(s,here)
     const warning='Red spotted a lone sister at '+s.redScout.name+'. '
     if(!responder)return warning+'Watch for a pair on the return trip.'
     const name='Worker '+(responder.number??responder.id+1)

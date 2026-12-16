@@ -8,6 +8,7 @@ import {ecologyOrder} from '../src/ecology.js'
 import {command} from '../src/sim.js'
 import {point,dist} from '../src/terrain.js'
 import {visibleWeb} from '../src/webs.js'
+import {relayOffer} from '../src/satellite.js'
 import {flight} from './rose-trace.js'
 import {run,snapshot} from './scout-agreement.js'
 
@@ -43,6 +44,7 @@ function branch(start,marker){
   const result={distance:0,guarded:0,loads:{},red:{},webs:[],snags:[]}
   const rows=[],tick=w.tick,base=s.stats.delivered,redBase=s.rival.stats.delivered
   const time=()=>Math.round((w.tick-tick)/3)/10
+  const fifth=team(s).find(b=>b.number===5)
   const previous=new Map()
   command(s,{type:'move',...marker})
   for(let i=0;i<344*30;i++){
@@ -77,13 +79,25 @@ function branch(start,marker){
         result.pickup??=[time(),b.source+1,!!b.roseDrop]
       previous.set(b,{load:b.load,source:b.source+1,deliveries})
     }
+    if(i>=44*30&&fifth?.source===5){
+      if(fifth.task==='waiting')result.waited??=time()
+      if(fifth.load)result.lifted??=time()
+    }
     if((i+1)%30)continue
     const t=(i+1)/30
     if(t<=44&&e.guarded)result.guarded++
-    if(save&&marker.y===1354&&t===133){
-      assert.equal(visibleWeb(s)?.source,17)
-      assert.ok(s.foods[0].seen)
-      writeFileSync(save,snapshot(w))
+    // The fifth sister now needs a partner for the beetle. That changes
+    // later fruit traffic. Wait for a real warning and a crew, using
+    // the current route. The v10 crossing at +133 is now too early.
+    if(marker.y===1354&&t>44&&!result.crossing){
+      const web=visibleWeb(s),f=s.foods[17]
+      if(web?.source===f.id&&web.ready>s.time&&s.foods[0].seen){
+        const offer=relayOffer(s,f)
+        if(offer?.sites[0].warning==='Web at cache'){
+          result.crossing={t,lead:+(web.ready-s.time).toFixed(2),crew:[offer.picker.number,offer.porter.number]}
+          if(save)writeFileSync(save,snapshot(w))
+        }
+      }
     }
     rows.push({aphids:r.aphids,dew:s.foods[3].amount,repelled:r.repelled,
       crops:s.foods.map(f=>f.amount),sugar:s.sugar,protein:s.protein,workers:team(s).length,
@@ -122,9 +136,16 @@ if(rain){
   assert.deepEqual(a.pickup.slice(1),[4,true])
   assert.deepEqual(b.pickup.slice(1),[6,false])
   assert.deepEqual(a.snags.map(v=>v[2]),[18,18,18,18])
-  assert.deepEqual(b.snags.map(v=>v[2]),[18,1,1])
+  assert.ok(b.waited&&b.waited<b.lifted)
+  assert.deepEqual(b.crossing,{t:150,lead:15.8,crew:[2,6]})
+  assert.deepEqual(b.snags.map(v=>v[2]),[18,1])
   assert.ok([...a.snags,...b.snags].every(v=>v[3]===18))
   assert.equal(x[343].aphids,y[343].aphids)
-  for(const i of [5,17])assert.notEqual(x[343].crops[i],y[343].crops[i])
-  assert.deepEqual(a.red,b.red)
+  assert.equal(byPatch[6],58)
+  assert.equal(byPatch[18],84)
+  assert.deepEqual([x[343].crops[17],y[343].crops[17]],[0,1])
+  // Equal numbers home for Red can come from different patches.
+  assert.equal(x[343].red,y[343].red)
+  assert.deepEqual(a.red,{5:1,7:5,15:1,18:1})
+  assert.deepEqual(b.red,{7:5,14:1,15:1,18:1})
 }

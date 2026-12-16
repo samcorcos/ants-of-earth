@@ -74,7 +74,7 @@
 #frontier .ff-switch{width:100%;margin-top:12px;color:var(--leaf)}
 .ff-live .ff-buttons button{flex-basis:100%}
 .ff-live[hidden],.ff-quick[hidden],#frontier .ff-switch[hidden]{display:none}
-#frontier [data-plan]{background:#16261f;color:var(--gold);border:1px solid var(--line);border-radius:7px;font:inherit;padding:7px 3px;min-width:0;max-width:100%}
+#frontier [data-plan],#frontier [data-rotation]{background:#16261f;color:var(--gold);border:1px solid var(--line);border-radius:7px;font:inherit;padding:7px 3px;min-width:0;max-width:100%}
 .sf-teaching{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-top:7px}
 .sf-teaching .sf-record{flex-basis:100%;margin:0}
 .sf-aim{margin-top:9px}
@@ -83,3 +83,11 @@
 .sf-closeup canvas{display:block;border-radius:12px;width:152px;max-width:100%;cursor:crosshair}
 .sf-closeup>div:last-child{flex:1 1 185px;color:var(--gold)}
 #frontier .sf-closeup p{color:#d1d5bd;font-size:13px;margin:5px 0 8px}
+.sf-willow{margin-top:8px;font-size:13px}
+.sf-comparison:not([hidden]){display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:11px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#15221c}
+.sf-plots{display:grid;grid-template-columns:1fr 1fr;flex:1.4 1 320px;gap:8px}
+#frontier .sf-plots svg{display:block;height:auto;background:#5b432d;border-radius:9px;width:100%;margin:4px 0}
+.sf-comparison>div+div{flex:1 1 250px}
+.sf-comparison strong,#frontier .sf-until{color:var(--gold)}
+#frontier .sf-until{margin:5px 0;font-size:13px}
+.sf-comparison footer{flex-basis:100%;color:#b9c3b4;font-size:12px}

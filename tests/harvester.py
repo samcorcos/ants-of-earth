@@ -12,7 +12,7 @@ parser.add_argument('--evidence',type=Path)
 args=parser.parse_args()
 if args.evidence:args.evidence.mkdir(exist_ok=True,parents=True)
 build=(Path(__file__).resolve().parents[1]/'dist/Ants-of-Earth.html')
-print('Build',sha256(build).hexdigest(),flush=True)
+print('Build',sha256(build.read_bytes()).hexdigest(),flush=True)
 from browser_server import fixture_origin as origin, serve_fixture
 storage={'cookies':[],'origins':[{'origin':origin,'localStorage':[{'name':'ants-of-earth.1','value':args.save.read_text()}]}]}
 errors=[]

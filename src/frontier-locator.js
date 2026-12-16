@@ -27,7 +27,18 @@ const bed='<svg aria-hidden="true" viewBox="0 0 650 460">'+
   '<path d="M35 301v12h61v-12" stroke="#fff9e4" stroke-width="4" fill="none"/>'+
   '<text x="108" y="321">1 km</text><text x="31" y="131">↑ N</text></svg>'
 
-export function riverLocator(s,button,opening=false){
+// A remote snapshot may contain a border gate but omit the far bank.
+// Describe a vacancy only after opening the district with enough stock.
+function willowNote(s){
+  if(s.region===2&&s.me.stock>=8){
+    const open=name=>s.nodes.some(n=>n.region===2&&n.name===name&&!n.owner)
+    if(open('Ford'))return 'At Ford, compare your Willow Creek peach trail.'
+    if(open('Heron'))return 'Willow Creek · Heron reaches the seed without crossing.'
+  }
+  return 'The bend from your Willow Creek peach trail.'
+}
+
+export function riverLocator(s,button,opening=false,willow=false){
   if(!opening&&![0,1,2].includes(s.region))return ''
   if(!landmarks.every(l=>s.regions.some(r=>r.id===l.region)))return ''
   const season=riverClock(s.tick)
@@ -40,7 +51,8 @@ export function riverLocator(s,button,opening=false){
       (current?'disabled aria-current="location" ':'')+
       'style="left:'+px/650*100+'%;top:'+(py-70)/280*100+'%">'+num+'</button>'
     const action=current?'<b>'+label+'</b>':button('region:'+region+(opening?'':':bank'),num+'. Explore '+name)
-    choices+='<div>'+action+' <span>'+weather(season)+'</span></div>'
+    const note=opening&&region===2&&willow?'<span data-willow-note>'+willowNote(s)+'</span>':''
+    choices+='<div>'+action+' <span>'+weather(season)+'</span>'+note+'</div>'
   }
   return '<aside class="f-basin" aria-label="American River locator">'+
     '<div class="f-basin-map">'+bed+pins+'</div>'+

@@ -3,12 +3,23 @@ import {firstForecast,pantryChoice,shaftChoice} from '../first-patch.js'
 import {breezeLayer,gusts} from '../breeze-view.js'
 import {landmark} from '../hazel.js'
 import {grid,green,parkLight,parkWeather} from '../park.js'
-import {patchRoutes} from '../patch-routes.js'
+import {patchRoutes,patchPlan} from '../patch-routes.js'
 import {originalPeach,rimScent} from '../canopy.js'
 import {isWindow,windowName} from '../cover.js'
 
+const seedCarrier=(s,a)=>s.lineage?.species==='seed'&&s.rooms&&a?.task==='home'&&
+  a.haul?.source===0&&a.load==='sugar'&&!a.inside&&isWindow(s.seed)
+
+function grainTrial(s,a){
+  if(seedCarrier(s,a))return patchPlan(s,a.id)?.next?.grain
+}
+
 export default {
-  name:'PEACH · ROUTE',plan:(s,f)=>isWindow(s.seed)&&originalPeach(s,f),forecast:firstForecast,
+  name:'PEACH · ROUTE',plan:(s,f)=>isWindow(s.seed)&&originalPeach(s,f),
+  forecast(s,f,plan,gather,repeat){
+    const grain=!gather&&grainTrial(s,s.ants.find(a=>a.id===s.player))
+    return firstForecast(s,f,plan,gather,repeat,grain)
+  },
   orderTrip(s,a,f,plan){
     const trip=pantryChoice(s,f,a.id)
     if(!trip)return
@@ -22,14 +33,21 @@ export default {
   goal(s,a){
     const choice=shaftChoice(s,a)
     if(choice)return choice
+    const grain=grainTrial(s,a)
+    if(grain)return [grain.clock,'Worker '+a.number+' could add a seed next trip via '+grain.route+
+      '. '+grain.other+' may be too '+grain.miss+'. Edit Peach in Orders.','orders']
     if(s.stats.delivered||a.load||a.task!=='idle')return
     return [parkLight(s.time)>.4?'Sun on the clearing':'Clouds over the park',
       isWindow(s.seed)?'Click the peach east of home. Compare the two routes before the light changes.':
         'Choose the peach east of home. Compare the direct crossing with the green rim.']
   },
   warning(s,a,orders){
-    if(Math.hypot(a.x-1350,a.y-1240)<430)
-      return parkWeather(s.time)+(orders?'. Edit in Orders':'')
+    if(Math.hypot(a.x-1350,a.y-1240)>=430)return
+    if(seedCarrier(s,a)){
+      const place=landmark(s.seed)
+      return (place?'Hazel Ave · '+place.short:windowName(s.seed))+' · '+parkWeather(s.time)
+    }
+    return parkWeather(s.time)+(orders?'. Edit in Orders':'')
   },
   route(s,food){
     if(!originalPeach(s,food))return

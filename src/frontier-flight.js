@@ -1,6 +1,8 @@
 import {guardReserve} from '../server/gate-rules.js'
 import {riverLocator} from './frontier-locator.js'
 import {landmarks,landmark,approach,occupiedBanks} from './frontier-landmarks.js'
+import {rememberRepeat} from './frontier-rotation.js'
+import {rememberWillow} from './frontier-crossing.js'
 import {yardHabit} from './first-route.js'
 import {recommendation,branchAdvice} from './frontier-practice.js'
 // A local memory for the flight screen. Keep raw saves out of network code.
@@ -12,7 +14,7 @@ export function departure(realm){
   const minute=Math.floor(first/60)+':'+String(Math.floor(first%60)).padStart(2,'0')
   const role=recommendation(realm)
   const habit=s.history.won&&yardHabit(s)
-  return {...(habit?{habit}:{}),...(role?{role}:{}),species:realm.species,label:names[realm.species],minute,summer:!!s.history.won}
+  return rememberRepeat(realm,rememberWillow(realm,{...(habit?{habit}:{}),...(role?{role}:{}),species:realm.species,label:names[realm.species],minute,summer:!!s.history.won}))
 }
 
 export function invitation(flight,scene,button){
@@ -91,7 +93,7 @@ export function conditions(n){
   return title+' · '+(occupied?occupied+' other '+(occupied===1?'nest':'nests'):'First nest here')
 }
 
-export function landings(s,esc,button,role){
+export function landings(s,esc,button,role,willow=false){
   const items=options(s,role)
   const region=s.regions.find(r=>r.id===s.region)
   const suggested=s.me.landing
@@ -112,7 +114,7 @@ export function landings(s,esc,button,role){
     <p>Each nest starts with five guards. Other colonies can attack here. Your old yard stays safe.</p>
     <div>${cards.join('')||(suggested?'<p>No wild sites left here. Try '+esc(suggested.name)+' in '+esc(other?.name)+'.</p>':'<p>No wild sites left here. Look for a new landing on the map.</p>')}</div>
     ${occupiedBanks(s,button)}
-    ${riverLocator(s,button,true)}
+    ${riverLocator(s,button,true,willow)}
     <footer class="f-options">
     ${other&&!landmarks.some(l=>l.region===other.id)?button('region:'+other.id,'Explore '+esc(other.name)):''}
     ${button('browse','Choose on the map')}</footer></article>`

@@ -49,7 +49,7 @@ export function patchPlan(s,focus){
   const direct=planRoute(s,f),bridge=planRoute(s,f,rim.way)
   const a=firstCarrier(s,f,focus)
   const first=a&&{id:a.id,number:a.number,direct:firstTime(s,a,direct),bridge:firstTime(s,a,bridge)}
-  const next=repeatPlan(s,f,focus,direct,bridge)
+  const next=repeatPlan(s,f,focus,direct,bridge,!rim.overlap&&rim.label)
   if(next&&rim.overlap)next.hint='Simulated terrain. Some paths cross mapped water here.'
   const offer=!rim.overlap&&pantryChoice(s,f,focus)
   const east=offer?{id:offer.id,number:offer.number,seconds:offer.seconds,

@@ -2,7 +2,7 @@ import {capacity} from '../server/corridor.js'
 import {guardReserve,nextHarvestAt} from '../server/gate-rules.js'
 import {turn as point} from '../server/natoma.js'
 import {turn as ledge} from '../server/sunrise.js'
-import {nearTurn} from './frontier-aim.js'
+import {nearTurn,nextCohort} from './frontier-aim.js'
 import {atLake,seedTimes,lakeTrip} from './frontier-natoma.js'
 import {atRiver,seedForecast,riverTrip} from './frontier-sunrise.js'
 
@@ -41,8 +41,7 @@ export function spareChoice(s,n,f,a){
   const bend=spare.length===2?spare[0]:null
   const custom=bend&&!same(bend,mark)
   const where=custom?'your turn':river?'ledge':'point'
-  const generation=n.family?.generation
-  const next=generation&&generation!==a.cohort?.generation&&generation!==a.keptFor?n.family:a.cohort
+  const next=nextCohort(n,a)
   const number=(next?.generation??0)+1
   const bias=next?.bias??0
   if(me.stock>=capacity(me)){

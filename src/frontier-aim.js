@@ -15,13 +15,18 @@ export function arrivalHint(seed,tick,{pickup,lost,seconds}){
     ' · Back in '+seconds+'s if uncontested, with no pause.')
 }
 
+// Match start() at the gate, before the first trip of a new generation.
+export function nextCohort(n,a){
+  const family=n.family
+  return family?.generation&&family.generation!==a?.cohort?.generation&&family.generation!==a?.keptFor?family:a?.cohort
+}
+
 // Use the same worker who can leave now, including a retained forager.
 // Check only the owner's post and the known cache. A later departure,
 // competing arrival, oncoming flood or other order can change the result.
 export function turnEstimate(f,i,tick,n,a,p,project){
   if(!(n.guard>1)||a?.away||a&&a.owner!==n.owner)return
-  const family=n.family
-  const next=family?.generation&&family.generation!==a?.cohort?.generation&&family.generation!==a?.keptFor?family:a?.cohort
+  const next=nextCohort(n,a)
   const trip=project(f,tick,next?.bias??0,p)
   const side=i?'East':'West'
   return 'Worker '+((next?.generation??0)+1)+' · '+side+' cache. '+arrivalHint(f.crops[i+1],tick,trip)

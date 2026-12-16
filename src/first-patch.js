@@ -11,6 +11,8 @@ import {repeatBlock} from './haul.js'
 import {canTeachTrip,handoffGoal} from './first-trip.js'
 import {dist,route} from './terrain.js'
 import {landmark} from './hazel.js'
+import {watchingScout} from './rival.js'
+import {contestedPeach,compareGrain,grainPreview,peachMark} from './park-grain.js'
 
 // A fresh worker already at the mouth can start the marked route now.
 // The Atlas must never silently reassign a different worker or colony job.
@@ -151,38 +153,48 @@ export function shaftChoice(s,a){
     'View nest → East shaft queues a '+shaftCost+'-sugar dig after delivery and ends Repeat. '+cost)
 }
 
-export function repeatPlan(s,f,focus,direct,bridge){
+export function repeatPlan(s,f,focus,direct,bridge,rim){
   const trip=returning(s,f,focus)
   if(!trip)return
   const {a,load,shaft,home,duration}=trip
   const brief=duration(direct),detour=duration(bridge),best=Math.min(brief,detour)
-  const hint=!shaft?'Current load ~'+home+'s. A new trail changes her next trip.':
+  const contested=contestedPeach(s,a,f)
+  const watch=s.lineage?.species==='seed'&&watchingScout(s,f)
+  const grain=!watch&&!contested&&!direct.risk&&!bridge.risk&&compareGrain(s,a,brief,detour,rim)
+  const hint=contested||
+    (watch?'Red is watching Peach. Check the yard before changing trails.':grain?.hint)||
+    (!shaft?'Current load ~'+home+'s. A new trail changes her next trip.':
     best>shaft.funded?'Upkeep may leave less than '+shaftCost+' sugar for a shaft. Keep gathering.':
     shaft.bonus&&best>shaft.limit?'Trunk line +1 may cover the shaft and empty the pantry.':
     shaft.bonus?'Trunk line +1. Store both within ~'+shaft.limit+'s for a shaft and 1 sugar left.':
-    'Store both within ~'+shaft.limit+'s for a '+shaftCost+'-sugar shaft at current upkeep.'
-  return {id:a.id,number:a.number,load,hint,direct:brief,bridge:detour}
+    'Store both within ~'+shaft.limit+'s for a '+shaftCost+'-sugar shaft at current upkeep.')
+  const mark=rim&&s.lineage?.species==='seed'?' '+peachMark(f,direct,bridge,rim):''
+  return {id:a.id,number:a.number,load,hint:hint+mark,direct:brief,bridge:detour,...(grain&&{grain})}
 }
 
-function returningForecast(s,f,plan){
+function returningForecast(s,f,plan,grain){
   const trip=returning(s,f,s.player)
   if(!trip)return
   const {a,load,shaft,home,duration}=trip,seconds=duration(plan)
   if(!seconds)return
-  const warning=plan.risk?' · Rival nearby':''
+  const warning=plan.risk||watchingScout(s,f)?' · Rival nearby':''
+  const contested=contestedPeach(s,a,f)
   const choice=intersectsRiver(s.seed,plan.path)?'Simulated crossing. Her new trail starts next trip.':
+    contested?contested:
+    grain&&!plan.risk?grainPreview(s,a,seconds,grain):
     !shaft?'The new trail starts after this load.':
     seconds>shaft.funded+1?'Upkeep may leave less than '+shaftCost+' sugar for the shaft.':
     shaft.bonus&&seconds<shaft.limit?'Trunk line +1. A shaft may leave just 1 sugar.':
     shaft.bonus?'Trunk line +1. A shaft may empty the pantry.':
     seconds<shaft.limit?'Opening the shaft may empty the pantry.':
     'Close to upkeep. Save a spare load for the shaft.'
-  return {detail:'Worker '+a.number+' · load '+load+' stored in ~'+seconds+'s'+warning,
+  const label=contested?'next if fruit remains ~':'load '+load+' stored in ~'
+  return {detail:'Worker '+a.number+' · '+label+seconds+'s'+warning,
     tip:'Current load ~'+home+'s. '+choice,duration}
 }
 
-export function firstForecast(s,f,plan,gather,repeat){
-  if(!gather)return returningForecast(s,f,plan)??pantryForecast(s,f,plan)
+export function firstForecast(s,f,plan,gather,repeat,grain){
+  if(!gather)return returningForecast(s,f,plan,grain)??pantryForecast(s,f,plan)
   const a=firstCarrier(s,f,s.player)
   if(!a)return
   const duration=p=>firstTime(s,a,p,repeat)

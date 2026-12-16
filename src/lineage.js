@@ -262,7 +262,7 @@ export function lineageOrder(s,action) {
   return option[1]+' · policy active'
 }
 
-function granary(s) { return 8+4*s.rooms }
+export function granary(s) { return 8+4*s.rooms }
 
 function delivered(s,l,trip,a) {
   const e=l.economy

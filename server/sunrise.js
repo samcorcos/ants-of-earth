@@ -2,7 +2,7 @@
 // centerline and National Bridge Inventory point as Willow Creek. Only
 // the point and river course are mapped. The flood and ledge are invented.
 // See research/shared-sunrise.md. Keep this server independent of solo data.
-const project=([x,y])=>({x:712+(x-2339)/5,y:150+(y-1112)/5})
+export const project=([x,y])=>({x:712+(x-2339)/5,y:150+(y-1112)/5})
 // Keep enough of the western approach to include the rounded banks of
 // every segment within 106 Willow units of the active x = 1700 cut.
 export const channel=[

@@ -14,6 +14,8 @@ import {land} from './data/atlas-paths.js'
 import {point,worldPins} from './frontier-pins.js'
 import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
+import {repeatFor} from './frontier-rotation.js'
+import {willowFor} from './frontier-crossing.js'
 import {conditions,invitation,landings,firstTrip,cropRace,seedRace} from './frontier-flight.js'
 import {compactPanel,identity,crest} from './frontier-compact.js'
 import {mentorHTML,nextLesson,firstLesson} from './founding-plan.js'
@@ -781,7 +783,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     <div class="f-notice" role="status"></div><main></main>`
   document.body.append(popup)
   popup.showModal()
-  let lastReply=0
+  let lastReply=0, nextCorrection=0
   let s=null, origin=null, target=null, busy=false, done=false, timer=0, pending=null
   let region=null, queued=null, global=false, switching=false
   let abortOpening
@@ -821,7 +823,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
   popup.addEventListener('keydown',e=>{
     e.stopPropagation()
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
-    if(global==='forage' && !e.target.matches('[data-plan]') && sharedKey(field,e.key)) e.preventDefault()
+    if(global==='forage' && !e.target.matches('[data-plan],[data-rotation]') && sharedKey(field,e.key)) e.preventDefault()
     if(global!=='field')return
     const d=node(s,fieldId)?.detour
     const step=field?.live?carrierKey(d?.freight?.run,e.key):fieldKey(d,e.key)
@@ -841,7 +843,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
     if(!s)content.innerHTML=flight?invitation(flight,landscape+icon('ant'),button):welcome()
     else if(flight && lesson!==null)content.innerHTML='<article class="f-intro"><h2>Preparing the flight</h2><p>'+(lesson?s.me.home.turn+' of 6 nursery orders confirmed.':'Checking six nursery actions and the charter.')+'</p></article>'
     else if(choosing && s.me.qualified && !s.me.recovering && !holdings(s).length)
-      renderRegion(content,landings(s,esc,button,flight?.role))
+      renderRegion(content,landings(s,esc,button,flight?.role,!!willowFor(flight)))
     else if(global==='trial')showTrial(content,s.me.id,practice)
     else if(!s.me.qualified)content.innerHTML=sanctuary(s,mentor,lesson!==null)
     else{
@@ -850,7 +852,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
       if(origin===target)target=null
       if(region===null)region=s.region??regionOf(node(s,origin))
       if(global==='forage'){
-        field=sharedField(content,s,fieldId,field,esc,sendForage,flight?.habit)
+        field=sharedField(content,s,fieldId,field,esc,sendForage,flight?.habit,willowFor(flight),repeatFor(flight))
         if(field){
           const below=field.canvas.parentElement
           if(!below.querySelector('[data-shifts]'))field.canvas.insertAdjacentHTML('afterend','<div class="f-options" data-shifts></div>')
@@ -1008,6 +1010,17 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         pending=null
         lesson=null
         refresh=snapshot.code==='stale_order'||request?.type==='found'
+        // A worker can pick up food or a scout can leave between views.
+        // Bring the next read forward once per worker poll interval. Keep
+        // the refusal visible and never resend the rejected order.
+        if(response.status===409&&!snapshot.code&&
+          (request?.type==='sweep'||request?.type==='forage'&&['move','switch'].includes(request.action))){
+          const now=performance.now()
+          if(now>=nextCorrection){
+            refresh=true
+            nextCorrection=now+750
+          }
+        }
         notice.textContent=snapshot.error||'Order declined. Check your stores.'
         status.textContent='Connected'
         if(flight && s)render()

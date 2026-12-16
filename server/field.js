@@ -294,6 +294,27 @@ export function fieldOrder(w,n,c,check) {
     check(a.away || n.guard>1,'Leave one guard at home.')
     check(a.steps.length<12,'Return home before extending the trail.')
   }
+  // Change the work post's next automatic destination. Do not touch
+  // steps, queue, load, cohort or the return already in progress. The
+  // fee buys the change even if this cargo is lost before she gets home.
+  if(c.action==='switch'){
+    const p=w.players[n.owner-1],spare=a.paths?.[1]
+    check(local&&a.auto&&a.returning&&a.load&&Number.isInteger(a.picked)&&a.picked===c.picked,'Choose the loaded worker on this trip.')
+    check(a.route?.length&&sourceOf(a,a.route)===a.load-1&&spare?.length&&sourceOf(a,spare)===c.source,'Choose the other taught food.')
+    check(c.source>=0&&c.source!==a.load-1,'Choose a different crop.')
+    check(c.plan==='home'||c.source===0&&(c.plan==='crop'||c.plan==='recall'&&p.policy==='guard'),'Review the next pickup plan.')
+    check(p.stock>=1,'Spend one stock to change the next trail.')
+    return ()=>{
+      p.stock--
+      a.last=w.tick
+      a.paths=[spare,a.route]
+      a.route=spare
+      if(c.plan==='home')delete a.wait
+      else a.wait=true
+      a.duty=c.plan==='recall'
+      a.report='Next trail changed for 1 stock. Finishing this return.'
+    }
+  }
   return ()=>performFieldOrder(w,n,c,check,local,i,coast,f,a)
 }
 
