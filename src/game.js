@@ -119,7 +119,7 @@ function toggleLens(){
     leaveOverview()
     lens={zoom}
     follow=true;survey=false
-    changeScene(!!player()?.inside)
+    changeScene(followsNest())
     zoom=clamp(Math.min(w/320,h/190),2,5)
     document.body.classList.add('lens')
     toast(matchMedia('(pointer:coarse)').matches?'Macro view · Tap Back to return':'Macro view · M to return')
@@ -300,7 +300,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   muted=loaded?.muted??muted; scents=loaded?.scents??scents
   if(muted)sound('mute')
   lastEvent=s.events.at(-1)
-  inside=!!player()?.inside; sound(inside?'nest':'surface')
+  inside=followsNest(); sound(inside?'nest':'surface')
   speed=1;paused=false;follow=true;survey=false;modal='';mark=null
   $('shade').hidden=true;keys.clear()
   overview=null
@@ -320,7 +320,7 @@ function inhabit(){
   if(editing){editing=null;$('routeTitle').hidden=$('routeTools').hidden=true}
   if(lens)toggleLens()
   mark=null;keys.clear()
-  inside=!!player()?.inside;survey=false;follow=true
+  inside=followsNest();survey=false;follow=true
   cam={x:player()?.x??s.home.x,y:player()?.y??s.home.y}
   overview=null
   zoom=clamp(Math.min(w/940,h/570),.65,2)
@@ -349,7 +349,7 @@ function act(type,opts={}){
   if(!['help','assign'].includes(type)){
     leaveOverview()
     follow=true;survey=false
-    changeScene(!!player()?.inside)
+    changeScene(followsNest())
   }
 }
 // A field click orders as many trips as one worker can safely complete.
@@ -373,6 +373,13 @@ function selectFood(id,repeat=false){
   act('move',cue)
   if(!repeat)toast('Following the '+(f.kind==='sugar'?'sweet':'savory')+' scent…')
 }
+// Once a repeat has stored a load the player has seen the delivery. Keep
+// the yard in view instead of cutting underground each trip, so clicks
+// land where aimed.
+function followsNest(){
+  const p=player()
+  return p?.haul?.loads>0?false:!!p?.inside
+}
 function changeScene(nest,emerging=false){
   if(inside===nest)return
   inside=nest
@@ -386,7 +393,9 @@ function tick(){
   if(!a||s.over)return
   const axis=(x,y)=>Number(keys.has(x))-Number(keys.has(y))
   const dx=axis('d','a'),dy=axis('s','w')
-  if(!inside&&!survey&&(dx||dy))act('drive',{dx,dy})
+  // The yard can stay in view while a repeating worker is underground.
+  // Steering her there would only cancel the repeat.
+  if(!inside&&!a.inside&&!survey&&(dx||dy))act('drive',{dx,dy})
   const first=s.firstClutch&&!s.firstClutch.batch&&!a.auto&&!s.incursion
   const delivered=first&&s.stats.delivered,meals=first&&s.stats.fed
   const exiting=a.inside&&a.job==='exit'
@@ -478,8 +487,21 @@ function tick(){
     if(trial.result)report(trial.title,trial.result,'menu','Replay or return','journal',30000)
   }
   if(s.over){if(canWrite())archiveRun(snapshot());openPanel('end');save();return}
-  if(follow)changeScene(!!player()?.inside,exiting&&a.id===s.player&&!a.inside)
+  const p=player()
+  if(follow)changeScene(followsNest(),exiting&&a.id===s.player&&!a.inside)
+  const idle=!!p&&!p.auto&&!p.haul&&p.task==='idle'
+  // A new game, colony or worker starts fresh: no prompt until she idles.
+  if(idleSim!==s||idleWorker!==p?.id){idleSim=s;idleWorker=p?.id;wasIdle=null;idleSince=null}
+  // Wait two seconds and let the current message expire, so the result of
+  // her last job or an alarm stays readable.
+  if(!idle)idleSince=null
+  else if(wasIdle===false)idleSince=s.time
+  wasIdle=idle
+  if(idleSince!=null&&s.time-idleSince>=2&&performance.now()>toastEnd){
+    toast(statusName(p)+' is idle · choose her next job');idleSince=null
+  }
 }
+let wasIdle=null,idleSince=null,idleSim=null,idleWorker=null
 let wheel,grab
 const atFrame=a=>surfacePose(s,a,acc*30)
 function camera(dt){
@@ -1629,7 +1651,7 @@ function action(key){
       // A second V returns to the worker just like F.
     case 'follow':
       leaveOverview()
-      follow=true;survey=false;changeScene(!!player()?.inside)
+      follow=true;survey=false;changeScene(followsNest())
       return
     case 'pause':paused=!paused;sound(paused?'pause':'resume');keys.clear();return
     case 'speed':speed=speed===1?2:speed===2?4:speed===4&&realm.unlocked?8:1;return
@@ -1739,7 +1761,7 @@ document.addEventListener('keydown',e=>{
   if(mechanic)return act(mechanic)
   const key={p:'groupPanel',m:'lens',' ':'pause',x:'speed',t:'auto',h:'home',q:'scents',o:'orders',e:'exit',n:'feed',g:'visit',c:'help',r:'retreat',v:'survey',f:'follow',z:'cancel',j:'journal',i:'inspect','+':'plus','-':'minus'}[k]
   if(key)shortcut(key)
-  if(inside&&k==='k'&&!lens)action('dig')
+  if(k==='k'&&!lens)action('dig')
 })
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>keys.clear())
