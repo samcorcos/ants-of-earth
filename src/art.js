@@ -211,6 +211,22 @@ const reachLength = 5;
 const stride = 2 * reachLength / stance;
 const seedAngle = a => Math.abs(Number(a.id) || 0) * 9.3;
 
+// The pantry piles begin 24 units to either side, below the end of
+// the tunnel. Step round toward the correct one, then press the load
+// against it. The simulation keeps the cargo until the actual receipt.
+export function deliveryPose(a) {
+  if (!a.inside || a.task !== 'deposit' || !a.load) return null;
+  const toward = Math.atan2(21, a.load === 'sugar' ? -24 : 24);
+  const start = a.angle ?? 0;
+  const delta = Math.atan2(Math.sin(toward - start), Math.cos(toward - start));
+  const t = Math.min(1, a.progress / .28);
+  const set = Math.max(0, Math.min(1, (a.progress - .34) / .66));
+  return {
+    angle:start + delta * t*t * (3 - 2*t),
+    lean:set*set * (3 - 2*set),
+  };
+}
+
 export function sampleMotion(s) {
   if (s !== previousWorld) {
     poses.clear();
@@ -219,7 +235,8 @@ export function sampleMotion(s) {
   for (const a of s.ants) {
     const x = a.inside ? a.ux : a.x;
     const y = a.inside ? a.uy : a.y;
-    const target = a.task === 'feed' ? 0 : a.angle;
+    const placing = deliveryPose(a);
+    const target = placing?.angle ?? (a.task === 'feed' ? 0 : a.angle);
     const prev = poses.get(a.id);
     const dt = s.time - prev?.time;
     if (!prev || !(dt > 0 && dt < .15) || prev.inside !== a.inside) {
@@ -235,9 +252,11 @@ export function sampleMotion(s) {
     // Keep the two most recent adjacent samples, separate from the save.
     prev.before = travel < 16 ? {x:prev.x, y:prev.y, phase:prev.phase, angle:prev.angle,
       effort:prev.effort, turn:prev.turn} : null;
-    const activity = a.task === 'dig' ? .74 : Math.min(1, travel / (dt * 18));
+    // The rear feet step in an arc during a turn at the pantry.
+    const strideDistance = travel / frameScale(a) + (placing ? 15 * Math.abs(turn) : 0);
+    const activity = a.task === 'dig' ? .74 : Math.min(1, (placing ? strideDistance : travel) / (dt * 18));
     prev.effort += (activity - prev.effort) * (activity > prev.effort ? .92 : .43);
-    prev.phase += tau * (a.task === 'dig' ? 44 * dt : travel / frameScale(a)) / stride;
+    prev.phase += tau * (a.task === 'dig' ? 44 * dt : strideDistance) / stride;
     prev.angle += turn;
     prev.turn = turn;
     prev.time = s.time;
@@ -274,7 +293,8 @@ export function drawAnt(c, a, time = 0, spot = a, species = a.species) {
   const sample = spot !== a ? spot : pose?.time === time ? pose : null;
   const phase = sample?.phase ?? (time * tau * 70 / stride + seed);
   const active = sample?.effort ?? (a.moving ? 1 : 0);
-  const angle = sample?.angle ?? (a.angle || 0);
+  const placing = deliveryPose(a);
+  const angle = sample?.angle ?? placing?.angle ?? (a.angle || 0);
   const scan = Math.sin(2.7 * time + seed) * Math.sin(1.29 * time + seed);
   if (a.queen) c.scale(1.43, 1.43);
   oval(c, 1.2, 2.8, a.queen ? 25 : 20, a.queen ? 9 : 6, '#1a0b0366', angle);
@@ -287,7 +307,8 @@ export function drawAnt(c, a, time = 0, spot = a, species = a.species) {
     for (let j = -1; j <= 1; j++) {
       const step = (phase / tau + (sign * (j ? 1 : -1) > 0 ? 0 : .5)) % 1;
       const swing = Math.max(0, (step - stance) / (1 - stance));
-      const reach = active * (swing ? -Math.cos(swing * Math.PI) : 1 - 2 * step / stance);
+      const pivot = placing && Math.abs(sample?.turn || 0) > .001 ? -sign * Math.sign(sample.turn) : 1;
+      const reach = pivot * active * (swing ? -Math.cos(swing * Math.PI) : 1 - 2 * step / stance);
       const lift = active * Math.sin(Math.PI * swing);
       const hip = 2.4 + 3.3 * j;
       const kneeX = hip + j * (j===1?4.83:6) + reach * 2;
@@ -304,6 +325,7 @@ export function drawAnt(c, a, time = 0, spot = a, species = a.species) {
   }
   // Rock the body above the planted tripod, not the tips on the ground.
   c.rotate(.012 * active * Math.sin(phase) + .043 * (1-active) * scan);
+  if (placing) c.translate(2.2 * placing.lean, 0);
   stamp(c, 'ant-' + !!a.queen + '-' + kind, a.queen?45:39, 4,
     g => antShell(g, a.queen, kind), a.queen?-29:-23, a.queen?-10:-7, a.queen?20:14);
   c.translate(8, 0);

@@ -110,6 +110,7 @@ import { drawFood, drawAnt, sampleMotion, surfacePose } from './art.js'
 import { drawAir, drawScents } from './atmosphere.js'
 import {watchCards,covered,surveyLabel} from './clearance.js'
 import { drawNest, nestClick } from './nest.js'
+import {drawPantryCutaway} from './pantry-window.js'
 import { sound,listen } from './sound.js'
 import { icon } from './icons.js'
 import { dist, exposed } from './terrain.js'
@@ -764,15 +765,11 @@ function surface(){
     badge(f,f.seen?(below?1:-1)*Math.max(42,60*zoom):0,text,sweet?gold:coral,{type:'food',id:f.id})
   }
   habitatView(s)?.label?.(s,badge,zoom)
-  if(!modal&&follow&&!survey&&scents&&s.issued===1){
-    const fork=choice(s,a,scents,$('goal').dataset.act)
-    drawFork(ctx,fork,s.home,a,labels,hover,screen,zoom,w,h)
-  }
   drawMap($('map'),s,view)
 }
 function hit(p,repeat=false){
   if(inside)return nestClick(s,p.x,p.y,w,h)
-  const label=labels.find(l=>Math.abs(p.x-l.x)<l.width/2&&Math.abs(p.y-l.y)<16)
+  const label=labels.find(l=>Math.abs(p.x-l.x)<l.width/2&&Math.abs(p.y-l.y)<(l.height?l.height/2:16))
   if(label)return label.cmd
   const q=world(p)
   const a=player()
@@ -1270,7 +1267,7 @@ function hud(){
     return true
   })
   html('dock',visibleActions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
-  if(performance.now()>toastEnd)htmlToastClear()
+  if(performance.now()>toastEnd||follow&&$('toast').textContent.startsWith('Observing · '))htmlToastClear()
 }
 function htmlToastClear(){toastEnd=0;if($('toast').textContent)$('toast').textContent=''}
 let inspectId, editing
@@ -2292,8 +2289,18 @@ function drawFrame(now){
   if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover,!!lens,lockedHint(s,realm,'inspect',player()))
   else if(macro.hidden)surface()
   nurserySeek.finish(s,player(),scents,follow&&!lens&&!editing&&!survey,selectFood,toast)
-  canvas.style.cursor=grab?'grabbing':lens?filmHover(macro,s,hover):!editing&&hit(hover)?'pointer':'crosshair'
   hud()
+  // The first offer can change on the very tick of a receipt. Use this
+  // frame's objective so the buttons accept exactly what the card shows.
+  if(!inside&&!lens&&!editing&&follow&&!survey&&!modal){
+    const a=player()
+    if(scents&&s.issued===1){
+      const fork=choice(s,a,scents,$('goal').dataset.act)
+      drawFork(ctx,fork,s.home,a,labels,hover,screen,zoom,w,h)
+    }
+    drawPantryCutaway(ctx,s,a,labels,screen,w,h,zoom)
+  }
+  canvas.style.cursor=grab?'grabbing':lens?filmHover(macro,s,hover):!editing&&hit(hover)?'pointer':'crosshair'
   if(foodRequest){
     const current=foodRequest===s
     foodRequest=null

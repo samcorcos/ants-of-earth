@@ -58,6 +58,17 @@ function ribbon(ctx,points,color,worker,zoom,fruit){
   ctx.restore()
 }
 
+// Follow the bearing while the camera moves. On a compact desktop
+// the nest passes directly under the journal on the way to Peach.
+// Try the clear ground below the journal, then the left edge above home.
+export function turnPositions(x,y,base){
+  const points=[base,base*.8,base*.58].map(d=>({x:x-d,y:y-d*.8}))
+  points.push({x:x-135,y:y-51},{x:x-117,y:y-160})
+  const edge=Math.max(83,x-144)
+  points.push({x:edge,y:y-18},{x:edge,y:y-83},{x:edge,y:y-127})
+  return points
+}
+
 export function drawFork(ctx,f,home,worker,labels,hover,screen,zoom,w,h){
   if(!f)return
   const {x,y}=screen(home)
@@ -94,11 +105,7 @@ export function drawFork(ctx,f,home,worker,labels,hover,screen,zoom,w,h){
       {x:x+base+12,y:y+23},{x:x+base+12,y:y+61},{x:mid.x,y:mid.y+76}])
     if(tip)ribbon(ctx,route,mint,a,zoom,screen(f.food))
   }
-  // On a shorter screen the original savory badge sits directly in
-  // the way. Keep both actions distinct if the nest has space beside it.
-  const northwest=[base,base*.8,base*.58].map(d=>({x:x-d,y:y-d*.8}))
-  northwest.push({x:x-135,y:y-51},{x:x-117,y:y-160})
-  const turn=option('01 · Seek protein',coral,f.turn,northwest)
+  const turn=option('01 · Seek protein',coral,f.turn,turnPositions(x,y,base))
   if(turn)ribbon(ctx,[{x:x-30*zoom,y:y-24*zoom},{x:turn.x+20,y:turn.y+17}],coral,a,zoom)
   ctx.restore()
 }

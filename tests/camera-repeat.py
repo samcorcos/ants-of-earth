@@ -26,6 +26,18 @@ def play(page, origin):
     def until(condition):
         page.wait_for_function('() => {const s=debugGame(),a=s.ants[0]; return '+condition+'}')
 
+    # Locate the visible work, including after a reload, by its own label.
+    page.add_init_script("""const paint = CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText = function(t,x,y,...args) {
+        if (this.canvas.id==='game') {
+          if (t==='Nest') window.windowLabel=null
+          if (/^(To pantry · sugar|Unloading sugar · [1-3]s)$/.test(t)) {
+            const dot = new DOMPoint(x,y).matrixTransform(this.getTransform())
+            window.windowLabel=[t,dot.x/devicePixelRatio,dot.y/devicePixelRatio]
+          }
+        }
+        return paint.call(this,t,x,y,...args)
+      }""")
     page.goto(origin+'/Ants-of-Earth.html')
     until('s.tick>0 && !a.inside')
     expect(page.locator('#speed')).to_have_text('1×')
@@ -53,6 +65,7 @@ def play(page, origin):
     assert page.evaluate('debugGame().ants[0].inside && debugGame().ants[0].load==="sugar"')
     yard = page.locator('#dock [data-act=survey]')
     expect(yard).to_be_visible()
+    until('window.windowLabel')
     pic('second-delivery')
     key('Escape')
     page.locator('[data-act=save]').click()
@@ -63,9 +76,22 @@ def play(page, origin):
     key('f')
     expect(yard).to_be_visible()
     assert page.evaluate('debugGame().ants[0].inside && debugGame().ants[0].haul.loads>=1')
+    until('window.windowLabel')
+    label, x, y = page.evaluate('window.windowLabel')
+    page.mouse.click(x, y)
+    expect(yard).to_be_hidden()
+    expect(page.locator('#toast')).to_contain_text('Observing')
+    assert page.evaluate('debugGame().ants[0].haul.source===0 && debugGame().ants[0].load==="sugar"')
+    key('f')
+    expect(yard).to_be_visible()
+    expect(page.locator('#toast')).not_to_contain_text('Observing')
     # WASD while she is underground must leave her assigned to this trail.
     page.keyboard.down('d')
     key('Space')
+    until("a.task==='deposit' && a.progress>=.22")
+    until("window.windowLabel?.[0].startsWith('Unloading sugar')")
+    print("Receipt still on the way", page.evaluate('window.windowLabel'), flush=True)
+    pic('active-window')
     until('s.stats.delivered>=2')
     page.keyboard.up('d')
     until('!a.inside && a.task==="forage" && a.haul?.source===0')

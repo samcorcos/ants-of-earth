@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **12:06 UTC.** About 768 active minutes. [Watch the second load from above](PLAYTESTS.md#follow-the-load-below-the-yard). The returning worker faces the right stores. The two opening choices now fit while moving on a compact desktop. Both clean-run failures passed targeted replay. Next, rerun from a fresh archive, challenge the protein-first handoff and measure what the player can change before the sister appears.
+
 - **11:59 UTC.** About 761 active minutes. [Choose a pickup before reaching the turn](PLAYTESTS.md#choose-fruit-before-the-bend). This can save a regional haul under delay. A rival can still beat you. Extra server buffering performed worse and stays out. Fixed a teaching panel test. Next, recover the compact screen choice while the worker moves and replay the clean suite.
 
 - **11:53 UTC.** About 756 active minutes. [Follow a paid succession to her descendant](PLAYTESTS.md#a-queen-between-two-generations), see when leaving changes the choice, or post one worker across three different river bends. A pause could buy a second review. Fixed and replayed. Next, keep work visible under the yard and compare planning an early turn with waiting for better information.
