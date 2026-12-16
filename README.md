@@ -85,7 +85,7 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | Teach a detour | While carrying fruit, right-click a bend or press Shift + a direction. Once home, open Orders → Teach this detour before the next delivery. Compare travel times and check where Red is now. Only a confirmed trail survives a reload. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
 | Find a route | V fits the whole yard. Scroll to zoom in, WASD to pan. V or F restores your zoom and follows your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |
-| Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. K digs in the nest view. |
+| Visit the nest | Tab only changes the view. H sends your worker home. E leaves the nest. N feeds a larva. K digs from either view. A carrier unloads first. |
 | Change plans | P rallies a field party. B opens the Atlas. O opens Orders. C calls a helper. Z cancels an order. R retreats. |
 | Take your time | Space pauses. X cycles 1×, 2× and 4×, plus 8× after six workers. J opens the journal. Esc opens the guide, sound, save and restart options. |
 

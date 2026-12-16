@@ -2,6 +2,7 @@
 from pathlib import Path
 from shutil import which
 
+from browser_server import serve_fixture, fixture_origin
 from playwright.sync_api import sync_playwright
 
 
@@ -65,8 +66,8 @@ if __name__ == '__main__':
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.route('http://localhost/', lambda route: route.fulfill(path=build, content_type='text/html'))
-        page.goto('http://localhost/')
+        serve_fixture(page, build)
+        page.goto(fixture_origin + '/')
         play(page)
         assert not errors, errors
         browser.close()

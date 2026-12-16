@@ -73,7 +73,7 @@ export function eggWindow(s){
   const clock=ready?'Egg delayed '+wait+'s':'Egg due in '+due+'s'
   const expandable=full&&s.rooms<4
   const label=places+(full?' · '+(expandable?clock:'Nest full'):' spaces')
-  const plan=active?'Digging · '+dig+'.':walking?'On the way to dig.':queued?'Dig after delivery.':afterMeal?'Dig after feeding.':'Press K in nest view (Tab). Dig takes '+seconds+'s plus travel.'
+  const plan=active?'Digging · '+dig+'.':walking?'On the way to dig.':queued?'Dig after delivery.':afterMeal?'Dig after feeding.':'Press K in either view. Dig takes '+seconds+'s plus travel.'
   let tip
   if(!s.sugar)tip='Bring sugar so the queen can lay.'
   else if(expandable)tip=clock+' · no space. '+plan+(s.sugar===1?' Bring more sugar.':'')

@@ -32,6 +32,7 @@ def play(page, screenshots, url):
         if screenshots:
             page.screenshot(path=screenshots / f"{name}.png")
 
+    page.set_default_navigation_timeout(90_000)
     page.goto(url)
     wait_for("s.tick > 0 && !a.inside")
     initial = page.evaluate("debugGame()")

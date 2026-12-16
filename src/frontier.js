@@ -1,6 +1,7 @@
 import {carrierChoice,carrierKey} from './frontier-carrier.js'
 import {showTrial} from './frontier-trial.js'
 import {cropSight} from './frontier-sight.js'
+import {renderRegion} from './frontier-map.js'
 import {land} from './data/atlas-paths.js'
 import {watchCard,watchNews} from './frontier-harvest.js'
 import {optIn,shifts} from './frontier-practice.js'
@@ -841,7 +842,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
           const info=content.querySelector('.ff-layout')
           if(!content.querySelector('.ff-goal'))info.insertAdjacentHTML('beforebegin','<p class="ff-goal"></p>')
           content.querySelector('.ff-goal').textContent=s.me.job?.job==='roads' && s.me.job.from===fieldId?
-            'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f.coast,field.f.cover&&field.f.crops[0].name)
+            'Reserve shift · Finish the current trip, then hold at 24 stock. Seed scattering and packed cargo take priority.':firstTrip(forager(s,fieldId),field.f,node(s,fieldId).guard,s.tick)
         }
       }
       else if(global==='field'){
@@ -858,7 +859,7 @@ export function openFrontier(onClose,mentor=null,flight=null) {
         }
       }
       else if(global==='orchard')field=orchardView(content,s,field,esc,owner)
-      else content.innerHTML=shared(s,node(s,origin),node(s,target),region,global,flight?.role)
+      else renderRegion(content,shared(s,node(s,origin),node(s,target),region,global,flight?.role))
     }
     const list=content.querySelector('details')
     if(list && expanded)list.open=true

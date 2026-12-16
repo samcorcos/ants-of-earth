@@ -33,7 +33,7 @@ import {gate,startShaft,finishShaft} from './entrances.js'
 import {shaftPath,workTime} from './tunnels.js'
 import {reserveTarget,workerSeconds,sugarPerLoad,starvationTime} from './economy.js'
 import {configureScenario} from './scenarios.js'
-import {beginShadow,trackShadow} from './shadow.js'
+import {beginShadow,trackShadow,shadowTarget} from './shadow.js'
 import {planRoute} from './trail.js'
 import {terrain,route,dist,point,passable,exposed,heat,shadedRoute} from './terrain.js'
 import {entrance,pantryPath,queenPath,nursePath,digPaths} from './tunnels.js'
@@ -255,10 +255,10 @@ export function command(s,c,continuing=false){
     const why=digBlocked(s,a)
     if(why&&!(why===noSugar&&a.load==='sugar'))return notify(s,why)
   }
-  // The yard can stay in view while she unloads, so a rival may be clicked
-  // when shadowing cannot start. Refuse before touching her assignments.
-  if(c.type==='shadow'&&a&&!s.over&&(a.inside||a.load))
-    return notify(s,a.inside?'Go outside to shadow a rival':'Deliver your load before following a rival')
+  // The yard can show another sister’s sightings even while we unload.
+  // Confirm personal sight and free jaws before touching any assignment.
+  const shadow=c.type==='shadow'&&a&&!s.over&&shadowTarget(s,a,c.id)
+  if(c.type==='shadow'&&!shadow)return
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   if(!a||s.over) return
   if(a.resumeWork&&!continuing&&!['assign','help','follow','switch','trail','role','nutrition'].includes(c.type))delete a.resumeWork
@@ -323,7 +323,7 @@ export function command(s,c,continuing=false){
       return notify(s,'Two workers heading to the beetle')
     }
     case 'nutrition':return notify(s,nutrition(s,c.plan))
-    case 'shadow':return beginShadow(s,a,c.id)
+    case 'shadow':return beginShadow(s,a,shadow)
     case 'role':
       return setRole(s,c.id,c.role)
     case 'trail': {

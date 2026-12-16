@@ -4,13 +4,15 @@
 
 ## What works
 
-Run `npm ci` and `npm start` with Node 24 or later and open the printed address in a desktop browser. For the offline solo site, [build from source](README.md#play-the-campaign). Use a mouse and keyboard. Follow a sweet scent, watch a sister take over a trip and try a different route. K digs in the nest view. D steers east. V surveys the whole yard and F follows your worker.
+Run `npm ci` and `npm start` with Node 24 or later and open the printed address in a desktop browser. For the offline solo site, [build from source](README.md#play-the-campaign). Use a mouse and keyboard. Follow a sweet scent, watch a sister take over a trip and try a different route. K digs from either view. D steers east. V surveys the whole yard and F follows your worker.
 
 The solo [campaign](README.md#play-the-campaign) supports four species, daughter nests, inherited traits and competing colonies. The optional [shared frontier](server/README.md) runs locally on Node.js 24 or newer. To try two players, survive the summer challenge in each of two browser profiles at the server address.
 
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **03:34 UTC.** About 257 active minutes. Fable’s [yard and camera changes](PLAYTESTS.md#keeping-the-load-in-view) are integrated. K now starts a dig from either view. A new Chromium run held a site and a second Claim through live updates, then reconnected across a lost site. The first route replay passed at 1366 and 1024. The separate four-job solo run hit several navigation and interaction failures. I stopped scheduling stale tests after 24 passed and eight failed, and will rerun the affected cases against the integrated build with less contention. Next priorities are the Practice controls and [the first five minutes](https://github.com/samcorcos/ants-of-earth/issues/17). Uncoached enjoyment, retention and MMO capacity remain unmeasured.
 
 - **03:02 UTC.** About 225 active minutes. In a local shared field, reach the fig, deliver it and use [Teach trail](research/first-route.md). Choose to stay home, wait at the crop, or follow Guard and return before pickup if a raid comes. In two local Chromium profiles, one feint was enough to split the fruit. Compare an actual double claim. Server and old-save checks passed 188/188 on Node 24. A separate solo candidate passed 1,198 Node checks. Its full four-job desktop run is in progress. Fable's #16 is being replayed separately. No new human session or scale evidence.
 

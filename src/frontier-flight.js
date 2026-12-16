@@ -70,9 +70,25 @@ export function landings(s,esc,button,role){
     ${button('browse','Choose on the map')}</article>`
 }
 
-export function firstTrip(worker,coast,food){
-  if(worker?.auto)return 'The crew knows the way. With enough guards, workers keep following this trail while you’re home.'
-  if(worker?.away)return 'One guard is foraging. Avoid blocked ground and bring the load home.'
-  if(worker?.trips)return 'Delivered · '+worker.earned+' stock earned. Teach this trail to keep it running while you’re back in the yard.'
-  return 'First delivery · Send one guard to a seed or compete for the '+(food?.toLowerCase()||(coast?'salmonberry':'fig'))+'. Bring the load home to teach the route.'
+// Teach uses the last successful manual path. The latest attempt can
+// have flooded, and a spilled ration does not change the seed site's path.
+export function firstTrip(worker,field,guards,tick){
+  const end=worker?.route?.at(-1)
+  const crop=end&&field.crops.find(c=>Math.hypot(c.x-end.x,c.y-end.y)<1)
+  const place=!crop?'last delivery site':crop===field.crops[0]?crop.name.toLowerCase():
+    (crop.x<450?'left':'right')+' seed site'
+  if(worker?.auto){
+    const next=!worker.away&&guards<=5?'Five stay home. She needs a sixth guard to leave.':
+      !worker.away&&!worker.wait&&!worker.duty&&crop?.ready>tick&&!(worker.retry>tick)?
+        'Food returns in '+(crop.ready-tick)+'s.':'The trail stays active while you’re away.'
+    return 'The crew knows the path to the '+place+'. '+next
+  }
+  if(worker?.returning)return worker.load?'She’s bringing the load home on her own. Then choose Teach trail to repeat her route.':
+    'She’s returning empty. Only a successful delivery saves a new path.'
+  if(worker?.away)return 'One guard is foraging. Steer around obstacles. She returns on her own after pickup.'
+  if(end){
+    const note=crop!==field.crops[0]||field.cover?'Five guards stay home.':field.coast?'Packing fruit is optional.':'Reserving a fig is optional.'
+    return 'Delivered '+worker.trips+(worker.trips===1?' load':' loads')+'. Teach trail repeats her last successful path to the '+place+'. '+note
+  }
+  return 'First delivery · Click Seed for a short trip or race for the '+field.crops[0].name.toLowerCase()+'. She returns on her own. Teach trail repeats the path.'
 }

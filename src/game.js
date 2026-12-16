@@ -180,7 +180,13 @@ function notifyBirth(e){
 const player=()=>s.ants.find(a=>a.id===s.player)
 const sisters=()=>s.ants.filter(a=>!a.rival)
 const longScent=(s,f,a)=>habitatView(s)?.longScent?.(s,f,a)
-const visible=f=>f.seen||(!player()?.inside&&player()&&(dist(f,player())<530||longScent(s,f,player())))
+function visible(f){
+  if(f.seen)return true
+  const a=player()
+  // An unloading worker keeps her surface position at the gate. Retain
+  // the same local scent labels while a repeat keeps the yard on screen.
+  return a&&(!a.inside||!inside&&a.haul?.loads>0)&&(dist(f,a)<530||longScent(s,f,a))
+}
 function size(){
   nextBackdropPaint=0
   w=innerWidth; h=innerHeight; dpr=Math.min(devicePixelRatio,2)
@@ -330,7 +336,15 @@ function inhabit(){
   toast(site(realm).name+' · '+(player()?.auto?'Auto · T to take control':'In control'))
   save()
 }
-function toast(t){$('toast').textContent=t; toastEnd=performance.now()+3400}
+function toast(t){
+  $('toast').textContent=t
+  // A slow first draw of an unlocked view can use up the entire timeout.
+  // Give the notice a paint before starting its reading time.
+  if(toastEnd!==Infinity)requestAnimationFrame(()=>{
+    if(toastEnd===Infinity)toastEnd=performance.now()+3400
+  })
+  toastEnd=Infinity
+}
 function send(type,opts={}){
   if(type!=='drive')sound('order')
   study?.command(s,type,opts)
@@ -1013,7 +1027,7 @@ function hud(){
   html('dock',visibleActions.map(([action,title,glyph,key],i)=>button(action,title,glyph,i===0?'primary':((action==='scents'&&scents)||(action==='auto'&&a.auto)||(action==='survey'&&survey))?'active':'',action==='auto'?'T':key)).join(''))
   if(performance.now()>toastEnd)htmlToastClear()
 }
-function htmlToastClear(){if($('toast').textContent)$('toast').textContent=''}
+function htmlToastClear(){toastEnd=0;if($('toast').textContent)$('toast').textContent=''}
 let inspectId, editing
 function openRoute(id,points,gather=false,draft,repeat=false){
   const food=s.foods.find(f=>f.id===id)
@@ -1186,7 +1200,7 @@ function openPanel(name,interruption=false){
         studyHTML(btn)+
         '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or food source to repeat safe solo trips until it runs out. Click it again to finish this trip, or press T to take control. Shift-click for one trip. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Bring a detour home to compare it in Orders and teach it both ways. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
-        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. K digs from the nest view. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click Send me to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Brood sets one destination for your first sister before she emerges. She’ll choose her own work if you leave it open.</p>'+
+        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Press K in the yard or nest to dig. A carrier unloads first. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click Send me to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Brood sets one destination for your first sister before she emerges. She’ll choose her own work if you leave it open.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
   }
   if(trial){

@@ -16,15 +16,19 @@ function report(s, text) {
   if (s.events.length > 40) s.events.shift()
 }
 
-export function beginShadow(s, a, rivalId) {
+export function shadowTarget(s, a, rivalId) {
   const rival = observed(s, a, rivalId)
   if (a.inside || a.load || !rival) {
     report(s, a.inside ? 'Go outside to shadow a rival' :
       a.load ? 'Deliver your load before following a rival' : 'Move within sight of a rival')
-    return false
+    return
   }
+  return rival
+}
+
+export function beginShadow(s, a, rival) {
   Object.assign(a, {
-    task: 'shadow', shadowId: rivalId, reason: 'Shadowing a rival · keeping a safe distance',
+    task: 'shadow', shadowId: rival.id, reason: 'Shadowing a rival · keeping a safe distance',
     source: -1, auto: false, progress: 0, moving: false, path: [],
     target: point(rival), refresh: 0, sidestep: false, drive: null, wait: 0
   })
