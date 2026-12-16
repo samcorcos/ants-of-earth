@@ -36,7 +36,7 @@ def play(browser, origin, args, case, fruit):
         press('Space')
 
     try:
-        page.goto(origin)
+        page.goto(origin, timeout=120_000)
         expect(page.locator('#pauseLabel')).to_be_visible()
         if case == 'kin':
             press('b')

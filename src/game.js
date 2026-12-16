@@ -35,7 +35,7 @@ import {huntHTML,huntOrder} from './prey.js'
 import {searchHTML,searchOrder} from './search.js'
 import {addRelief} from './shortage.js'
 import {drawPantry,pantryHTML,pantryOrder} from './pantry.js'
-import {drawLocalWatch,localRaidNote} from './red-region.js'
+import {drawLocalWatch,sightingGoal} from './red-watch.js'
 import {attachTouch} from './touch.js'
 import {inboundSugar} from './cargo.js'
 import {drawOpening,openingOrder,openingHTML,liftHint,scoutGoal} from './opening.js'
@@ -45,7 +45,7 @@ import {redCache,cacheHint,drawCache} from './red-flight.js'
 import {pledgeOrder} from './pledge.js'
 import {seasonOrder} from './seasons-long.js'
 import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distressQueue,distressHTML,respond} from './distress.js'
-import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
+import {welcomeHTML,inviteSisters,drawWelcome,invitationLesson} from './welcome.js'
 import {lastLoadGoal} from './first-reserve.js'
 import {scentOrder} from './scent-order.js'
 import {foodInView,foodMenu} from './yard-food.js'
@@ -168,6 +168,7 @@ function trapKeys(e){
   e.preventDefault()
 }
 const race=flightClock()
+const dugForSisters=new WeakSet()
 let tripUntil=0,birthUntil=0,reportKind,reportPriority=0
 function report(headline,body,action,label,glyph='journal',duration=14000,priority=3){
   if(performance.now()<birthUntil&&priority<reportPriority)return
@@ -190,7 +191,8 @@ function teach(view){
     if(id==='network'&&!view.atlas)continue
     if(id==='orders'&&(s.history.handoff&&!s.history.handoff.dismissed||!$('opening').hidden))continue
     realm.lessons[id]=true
-    report(...lessonFor(realm,id),15000,1)
+    const invite=id==='network'&&dugForSisters.has(s)&&invitationLesson(realm)
+    report(...(invite||lessonFor(realm,id)),15000,1)
     save()
     break
   }
@@ -987,7 +989,8 @@ function objective(a){
   if(movement)return movement
   const stock=cacheHint(s)
   if(stock)return stock
-  if(localRaidNote(s))return ['Your trail was spotted',localRaidNote(s)]
+  const sighting=sightingGoal(s)
+  if(sighting)return sighting
   // A retreat report can wait if the pantry will run out soon.
   if((s.history.won||s.history.holding)&&pantryTime(s,sisters().length)<90)return lateObjective(s)
   const interrupted=relayHint(s)
@@ -1983,6 +1986,9 @@ function action(key){
   if(type==='campaign'&& !['lineages','missions','branch'].includes(modal))selected=realm.active
   if(type==='inspect')inspectId=arg==null?s.player:id
   if(['welcome','place','chooseLand','memory','archive','groupPanel','campaign','missions','lineages','notes','inspect','journal','orders','workers','stores','menu','restart'].includes(type)){openPanel(type);return}
+  // Preserve the intent behind Dig here when the first supply lesson
+  // briefly replaces the invitation at the bottom of the screen.
+  if(type==='dig'&&modal==='welcome')dugForSisters.add(s)
   if(type==='sound'){muted=!muted;sound(muted?'mute':'unmute');openPanel('menu');return}
   closePanel()
   switch(type){

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {daughter,run} from './welcome.js'
-import {inviteSisters,welcomeHTML} from '../src/welcome.js'
+import {inviteSisters,welcomeHTML,invitationLesson} from '../src/welcome.js'
 import {site,workers} from '../src/campaign.js'
 import {command} from '../src/sim.js'
 import {freeSpaces} from '../src/migration.js'
@@ -10,6 +10,18 @@ const young=daughter()
 const ready=structuredClone(young)
 command(site(ready).sim,{type:'dig'})
 run(ready,40)
+
+test('a chamber dug for sisters offers the invitation only while a donor can move',()=>{
+  assert.equal(invitationLesson(young),undefined)
+  const w=structuredClone(ready)
+  const snapshot=structuredClone(w)
+  assert.equal(invitationLesson(w)?.[2],'welcome')
+  assert.deepEqual(w,snapshot)
+  site(w,'home').sim.sugar=0
+  assert.equal(invitationLesson(w),undefined)
+  w.active='home'
+  assert.equal(invitationLesson(w),undefined)
+})
 
 test('the receiving worker chooses when to dig, invitations never take control',()=>{
   const w=structuredClone(young)

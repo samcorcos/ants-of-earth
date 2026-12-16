@@ -22,6 +22,12 @@ const number = a=>String(a.number??a.id+1).padStart(2,'0')
 const count = n=>n+(n===1?' worker':' workers')
 const spaces = n=>n+(n===1?' space':' spaces')
 
+export function invitationLesson(w){
+  const n=site(w)
+  if(!n.parent||!n.sim.rooms||!donors(w,n).some(a=>!readiness(a,n,1)))return
+  return ['SUPPLY ROUTES','Room for sisters. Atlas also lets you send food or grant independence.','welcome','Invite sisters','workers']
+}
+
 export function inviteSisters(w,amount,from){
   const n=site(w)
   if(!n?.sim||n.owner!=='us'||n.sim.over||![1,3].includes(amount))return 'That invitation is unavailable.'

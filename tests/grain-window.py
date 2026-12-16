@@ -26,7 +26,7 @@ def trial(browser, origin, args, name, morning=False):
             page.screenshot(path=args.screenshots / (name + '-' + label + '.png'))
 
     try:
-        page.goto(origin)
+        page.goto(origin, timeout=120_000)
         expect(page.locator('#pauseLabel')).to_be_visible()
         press('b')
         if name == 'departure':

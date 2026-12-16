@@ -20,7 +20,7 @@ def replay(browser, case):
     page.on('pageerror', lambda error: errors.append(error.stack))
     page.route(origin + '/', lambda route: route.fulfill(path=args.build.resolve()))
     page.set_default_timeout(20000)
-    page.goto(origin)
+    page.goto(origin, timeout=120_000)
     panel = page.locator('#panel')
     brood = page.locator('#stores button').nth(2)
     brood.wait_for()

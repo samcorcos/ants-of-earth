@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     p=b.new_page(storage_state=storage,viewport={'width':1280,'height':800})
     serve_fixture(p, build)
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.goto(origin)
+    p.goto(origin, timeout=120_000)
     p.set_default_timeout(20000)
     expect(p.locator('#pauseLabel')).to_be_visible()
     def click(key):

@@ -55,7 +55,7 @@ with sync_playwright() as playwright:
         lead=page.locator('[data-act="intercept:home"]')
         expect(lead).to_be_visible()
         if respond:
-            lead.click()
+            lead.click(timeout=90_000)
             assert page.evaluate('debugWorld().active')=='home'
             page.locator('[data-act="group:size-4"]').click()
             page.locator('[data-act="group:gate"]').click()

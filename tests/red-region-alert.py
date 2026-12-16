@@ -13,9 +13,11 @@ from browser_server import serve_fixture, fixture_origin as ORIGIN
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def play(browser, fixture, change, folder):
-    # At t=1351 Worker 2 returns from Plum 18. Without a detour Rose
-    # receives a raid 60 seconds later. Both branches run to the same instant.
+def play(browser, fixture, focus, folder):
+    # Expansion starts at 1638. At +1632, Worker 02 is bringing in
+    # Plum and 05 is still on her way there. A second crossing in four
+    # seconds gives Red a trail. Change only the order to free carriers.
+    label = 'balance' if focus is None else f'peach-{focus + 1}'
     page = browser.new_page(viewport={'width': 1000, 'height': 650})
     # Seed each fork before the document reads its slot. Under heavy load
     # the second context occasionally started with a fresh, unpaused yard.
@@ -24,52 +26,88 @@ def play(browser, fixture, change, folder):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     serve_fixture(page, ROOT / 'dist' / 'Ants-of-Earth.html')
-    page.goto(ORIGIN + '/')
-    assert abs(page.evaluate('debugWorld().time') - 1351) < 1
+    page.set_default_timeout(110_000)
+    page.goto(ORIGIN + '/', timeout=150_000)
+    start = page.evaluate('debugWorld().time')
+    assert abs(start - 3270) < .01, start
     expect(page.locator('#pauseLabel')).to_be_visible()
     press = page.keyboard.press
-    if page.evaluate("debugWorld().active!=='garden'"):
+    if page.evaluate("debugWorld().active!=='creek'"):
         press('b')
-        page.locator('.places [data-act="site:garden"]').click()
-        page.locator('#panel [data-act="visit:garden"]').click()
+        page.locator('.places [data-act="site:creek"]').click()
+        page.locator('#panel [data-act="visit:creek"]').click()
     expect(page.get_by_text('Your trail was spotted')).to_be_visible()
-    expect(page.get_by_text('Plum #18. Focus another source', exact=False).first).to_be_visible()
+    warning = page.locator('#goal')
+    expect(warning).to_contain_text('Red saw Worker 2 at Plum #9. Worker 05 is heading there.')
+    expect(warning).to_have_attribute('data-act', 'orders')
     if folder:
         page.screenshot(path=folder / 'warning.png')
-    if change:
+    if focus is not None:
+        if focus == 10:
+            warning.click()
+            panel = page.locator('#panel')
+            expect(panel).to_contain_text('Dashed ring')
+            inspect = panel.get_by_role('button', name='Inspect Worker 05')
+            expect(inspect).to_be_visible()
+            expect(panel.locator('[data-site="8"]')).to_contain_text('Spotted')
+            for target in (8, 10, 12):
+                expect(panel.locator(f'[data-act="focus:{target}"]')).to_be_in_viewport(ratio=.9)
+            if folder:
+                page.screenshot(path=folder / 'response.png')
+            inspect.click()
+            expect(page.locator('#panel-title')).to_have_text('Worker 05')
+            expect(panel.get_by_role('button', name='Take control')).to_be_visible()
+            press('Escape')
+            assert page.evaluate('debugWorld().time') == start
         press('o')
-        page.locator('#panel [data-act="focus:8"]').click()
+        page.locator(f'#panel [data-act="focus:{focus}"]').click()
         if page.locator('#panel').is_visible():
             press('Escape')
-        assert page.evaluate('debugGame().focus') == 8
+        assert page.evaluate('debugGame().focus') == focus
+        expect(warning).not_to_contain_text('Worker 05 is heading there')
+    assert page.evaluate("debugWorld().time") == start
+    assert page.evaluate("debugWorld().active") == 'creek'
     press('x')
     press('x')
     press('Space')
-    page.wait_for_function('debugGame().time>1233', timeout=90000)
+
+    def parties():
+        return page.evaluate("""debugWorld().trips.filter(t=>t.kind==='theft' && t.to==='creek' && t.local)
+           .map(t=>t.redTeam.map(a=>a.number))""")
+
+    # Sample both arrivals while the workers are still on the march.
+    # These are observations of the running client, never simulation writes.
+    page.wait_for_function('t=>debugWorld().time>=t', arg=start+32, timeout=140_000)
+    early = parties()
+    print(label, 'at 32s', early, flush=True)
+    assert early == ([[1, 4, 6]] if focus is None else []), early
+    page.wait_for_function('t=>debugWorld().time>=t', arg=start+85, timeout=165_000)
     press('Space')
+    late = parties()
+    print(label, 'at 85s', late, flush=True)
+    assert late == ([[2, 3, 6]] if focus == 12 else []), late
     if folder:
-        page.screenshot(path=folder / ('detour.png' if change else 'idle.png'))
-    raids = page.evaluate("""debugWorld().trips.filter(t=>t.kind==='theft' && t.to==='garden')
-        .map(t=>t.redTeam.map(a=>a.number))""")
-    assert raids == ([] if change else [[4, 5, 6]]), raids
+        page.screenshot(path=folder / (label + '.png'))
     assert not errors, errors
-    print('Switched to Plum #9' if change else 'Held trail', '· local parties', raids, flush=True)
     page.close()
 
 
 if __name__ == '__main__':
     parser = ArgumentParser()
     parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--save', type=Path, help='Use the earned Creek checkpoint from the same build')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as directory:
-        snapshot = Path(directory) / 'local.json'
-        run(['node', ROOT / 'tests/campaign-run.js', 'trail', '--seed', '42', '--at', '1351',
-             '--save', snapshot], check=True)
+        snapshot = args.save or Path(directory) / 'local.json'
+        if not args.save:
+            run(['node', ROOT / 'tests/campaign-run.js', 'trail', '--seed', '42',
+                 '--legacy-start', '--at', '1632', '--save', snapshot], check=True)
         fixture = snapshot.read_text()
+    expect.set_options(timeout=45000)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
-        for change in (False, True):
-            play(browser, fixture, change, args.screenshots)
+        for focus in (10, None, 12):
+            play(browser, fixture, focus, args.screenshots)
         browser.close()

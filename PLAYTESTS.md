@@ -1359,3 +1359,31 @@ The relocation list used to offer a picker and porter who still had work at a ca
 From an earned 820s Oak, I marked the bend at (1786,1054). Leaving the crew alone gave a report at +7.03s showing one missing and one uncollected. The link opened the right report in Orders. Moving 01 to (1752,1088) protected the approach long enough for a first pantry receipt by +31.47s. By +63.17 the relay had handed over two loads, lost one and left one uncollected. Turning the workers loose earlier would have freed them for other jobs.
 
 The [Lean 73 replay](research/lift.md) adds another challenge to #14. Ordering a fruit rush immediately interrupted a beetle pair. Waiting nine seconds for them to pick up gave four more loads over the same first three minutes. The direct trail changed the result again. This is one case. The study across opening types, seeds and patch choices is still running.
+
+## Four seconds to change the fruit run
+
+16 December, 09:51–10:19 UTC. Scripted local play. The old browser test looked for a raid at 1351 on the wrong clock. I could not reproduce its Plum #18 claim. I followed a new start from the established colony at 1638 through 1,632 more seconds of play. At world time 3270 in Willow Creek, Red saw 02 carrying Plum #9. Worker 05 was still approaching it. Free carriers could change course. A committed Repeat needed its own order.
+
+```sh
+npm run build
+node tests/campaign-run.js trail --seed 42 --legacy-start --at 1632 --save /tmp/creek.json
+node tests/creek-warning.js /tmp/creek.json
+python3 tests/red-region-alert.py --save /tmp/creek.json
+```
+
+The first version named 05 and still hid both other fruit choices below the fold. Now click **Your trail was spotted**. Orders shows the sighting on the map, the exposed patch and the alternatives. Inspect 05 to take over. Focus changes only free workers. These are last sightings. A red ring gives no live position for a hidden scout.
+
+| Response | Second report | Raid departs | Red workers | Nest deliveries by +95s, cumulative | Sugar at +95s |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Keep Balanced | +4s | +26s | 01, 04, 06 | 71 | 29 |
+| Take 05 and repeat Peach #11 | +20s | +38s | 02, 03, 04 | 71 | 29 |
+| Focus Peach #11 | None seen | None seen | | 78 | 43 |
+| Focus Peach #13 | +65s | +74s | 02, 03, 06 | 74 | 35 |
+
+All four forks repeated those outcomes with reloads at +2 and +32 seconds. No worker died in these 95 seconds. One detour helped, the other drew a different party. This says nothing about the next harvest. In Chromium at 1000 × 650 the three Focus and Balanced branches had the expected parties at +32 and +85 seconds. The exposed patch and both alternatives were visible together. The final staged build was `7a128d2f7db9309c16cd`. The run finished at 10:19:01.
+
+### An invitation buried by the unlock
+
+The older v7 combined run ended at 10:02 with 1,355 Node checks passing and 98 of 128 browser cases passing. Some failures involved page navigation under load. The Creek test assumed an old raid. Rose Garden exposed an interaction. On a four-way retry, Solo lift, UI ladder and Played founding passed, while Shoreline waited for an invitation covered by the first Supply routes lesson. I reproduced that at age 39 with the game paused. Workers → Invite sisters still worked.
+
+Choosing Dig here from the receiving panel now carries that intention into the single supply lesson if there is still an eligible donor. The button reopens the choice without spending anything. Ordinary and remotely dug rooms retain the Atlas link. No save format change. On a second four-way Chromium run from 10:13:48 to 10:16:59, Shoreline offered an invitation via the lesson. I accepted one worker by the learned 25s crossing. The rose repelled a ladybird, stored fresh honeydew and met the habitat objective. Grain window, Scouting sire and Founding passed alongside it. Run `python3 scripts/test-browser.py --jobs 4 shoreline grain-window scouting-sire founding`. The 49 focused Node checks passed. The earlier full v11 Node run had one stale Stop expectation in 1,665 checks. The corrected Stop test is in the focused run. The full suite still needs a clean replay.

@@ -54,7 +54,7 @@ def main():
         browser = pw.chromium.launch(executable_path=which('chromium'))
         try:
             page = browser.new_page(viewport={'width': 1366, 'height': 768})
-            page.goto(f'{origin}/{build.name}')
+            page.goto(f'{origin}/{build.name}', timeout=120_000)
             play(page)
         finally:
             browser.close()

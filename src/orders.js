@@ -1,3 +1,4 @@
+import {sightingOrders,spottedFruit} from './red-watch.js'
 import {hatchOrders} from './prey.js'
 import {workTime} from './tunnels.js'
 import {mealPortions} from './mechanics/index.js'
@@ -79,7 +80,11 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
   const fruit=sites.filter(f=>f.kind==='sugar')
   const last=fruit.length===1?fruit[0]:null
   const plum=plumReport(s)
-  const priority=f=>f.id===s.focus?0:f===last||f.id===plum?.food?1:2
+  // The observed patch and alternatives should be visible together.
+  // Keep the current focus first so Release stays in reach.
+  const spotted=spottedFruit(s)
+  const priority=f=>f.id===s.focus?0:spotted?(f===spotted?1:f.kind==='sugar'?2:3):
+    f===last||f.id===plum?.food?1:2
   sites.sort((a,b)=>priority(a)-priority(b))
   const workers=s.ants.filter(a=>!a.rival)
   const fuel=pantryTime(s,workers.length)
@@ -141,7 +146,7 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
     const command=f.id===s.focus?'Release focus':queue?'Queue colony':'Send colony'
     return '<div class="site list" data-site="'+f.id+'">'+number+
       '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+'</b> · '+f.amount+
-      '<span class="detail"'+title+'>'+time+warning+(helper?' · Pair for you':partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
+      '<span class="detail"'+title+'>'+time+warning+(f===spotted?' · Spotted':'')+(helper?' · Pair for you':partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
       '<button class="editTrail'+(f.planned?' marked':'')+'" data-act="plan:'+f.id+'" title="'+edit+'" aria-label="'+edit+' for '+f.name+'">'+icon('map')+'</button>'+
       self+
       button(f.id===s.focus?'balance':'focus:'+f.id,command+'<span>'+cost+'</span>'+
@@ -152,8 +157,9 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
     (plum.flight?button('site:house','Review flight'):'')+'</div>':''
   const balance=focused?button('focus:-1','Restore balance','auto'):
     '<button disabled class="balanced">Balance on</button>'
+  const mapHint=sightingOrders(s,button)||(sites.length?'<span class="detail">Repeat until the patch runs out or a trip becomes unsafe. Draw trails with the map icon.</span>':'')
   return hatchOrders(s,current,button)+'<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
-    (sites.length?'<span class="detail">Repeat until the patch runs out or a trip becomes unsafe. Draw trails with the map icon.</span>':'')+
+    mapHint+
     '<div class="row">'+(view.workers?button('workers','Worker duties','workers'):'')+(view.rival?button('retreat','Retreat','retreat'):'')+'</div></div>'+
     '<div><div class="pantryLine"><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+'m '+Math.max(0,fuel)%60+'s left<span class="detail">'+pantry+'</span></strong>'+balance+'</div>'+
     '<div id="sites">'+available+'</div>'+

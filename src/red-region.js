@@ -1,3 +1,5 @@
+import {sightRange as range,retention,recent,localRaidNote} from './red-watch.js'
+export {localRaidNote,drawLocalWatch} from './red-watch.js'
 import {raidDuration,raidFieldTime} from './raids.js'
 import {timeLeft,launchWindow} from './trip-time.js'
 import {baseSim,redCache} from './red-flight.js'
@@ -189,9 +191,8 @@ export function redRegionHTML(n){
 // A passing worker recognizes traffic only on a stretch of ground she
 // actually crossed. The trip token prevents counting the same sister three
 // times when several scouts pass her. It does not affect the score.
-const range=185,retention=90,lead=25
+const lead=25
 const close=(a,b)=>dist(a,b)<range
-const recent=(s,report)=>s.time-report.at<retention
 const residents=s=>s.ants.filter(a=>a.rival&&!a.visiting)
 const atGate=(s,a)=>a.inside||dist(a,s.rival)<80
 
@@ -245,22 +246,6 @@ function raidRoute(s){
   return alerts.find(o=>s.time-o.at>=lead&&alerts.some(b=>o.key!==b.key&&close(o,b)))
 }
 
-export function localRaidNote(s,record=false){
-  const mark=s.redWatch
-  if(!mark||!recent(s,mark))return ''
-  const origin='Red saw Worker '+mark.number+' on a fruit run. '
-  if(mark.repeat)return 'Two fruit runs exposed. Post a guard in Atlas or rally at the entrance (P).'
-  if(mark.patch){
-    // Atlas and notifications retain the original text. Only the live
-    // objective can show a countdown to the visible ring's expiry.
-    const clock=record?'Sightings last '+retention+'s.':
-      'Sighting fades in '+Math.ceil(retention-(s.time-mark.at))+'s.'
-    return 'Red spotted Worker '+mark.number+' at '+mark.patch+
-      '. Focus another source (O) for free haulers. '+clock
-  }
-  return origin+'Detour around the red ring. A second load could draw a raid.'
-}
-
 export function localRaidStep(w,send,log){
   // A contested export line can drain the donor below the reserve needed
   // for its next shipment. No rival reads another nest's stock or orders.
@@ -310,17 +295,4 @@ export function arriveLocal(s,t){
   })
   s.incursion={entry:point(entry),ends:s.time+raidFieldTime}
   return true
-}
-
-export function drawLocalWatch(ctx,s,zoom){
-  const mark=s.redWatch
-  if(!mark||!recent(s,mark))return
-  ctx.save()
-  ctx.strokeStyle='#ff8964'
-  ctx.lineWidth=2/zoom
-  ctx.setLineDash([6/zoom,7/zoom])
-  ctx.beginPath()
-  ctx.arc(mark.x,mark.y,range,0,2*Math.PI)
-  ctx.stroke()
-  ctx.restore()
 }

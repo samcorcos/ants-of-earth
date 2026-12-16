@@ -1,3 +1,4 @@
+import {drawLocalWatch} from './red-watch.js'
 import {learnedWalk} from './trail-origin.js'
 import {drawShelter} from './resettle.js'
 import { drawYard, whenDetailed } from './yard.js'
@@ -90,6 +91,8 @@ export function drawAtlas(canvas,s,highlightId){
     c.stroke()
     c.setLineDash([])
   }
+  // The map is painted at twice its displayed width.
+  drawLocalWatch(c,s,canvas.width/3200/2)
   for(const a of s.ants){
     if(a.inside||(a.rival&&!a.visible))continue
     if(a.rival){

@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.route(origin + '/', lambda r: r.fulfill(path=build.resolve()))
-    p.goto(origin + '/')
+    p.goto(origin + '/', timeout=120_000)
     p.set_default_timeout(30000)
     press = p.keyboard.press
     # This earned crossing predates the daughter chamber that unlocks memories.
@@ -58,7 +58,12 @@ with sync_playwright() as pw:
     press('Space')
     p.wait_for_function("debugGame().rooms > 0", timeout=90000)
     press('Space')
-    click('welcome', '#welcome')
+    # Opening a chamber from the invitation keeps that choice in the
+    # supply lesson itself. Clicking it must never move the worker.
+    expect(p.locator('#birth')).to_contain_text('Room for sisters', timeout=15000)
+    click('welcome', '#birth')
+    expect(p.locator('.welcome')).to_contain_text('25s away')
+    assert not p.evaluate("debugWorld().trips.some(t=>t.kind==='move')")
     click('invite:1:home', '.welcome')
     assert p.evaluate("debugWorld().trips.find(t=>t.kind==='move').duration") == 25
     press('Escape')

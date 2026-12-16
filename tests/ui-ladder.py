@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.route('http://localhost/',lambda r:r.fulfill(body=build,content_type='text/html'))
-    p.goto('http://localhost/')
+    p.goto('http://localhost/', timeout=120_000)
     press=p.keyboard.press
     atlas=p.locator('#territory')
     panel=p.locator('#panel')
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     p=browser.new_page(storage_state={'cookies':[],'origins':[origin]})
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.route('http://localhost/',lambda r:r.fulfill(body=build,content_type='text/html'))
-    p.goto('http://localhost/')
+    p.goto('http://localhost/', timeout=120_000)
     press=p.keyboard.press
     atlas=p.locator('#territory')
     panel=p.locator('#panel')

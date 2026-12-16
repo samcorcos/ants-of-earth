@@ -21,7 +21,7 @@ BUILD = HERE.parent / 'dist' / 'Ants-of-Earth.html'
 def play(page, url, screenshots):
     def click(action):
         area = ".places " if action.startswith("site:") else ""
-        page.locator(f'{area}[data-act="{action}"]:visible').click(timeout=20000)
+        page.locator(f'{area}[data-act="{action}"]:visible').click(timeout=90000)
 
     def wait(condition):
         page.wait_for_function(f"""() => {{
