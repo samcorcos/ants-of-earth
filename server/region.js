@@ -1377,7 +1377,12 @@ export function advance(w,seconds,aiCount) {
   const agents=aiCount ? w.players.slice(0,aiCount) : w.players.filter(p=>p.ai)
   const jobs=w.players.filter(p=>p.job)
   const colonies=w.players.filter(p=>p.outpost)
-  const carriers=w.nodes.filter(n=>n.detour?.freight)
+  // A worker can begin a supply run only by explicit order or at harvest.
+  // A capture may remove a runner early. Recheck the post when the leg
+  // falls due, and never keep this schedule in the saved world.
+  const carriers=w.nodes.filter(n=>n.detour?.freight?.run||n.detour?.freight?.auto)
+  let nextCarrier=Infinity
+  for(const n of carriers)if(n.detour.freight.run)nextCarrier=Math.min(nextCarrier,n.detour.freight.run.end)
   const end=w.tick+seconds
   const deadlines=w.players.filter(p=>p.duty && p.duty.until<=end)
     .map(p=>({p,until:p.duty.until})).sort((a,b)=>b.until-a.until)
@@ -1385,12 +1390,10 @@ export function advance(w,seconds,aiCount) {
   while (w.tick<end) {
     const cycle=15*(Math.floor(w.tick/15)+1)
     w.tick=Math.min(end,cycle,deadlines.at(-1)?.until??Infinity,(w.field||w.shore||w.grounds)?nextField(w,clock):Infinity)
-    for(const r of w.routes)if(r.arrival<w.tick)w.tick=r.arrival
-    for(const d of w.deals)if(d.expires<w.tick)w.tick=d.expires
-    for(const n of carriers){
-      const arrival=n.detour?.freight?.run?.end
-      if(arrival<w.tick)w.tick=arrival
-    }
+    let arrival=Infinity,expiry=Infinity
+    for(const r of w.routes)if(r.arrival<arrival)arrival=r.arrival
+    for(const d of w.deals)if(d.expires<expiry)expiry=d.expires
+    w.tick=Math.min(w.tick,arrival,expiry,nextCarrier)
     if(w.corridors?.length) for(const c of w.corridors) if(c.deadline) w.tick=Math.min(w.tick,c.deadline)
     if(w.harvests?.length) {
       for(const h of w.harvests)if(h.until<w.tick)w.tick=h.until
@@ -1404,16 +1407,32 @@ export function advance(w,seconds,aiCount) {
       closeCorridors(w,log)
     }
     if(w.watches?.length) w.watches=w.watches.filter(a=>a.until>w.tick)
-    for(const d of w.deals) if(d.accepted && d.expires<=w.tick) endPact(w,d)
-    w.deals=w.deals.filter(d=>d.expires>w.tick)
-    for(const r of w.routes) if(r.arrival===w.tick) arrive(w,r)
-    w.routes=w.routes.filter(r=>r.arrival>w.tick)
+    // Worker-only arrivals cannot expire a later pact or expedition.
+    if(expiry===w.tick){
+      for(const d of w.deals) if(d.accepted && d.expires<=w.tick) endPact(w,d)
+      w.deals=w.deals.filter(d=>d.expires>w.tick)
+    }
+    if(arrival===w.tick){
+      for(const r of w.routes) if(r.arrival===w.tick) arrive(w,r)
+      w.routes=w.routes.filter(r=>r.arrival>w.tick)
+    }
     // Regional claims and arriving scouts win exact ties with the carrier.
-    for(const n of carriers)arriveCarrier(w,n,rootClosedUntil,log)
+    if(w.tick===nextCarrier){
+      nextCarrier=Infinity
+      for(const n of carriers){
+        arriveCarrier(w,n,rootClosedUntil,log)
+        const due=n.detour?.freight?.run?.end
+        if(due<nextCarrier)nextCarrier=due
+      }
+    }
     if(w.field||w.shore||w.grounds) advanceField(w,log,remember,clock)
     if(w.tick===cycle) {
       income(w)
-      for(const n of carriers)repeat(w,n,rootClosedUntil)
+      for(const n of carriers){
+        repeat(w,n,rootClosedUntil)
+        const due=n.detour?.freight?.run?.end
+        if(due<nextCarrier)nextCarrier=due
+      }
       // Each region has two AI founders. Benchmarks can also delegate
       // additional simulated colonies, split across the same two phases.
       if (w.tick%30===0) {
@@ -1433,8 +1452,7 @@ export function advance(w,seconds,aiCount) {
       }
       if(colonies.length) maintainOutposts(w,colonies,outpostSites??=holdingsFor(colonies))
       for(const p of jobs)work(w,p)
-      if(w.field||w.shore||w.grounds) fieldHarvest(w)
-      clock=groundClock(w)
+      if(w.field||w.shore||w.grounds)clock=fieldHarvest(w)
     }
   }
 }

@@ -1,6 +1,6 @@
 # Active development • 16 December 2026
 
-**The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:16 UTC on 16 December, allowing for the 56-second environment reconnect at 00:13:52. Count further interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
+**The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:16:16 UTC on 16 December, allowing for the 56-second reconnect at 00:13:52 and the 14-second connection interruption at 01:05:17. Count further interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
 ## What works
 
@@ -11,6 +11,8 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **01:07 UTC.** About 111 active minutes. The [Lake Natoma comparison](research/shoreline.md) now holds the donor’s availability constant and reproduces the late arrival. A 24-hour [first read](research/frontier-first-read.md) matched all world and profile hashes, but still took 33–39 wall seconds. The local server needs to remain responsive during a long replay. The private solo URL and active experiments survived the brief 01:05 connection interruption. Issue checks at 00:58 and 01:06 found no changes.
 
 - **00:56 UTC.** Roughly 100 active minutes. In [the carrier experiment](PLAYTESTS.md#when-to-abandon-a-load) three Chromium profiles changed the fate of Rose gate and preserved a taught route over restart. All 151 server checks passed, including the old world upgrade. GitHub Actions failed in the Node step on `e38f732`. A local replay exposed an outdated excavation check. The revised handoff passed in Node and Chromium. The full rerun is still in progress. Issue check at 00:49 found no new reports.
 

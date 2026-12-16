@@ -24,7 +24,12 @@ const port=n=>n.region===4?ports.indexOf(n.name):-1
 const host=(w,n)=>ordinary(n)?w.grounds?.[spot(w,n).local.id]:n.region===4?w.shore:w.field
 const index=n=>n.id===5||n.id===6?n.id-5:port(n)
 export const patchKind=n=>index(n)<0?null:n.region===4?'shore':'fig'
-const worker=(w,n)=>host(w,n)?.workers[ordinary(n)?spot(w,n).i:index(n)]
+function worker(w,n){
+  if(!ordinary(n))return host(w,n)?.workers[index(n)]
+  if(!w.grounds)return
+  const {local,i}=spot(w,n)
+  return w.grounds[local.id]?.workers[i]
+}
 export function taught(w,n){
   const a=worker(w,n)
   return a?.owner===n.owner&&a.auto&&a.route?.length
@@ -189,7 +194,18 @@ function defend(w,n,a) {
 export function fieldWarning(w,n) {
   defend(w,n,worker(w,n))
 }
-const sourceOf=(a,path)=>plants(a).findIndex(c=>dist(c,path.at(-1))<1)
+// Taught endpoints are normally exact crop coordinates. Preserve the
+// existing one-unit tolerance for older paths with fractional positions.
+function sourceAt(a,end){
+  const options=plants(a)
+  for(let i=0;i<options.length;i++){
+    const c=options[i]
+    if(c.x===end.x&&c.y===end.y)return i
+    if(Math.abs(c.x-end.x)<1&&dist(c,end)<1)return i
+  }
+  return -1
+}
+const sourceOf=(a,path)=>sourceAt(a,path[path.length-1])
 
 export function fieldOrder(w,n,c,check) {
   const entry=ordinary(n)?spot(w,n):null
@@ -289,16 +305,15 @@ export function fieldOrder(w,n,c,check) {
     w.shore=f
   } else w.field=f
   f.workers[i]=a
-  delegate(w,a)
+  delegate(w,a,f)
 }
 
-function delegate(w,a) {
+function delegate(w,a,f) {
   if(!a.auto) return
   const n=w.nodes[(a.site??a.i+5)-1], p=w.players[n.owner-1]
   if(defend(w,n,a)||a.away) return
   const source=sourceOf(a,a.route)
   const spare=a.duty && p.policy==='harvest' && a.paths?.[1]
-  const f=host(w,n)
   const planting=a.scatter && source>0 && n.ground && !n.ground.sown
   if(p.job?.job==='roads' && p.job.from===n.id && p.job.until>w.tick && p.stock>=24 && !planting && !(source===0 && (a.pack || a.reserveFig))) {
     a.report='Holding the entrance until stores fall below 24.'
@@ -308,23 +323,24 @@ function delegate(w,a) {
   else if(n.guard<=5 || n.siegeUntil>w.tick) a.report='Defending the nest. Five guards must stay.'
   else if(w.tick<a.retry) a.report='Waiting for the hollows to drain.'
   else if(a.wait && f.ready[source]>w.tick) {
-    start(w,n,a,a.route)
+    start(w,n,a,a.route,f)
     a.report='Heading out early to wait beside the crop.'
   }
   else if(f.ready[source]>w.tick) {
     if(spare && f.ready[sourceOf(a,spare)]<=w.tick) {
-      start(w,n,a,spare)
+      start(w,n,a,spare,f)
       a.report='Main source empty. Following the spare trail.'
       a.diversions=(a.diversions??0)+1
     } else a.report='Waiting for fresh food.'
   }
-  else start(w,n,a,a.route)
+  else start(w,n,a,a.route,f)
 }
 
 function arrive(w,f,a,log,remember) {
   const n=w.nodes[(a.site??a.i+5)-1],p=w.players[a.owner-1]
   const {to,blocked,wait}=a.leg
-  Object.assign(a,to)
+  a.x=to.x
+  a.y=to.y
   a.leg=null
   if(blocked) {
     a.load=null
@@ -394,7 +410,7 @@ function arrive(w,f,a,log,remember) {
     a.steps=[]
     return
   }
-  const source=plants(a).findIndex(c=>dist(c,a)<1)
+  const source=sourceAt(a,a)
   if(source<0) {
     if((a.coast||a.land) && p.ai) {
       return fieldOrder(w,n,{action:'move',ground:a.land&&spot(w,n).local.id,...plants(a)[0]},ok=>{if(!ok)throw Error('Invalid AI turn')})
@@ -456,7 +472,8 @@ export function advanceField(w,log,remember,clock) {
   if(clock?.next!==w.tick)return
   const ids=clock.due.get(w.tick)
   clock.due.delete(w.tick)
-  clock.next=Math.min(...clock.due.keys())
+  clock.next=Infinity
+  for(const at of clock.due.keys())if(at<clock.next)clock.next=at
   // Arrival order is independent of how many clients requested snapshots.
   for(const id of ids.sort((a,b)=>a-b)){
     const f=w.grounds[id]
@@ -470,10 +487,10 @@ export function advanceField(w,log,remember,clock) {
 function arrivals(w,f,log,remember,slots=2) {
   // Longest wait wins. Simultaneous arrivals still use rotating priority.
   // Resolve just these pickups first. No crop can be picked twice.
-  const waiting=[]
-  for(const a of f.workers)if(a?.leg?.wait&&a.leg.end===w.tick)waiting.push(a)
+  let waiting
+  for(const a of f.workers)if(a?.leg?.wait&&a.leg.end===w.tick)(waiting??=[]).push(a)
   const first=(Math.floor(w.tick/40)+w.seed)%slots
-  if(waiting.length) {
+  if(waiting) {
     const rank=a=>(a.i-first+slots)%slots
     waiting.sort((a,b)=>a.leg.start-b.leg.start||rank(a)-rank(b))
     for(const a of waiting)arrive(w,f,a,log,remember)
@@ -497,17 +514,26 @@ function arrivals(w,f,log,remember,slots=2) {
 }
 
 export function fieldHarvest(w) {
+  const clock=w.grounds?{next:Infinity,due:new Map()}:undefined
   if(w.field) harvest(w,w.field,false)
   if(w.shore) harvest(w,w.shore,true)
   for(const id in w.grounds) {
     const f=w.grounds[id],local=spot(w,w.nodes[id-1]).local
     harvest(w,f,false,local)
     if(!f.wild?.end&&!(f.wild?.until>w.tick)&&!f.workers.some(Boolean)&&f.ready.every(t=>t<=w.tick))delete w.grounds[id]
+    else schedule(clock,id,f)
   }
+  return clock
 }
 function harvest(w,f,coast,local) {
   const sites=local?.sites??f.ids
-  const occupied=local&&f.workers.some(a=>a&&!w.players[a.owner-1].ai&&(a.auto||a.away||a.last+45>w.tick))
+  let occupied=false
+  if(local){
+    for(const a of f.workers)if(a&&!w.players[a.owner-1].ai&&(a.auto||a.away||a.last+45>w.tick)){
+      occupied=true
+      break
+    }
+  }
   for(let i=0;i<(sites?.length??2);i++) {
     const n=w.nodes[(sites?.[i]??5+i)-1],p=w.players[n.owner-1],a=f.workers[i]
     if(!p) continue
@@ -535,7 +561,7 @@ function harvest(w,f,coast,local) {
         continue
       }
     }
-    if(a) delegate(w,a)
+    if(a?.auto) delegate(w,a,f)
   }
 }
 

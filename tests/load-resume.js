@@ -1,4 +1,4 @@
-// node tests/load-resume.js [prior-server-dir|-] [profiles] [hours,...] [pairs] [seed] [workers|none]
+// node tests/load-resume.js [prior-server-dir|-] [profiles] [hours,...] [pairs] [seed] [workers|carriers|none] [waves|first]
 // The simulated clock is fixed during each HTTP burst. No remote connections,
 // real saves, player data or changes to the server's admission limits.
 import assert from 'node:assert/strict'
@@ -10,10 +10,12 @@ import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {DatabaseSync} from 'node:sqlite'
 import {createFrontier} from '../server/index.js'
-import {advance,apply,snapshot} from '../server/region.js'
+import {advance,apply} from '../server/region.js'
+import {startWorkers,startCarriers} from './resume-opening.js'
 
-const [prior='-',profiles='256',hours='1,8,24',pairs='1',worldSeed='42',mode='workers']=process.argv.slice(2)
-assert.ok(['workers','none'].includes(mode))
+const [prior='-',profiles='256',hours='1,8,24',pairs='1',worldSeed='42',mode='workers',traffic='waves']=process.argv.slice(2)
+assert.ok(['workers','none','carriers'].includes(mode))
+assert.ok(['waves','first'].includes(traffic))
 const count=Number(profiles),seed=Number(worldSeed),repeats=Number(pairs)
 assert.ok(Number.isInteger(count)&&count>0&&count<=256)
 assert.ok(Number.isInteger(seed)&&Number.isInteger(repeats)&&repeats>=1)
@@ -29,35 +31,14 @@ const digest=text=>createHash('sha256').update(text).digest('hex')
 const dir=mkdtempSync(join(tmpdir(),'ants-resume-'))
 const path=join(dir,'source.db')
 const sessions=[]
-let opening
+let opening,openingTick
 function stats(w){
   const workers=Object.values(w.grounds??{}).flatMap(f=>f.workers.filter(Boolean))
-  return {routes:w.routes.length,workers:workers.length,trained:workers.filter(a=>a.auto).length,
+  return {carriers:w.nodes.filter(n=>n.detour?.freight?.run).length,
+    repeats:w.nodes.filter(n=>n.detour?.freight?.auto).length,routes:w.routes.length,workers:workers.length,trained:workers.filter(a=>a.auto).length,
     trips:workers.reduce((n,a)=>n+a.trips,0),sites:w.nodes.length,
     survivors:new Set(w.nodes.filter(n=>n.owner&&!w.players[n.owner-1].ai).map(n=>n.owner)).size}
 }
-function startWorkers(w){
-  // One seed trip per ordinary landing, using crop positions from each view.
-  // A worker must return with a real route before it can be taught.
-  const starters=[]
-  for(const {id} of sessions){
-    const p=w.players[id-1]
-    for(const f of snapshot(w,p,'home').grounds??[]){
-      for(const [j,to] of f.sites.entries()){
-        if(w.nodes[to-1].owner!==id)continue
-        const {x,y}=f.crops[1+j%2]
-        apply(w,p,{type:'forage',ground:f.id,to,action:'move',x,y})
-        starters.push({p,to,ground:f.id,j})
-      }
-    }
-  }
-  advance(w,10)
-  for(const {p,to,ground,j} of starters){
-    const worker=w.grounds[ground].workers[j]
-    if(worker?.route?.length&&!worker.away)apply(w,p,{type:'forage',ground,to,action:'teach'})
-  }
-}
-
 async function serve(open,file,now,run){
   const {server,backup}=open({path:file,seed,now:()=>now})
   server.listen(0,'127.0.0.1')
@@ -99,8 +80,10 @@ async function build(){
       apply(w,p,{type:'found',to:w.nodes.find(n=>!n.owner).id})
       apply(w,p,{type:'outpost',enabled:true})
     }
-    if(mode==='workers')startWorkers(w)
+    if(mode!=='none')startWorkers(w)
     else advance(w,10)
+    if(mode==='carriers')startCarriers(w)
+    openingTick=w.tick
     opening=JSON.stringify(w)
     db.prepare('UPDATE region SET data=?').run(opening)
     console.log(JSON.stringify({node:process.version,count,seed,mode,...stats(w),ai:w.players.filter(p=>p.ai).length}))
@@ -116,8 +99,31 @@ async function trial(version,gap,pair){
   copyFileSync(path+'.bak',file)
   const now=stamp+gap
   const views=createHash('sha256')
-  const tick=10+Math.min(gap,86400)
+  const tick=openingTick+Math.min(gap,86400)
   const metrics={version,count,seed,pair,hours:gap/3600,tick,mode}
+  if(traffic==='first'){
+    // The clock moves only on this one authenticated read. Unlike the
+    // synchronized wave, no other client competes with the returning one.
+    await serve(versions[version].createFrontier,file,now,async base=>{
+      const {cookie,id}=sessions[0]
+      const start=performance.now(),cpu=process.cpuUsage()
+      const res=await fetch(base+'state',{headers:{Cookie:cookie,'X-Ants-Region':'home'}})
+      assert.equal(res.status,200)
+      const state=await res.json()
+      const {user,system}=process.cpuUsage(cpu)
+      metrics.first={ms:Math.round(performance.now()-start),cpu:Math.round((user+system)/1000)}
+      assert.equal(state.tick,tick)
+      assert.equal(state.me.id,id)
+      delete state.me.orderKey
+      views.update(JSON.stringify(state))
+    })
+    const saved=inspect(file)
+    assert.equal(saved.stamp,now)
+    assert.equal(saved.receipts,0)
+    const identity={world:saved.world,views:views.digest('hex')}
+    console.log(JSON.stringify({...metrics,...saved,...identity,peakMiB:Math.ceil(process.resourceUsage().maxRSS/1024)}))
+    return identity
+  }
   await serve(versions[version].createFrontier,file,now,async (base,backup)=>{
     for(const label of ['resume','mixed']){
       const start=performance.now(),cpu=process.cpuUsage()

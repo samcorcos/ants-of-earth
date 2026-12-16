@@ -1,3 +1,4 @@
+import {startWorkers,startCarriers} from './resume-opening.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,apply,createRegion,register,snapshot} from '../server/region.js'
@@ -34,4 +35,27 @@ test('a single replay and frequent saves preserve outpost choices across changin
     assert.deepEqual(JSON.parse(JSON.stringify(w)),split)
     assert.deepEqual(snapshot(w,w.players.at(-1),'home'),snapshot(split,split.players.at(-1),'home'))
   }
+})
+
+test('a full replay matches active play through changing worker posts, expiring pacts and carrier returns',()=>{
+  const w=populate(42),[a,b]=w.players.filter(p=>!p.ai)
+  apply(w,a,{type:'offer',to:b.id})
+  apply(w,b,{type:'accept',to:a.id})
+  startWorkers(w)
+  startCarriers(w)
+  assert.equal(w.tick,25)
+  assert.equal(w.nodes.filter(n=>n.detour?.freight?.run).length,8)
+  assert.equal(w.nodes.filter(n=>n.detour?.freight?.auto).length,8)
+  assert.ok(Object.values(w.grounds).some(f=>f.workers.some(a=>a?.auto)))
+  const copy=w=>JSON.parse(JSON.stringify(w))
+  let active=copy(w)
+  for(const until of [29,30,44,45,60,125,299,300,301,600]){
+    advance(w,until-w.tick)
+    while(active.tick<until)advance(active,1)
+    active=copy(active)
+    assert.deepEqual(copy(w),active)
+    assert.deepEqual(snapshot(w,a,'home'),snapshot(active,active.players[a.id-1],'home'))
+    if(until===44)assert.ok(w.nodes.filter(n=>n.detour?.freight?.last).length>8)
+  }
+  assert.equal(w.deals.length,0)
 })
