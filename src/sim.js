@@ -229,6 +229,12 @@ export function canBend(s,a){
   return a?.load&&!a.inside&&a.task!=='flee'&&!a.errand&&s.satellite?.outer!==a.id
 }
 
+const noSugar='Digging needs one sugar'
+function digBlocked(s,a){
+  if(s.ants.some(b=>!b.rival&&a!==b&&(b.task==='dig'||(['home','tunnel'].includes(b.task)&&b.job==='dig'))))return 'One worker is already digging'
+  if(s.rooms>=4)return 'All chambers excavated'
+  if(!s.sugar)return noSugar
+}
 export function command(s,c,continuing=false){
   if(c.type==='repeat'&&c.helper!=null&&!s.over){
     const f=s.foods[c.id],b=soloCarrier(s,f)
@@ -242,8 +248,18 @@ export function command(s,c,continuing=false){
     notify(s,result)
     return !!s.drag||result.startsWith('Workers ')
   }
-  if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   const a=s.ants.find(v=>v.id===s.player)
+  // A dig that cannot start must not cost the worker her repeat route,
+  // shared carry, shelter search or any other assignment.
+  if(c.type==='dig'&&a&&!s.over){
+    const why=digBlocked(s,a)
+    if(why&&!(why===noSugar&&a.load==='sugar'))return notify(s,why)
+  }
+  // The yard can stay in view while she unloads, so a rival may be clicked
+  // when shadowing cannot start. Refuse before touching her assignments.
+  if(c.type==='shadow'&&a&&!s.over&&(a.inside||a.load))
+    return notify(s,a.inside?'Go outside to shadow a rival':'Deliver your load before following a rival')
+  if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   if(!a||s.over) return
   if(a.resumeWork&&!continuing&&!['assign','help','follow','switch','trail','role','nutrition'].includes(c.type))delete a.resumeWork
   if(s.drag){
@@ -425,11 +441,11 @@ export function command(s,c,continuing=false){
       a.auto=false
       reset(a)
       return
-    case 'dig':
-      if(s.ants.some(b=>!b.rival&&a!==b&&(b.task==='dig'||(['home','tunnel'].includes(b.task)&&b.job==='dig')))) return notify(s,'One worker is already digging')
-      if(s.rooms>=4) return notify(s,'All chambers excavated')
-      if(!s.sugar) return notify(s,'Digging needs one sugar')
+    case 'dig': {
+      const why=digBlocked(s,a)
+      if(why)return notify(s,why)
       break
+    }
     case 'feed':
       if(!s.protein) return notify(s,'Bring protein to the nest first')
       if(!s.larvae) return notify(s,'No hungry larvae')
