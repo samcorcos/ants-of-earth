@@ -1,3 +1,4 @@
+import {neighboringLandings,offerHelp,supplyTerms} from './frontier-aid.js'
 import {carrierChoice,carrierKey} from './frontier-carrier.js'
 import {showTrial} from './frontier-trial.js'
 import {cropSight} from './frontier-sight.js'
@@ -12,6 +13,9 @@ import {mentorHTML,nextLesson} from './founding-plan.js'
 // never cross the frontier boundary. The server decides every order.
 import {corridorCard} from './frontier-corridor.js'
 import {sharedField,sharedKey,workerField,forager,soilReport} from './shared-field.js'
+import {raidCue} from './frontier-raid.js'
+import {band} from './frontier-assignment.js'
+import {lakePreview} from './frontier-natoma.js'
 import {orchardView} from './orchard.js'
 import {fieldKey,fieldView,neighbors,bedReport} from './frontier-field.js'
 import { icon } from './icons.js'
@@ -207,10 +211,12 @@ function workerStatus(s,n){
   const spill=workerField(s,n.id)?.crops.find(p=>p.until>s.tick)
   const race=spill?'<p class="f-caution">Spilled ration at the '+(spill.x<450?'left':'right')+' seed site · '+(spill.until-s.tick)+'s left. Forage now to race a neighbor for 3 stock.</p>':''
   const fruit=worker?.berryUntil?'<p class="f-brief">Salmonberry · '+(worker.berryUntil-s.tick)+'s of freshness. Select a friendly overseas port.</p>':''
-  if(!worker?.auto)return race+fruit
+  const who=band(worker)
+  const notice=who?'<div class="f-brief">'+esc(who)+'</div>':''
+  if(!worker?.auto)return race+fruit+notice
   const duty=worker.duty&&s.me.policy==='guard'?'Recall on danger':worker.wait?'Wait beside the crop':
     worker.duty?'Harvest spare trails':'Repeat one trail'
-  return race+fruit+'<div class="f-brief">Worker · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
+  return race+fruit+notice+'<div class="f-brief">Gate · '+duty+' · '+worker.earned+' stock delivered<br>'+esc(worker.report)+'</div>'
 }
 
 function returnTerms(s){
@@ -288,7 +294,7 @@ function plans(s,from,to){
     ?button('orchardView',icon('food')+'Orchard crossing · '+esc(picked.orchard.crop)):''
   const heading = `<h2>${esc(picked.name)}</h2><div class="f-brief">${owner(s,picked.owner)} · ${guardsLabel(picked)} · +${picked.yield} stock</div>`+
     (picked.truce?'<p class="f-brief">Truce with '+esc(picked.truce.partner)+' · '+elapsed(picked.truce.until-s.tick)+'</p>':'')+
-    (picked.footing?'<p class="f-brief">'+conditions(picked)+'</p>':'')+
+    lakePreview(picked)+(picked.footing?'<p class="f-brief">'+conditions(picked)+'</p>':'')+
     (soilReport(picked,s.tick)?'<p class="f-brief">'+soilReport(picked,s.tick)+'</p>':'')+
     (picked.food?'<div class="f-brief">Next harvest · '+picked.food.gross+' income · '+picked.food.demand+' stock to feed guards</div>':'')+
     (picked.guard==null?'<p>Guards unseen. Settle next door, make a pact or watch a nearby junction.</p>':'')+
@@ -308,7 +314,10 @@ function plans(s,from,to){
     const msg=picked.owner?'Only wild sites can take a new founder.':labor<8?'Your sanctuary adds 1 stock every 15 seconds.':'Found here with five guards. Rival players and AI can take this site.'
     return card('FOUND A COLONY',heading+'<p>'+msg+'</p>'+button('found','Settle here · 8 stock',true,!canFound)+scoutOption(s,picked)+advanceRelief(s,picked)+landingAdvice(s,picked.id))
   }
-  if(!from||!to)return card('DEPARTURE',heading+(crowdAdvice(s,from)||'<p>Choose a linked destination to expand, raid or send help. Leave at least one guard behind.</p>'))
+  if(!from||!to){
+    const aid=!threats(s).length&&offerHelp(s,from,{distance,button,esc})
+    return card('DEPARTURE',heading+(aid||crowdAdvice(s,from)||'<p>Choose a linked destination to expand, raid or send help. Leave at least one guard behind.</p>'))
+  }
   const adjacent=from.links.includes(to.id)
   const friendly=to.owner===s.me.id||ally(s,to.owner)
   const change=to.owner===s.me.id?button('source','Depart from here'):''
@@ -340,7 +349,8 @@ function plans(s,from,to){
         orders+=busy?'<p>A seed party is already on its way.</p>':from.ground?'<p>Send seeds from healthy ground.</p>':
           '<p>Send 5 guards to scatter seeds. Here, rain restores one layer of forage. The trip fails if access or ownership changes or another party scatters first.</p>'+order('reseed','Send seed party',5)
       }
-      orders+='<p>Send 5 guards to reinforce this nest, up to 12.</p>'+order('supply','Supply',5)
+      const terms=supplyTerms(s,from,to,distance(from,to))
+      orders+='<p>Send 5 guards to reinforce this nest, up to 12.'+(terms?' '+terms:'')+'</p>'+order('supply','Supply',5)
     }else if(s.me.returnSite?.host===to.owner&&s.me.returnSite.until>s.tick){
       orders='<p>Your recovery truce prevents attacks on this sponsor.</p>'
     }else if(s.me.harvest?.signed!=null&&s.me.harvest.people.includes(to.owner)){
@@ -522,19 +532,24 @@ function urgentTrail(s,attack,dest){
   return '<p>'+count+' claims together.'+tip+'</p>'
 }
 function dispatches(s,picked){
-  const attack=threats(s)[0]
+  const attacks=threats(s),attack=attacks[0]
   if(!attack)return ''
   const dest=node(s,attack.to)
+  const cue=raidCue(s,dest,attacks)
   const urgent=urgentTrail(s,attack,dest)
   const support=holdings(s).filter(n=>n.links.includes(dest.id)&&n.guard>5&&distance(n,dest)<routeETA(s,attack))
     .sort((a,b)=>distance(a,dest)-distance(b,dest))[0]
   return '<section class="f-warning"><small>INCOMING '+esc(attack.type.toUpperCase())+' · '+routeETA(s,attack)+'s</small>'+
     '<p>'+owner(s,attack.owner)+' is heading for '+esc(dest.name)+' · '+guardsLabel(dest)+'.</p>'+
-    (urgent||'')+(urgent||dest!==picked?scoutButton(dest):'')+(support?button('rescue:'+support.id+':'+dest.id,'Plan relief from '+esc(support.name),true):
+    (cue?'<p>'+esc(cue)+'</p>':'')+(urgent||'')+(urgent||dest!==picked?scoutButton(dest):'')+(support?button('rescue:'+support.id+':'+dest.id,'Plan relief from '+esc(support.name),true):
       button('alert:'+dest.id,'View '+esc(dest.name)))+'</section>'
 }
 function claimsPreview(s,from,to){
   const arrival=s.tick+distance(from,to)
+  const h=s.me.harvest
+  if(h?.signed!=null&&arrival<h.until&&s.routes.some(r=>r.to===to.id&&r.type==='claim'&&
+    r.owner!==s.me.id&&h.people.includes(r.owner)&&r.arrival<=arrival))
+    return 'A watch member may get here first. If they take this site, the watch prevents combat. You still spend guards and stock.'
   if(s.routes.some(r=>r.to===to.id&&r.arrival<=arrival))return 'Another group reaches this site first. Its defenses may change.'
   if(!to.owner)return 'No defenders here. Five guards can establish an outpost.'
   const low=Math.floor((arrival-1)/15)-Math.floor(Math.max(s.tick,(to.siegeUntil??0)-1)/15)
@@ -646,6 +661,7 @@ function shared(s,from,to,region,global,role) {
   const departure=from && regionOf(from)!==region ?
     button('return','Return to '+esc(from.name)+' · '+guardsLabel(from)) : ''
 
+  const nearbyPact=neighboringLandings(s,region,to?.id,{distance,owner,button,esc})
   const watch=watchCard(s,from,{card,button,node,esc,ally,elapsed,forager})
   const relief=corridorCard(s,from,to,{card,button,node,owner,esc,distance,ally,regionName})
   const own = holdings(s)
@@ -664,7 +680,7 @@ function shared(s,from,to,region,global,role) {
       ${card('COLONY HISTORY · LATEST FIRST',(s.me.milestones?button('history','Private record'):'')+'<ul>'+(log||'<li>No reports yet</li>')+'</ul>')}
     </div>
   </div><div>
-    ${!own.length&&s.me.milestones?.defeat?card('SAFE IN THE NURSERY','<p>'+esc(s.me.milestones.defeat.text)+' Your brood survived.</p>'+button('history','Review the loss')):''}
+    ${!own.length&&s.me.milestones?.defeat?card('SAFE IN THE NURSERY','<p>'+esc(s.me.milestones.defeat.text)+' Your brood survived.</p>'+button('history','Review the loss')+nearbyPact):''}
     ${returnTerms(s)}
     ${s.me.harvest?watch:''}
     ${s.me.corridor?relief:''}${scoutReport(s)}${dispatches(s,to||from)}${departure}${travel(s,region,from,to)}${from&&!to&&regionOf(from)!==region?'':plans(s,from,to)}

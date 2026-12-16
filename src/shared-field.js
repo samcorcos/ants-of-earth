@@ -2,6 +2,10 @@ import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
 import {outwardPace} from '../server/habitat.js'
 // The server sends positions, targets and arrival times. Interpolation here
 // only paints a leg already in progress. Food, tides and ownership stay remote.
+import {band,assignment} from './frontier-assignment.js'
+import {crossing,turn} from '../server/natoma.js'
+import {atLake,sticky,drawLake,tipAt,pointAdvice} from './frontier-natoma.js'
+import {raidCue} from './frontier-raid.js'
 import {drawAnt} from './art.js'
 
 const width=900,height=410
@@ -121,6 +125,7 @@ function terrain(f) {
     trail(c,[{x:-r,y:0},{x:r,y:0}],'#d2bd7277',1.3)
     c.restore()
   }
+  if(atLake(f))drawLake(c,rnd,f)
   for(const p of f.gates) {
     for(let i=0;i<140;i++){
       const t=rnd()*6.28, r=18+rnd()*24
@@ -205,7 +210,8 @@ function pose(v,i,now) {
   const a=v.f.workers[i]??v.f.gates[i]
   if(!a.leg)return {...a,angle:i?Math.PI:0}
   const {to,end}=a.leg
-  const frac=Math.max(0,Math.min(1,(now-v.updated[i])/1000/Math.max(1,end-v.tick)))
+  let frac=Math.max(0,Math.min(1,(now-v.updated[i])/1000/Math.max(1,end-v.tick)))
+  if(a.throughMud)frac=crossing(a,to,a.load)?.progress(frac)??frac
   return {x:a.x+(to.x-a.x)*frac,y:a.y+(to.y-a.y)*frac,
     moving:!a.leg.wait&&frac<1,angle:Math.atan2(to.y-a.y,to.x-a.x)}
 }
@@ -304,6 +310,12 @@ function paint(v,now) {
     label(c,name,p.x,p.y+37)
   }
   if(!f.cover)for(const j of [0,1])meadow(c,f.gates[j],v.plots[j])
+  if(atLake(f)){
+    if(i===0)trail(c,[f.gates[0],turn,f.crops[1]],'#ffdfa4',2,[3,6])
+    oval(c,turn.x,turn.y,16,16,'#422917')
+    oval(c,turn.x,turn.y,12,12,'#ffd46b')
+    oval(c,turn.x,turn.y,5,5,'#654230')
+  }
   const mine=f.workers[i]
   if(v.spare) {
     const saved=[f.gates[i],...v.spare]
@@ -395,27 +407,40 @@ function familyPanel(content,s,n,v,worker) {
   }else if(!(field.coast&&i===1))path.push({x:field.pools[i].x,y:60})
   path.push(fruit)
   v.example=path
-  const legs=path.slice(1).map((p,j)=>Math.hypot(p.x-path[j].x,p.y-path[j].y))
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*(atLake(field)&&sticky(field)?crossing(a,b,false)?.cost??1:1)
+  const legs=path.slice(1).map((p,j)=>distance(p,path[j]))
   const trip=(b,segments=legs)=>segments.reduce((time,d)=>time+Math.ceil(d/(48*outwardPace(b,field.cover))),0)
   if(field.visitor){
     const current=field.wet?-bias:bias
     const safe=trip(current)
-    const direct=trip(current,[Math.hypot(fruit.x-gate.x,fruit.y-gate.y)])
+    const direct=trip(current,[distance(gate,fruit)])
     const short=!field.blocked&&direct<safe?' · Straight across in '+direct+'s':''
     v.forecast='From the gate · Clear path '+safe+'s'+short+'.'
   }
+  const duty=content.querySelector('.sf-assignment')
+  duty.hidden=true
   if(panel.hidden)return
   const pair=b=>trip(-b)+'s wet · '+trip(b)+'s dry'
+  const choice=assignment(n,worker,s.tick,pair)
+  if(choice){
+    duty.hidden=false
+    duty.querySelector('p').textContent=choice.text
+    const button=duty.querySelector('button')
+    button.hidden=!choice.order
+    button.textContent=choice.button??''
+    button.onclick=choice.order?()=>v.send(choice.order):null
+  }
   const source=b=>b>0?'Sun':b<0?'Shade':'Mixed'
-  const title=gen?'Generation '+gen+' · '+pair(bias):'Raise a daughter · 8 stock + 2 guards'
+  const assigned=worker?.keptFor===gen?worker.cohort?.bias??0:bias
+  const title=gen?'Generation '+gen+' · '+pair(assigned):'Raise a daughter · 8 stock + 2 guards'
   panel.querySelector('summary').textContent=brood?
     source(brood.mate)+' daughter · '+(brood.born-s.tick)+'s to generation '+brood.generation+' · '+pair(brood.bias):title
   const history=(f?.history??[]).map(h=>'G'+h.generation+' '+source(h.mate)).reverse().join(' → ')
-  const working=worker?.away&&(worker.cohort?.generation??0)<gen
+  const working=worker?.away&&worker.keptFor!==gen&&(worker.cohort?.generation??0)<gen
   panel.querySelector('.sf-line').textContent=(history?history+'. ':'')+
     (working?'The previous worker finishes her trip first. ':'')+
-    (brood?'Spent 8 stock and 2 guards. Her workers take over on the next departure after maturity.':
-      'White dots show the same path to the '+fruit.name.toLowerCase()+' in both seasons. Now '+pair(bias)+'.')
+    (brood?'Spent 8 stock and 2 guards. Field assignments take effect on the first departure after maturity.':
+      'White dots show the same path to the '+fruit.name.toLowerCase()+' in both seasons. Now '+pair(assigned)+'.')
   const reason=!proof?'Teach a trail and let a worker deliver food, or complete a trade here to raise another daughter.':
     n.readyAt>s.tick?'Let the nest mature first.':n.guard<3||s.me.stock<8?'Keep one guard home. You need 3 guards and 8 stock.':''
   panel.querySelector('.sf-stake').textContent=brood?'If this nest falls, the family is lost.':reason||
@@ -444,10 +469,11 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   const title={marsh:'Flooded meadow',roots:'Forest floor',scrub:'Exposed scrub'}[f.cover]
   if(!v?.canvas?.isConnected){
     content.innerHTML=`<article class="ff-field">
-      <div class="f-split"><div><small>${title?esc(f.region+' · '+title+' · Simulated terrain').toUpperCase():f.coast?'VANCOUVER ISLAND · SALMONBERRY SHORE':'FAIR OAKS · SHARED FORAGING GROUND'}</small><h2>${esc(n.name)}</h2></div>
+      <div class="f-split"><div><small>${atLake(f)?'FOLSOM DISTRICT · LAKE NATOMA · MAPPED SHORE, SIMULATED MUD':title?esc(f.region+' · '+title+' · Simulated terrain').toUpperCase():f.coast?'VANCOUVER ISLAND · SALMONBERRY SHORE':'FAIR OAKS · SHARED FORAGING GROUND'}</small><h2>${esc(n.name)}</h2></div>
       <button data-front="fieldBack">Back to region</button></div>
       <div class="ff-layout"><div>
       <canvas width="1800" height="820" tabindex="0" aria-label="Click ground to steer or food to collect" style="width:100%;border-radius:16px;cursor:crosshair;display:block"></canvas>
+      <div class="sf-assignment ff-body" hidden><p></p><button></button></div>
       <details class="sf-family" hidden><summary></summary><p class="sf-line"></p><p class="sf-stake"></p>
       <div class="sf-mates">
         <button data-mate="shade">Shade<span></span></button>
@@ -458,9 +484,11 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       <div class="f-options" data-shifts></div>
       <p class="ff-instructions">Click to walk or tap WASD. Click food to carry it back. ${title?'Turn to avoid a blocked patch. Orange dots mark other colonies.':'Take a turn on dry soil to skirt a pool.'} H returns home. T teaches the last delivery.</p>
       </div><aside><div class="ff-totals"></div><strong class="sf-tide"></strong>
+      <div class="sf-band f-brief"></div>
       <p class="sf-spill f-caution" hidden></p>
       <p class="sf-report" role="status"></p>
       <div class="ff-buttons"><button data-food="0">${f.cover?esc(f.crops[0].name):f.coast?"Berry":"Fig"}</button><button data-food="${i%2+1}">Seed</button><button data-home>Home</button></div>
+      ${atLake(f)&&!i?'<div data-tip class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
       <p class="sf-visitor ff-instructions" hidden></p>
       <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
       <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, forgo 1 stock to protect a crop or restore one layer at rain. Taught trails repeat this as needed.</p></div>
@@ -487,7 +515,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     canvas.onclick=e=>{
       const box=canvas.getBoundingClientRect()
       const x=Math.round((e.clientX-box.left)*width/box.width),y=Math.round((e.clientY-box.top)*height/box.height)
-      const item=v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
+      const item=tipAt(v.f,x,y)||v.f.crops.find(p=>Math.hypot(p.x-x,p.y-y)<36)
       send({action:'move',x:item?.x??x,y:item?.y??y})
     }
     for(const b of content.querySelectorAll('[data-food]')) b.onclick=()=>{
@@ -514,7 +542,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
     content.querySelector('[data-wait]').onclick=()=>send({action:'wait',enabled:!v.f.workers[i].wait})
     content.querySelector('[data-duty]').onclick=()=>send({action:'duty',enabled:!v.f.workers[i].duty})
   }
-  if(v.f?.wet!==f.wet)v.bed=terrain(f)
+  if(v.f?.wet!==f.wet||atLake(f)&&sticky(v.f)!==sticky(f))v.bed=terrain(f)
   for(let j=0;j<f.gates.length;j++){
     const prev=v.f?.workers[j]?.leg, next=f.workers[j]?.leg
     if(v.tick!==s.tick || prev?.start!==next?.start || prev?.to.x!==next?.to.x || prev?.to.y!==next?.to.y)
@@ -528,6 +556,8 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   visitor.hidden=!f.visitor
   visitor.textContent=creatureReport(f,s.tick)
   familyPanel(content,s,n,v,worker)
+  content.querySelector('.sf-band').textContent=band(worker)
+  if(atLake(f))pointAdvice(content,v,n,worker)
   const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
   garden.hidden=!n.ground&&!worker?.scatter
   garden.querySelector('p').textContent=soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'
@@ -542,7 +572,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]
   const waves=attacks.filter(a=>a.arrival===incoming.arrival).length
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
-  const tide=f.coast?(f.wet?'Bloom · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Water recedes in ':'Pools flood in ')
+  const tide=f.coast?(f.wet?'Wet (Bloom) · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Wet · Water recedes in ':'Dry · Pools flood in ')
   content.querySelector('.sf-tide').textContent=tide+f.changeIn+'s'
   if(f.cover){
     const count=occupied.filter(o=>o&&o!=='kin').length
@@ -571,7 +601,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   }
   content.querySelector('.sf-report').textContent=(incoming?'Attack in '+(incoming.arrival-s.tick)+'s'+(waves>1?' · '+waves+' waves':'')+'. ':'')+
     (incoming||worker?.recalled?returnClock(worker,f.gates[i],s.tick):'')+
-    (worker?.report||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
+    (worker?.report||raidCue(s,n,attacks)||(f.cover?'Carry '+f.crops[0].name.toLowerCase()+' home for '+f.crops[0].value+' stock, or take a shorter seed trip.':f.coast?'Ridge has the shortcut in Dry. Skirt the pool in Bloom.':'Reach the split fig first for four stock, or try a nearby seed for one.'))
   const spill=f.crops.find(p=>p.until>s.tick)
   const race=content.querySelector('.sf-spill')
   race.hidden=!spill
@@ -589,7 +619,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   content.querySelector('[data-home]').disabled=!worker?.away&&!worker?.auto
   content.querySelector('[data-home]').textContent=worker?.auto?'Recall':'Home'
   content.querySelector('[data-teach]').disabled=!worker?.route?.length||worker?.away||worker?.auto
-  content.querySelector('[data-teach]').textContent=worker?.auto?'Trail running':'Teach trail'
+  content.querySelector('[data-teach]').textContent=worker?.auto?'Trail taught':'Teach trail'
   const target=worker?.route?.at(-1)
   const wait=content.querySelector('.sf-wait'),button=wait.querySelector('button')
   wait.hidden=!worker?.auto||!target||Math.hypot(target.x-crop.x,target.y-crop.y)>=1
@@ -627,7 +657,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       'Harvest needs a spare trail. Carry home another crop, teach it and follow policy again.')+counts
   for(const b of content.querySelectorAll('[data-food]')) b.disabled=!!worker?.returning
   const trips=worker?.trips??0
-  content.querySelector('.sf-record').textContent=trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'
+  content.querySelector('.sf-record').textContent='Gate total · '+trips+(trips===1?' delivery':' deliveries')+' · '+(worker?.earned??0)+' stock brought home'
   cancelAnimationFrame(v.frame)
   paint(v,performance.now())
   return v

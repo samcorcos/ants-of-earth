@@ -1,0 +1,21 @@
+# A pickup between clicks
+
+A player turns toward a seed. Her next click leaves the browser before it has shown the pickup. The server now sees a returning worker. Her command still has the right receipt key, but steering a laden worker is too late. Turning by clicking the canvas can produce this even when the crop buttons are disabled.
+
+Previously this ordinary refusal threw inside the field action. To protect neighboring orders, the server discarded the draft, replayed the valid prefix, retried the rejected action and then processed the suffix. Interleaving several such requests could serialize and commit the entire SQLite world once for every successful turn. One rejected request could slow a worker in another district.
+
+The field planner now checks movement eligibility before installing even the regional location on a worker. The guard check, turn limit, coordinates and homeward status come from the world **after** advancing the clock and executing earlier accepted requests. A known failure can stay inside the original batch and its reply still waits for commit. Failure during actual worker mutation still takes the rollback path. No scheduling, retry, receipt, storage or saved state format changes.
+
+## Tests
+
+Run `node --test tests/server-batch.test.js`. The extra cases cover a real pickup at t3, a rejected turn between founders, reuse of the unspent key at delivery at t7 and a frozen regional worker. A separate case advances across a capture at t27. A lone rejected turn must leave the persisted t15 world untouched. With a successful neighboring command, the former owner's rejection and the new owner's guard shortage coexist with one committed capture. After harvest at t30 the new owner can send a fresh worker.
+
+## Controlled burst
+
+Use Node 24 and a trusted local copy of the server directory from immediately before this change, with the same world version. For example, run `node tests/load-redirect.js /tmp/earlier/server 256 4`. The last arguments are the number of profiles (a multiple of 8 through 256) and the number of paired bursts. The driver creates and deletes its own SQLite files. It opens no network port.
+
+Unlike load-frontier's staggered loop or load-crowd's expired keys, each pair starts with the same seed-42 world, 32 AI colonies and one personally directed worker per new profile. All players qualify, found and walk through normal rules. The driver generates temporary session rows and authenticates at t2. At t4 half the workers are still on their outward legs and all those owners issue valid turns. Everyone returning polls in the control. In the mixed case one in eight of all players instead sends a late turn. The synchronized stress case has half the entire population turn too late. These are chosen pressure levels, not estimates of player behavior.
+
+The entire burst reaches the normal HTTP listener in one event-loop turn, using complete requests as in the batch tests. The clock stays fixed during each burst, to make service cost independent of action timing and keep exact replay possible. Every pair uses the same starting worker count and command order. The first implementation and the submitting identities rotate across pairs. Every response is hashed with only the secret-derived next order key removed. The driver compares both committed worlds before and after retry at t12. It checks every receipted player, resending one accepted turn as a duplicate and retrying one unspent late turn when available. Those retries are outside the measured burst.
+
+Reported wall time covers initial submission through the last reply, including local stream handling and SQLite. CPU includes both sides in one Node process. A trigger counts committed region writes, adding a little work per write. The active population is the same set of successful turns in every pressure level. Percentiles are nearest-rank pooled request values in milliseconds. The lag is from scheduled burst start to the clock sample as the request's 64-entry group enters service, including driver submission time. GETs queue ahead of POST body readers. Responses are correlated within a batch, so a small p99 can merely repeat one burst maximum. The 750 ms threshold is the shared-field refresh interval. This does not measure Internet latency, browser scheduling or sustainable throughput.

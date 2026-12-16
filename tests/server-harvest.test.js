@@ -154,7 +154,23 @@ test('full pantry still finances real relief after pacts lapse, then stops on th
 test('a full initial continent with 32 AI founders defends and expires unattended after one world day',()=>{
   const w=open([21,22,23],true)
   watch(w,23)
+  // Shale can return while all three watch members are still rearming.
+  // The first relief call reaches Ridge, but the next two claims take it.
+  const alone=resume(w)
+  until(alone,1900)
+  assert.equal(alone.harvests[0].calls,1)
+  assert.equal(at(alone,23).guard,9)
+  assert.equal(alone.routes.filter(r=>r.to===23&&r.type==='claim'&&r.arrival===1901).length,2)
+  until(alone,1901)
+  assert.equal(at(alone,23).owner,at(w,24).owner)
+  assert.equal(alone.harvests.length,0)
+  assert.match(view(alone,22).watches.news[0].text,/Lost Ridge/)
+
+  // Teach the lower-cost Moss detour at Ridge before logging out.
+  for(const step of [1,2,3,6])issue(w,23,'scout',{to:23,step})
+  issue(w,23,'teach',{to:23})
   until(w,3500)
+  assert.ok(at(w,23).detour.uses>0)
   assert.equal(w.harvests[0].calls,1)
   assert.deepEqual(w.harvests[0].teams,[2,2,2])
   const later=resume(w)

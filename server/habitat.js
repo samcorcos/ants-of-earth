@@ -29,10 +29,13 @@ function build(w){
   maps.set(w.nodes,bySite)
   return bySite
 }
-export function spot(w,n){
+export function layout(w){
   let all=maps.get(w.nodes)
   if(all?.length!==w.nodes.length+1)all=build(w)
-  return all[n.id]
+  return all
+}
+export function spot(w,n){
+  return layout(w)[n.id]
 }
 
 const gates=[56,312,184].flatMap(y=>[{x:75,y},{x:825,y}])

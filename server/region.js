@@ -1,10 +1,10 @@
 import {carry,arriveCarrier,repeat,extraUntil} from './carrier.js'
 import {yardRun} from './yard-run.js'
-import {endHarvest,harvestOrder,harvestView,arriveTeam,defendWatch,reliefWatch} from './harvest.js'
+import {endHarvest,harvestOrder,harvestView,arriveTeam,watchPartner,reliefWatch} from './harvest.js'
 import {footing} from './habitat.js'
 import {compactOrder,receiveFig,closeCompact,compactLost} from './compact.js'
 import { capacity, journey, membership, corridorOrder, arriveCorridor, closeCorridors } from './corridor.js'
-import { taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
+import { fieldLayout, incumbent, taught, groundClock, grounds, sow, patchKind, fieldOrder, loseField, nextField, advanceField, fieldHarvest, fieldLimit, fieldView, fieldWarning, shoreView, shipFruit } from './field.js'
 import { isOrchard, orchardView, orchardOrder, loseOrchard, deliverCrop, orchardCycle, orchardInterest } from './orchard.js'
 
 // The shared clock is measured in whole server seconds, independent of either
@@ -177,14 +177,16 @@ function openRoom(w) {
 }
 
 // Keep old session, site and dispatch IDs intact, including any seed banks.
-export const VERSION=6
+export const VERSION=7
 export function migrate(w,seed=42) {
   if (w.version===VERSION) return w
   // A stationary leg can now represent waiting at a crop. Preserve old
   // journeys and leave every existing trail on its original schedule.
   // v5 adds an opt-in timed supply trip. Existing detours remain instant.
   // v6 records a dropped ration only after an intercepted loaded return.
-  if (w.version===3||w.version===4||w.version===5) {
+  // v7 counts completed taught trips per individual from now on. Older
+  // gate totals include previous workers. No assignment is carried over.
+  if (w.version===3||w.version===4||w.version===5||w.version===6) {
     w.version=VERSION
     return w
   }
@@ -809,7 +811,9 @@ function succession(w,n){
   family.generation=cohort.generation
   family.bias=cohort.bias
   delete family.brood
-  remember(w,w.players[n.owner-1],'brood',n.name+' · Generation '+cohort.generation+' takes the next trip. Field workers already out finish their own journeys.',n)
+  const worker=incumbent(w,n)
+  remember(w,w.players[n.owner-1],'brood',n.name+' · Generation '+cohort.generation+
+    (worker?' matured. Field worker '+worker+' keeps her post.':' takes the next trip. Field workers already out finish their own journeys.'),n)
 }
 
 // A scout chooses within one district after the player pays for a flight.
@@ -916,7 +920,7 @@ function planOrder(w,p,c){
   if(c.type==='sweep') return ()=>sweep(w,p,target)
   if(c.type==='forage') {
     requireRule(target.owner===p.id,'Choose a nest you own.')
-    return ()=>fieldOrder(w,target,c,requireRule)
+    return fieldOrder(w,target,c,requireRule)
   }
   if(c.type==='orchard') {
     requireRule(target.owner===p.id,'Choose an orchard you own.')
@@ -971,7 +975,7 @@ function planOrder(w,p,c){
   else if (c.type==='supply') requireRule(friendly||sponsor(w,p,target),'Supply your own nest or a treaty partner.')
   else {
     requireRule(!truceWith(w,p,target.owner)&&(!target.owner||!truceWith(w,w.players[target.owner-1],p.id)),'The recovery truce is still active.')
-    defendWatch(w,p,target,requireRule)
+    requireRule(!watchPartner(w,p,target),'Stand down before attacking another watch member.')
     requireRule(!friendly,'This route leads to a friendly nest.')
     if (c.type==='raid') requireRule(target.owner,'There are no stores to raid here.')
     if (!target.owner) requireRule(lastLanding(w)>1,'The last landing is reserved for founders.')
@@ -1082,6 +1086,11 @@ function arrive(w,r) {
     } else dispatch('Allegiance changed. Expedition withdrew.')
     return
   }
+  // A fellow signatory may have settled here since dispatch. A watch
+  // prevents combat, but only the ordinary treaty above can turn a claim
+  // into five reinforcements. Nothing spent on departure is refunded.
+  if(watchPartner(w,p,n))
+    return dispatch('Harvest watch held. The '+r.type+' withdrew without recovering guards or stock.')
   if (r.type==='raid') {
     if (!n.owner) return dispatch('The nest was empty.')
     if (n.guard>=4) {
@@ -1168,12 +1177,13 @@ function income(w) {
     p.stock=food.nextStock
     return food.shortage
   })
+  const positions=fieldLayout(w)
   for(const n of w.nodes) if(n.owner) {
     const p=w.players[n.owner-1]
     if(!(n.siegeUntil>w.tick)) {
       const short=shortages[n.owner-1] && !(n.readyAt>w.tick)
       if(short && n.guard>8) n.guard--
-      else n.guard=Math.min(short?8:fieldLimit(w,n),n.guard+(p.policy==='guard'?2:1)+Number(p.bonus[n.region]>w.tick))
+      else n.guard=Math.min(short?8:fieldLimit(w,n,positions),n.guard+(p.policy==='guard'?2:1)+Number(p.bonus[n.region]>w.tick))
     }
     // A timed nurse shift maintains only one besieged garrison. It draws
     // from actual food after meals, leaves 12, and never lifts the siege.
@@ -1453,7 +1463,7 @@ export function advance(w,seconds,aiCount) {
       }
       if(colonies.length) maintainOutposts(w,colonies,outpostSites??=holdingsFor(colonies))
       for(const p of jobs)work(w,p)
-      if(w.field||w.shore||w.grounds)clock=fieldHarvest(w)
+      if(agents.length||w.field||w.shore||w.grounds)clock=fieldHarvest(w)
     }
   }
 }

@@ -28,13 +28,23 @@ export function watchCard(s,from,{card,button,node,esc,ally,elapsed,forager}){
   if(h.signed==null)return card(title,line+terms+
     (h.approved[i]?'<p>Waiting for all three signatures.</p>':action('join','Sign for one day',!taught(home)))+
     (!taught(home)?teach(home,h.stops[i]):'')+action('leave','Decline'))
+  const crossing=s.routes.find(r=>{
+    if(r.outpost||!['raid','claim'].includes(r.type)||r.arrival>=h.until)return false
+    const target=node(s,r.to)?.owner
+    if(!target||target===r.owner)return false
+    const peer=r.owner===s.me.id?target:target===s.me.id?r.owner:null
+    return h.people.includes(peer)&&!ally(s,peer)
+  })
+  const warning=crossing?'<p class="f-caution">'+(crossing.owner===s.me.id?'Your ':'Incoming ')+
+    crossing.type+' at '+esc(node(s,crossing.to).name)+' in '+(crossing.arrival-s.tick)+
+    's. The march turns back without a refund if the watch holds. Standing down now disbands all teams and allows combat.</p>':''
   const assembled=h.teams.every(t=>t===2)
   const report=h.dispatch?'Six to '+esc(h.stops[h.sites.indexOf(h.dispatch.to)])+' in '+(h.dispatch.arrival-s.tick)+'s':
     h.calls===3?'All three calls spent.':assembled?'Six on watch at '+esc(h.stops[1])+'.':
     h.next>s.tick?'Rearm in '+elapsed(h.next-s.tick):'Waiting for safe deliveries. Seven guards needed at home.'
   const seize=assembled&&i===1?'<p class="f-caution">Seizing the reserve breaks both pacts and records betrayal publicly. Six free spaces required.</p>'+
     action('keep','Take all six · Break faith',node(s,home).guard>6-Number(!!forager(s,home)?.away)):''
-  return card(title,line+'<strong>'+report+'</strong><p class="f-brief">'+h.calls+'/3 calls · Each team costs one food and two guards. Loss or exit disperses all teams.</p>'+
+  return card(title,warning+line+'<strong>'+report+'</strong><p class="f-brief">'+h.calls+'/3 calls · Each team costs one food and two guards. Loss or exit disperses all teams.</p>'+
     (!taught(home)&&!h.teams[i]&&h.calls<3?teach(home,h.stops[i]):'')+seize+action('leave','Stand down · Lose teams'))
 }
 

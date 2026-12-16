@@ -66,7 +66,7 @@ def frontier(context, port, errors, *, invite=False):
     page = context.new_page()
     page.on('pageerror', lambda error: errors.append(str(error)))
     prepare_yard(page)
-    page.goto(f'http://127.0.0.1:{port}/')
+    page.goto(f'http://127.0.0.1:{port}/', timeout=90000)
     page.locator('#brand').click()
     page.locator('#panel [data-act="frontier"]').click()
     if not invite:

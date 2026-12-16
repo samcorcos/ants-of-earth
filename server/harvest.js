@@ -96,10 +96,12 @@ export function harvestOrder(w,p,c,check,api){
   for(const m of members(w,h))m.harvestReady=h.until
   publish(w,h,'Signed for one day. Three calls at most, five minutes apart. Two guards and one food per member per call.',api)
 }
-export function defendWatch(w,p,n,check){
-  if(!w.harvests?.length||!n.owner)return
+// Protection follows signatories, including sites acquired after signing.
+// A public announcement or an unsigned invitation never protects a site.
+export function watchPartner(w,p,n){
+  if(!w.harvests?.length||!n.owner||n.owner===p.id)return false
   const h=live(w,p)
-  check(h?.signed==null||!h.people.includes(n.owner),'Stand down before attacking another watch member.')
+  return h?.signed!=null&&h.until>w.tick&&h.people.includes(n.owner)
 }
 function respond(w,h,api){
   if(!assembled(h))return

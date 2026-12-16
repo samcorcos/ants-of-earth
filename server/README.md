@@ -119,9 +119,17 @@ On seed 42, Dry creek starts on Harvest, switches to Guard at second 15 and teac
 
 Run `node --test tests/server-wait.test.js` and, after building, `python3 tests/frontier-wait.py`. The desktop test restarts two authenticated profiles from a SQLite checkpoint with a worker already waiting. Frontier world version 4 preserves earlier trips and keeps early departure off until requested.
 
+## Try a changing shortcut at Lake Natoma
+
+Choose Folsom Lake → Cove → Forage as a worker. Start at the gold point, then click **Take west seed** as soon as you arrive. Try the direct trip on firm ground near the end of Dry. The same [mapped shore](../research/frontier-natoma.md) appears in the private Lake Natoma yard. Both modes invent the soil, gates and seasons. Your saved path stays in its own world.
+
+An arriving rival can change the choice. Compare a route that brings the worker back in time to defend the gate against one that preserves enough food to recover from the [next raid](../research/frontier-raid.md). Local AI can now gather at shared borders even while the other player is away. Opening the map or turning a worker around no longer wakes a rival.
+
 ## Ship a salmonberry from Vancouver Island
 
 Choose **World → Vancouver Island** and settle at **Vancouver Ridge** or **Vancouver Verge**. A colony in Folsom Lake can also dispatch a claim from Ridge to Vancouver Ridge or from Beach to Vancouver Verge. The two island ports share a foraging ground. They have separate military trails and different approaches to one berry. The map uses a coarse island anchor. The shoreline, seasonal runoff, worker-scale distances, cargo rules and compressed seasons are invented for the game.
+
+After teaching the local trail, let your forager complete a run and raise a daughter. Compare their travel times and decide [who keeps this job](../research/frontier-assignment.md). Change your mind before maturity. The active worker finishes her current trip. The gate keeps its total as the job changes hands. A daughter with a slower wet route can still win the dry race.
 
 | Island season at pickup | Which approach wins a simultaneous start? | Fruit value | Next ripe patch |
 | --- | --- | ---: | ---: |
@@ -570,7 +578,11 @@ Run `node --test tests/server-harvest.test.js` with seed 42 to reproduce a defen
 | Two claims reach the east wing, then a third 15 seconds later | Relief reaches it at 165 seconds. Three guards hold. | Lost |
 | Two claims reach Boulder together | Lost before help arrives | One guard holds |
 
-The same test fills the 160 original open sites beside 32 AI colonies. A watch at 21–22–23 assembles, responds to AI pressure and reassembles without another player order. It expires after one world day. This is one surviving example. Loss of any member's pledged site can end a watch much earlier. After building, run `python3 tests/frontier-harvest.py` for three independent Chromium profiles, two server restarts, a seizure and the public record.
+The same test fills the 160 original open sites beside 32 AI colonies. Teach the Moss detour at Ridge before leaving a watch at 21–22–23 unattended. Shale takes Ridge in the second wave at 1,901 seconds without it. With the extra route the watch assembles, responds to AI pressure and reassembles without another player order. It expires after one world day. This is one surviving example. Loss of any member's pledged site can end a watch much earlier. After building, run `python3 tests/frontier-harvest.py` for three independent Chromium profiles, two server restarts, a seizure and the public record.
+
+If two members send a claim to the same destination, check the [arriving parties](../research/frontier-watch-arrival.md). Standing down frees your march to attack and disbands the relief teams. While the watch holds, a hostile party withdraws from another member’s newly settled gate. Its cost is still spent. A separate access pact can instead make a claim reinforce the gate.
+
+After losing your last site, compare the [landing sites a neighbor can reach](../research/frontier-aid.md) while your pact lasts. She must decide whether to send help. Spending more on your own landing can leave too little stock to rebuild or return the favor.
 
 ### A way back after all the wild sites fill
 

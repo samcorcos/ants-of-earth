@@ -1,3 +1,4 @@
+import { spot } from '../server/habitat.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -7,7 +8,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { createFrontier } from '../server/index.js'
-import { attempt, apply, createRegion, register, RuleError } from '../server/region.js'
+import { attempt, apply, advance, createRegion, register, RuleError } from '../server/region.js'
 
 // Feed complete requests to the same listener in one turn. The loopback tests
 // in server.test.js exercise actual sockets, whose delivery grouping can vary.
@@ -147,8 +148,8 @@ test('a conflict dependent on an uncommitted order is never returned after a wri
   assert.equal((await post('defend','a')).data.me.home.guards,1)
 })
 
-async function readyGroup(t){
-  const groupState=await group(t)
+async function readyGroup(t,now){
+  const groupState=await group(t,now)
   for(const action of ['forage','defend','defend','nurse','nurse','nurse']){
     await Promise.all(['a','b','c'].map(c=>groupState.post(action,c)))
     await groupState.refresh()
@@ -226,4 +227,84 @@ test('eligibility checks for obsolete orders can run against a fully frozen worl
   ]){
     assert.ok(attempt(w,p,cmd) instanceof RuleError,cmd.type)
   }
+})
+
+test('a steer sent across pickup cannot split unrelated orders or consume the next key',async t=>{
+  let now=100
+  const {post,db,refresh}=await readyGroup(t,()=>now)
+  await post(found(5),'b')
+  await refresh()
+  const seed={type:'forage',action:'move',to:5,x:140,y:85}
+  assert.equal((await post(seed,'b')).status,200)
+  db.exec('DELETE FROM writes')
+  await refresh()
+  const rows=()=>db.prepare('SELECT count(*) AS n FROM receipts').get().n
+  const before=rows()
+  now+=3
+  const replies=await Promise.all([
+    post(found(6),'a'),post({...seed,x:450,y:205},'b'),post(found(7),'c')
+  ])
+  assert.deepEqual(replies.map(r=>r.status),[200,409,200])
+  assert.match(replies[1].data.error,/finish returning/)
+  assert.equal(rows(),before+2)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM writes').get().n,1)
+  now+=4
+  assert.equal((await post(seed,'b')).status,200)
+  assert.equal(rows(),before+3)
+})
+
+test('a late turn on regional ground rejects without touching a frozen worker',()=>{
+  const w=createRegion(42),p=register(w)
+  for(const action of ['forage','defend','defend','nurse','nurse','nurse'])apply(w,p,{type:'yard',action})
+  const site=w.nodes.find(n=>!n.owner&&n.id>6)
+  apply(w,p,found(site.id))
+  const cmd={type:'forage',action:'move',to:site.id,x:188,y:205}
+  const {local,i}=spot(w,site)
+  cmd.ground=local.id
+  cmd.x=i%2?712:188
+  apply(w,p,cmd)
+  advance(w,4)
+  const worker=w.grounds[local.id].workers[i]
+  assert.ok(worker.returning)
+  Object.freeze(worker)
+  assert.match(attempt(w,p,cmd).message,/finish returning/)
+})
+
+test('a claim landing before steering retires the old worker before either player can turn',async t=>{
+  let now=100
+  const {post,db,refresh}=await readyGroup(t,()=>now)
+  for(const [id,to] of [['a',15],['b',14],['c',19]])assert.equal((await post(found(to),id)).status,200)
+  await refresh()
+  now=105
+  assert.equal((await post({type:'raid',from:14,to:15},'b')).status,200)
+  now=109
+  const turn={type:'forage',action:'move',ground:15,to:15,x:190,y:125}
+  assert.equal((await post(turn,'a')).status,200)
+  now=115
+  assert.equal((await post({type:'claim',from:19,to:15},'c')).status,200)
+  await refresh()
+  const row=()=>db.prepare('SELECT data,stamp FROM region').get()
+  const before=row()
+  assert.equal(JSON.parse(before.data).grounds[15].workers[0].away,true)
+  now=127
+  // A wholly rejected turn can see the capture but cannot commit it.
+  const loss=await post(turn,'a')
+  assert.equal(loss.status,409)
+  assert.match(loss.data.error,/nest you own/)
+  assert.deepEqual(row(),before)
+  const [old,early,other]=await Promise.all([post(turn,'a'),post(turn,'c'),post({type:'policy',policy:'guard'},'b')])
+  assert.equal(old.status,409)
+  assert.equal(early.status,409)
+  assert.match(early.data.error,/Leave one guard/)
+  assert.equal(other.status,200)
+  const after=JSON.parse(row().data)
+  assert.equal(after.tick,27)
+  assert.equal(after.grounds[15].workers[0],null)
+  now=130
+  const newcomer=await post(turn,'c')
+  assert.equal(newcomer.status,200)
+  const worker=JSON.parse(row().data).grounds[15].workers[0]
+  assert.equal(worker.owner,newcomer.data.me.id)
+  assert.equal(worker.leg.start,30)
+  assert.equal(worker.trips,0)
 })

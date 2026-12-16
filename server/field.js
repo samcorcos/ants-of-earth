@@ -1,5 +1,6 @@
+import {crossing,lakeSite,soft} from './natoma.js'
 import {needsTeam,fundTeam} from './harvest.js'
-import {ordinary,spot,habitat,outwardPace} from './habitat.js'
+import {ordinary,spot,layout,habitat,outwardPace} from './habitat.js'
 import { capacity } from './corridor.js'
 // Independent shared patches. Movement uses absolute server times so visiting,
 // leaving and restoring a save mid-trip cannot change an arrival or harvest.
@@ -29,6 +30,10 @@ function worker(w,n){
   if(!w.grounds)return
   const {local,i}=spot(w,n)
   return w.grounds[local.id]?.workers[i]
+}
+export function incumbent(w,n){
+  const a=worker(w,n)
+  return a?.owner===n.owner&&a.keptFor===n.family.generation?(a.cohort?.generation??0)+1:0
 }
 export function taught(w,n){
   const a=worker(w,n)
@@ -82,26 +87,45 @@ export function loseField(w,n) {
   if(leaving)host(w,n).workers[leaving.i]=null
   if(w.shore) for(const r of w.routes) if(r.berryUntil && (r.from===n.id||r.to===n.id)) r.broken=true
 }
-export function fieldLimit(w,n) {
-  return (n.detour?.freight?.run?11:12)-((w.field||w.shore||w.grounds)&&worker(w,n)?.away?1:0)
+// Look up the immutable gate layout just once for a pass through all
+// sites. Only positions are cached. Each guard limit uses live occupation.
+export function fieldLayout(w){
+  return w.grounds&&layout(w)
+}
+export function fieldLimit(w,n,positions){
+  const slot=positions?.[n.id]
+  const a=slot?w.grounds[slot.local.id]?.workers[slot.i]:(w.field||w.shore||w.grounds)&&worker(w,n)
+  return (n.detour?.freight?.run?11:12)-(a?.away?1:0)
 }
 
-function position(a,tick) {
+function speed(a,land,tick){
+  const fit=((land?land.moist(tick):wet(tick,a.coast))?-1:1)*(a.cohort?.bias??0)
+  return (a.load?34:48)*(a.returning?1:outwardPace(fit,land))
+}
+function position(w,a,tick) {
   if(!a.leg) return point(a)
   const {to,start,end}=a.leg
-  const f=Math.min(1,(tick-start)/(end-start))
-  return {x:a.x+(to.x-a.x)*f,y:a.y+(to.y-a.y)*f}
+  let f=Math.min(1,(tick-start)/(end-start))
+  let shore=false
+  if(a.land&&lakeSite(w.nodes[a.site-1])){
+    // Old saves have straight legs already in transit. Keep their original
+    // positions as well as deadlines. The next order uses the new surface.
+    const dry=Math.ceil(dist(a,to)/speed(a,habitat(a.land),start))
+    const mud=end-start>dry&&crossing(a,to,a.load)
+    if(mud){
+      f=mud.progress(f)
+      shore=true
+    }
+  }
+  return {x:a.x+(to.x-a.x)*f,y:a.y+(to.y-a.y)*f,...(shore?{throughMud:true}:{})}
 }
 
 // Test the segment, not just its endpoints. Wet hollows break the trail.
-// Workers that encounter water return empty along their own track.
-function walk(a,to,tick) {
-  // Pace is chosen at the start of each outward leg, including taught
-  // paths. A returning worker's load and movement rules are unchanged.
+function walk(w,a,to,tick) {
   const land=a.land&&habitat(a.land)
-  const fit=((land?land.moist(tick):wet(tick,a.coast))?-1:1)*(a.cohort?.bias??0)
-  const pace=a.returning?1:outwardPace(fit,land)
-  const duration=Math.max(1,Math.ceil(dist(a,to)/((a.load?34:48)*pace)))
+  const mud=land&&lakeSite(w.nodes[a.site-1])&&soft(land.moist(tick),land.change(tick))
+    ?crossing(a,to,a.load):null
+  const duration=Math.max(1,Math.ceil(dist(a,to)*(mud?.cost??1)/speed(a,land,tick)))
   let first=1
   const dx=to.x-a.x,dy=to.y-a.y
   for(const p of land?land.pools:a.coast?channels:pools) {
@@ -113,12 +137,13 @@ function walk(a,to,tick) {
     const entry=Math.max(0,mid-Math.sqrt(span))
     const exit=Math.min(1,mid+Math.sqrt(span))
     if(entry>=exit) continue
-    const at=tick+duration*entry
+    const at=tick+duration*(mud?mud.time(entry):entry)
     const flood=land?(land.blocked(at)?at:at+land.change(at)):wet(at,a.coast)?at:at+change(at,a.coast)
-    if(flood<tick+duration*exit) first=Math.min(first,(flood-tick)/duration)
+    if(flood<tick+duration*(mud?mud.time(exit):exit)) first=Math.min(first,(flood-tick)/duration)
   }
   if(first<1 && !a.retreat) {
-    a.leg={start:tick,end:tick+Math.max(1,Math.ceil(duration*first)),to:{x:a.x+dx*first,y:a.y+dy*first},blocked:true}
+    const stop=mud?mud.progress(first):first
+    a.leg={start:tick,end:tick+Math.max(1,Math.ceil(duration*first)),to:{x:a.x+dx*stop,y:a.y+dy*stop},blocked:true}
   } else a.leg={start:tick,end:tick+duration,to:point(to)}
 }
 
@@ -163,7 +188,10 @@ function visitor(w,local,p,f,land){
 function start(w,n,a,path,f=host(w,n)) {
   wake(w,n,a,f)
   // This is a rotating work post. Only change the worker at the gate.
-  if(n.family?.generation && n.family.generation!==a.cohort?.generation){
+  if(n.family?.generation && n.family.generation!==a.cohort?.generation && n.family.generation!==a.keptFor){
+    // Learned destinations survive succession. Personal experience does not.
+    delete a.keptFor
+    delete a.runs
     a.cohort={generation:n.family.generation,bias:n.family.bias,firstTrip:w.tick}
   }
   n.guard--
@@ -173,14 +201,14 @@ function start(w,n,a,path,f=host(w,n)) {
   a.steps=[]
   a.queue=path.slice(1)
   a.report='Following the taught trail.'
-  walk(a,path[0],w.tick)
+  walk(w,a,path[0],w.tick)
 }
 
 function home(w,a,retreat=false) {
   a.returning=true
   a.retreat=retreat
   a.queue=retreat?[gate(a)]:[...a.steps.slice(0,-1).reverse(),gate(a)]
-  walk(a,a.queue.shift(),w.tick)
+  walk(w,a,a.queue.shift(),w.tick)
 }
 
 function candidate(i,owner,land) {
@@ -189,7 +217,7 @@ function candidate(i,owner,land) {
 
 function recall(w,a) {
   if(!a.away||a.returning) return
-  Object.assign(a,position(a,w.tick))
+  Object.assign(a,point(position(w,a,w.tick)))
   if(a.leg && !a.leg.wait) a.steps.push(point(a))
   home(w,a)
 }
@@ -229,6 +257,9 @@ function sourceAt(a,end){
 }
 const sourceOf=(a,path)=>sourceAt(a,path[path.length-1])
 
+// The region planner executes this closure immediately after validation.
+// A redirect can cross a pickup between polls. Reject it before installing
+// even the worker's location, so neighbors need no rollback and replay.
 export function fieldOrder(w,n,c,check) {
   const entry=ordinary(n)?spot(w,n):null
   const local=entry?.local,i=entry?.i??index(n), coast=port(n)>=0
@@ -237,10 +268,31 @@ export function fieldOrder(w,n,c,check) {
   if(local){
     check(c.ground===local.id,'Choose the active ground for this nest.')
     check(c.action!=='reserveFig'&&c.action!=='eatFig','Only Fair Oaks figs can be reserved.')
+  }
+  if(c.action==='move'){
+    check(Number.isInteger(c.x)&&c.x>=0&&c.x<=900&&Number.isInteger(c.y)&&c.y>=0&&c.y<=410,'Choose a point on the ground.')
+    check(!a.returning,'Let the worker finish returning.')
+    check(a.away || n.guard>1,'Leave one guard at home.')
+    check(a.steps.length<12,'Return home before extending the trail.')
+  }
+  return ()=>performFieldOrder(w,n,c,check,local,i,coast,f,a)
+}
+
+function performFieldOrder(w,n,c,check,local,i,coast,f,a) {
+  if(local){
     a.land=local.code
     a.site=n.id
   }
   if(coast&&!a.coast) Object.assign(a,{coast:true,site:n.id})
+  if(c.action==='retain'){
+    const family=n.family,brood=family?.brood
+    check(brood && c.generation===brood.generation && c.occupation===(n.occupation??0),'Review the current daughter before assigning this worker.')
+    check((a.cohort?.generation??0)===family.generation && a.runs>0,'Let this worker finish a taught delivery first.')
+    check(typeof c.enabled==='boolean','Choose the next forager.')
+    if(c.enabled)a.keptFor=brood.generation
+    else delete a.keptFor
+    return
+  }
   if(c.action==='scatter'){
     check(typeof c.enabled==='boolean' && (n.ground || !c.enabled),'Choose damaged ground first.')
     a.scatter=c.enabled
@@ -269,16 +321,12 @@ export function fieldOrder(w,n,c,check) {
     delete a.berryUntil
     a.report='Stored salmonberry eaten · +6 stock.'
   } else if(c.action==='move') {
-    check(Number.isInteger(c.x)&&c.x>=0&&c.x<=900&&Number.isInteger(c.y)&&c.y>=0&&c.y<=410,'Choose a point on the ground.')
-    check(!a.returning,'Let the worker finish returning.')
-    check(a.away || n.guard>1,'Leave one guard at home.')
-    check(a.steps.length<12,'Return home before extending the trail.')
     const target=plants(a).find(p=>dist(p,c)<25)??c
     if(a.away) {
-      Object.assign(a,position(a,w.tick))
+      Object.assign(a,point(position(w,a,w.tick)))
       if(a.leg && dist(a,a.steps.at(-1)??gate(a))>1) a.steps.push(point(a))
       a.queue=[]
-      walk(a,target,w.tick)
+      walk(w,a,target,w.tick)
     } else start(w,n,a,[target],f)
     a.auto=false
     a.duty=false
@@ -389,7 +437,7 @@ function arrive(w,f,a,log,remember) {
     return home(w,a,true)
   }
   if(!a.returning&&!wait) a.steps.push(point(a))
-  if(a.queue.length) return walk(a,a.queue.shift(),w.tick)
+  if(a.queue.length) return walk(w,a,a.queue.shift(),w.tick)
   if(a.returning) {
     a.returning=false
     a.away=false
@@ -431,6 +479,7 @@ function arrive(w,f,a,log,remember) {
       delete a.sipped
       p.stock+=amount
       a.trips++
+      if(a.auto&&!p.ai)a.runs=(a.runs??0)+1
       a.earned+=amount
       if(!p.ai && a.auto && amount>0)(p.skill??={}).roads={from:n.id,origin:n.occupation??0,at:w.tick}
       if(!a.auto) a.route=a.steps
@@ -446,7 +495,7 @@ function arrive(w,f,a,log,remember) {
   const source=sourceAt(a,a)
   if(source<0) {
     if((a.coast||a.land) && p.ai) {
-      return fieldOrder(w,n,{action:'move',ground:a.land&&spot(w,n).local.id,...plants(a)[0]},ok=>{if(!ok)throw Error('Invalid AI turn')})
+      return fieldOrder(w,n,{action:'move',ground:a.land&&spot(w,n).local.id,...plants(a)[0]},ok=>{if(!ok)throw Error('Invalid AI turn')})()
     }
     a.idle=w.tick
     a.report='Choose the next turn or a food source.'
@@ -550,7 +599,46 @@ function arrivals(w,f,log,remember,slots=2) {
   }
 }
 
+// Open local competition on adjacent player-held ground, even for an
+// absent player. AI-only borders stay on the regional economy.
+// Bring in food up to a three-rally reserve. Never test for a human click,
+// a standing instruction, or whether a player has opened the field.
+const reserve=36
+function contest(w){
+  let positions
+  for(const n of w.nodes){
+    if(!n.owner||n.guard<=5||n.siegeUntil>w.tick)continue
+    const p=w.players[n.owner-1]
+    if(!p.ai||p.stock>=reserve)continue
+    const {local,i}=(positions??=layout(w))[n.id]??{i:index(n)}
+    const coast=!local&&n.region===4
+    const sites=local?.sites??ids(w,coast)
+    const shared=sites.some(id=>{
+      const owner=w.nodes[id-1].owner
+      return owner&&!w.players[owner-1].ai&&(!local||n.links.includes(id))
+    })
+    if(!shared)continue
+    const f=local?w.grounds?.[local.id]:coast?w.shore:w.field
+    const a=f?.workers[i]
+    if(a?.away||f?.ready[0]>w.tick||threatened(w,n))continue
+    if(!local&&a?.route.length){
+      a.auto=true
+      a.duty=true
+      continue
+    }
+    let goal
+    if(local){
+      const land=habitat(local.code),turn=land.steps[i]
+      goal=turn&&(land.blocked(w.tick)||land.change(w.tick)<24)?turn:land.crops[0]
+    }else{
+      if(!coast&&w.tick%120>=40)continue
+      goal=coast&&i===0&&wet(w.tick,true)?{x:240,y:60}:cropAt(0,w.tick,coast)
+    }
+    fieldOrder(w,n,{action:'move',ground:local?.id,...goal},ok=>{if(!ok)throw Error('Invalid AI forage order')})()
+  }
+}
 export function fieldHarvest(w) {
+  contest(w)
   const clock=w.grounds?{next:Infinity,due:new Map()}:undefined
   if(w.field) harvest(w,w.field,false)
   if(w.shore) harvest(w,w.shore,true)
@@ -565,13 +653,6 @@ export function fieldHarvest(w) {
 function harvest(w,f,coast,local) {
   if(f.spill?.until<=w.tick)delete f.spill
   const sites=local?.sites??f.ids
-  let occupied=false
-  if(local){
-    for(const a of f.workers)if(a&&!w.players[a.owner-1].ai&&(a.auto||a.away||a.last+45>w.tick)){
-      occupied=true
-      break
-    }
-  }
   for(let i=0;i<(sites?.length??2);i++) {
     const n=w.nodes[(sites?.[i]??5+i)-1],p=w.players[n.owner-1],a=f.workers[i]
     if(!p) continue
@@ -580,34 +661,19 @@ function harvest(w,f,coast,local) {
       home(w,a)
     }
     if(p.ai && !a?.away) {
-      if(local){
-        if(!occupied){f.workers[i]=null;continue}
-        if(n.guard<=5||n.siegeUntil>w.tick||p.stock>=capacity(p)||f.ready[0]>w.tick)continue
-        const land=habitat(local.code)
-        const turn=land.steps[i]
-        const goal=turn&&(land.blocked(w.tick)||land.change(w.tick)<24)?turn:land.crops[0]
-        fieldOrder(w,n,{action:'move',ground:local.id,...goal},ok=>{if(!ok)throw Error('Invalid habitat move')})
-        continue
-      }
-      // Compete only once the adjacent human has started working this patch.
-      const rival=f.workers[1-i]
-      if(!rival || w.players[rival.owner-1].ai || n.guard<=5 || n.siegeUntil>w.tick || p.stock===capacity(p)) continue
-      if(a?.route.length) {a.auto=true;a.duty=true}
-      else if(f.ready[0]<=w.tick && (coast||w.tick%120<40)) {
-        const goal=coast&&i===0&&wet(w.tick,true)?{x:240,y:60}:cropAt(0,w.tick,coast)
-        fieldOrder(w,n,{action:'move',...goal},ok=>{if(!ok)throw Error('Invalid AI forage order')})
-        continue
-      }
+      if(local){f.workers[i]=null;continue}
+      const rival=w.nodes[(sites?.[1-i]??6-i)-1].owner
+      if(p.stock>=reserve||!a?.auto||!rival||w.players[rival-1].ai)continue
     }
     if(a?.auto) delegate(w,a,f)
   }
 }
 
 // A neighboring colony sees the load in her jaws, never the taught route.
-function visibleWorker(a,p,tick){
+function visibleWorker(w,a,p){
   if(!a)return null
   const seen=a.owner===p.id?a:{owner:a.owner,leg:a.leg,away:a.away,load:a.load,...(a.ration?{ration:true}:{})}
-  return {...seen,...position(a,tick)}
+  return {...seen,...position(w,a,w.tick)}
 }
 export function fieldView(w,p,coast=false) {
   const f=(coast?w.shore:w.field)??empty()
@@ -615,7 +681,7 @@ export function fieldView(w,p,coast=false) {
   return {gates,sites,names:sites.map(id=>w.nodes[id-1].name),coast,
     pools:coast?channels:pools,wet:wet(w.tick,coast),changeIn:change(w.tick,coast),
     crops:crops.map((_,i)=>cropView(f,i,w.tick,cropAt(i,w.tick,coast))),
-    workers:f.workers.map(a=>visibleWorker(a,p,w.tick))}
+    workers:f.workers.map(a=>visibleWorker(w,a,p))}
 
 }
 
@@ -653,7 +719,7 @@ export function grounds(w,p,nodes,region){
         const food=land.food(i,w.tick)
         return cropView(f,i,w.tick,{...food,value:food.value-(i?0:sip(f,land,w.tick))})
       }),
-      workers:sites.map((id,i)=>visibleWorker(f?.workers[i],p,w.tick))})
+      workers:sites.map((id,i)=>visibleWorker(w,f?.workers[i],p))})
   }
   return views.length?views:undefined
 }
