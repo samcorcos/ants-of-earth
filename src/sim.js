@@ -1,3 +1,4 @@
+import {spareTrip,spareGoal} from './next-fruit.js'
 import {inboundLift,carrierForLift,callAfterDrop,pendingHelper,checkCall} from './lift-call.js'
 import {spentSugar} from './sugar.js'
 import {freeForager,helpResponder,liftBlock,relayPicker} from './staffing.js'
@@ -398,6 +399,18 @@ function issue(s,c,continuing){
   const mechanic=handler(s,c.type)
   if(mechanic)return mechanic(s,a,c,notify,command)
   switch(c.type){
+    // A pantry handoff is only valid for the two workers and fruit
+    // pictured together. Reject a stale click before assigning either.
+    case 'splitFruit': {
+      if(typeof c.key!=='string'||!c.key.startsWith('splitFruit:')||
+        spareGoal(s,a)?.[2]!==c.key||digBlocked(s,a))
+        return notify(s,'The fruit or workers changed. Check the yard.')
+      const [,source,helper]=c.key.split(':')
+      const b=s.ants.find(v=>v.id===Number(helper))
+      startRoute(s,b,s.foods[Number(source)],harvest,notify,false)
+      notify(s,'Worker '+b.number+' repeating '+s.foods[Number(source)].name+' · Worker '+a.number+' digging')
+      return issue(s,{type:'dig',queue:true})
+    }
     case 'joinScout': {
       const pair=pairedFind(s)
       if(!pair||pair.food.id!==c.id||c.partner!=null&&c.partner!==pair.partner.id)return notify(s,'No free pair at this find')
@@ -845,6 +858,12 @@ function auto(s,a,c){
     if(helper)harvest(s,helper,best,'Racing a lone forager in a pair')
   }
   if(best) return harvest(s,a,best,packing?'Packing exports from '+best.name:signals?.get(best.id)?.why)
+
+  if(!a.rival&&sugarNeed<=0&&proteinNeed<=0&&s.rooms===0){
+    const trial=spareTrip(s,a,team,routes,signals)
+    if(trial==='scout')return scout(s,a)
+    if(trial)return harvest(s,a,trial,'Testing a new sugar trail to '+trial.name)
+  }
   // Use spare labor only after normal harvesting, brood care and Focus.
   // A scout takes one leg. A relief escort checks back in after 15s or
   // as soon as the load is safe. Neither changes the worker's role.

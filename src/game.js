@@ -1,3 +1,4 @@
+import {spareGoal,shortenGoal,reviewFruit} from './next-fruit.js'
 import {visibleExit} from './lookout.js'
 import {flightClock} from './flight-window.js'
 import {digTime,pantryPath} from './tunnels.js'
@@ -1118,6 +1119,14 @@ function objective(a){
     return ['A different appetite',tip]
   }
   if(!s.stats.fed)return ['A different appetite','Follow a savory scent for protein to feed the brood.']
+  if(!s.rooms&&s.issued>=2){
+    const trail=spareGoal(s,a)
+    if(trail&&!eggWindow(s).working)return trail
+  }
+  if(s.rooms===1){
+    const offer=shortenGoal(s,a)
+    if(offer)return offer
+  }
   const goal=lateObjective(s)
   if(goal)return goal
   if(s.rooms<4){const room=eggWindow(s);if(room.full)return [room.working?'Making room':'Make room',room.tip]}
@@ -1224,6 +1233,9 @@ function hud(){
       goalAction==='help'?(soloLift(a)?'BACKTRACK · C ':s.liftCall?.caller===a.id?'CANCEL CALL · C ':'CALL · C ')+icon('help'):
       goalAction==='auto'?'AUTO · T '+icon('auto'):
       goalAction==='dig'?(a.haul?.digOnce?'SKIP DIG · K':'DIG · K')+icon('dig'):
+      goalAction?.startsWith('splitFruit:')?'TEACH &amp; DIG '+icon('dig'):
+      goalAction?.startsWith('cutFruit:')?'COMPARE TRAILS '+icon('map'):
+      goalAction?.startsWith('trialFruit:')?'REPEAT · '+statusName(a).toUpperCase()+' '+icon('order'):
       goalAction?.startsWith('teachMeals:')?'TEACH STOP '+icon('feed'):
       goalAction?.startsWith('compareLesson:')?'COMPARE TRAILS '+icon('map'):
       goalAction?.startsWith('swapRuns:')?(goalAction.endsWith(':undo')?'UNDO SWAP ':'SWAP RUNS ')+icon('order'):
@@ -1274,6 +1286,13 @@ function openRoute(id,points,gather=false,draft,repeat=false){
   }
   zoom=editing.alternative?.fit(w,h)??Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
   follow=false;survey=true;keys.clear();htmlToastClear()
+  if(draft?.scoutPath){
+    const points=draft.current.path.concat(s.home,food)
+    const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
+    const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys)
+    zoom=Math.min(zoom,(w-140)/(r-l+40),Math.max(140,h-355)/(b-t+40))
+    cam={x:(l+r)/2,y:(t+b)/2-45/zoom}
+  }
   updateRoute()
 }
 function updateRoute(){
@@ -1292,7 +1311,9 @@ function updateRoute(){
   }
   if(editing.draft){
     const d=editing.draft
-    html('routeTitle','<small>TEACH A DETOUR · PAUSED</small><b>'+food.name+' · '+details+
+    if(d.scoutPath)html('routeTitle','<small>COMPARE TRAILS · PAUSED</small><b>'+food.name+' · '+details+
+      '</b><span>Violet dots show her current trip, about '+d.current.seconds+'s. Set trail changes future trips for everyone. Cancel keeps her walk.</span>')
+    else html('routeTitle','<small>TEACH A DETOUR · PAUSED</small><b>'+food.name+' · '+details+
       '</b><span>Purple · '+(d.marked?'marked trail':'direct')+' ~'+d.current.seconds+'s. Set trail sends future carriers both ways. Red can move.</span>')
   }
   html('routeTools',button('undo','Undo')+button('resetpath','Direct'+(alt?duration([]):''))+
@@ -1917,6 +1938,17 @@ function action(key){
     }
     openPanel('campaign')
     return
+  }
+  if(type==='splitFruit')return act(type,{key})
+  if(type==='cutFruit'){
+    const draft=reviewFruit(s,player(),key)
+    if(!draft)return toast('The trip changed. Check Orders.')
+    return openRoute(id,[],false,draft)
+  }
+  if(type==='trialFruit'){
+    if(spareGoal(s,player())?.[2]!==key||eggWindow(s).working)
+      return toast('That trail or worker has changed. Check the yard.')
+    return selectFood(id,true)
   }
   if(type==='returnDig'){
     if(returningDig(s,player())?.[2]!==key)return toast('The trip changed. Check the chamber order.')

@@ -37,6 +37,7 @@ opening-split scent-order lift-call clutch-reunion last-shift-goal shift-choice 
 # These cases need a campaign in a particular state. Their own controllers
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
+    'next-fruit': (['next-fruit-run.js', '{tmp}'], '.'),
     'frontier-crossing': (['sunrise-run.js', '{tmp}'], '.'),
     'park-grain': (['park-grain-run.js', '{tmp}'], '.'),
     'independent-return': (['release-opportunity.js', '{tmp}'], '.'),
