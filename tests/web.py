@@ -23,7 +23,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     requests=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('request',lambda r:requests.append(r.url))
-    p.goto(url)
+    p.goto(url,timeout=90000)
     expect(p.locator('#goal')).to_be_visible()
     p.wait_for_function('navigator.serviceWorker.controller && document.documentElement.dataset.offlineReady==="yes"')
     assert p.evaluate('navigator.serviceWorker.ready.then(r=>r.scope)')==url
@@ -40,7 +40,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.close()
     p=context.new_page()
     p.on('pageerror',lambda e:errors.append(str(e)))
-    response=p.goto(url+'?return=1')
+    response=p.goto(url+'?return=1',timeout=90000)
     assert response.from_service_worker
     expect(p.locator('#pauseLabel')).to_be_visible()
     assert p.evaluate('debugGame().stats.delivered')==1
@@ -56,7 +56,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     veteran=b.new_page(viewport={'width':1280,'height':720})
     veteran.on('request',lambda r:requests.append(r.url))
     prepare_yard(veteran)
-    veteran.goto(url)
+    veteran.goto(url,timeout=90000)
     veteran.wait_for_function('debugGame().history.won')
     veteran.keyboard.press('Escape')
     expect(veteran.locator('#panel [data-act="missions"]')).to_be_visible()

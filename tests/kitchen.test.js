@@ -105,7 +105,12 @@ test('a crumb riding a worker survives a save but pays only on a deposit',()=>{
 
 test('Hide at breakfast pauses a focused jam crew while loaded trips clear, then resumes the order',()=>{
   const busy=prepare('north',4)
-  const sheltered=restored(busy)
+  const sheltered=restored(busy),crowded=restored(busy)
+  // Single file prevents a rush at the rim, but the floor can still be wiped.
+  assert.ok(ecologyOrder(busy,'space'))
+  play(crowded,21)
+  assert.ok(crowded.ecology.kitchen.coveredJam>0)
+  assert.ok(!crowded.ecology.swept)
   ecologyOrder(sheltered,'policy')
   assert.match(ecologyView(sheltered).detail,/Focus paused/)
   play(busy,69)

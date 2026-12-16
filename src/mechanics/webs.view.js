@@ -1,5 +1,32 @@
-import {radius,warning,empty,clear,webRisk,visibleWeb,redLoss} from '../webs.js'
+import {radius,warning,empty,clear,passages,webRisk,visibleWeb,homeWeb,redLoss} from '../webs.js'
 import {dist} from '../terrain.js'
+import {planRoute} from '../trail.js'
+
+// Check the same proposed routes as Orders before a pickup. Afterwards
+// use the carrier's actual path. A new order won't move a load in transit.
+const atRisk=(s,f)=>f?.seen&&f.amount&&webRisk(s,planRoute(s,f,f.planned?.points).path)
+function crossing(s,w){
+  if(!s.foods[w.source]?.seen)return
+  const canGuide=a=>!a.rival&&!a.visiting&&!a.inside&&!a.errand&&a.id!==s.satellite?.outer&&a.source!==w.source
+  const loaded=s.ants.find(a=>canGuide(a)&&a.load&&a.task==='home'&&s.foods[a.source]?.seen&&
+    a.path?.length&&webRisk(s,[a,...a.path]))
+  if(loaded)return loaded
+  // A crowd heading for the same fruit shares a single preview.
+  const checked=new Set()
+  for(const a of s.ants){
+    if(!canGuide(a)||a.load||a.task!=='forage'||checked.has(a.source))continue
+    checked.add(a.source)
+    if(atRisk(s,s.foods[a.source]))return a
+  }
+}
+const workerName=a=>'Worker '+String(a.number).padStart(2,'0')
+
+// Read a visible heading, never a rival's intended destination.
+function approaching(a,b,range,cosine){
+  if(!a.moving)return false
+  const d=dist(a,b)
+  return d<range&&Math.cos(a.angle)*(b.x-a.x)+Math.sin(a.angle)*(b.y-a.y)>cosine*d
+}
 
 export function webHint(s){
   const w=visibleWeb(s)
@@ -7,9 +34,16 @@ export function webHint(s){
   const seconds=Math.ceil(w.ready-s.time)
   if(w.clearing>0)return ['Breaking silk · '+Math.ceil(clear-w.clearing)+'s','Keep a worker near the spider until the web comes down.']
   const label=seconds<=0?'Web active':(w.losses?'Spider resetting':'Spider spinning')+' · '+seconds+'s'
-  if(seconds>0&&w.strike&&s.events.some(e=>e.time===w.strike&&e.text===redLoss))
-    return [label,'Red lost a load. If she gets home, her sisters may leave the patch open. Watch for stragglers.']
   const f=s.foods[w.source]
+  if(seconds>0&&w.strike&&s.events.some(e=>e.time===w.strike&&e.text===redLoss)){
+    const me=s.ants.find(b=>b.id===s.player)
+    if(me&&!me.auto&&!me.inside&&!me.load&&me.task==='idle'&&dist(me,w)<380-radius&&
+      s.ants.some(a=>a.rival&&a.visible&&!a.inside&&!a.visiting&&approaching(a,me,380,.96))){
+      const option=f?.seen&&f.amount&&dist(me,f)<180?'risk a pickup':'retreat (R)'
+      return [label,'Red lost a load. A Red worker is heading toward you. Step aside or '+option+'.','orders']
+    }
+    return [label,'Red lost a load. If she gets home, her sisters may leave the patch open. Watch for stragglers.']
+  }
   if(f?.seen){
     // Estimate the pressure from visible headings, never the rival's
     // target, recruitment count or route through the nest.
@@ -17,24 +51,39 @@ export function webHint(s){
     for(const a of s.ants){
       if(!a.rival||!a.visible||a.inside||a.visiting)continue
       if(a.load){if(dist(a,w)<200)carriers++;continue}
-      const d=dist(a,f)
-      if(a.moving&&d<250&&Math.cos(a.angle)*(f.x-a.x)+Math.sin(a.angle)*(f.y-a.y)>.8*d)incoming++
+      if(approaching(a,f,250,.8))incoming++
     }
     if(incoming>=2)return [label,incoming+' Red workers moving toward the '+f.name.toLowerCase()+'. Watch for a gap after the spider strikes.']
     if(carriers)return [label,'Red carriers here too. Take food while the way is open or bend your trail around the silk.']
+    const exposed=crossing(s,w)
+    if(exposed){
+      const cargo=s.foods[exposed.source]
+      if(!exposed.load)return [label,workerName(exposed)+' is heading for '+cargo.name.toLowerCase()+
+        '. Her return crosses the silk. Reroute before pickup.','orders']
+      return [label,workerName(exposed)+' is returning with '+cargo.name.toLowerCase()+
+        '. Follow her, then right-click a bend around the silk.','orders']
+    }
   }
-  return [label,'Carriers risk dropping food. Click the spider with an empty worker and stay 5s or bend the trail in Orders.']
+  return [label,'Click an open strand with an empty worker and stay 5s, or reroute each trail at risk.','orders']
 }
 
 export function webHTML(s){
   const w=visibleWeb(s)
   if(!w)return ''
-  const food=s.foods[w.source]
   const [title,detail]=webHint(s)
-  return '<div class="web"><strong>'+title+' · '+food.name+'</strong>'+
-    '<p class="detail">'+w.visits+' loaded crossings drew a spider. Sticky threads catch ground insects. In this model a snag costs the load and 15% health. '+detail+
-    ' A guard protects both sides. A snagged Red carrier can warn her nest off the route for 35s. Empty trails clear in '+empty+'s. Rain breaks silk.</p>'+
-    (food.amount&&food.seen?'<button data-act="plan:'+food.id+'">Reroute '+food.name+'</button>':'')+'</div>'
+  // Compare only what a player can preview in Orders. The calculation
+  // never needs a Red itinerary or the spinner's history of passages.
+  const origin=s.foods[w.source],carrier=crossing(s,w)
+  const watch=carrier?'<button data-act="watch:'+carrier.id+'">Follow '+workerName(carrier)+'</button>':''
+  const options=s.foods.filter(f=>atRisk(s,f))
+  const duty=homeWeb(s,w)?'A roving Guard here can clear the silk while her escort is safe. This helps Red too.':'A passing guard protects both sides.'
+  const label=origin?.seen?' · Spun over '+origin.name:''
+  const orders=options.map(f=>'<button data-act="plan:'+f.id+'">Reroute '+f.name+' #'+(f.id+1)+'</button>').join('')
+  const caution=options.length>1?'Several routes cross. A mark changes one trail from the next pickup. Clearing protects all of them. ':
+    options.length?'One route in the planner crosses here. ':''
+  return '<div class="web"><div class="row"><strong>'+title+label+'</strong>'+watch+orders+'</div>'+
+    '<p class="detail">'+caution+detail+'</p>'+
+    '<p class="detail">'+passages+' or more loaded crossings draw a spider. A snag costs the load and 15% health. '+duty+' A snagged Red carrier can warn her nest off the route for 35s. Empty trails clear in '+empty+'s. Rain breaks silk.</p></div>'
 }
 
 function oval(c,x,y,a,b,ink,angle=0){
@@ -118,6 +167,11 @@ export function drawWeb(c,s,zoom=1,clean=false){
   c.restore()
 }
 
+function spiderAt(s,p){
+  const w=visibleWeb(s)
+  if(w&&p&&dist(p,w)<42)return w
+}
+
 export default {
   phase:'hazard',hint:webHint,draw:drawWeb,
   orders:webHTML,
@@ -127,9 +181,9 @@ export default {
     return w&&w.y<f.y&&f.y-w.y<170&&Math.abs(f.x-w.x)<95
   },
   routeWarning:(s,path)=>webRisk(s,path)?' · Crosses web':'',
-  loadedMove:s=>visibleWeb(s)?'Deliver your load before pulling silk':'',
+  loadedMove:(s,p)=>spiderAt(s,p)?'Deliver your load before pulling silk':'',
   hit(s,p){
-    const w=visibleWeb(s)
-    if(w&&dist(p,w)<42)return {type:'move',x:w.x,y:w.y}
+    const w=spiderAt(s,p)
+    if(w)return {type:'move',x:w.x,y:w.y}
   }
 }

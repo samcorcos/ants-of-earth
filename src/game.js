@@ -1,5 +1,9 @@
-import {digTime} from './tunnels.js'
+import {visibleExit} from './lookout.js'
+import {flightClock} from './flight-window.js'
+import {digTime,pantryPath} from './tunnels.js'
 import {mountNarration} from './narration.js'
+import {raiding,raidFor,gateStatus} from './raids.js'
+import {sugarLabel,sugarHTML} from './sugar.js'
 import {drawPiece,teamReady} from './drag.js'
 import {study,studyHTML,studyControl} from './playtest.js'
 import {leadFlight} from './campaign.js'
@@ -11,7 +15,7 @@ import {choosePath} from './paths.js'
 import {fungalMeals,leafNeeded} from './tips.js'
 import {activeViews,mechanicKey,mechanicHint,terrainView,habitatView,atlasLink} from './mechanics/view.js'
 import {clashHint,clashTitle} from './clash.js'
-import {retrace,rememberBend,taughtReturn,forgetBend,drawComparison} from './old-trail.js'
+import {retrace,rememberBend,firstReturn,taughtReturn,forgetBend,drawComparison} from './old-trail.js'
 import {turns,supported,turnsHTML,unpack,turningResult} from './turns.js'
 import {harvestOrder} from './harvest.js'
 import {departure} from './frontier-flight.js'
@@ -29,7 +33,7 @@ import {drawPantry,pantryHTML,pantryOrder} from './pantry.js'
 import {drawLocalWatch,localRaidNote} from './red-region.js'
 import {attachTouch} from './touch.js'
 import {inboundSugar} from './cargo.js'
-import {drawOpening,openingOrder,openingHTML,liftHint} from './opening.js'
+import {drawOpening,openingOrder,openingHTML,liftHint,scoutGoal} from './opening.js'
 import {drawReclaim,reclaimHTML,blockade} from './recolonize.js'
 import {drawRivals,rivalNote} from './rival.js'
 import {redCache,cacheHint,drawCache} from './red-flight.js'
@@ -37,15 +41,20 @@ import {pledgeOrder} from './pledge.js'
 import {seasonOrder} from './seasons-long.js'
 import {birthPriority,quietFruit,coveredNotice,drawDistress,panelDistress,distressQueue,distressHTML,respond} from './distress.js'
 import {welcomeHTML,inviteSisters,drawWelcome} from './welcome.js'
+import {lastLoadGoal} from './first-reserve.js'
+import {mealScent} from './meal-scent.js'
+import {atFood,pickupGoal,clearWorkerLabel} from './approach.js'
+import {chamberGoal,earlyMealGoal,nurseryReadout} from './early-nursery.js'
 import {cohortHTML,cohortOrder} from './cohorts.js'
 import {recruitHTML,recruitOrder,drawRecruit} from './recruit.js'
-import {chooseTrip,canTeachTrip,firstTripGoal,firstTripHTML} from './first-trip.js'
+import {queuedPatch,patchLabel} from './haul.js'
+import {chooseTrip,canTeachTrip,handoffGoal,firstTripGoal,firstTripHTML} from './first-trip.js'
 import {beginHandoff,drawHandoff} from './handoff.js'
 import {drawTraffic,trafficHTML} from './traffic.js'
 import {placeHTML,placeStart,placeName,placeDescription} from './place.js'
 import {activeKey,dump,readActive,recoveryDialog,staleDialog} from './save.js'
-import {archiveRun,archiveHTML,restoreRun} from './archive.js'
-import {traceHTML,mountTrace,replayList} from './tracememory.js'
+import {archiveRun,archiveHTML,restoreRun,rememberShortage} from './archive.js'
+import {traceHTML,mountTrace,replayList,reviewLoss,mealMemory,mealButton} from './tracememory.js'
 import {endingOrder} from './endings.js'
 import {drawIncursion} from './incursion.js'
 import {drawContact} from './contact.js'
@@ -92,7 +101,10 @@ const $ = id => document.getElementById(id)
 const canvas=$('game'), ctx=canvas.getContext('2d',{alpha:false})
 const cream='#fff5dd', gold='#ffd581', coral='#ffa58d'
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
-const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
+const clock=t=>{
+  const seconds=Math.floor(t+1e-6)
+  return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
 const cap=str=>str.charAt(0).toUpperCase()+str.slice(1)
 let recovering=false
 let realm,selected,meetingIndex,notice='',chosen='trail',atlasRead=0
@@ -134,6 +146,7 @@ function trapKeys(e){
   stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
   e.preventDefault()
 }
+const race=flightClock()
 let tripUntil=0,birthUntil=0,reportKind,reportPriority=0
 function report(headline,body,action,label,glyph='journal',duration=14000,priority=3){
   if(performance.now()<birthUntil&&priority<reportPriority)return
@@ -173,7 +186,7 @@ function notifyBirth(e){
   const priority=birthPriority(s,e)
   if(!priority)return false
   const career=s.ants.find(a=>a.id===e.id)?.career
-  const raised=career?.nurses?.some(n=>n.hand)?' · You fed her':''
+  const raised=career?.nurses?.some(n=>n.trip)?' · From your nursery stop':career?.nurses?.some(n=>n.hand)?' · You fed her':''
   report(career?.frame?.raised?'LARGE WORKER':'NEW WORKER','Worker '+String(e.number).padStart(2,'0')+' emerged'+raised,'watch:'+e.id,'Follow her','ant',16000,priority)
   return true
 }
@@ -274,6 +287,7 @@ function save(background=false){
   }
 }
 function start(seed=42,restore=false,mode='oak',established=false,incoming){
+  mealScent.clear()
   if(lens)toggleLens()
   if(s&&!restore&&!s.over&&canWrite())archiveRun(snapshot())
   let loaded=incoming
@@ -321,6 +335,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
   if(!loaded)terrainView(s)?.arrive?.(s,screen,()=>zoom)
 }
 function inhabit(){
+  mealScent.clear()
   s=site(realm).sim
   study?.run(s,'visit')
   if(editing){editing=null;$('routeTitle').hidden=$('routeTools').hidden=true}
@@ -359,6 +374,8 @@ function act(type,opts={}){
   if(type==='move'||type==='drive')htmlToastClear()
   if(type==='switch'||type==='follow'){mark=null;birthUntil=0}
   if(type==='feed'||type==='dig')opts={...opts,queue:true}
+  if(type==='feed'&&player()?.haul&&(player().load==='protein'||player().task==='feed'||player().task==='tunnel'&&player().job==='feed'))
+    opts.resume=true
   send(type,opts)
   if(!['help','assign'].includes(type)){
     leaveOverview()
@@ -367,7 +384,7 @@ function act(type,opts={}){
   }
 }
 // A field click orders as many trips as one worker can safely complete.
-// Explicit pickups (E, Send me, Shift-click) still order a single trip.
+// Explicit pickups (E, Once, Shift-click) still order a single trip.
 function selectFood(id,repeat=false){
   const f=s.foods.find(f=>f.id===id),a=player()
   if(!f||!a)return
@@ -375,6 +392,7 @@ function selectFood(id,repeat=false){
   if(repeat&&f.seen&&f.heavy&&!strong(a))repeat=false
   if(a.load){
     if(repeat&&a.source===id&&f.seen)return act('repeat',{id})
+    if(a.source!==id)return act('move',{x:f.x,y:f.y,scentId:id,repeat,queue:true})
     return toast('Already carrying food · return to the nest')
   }
   if(f.seen&&f.amount&&!f.taught&&!f.planned&&!lens&&terrainView(s)?.route?.(s,f)){
@@ -392,7 +410,14 @@ function selectFood(id,repeat=false){
 // land where aimed.
 function followsNest(){
   const p=player()
-  return p?.haul?.loads>0?false:!!p?.inside
+  if(!p?.inside)return false
+  if(!p.haul?.loads)return true
+  // An explicit nursery stop is work the player chose. Keep that
+  // visit in view through the meal and optional chamber, and watch
+  // her leave the work site. Plain deposits still stay in the yard.
+  const task=p.task==='tunnel'?p.job:p.task
+  return !!(p.haul.feedOnce||p.haul.digOnce||task==='feed'||task==='dig'||
+    (task==='exit'||task==='idle')&&p.walked?.length>pantryPath.length)
 }
 function changeScene(nest,emerging=false){
   if(inside===nest)return
@@ -405,6 +430,7 @@ function changeScene(nest,emerging=false){
 function tick(){
   const a=player()
   if(!a||s.over)return
+  if(!trial)rememberShortage(s,snapshot)
   const axis=(x,y)=>Number(keys.has(x))-Number(keys.has(y))
   const dx=axis('d','a'),dy=axis('s','w')
   // The yard can stay in view while a repeating worker is underground.
@@ -412,6 +438,8 @@ function tick(){
   if(!inside&&!a.inside&&!survey&&(dx||dy))act('drive',{dx,dy})
   const first=s.firstClutch&&!s.firstClutch.batch&&!a.auto&&!s.incursion
   const delivered=first&&s.stats.delivered,meals=first&&s.stats.fed
+  const student=s.issued===2&&s.history?.handoff&&!s.history.handoff.dismissed&&s.ants.find(b=>b.id===s.history.handoff.id)
+  const delivering=student&&!student.career?.delivered&&student.task==='deposit'&&s.player!==student.id
   const exiting=a.inside&&a.job==='exit'
   step(s,1/30)
   study?.watch(s)
@@ -455,6 +483,11 @@ function tick(){
       if(quietFruit(s,event)||event.kind==='birth'&&!notifyBirth(event))continue
       if(event.kind==='delivery')tripUntil=0
       sound(event.kind)
+      // Keep the delivery sound. A live inset already has her source,
+      // the amount and what she does next. Preserve simultaneous receipts.
+      if(delivering&&event.kind==='delivery'&&student.career?.delivered===1&&
+        events.filter(e=>e.kind==='delivery').length===1&&student.career.firstTrip&&
+        !student.career.firstTrip.packed&&$('handoff')?.isConnected)continue
       if(event.kind==='alarm')urgent=true
       if(event.clash&&!s.incursion)continue
       if(s.sighting?.time===s.time&&event.text.startsWith('Rival scent'))continue // First contact has its own action.
@@ -474,11 +507,10 @@ function tick(){
       report('LARVA FED','Dig room for extra eggs · 1 sugar and '+digTime(s)+' seconds.','dig','Dig chamber','dig',20000,5)
   }
   if(s.sighting?.time===s.time)sighting()
-  if(s.clash?.time===s.time){
-    // A held direction cannot silently cancel a retreat or drive the next worker.
-    if(!survey)keys.clear()
-    if(!s.incursion)report('FIELD PARTY',clashTitle(s.clash),'groupPanel','Review','workers',16000,2)
-  }
+  // A held direction cannot silently cancel a retreat or drive the next worker.
+  if(!survey&&(a.id!==s.player||s.clash?.time===s.time))keys.clear()
+  if(s.clash?.time===s.time&&!s.incursion)
+    report('FIELD PARTY',clashTitle(s.clash),'groupPanel','Review','workers',16000,2)
   if(won)s.heatCelebration=true
   if(s.heatCelebration&&!s.over&&!s.incursion&&!realm.trips.some(t=>t.kind==='theft'&&t.to===realm.active)){
     delete s.heatCelebration
@@ -574,14 +606,23 @@ function badge(p,offset,text,color,cmd,pull=0){
       Y=origin.y+(q.y+offset-origin.y)*k
     }
   }
+  if(cmd.action==='pass'){
+    if(x<0||x>w)return
+    x=clamp(x,width/2+6,w-width/2-6)
+  }
   if(x<-width||x>w+width||Y<0||Y>h)return
   for(const l of labels)if(Math.abs(l.x-x)<(width+l.width)*.5&&Math.abs(l.y-Y)<(farther?46:32))Y=l.y+(farther?46:-33)
+  if(cmd.type==='food'&&!player().inside)
+    Y=clearWorkerLabel(screen(player()),x,Y,width,zoom,h)
   const isOver=Math.abs(hover.x-x)<width/2&&Math.abs(hover.y-Y)<16
   ctx.fillStyle=isOver?'#253525':'#141d17eb';ctx.strokeStyle=color+(isOver?'ff':'85')
   ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x-width/2,Y-14,width,28,14);ctx.fill();ctx.stroke()
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color
   ctx.fillText(text,x,Y+1)
   labels.push({x,y:Y,width,cmd})
+  if(cmd.type==='food'&&!p.seen&&scents&&!modal&&!editing&&x>0&&x<w&&Y>74&&Y<h-72&&
+     p.kind==='protein'&&s.issued===1&&document.elementFromPoint(x,Y)===canvas)
+    mealScent.observe(s,player(),p)
 }
 function surface(){
   const a=player(), time=s.time
@@ -661,7 +702,7 @@ function surface(){
   }
   const shadowable=s.ants.filter(b=>b.rival&&b.visible&&!b.inside&&dist(a,b)<380)
   if(shadowable.length&&!a.load&&!a.inside){
-    const target=shadowable.find(b=>a.shadowId===b.id)||shadowable.find(b=>b.emigrating)||shadowable.find(b=>b.load)||shadowable[0]
+    const target=shadowable.find(b=>a.shadowId===b.id)||visibleExit(s,a)||shadowable.find(b=>b.emigrating)||shadowable.find(b=>b.load)||shadowable[0]
     badge(target,-Math.max(33,36*zoom),target.id===a.shadowId?'Following rival':target.emigrating?'Shadow escort':'Shadow rival',coral,{type:'shadow',id:target.id})
   }
   const cache=redCache(s)
@@ -690,7 +731,19 @@ function hit(p,repeat=false){
   const rival=s.ants.find(b=>b.rival&&b.visible&&!b.inside&&dist(q,b)<22)
   if(rival)return {type:'shadow',id:rival.id}
   const food=s.foods.find(f=>f.seen&&f.amount&&dist(f,q)<50)
-  if(food&&(!a.load||repeat))return {type:'food',id:food.id}
+  if(food&&(!a.load||repeat)){
+    // A direct click on a worker shouldn't redirect her load. Keep the
+    // center of the fruit, its label and Shift-click available for food.
+    if(repeat){
+      let worker,nearest=Math.min(12,dist(q,food))
+      for(const b of s.ants)if(!b.rival&&!b.inside){
+        const d=dist(q,b)
+        if(d<nearest){worker=b;nearest=d}
+      }
+      if(worker)return {type:'inspect',id:worker.id}
+    }
+    return {type:'food',id:food.id}
+  }
   const ant=s.ants.find(a=>!a.inside&&!a.rival&&dist(q,a)<Math.max(20,14/zoom))
   if(ant)return {type:'inspect',id:ant.id}
   if(s.shaft&&dist(q,s.shaft)<40)return {type:'home',east:true}
@@ -772,7 +825,7 @@ canvas.onpointerdown=e=>{
   const c=hit(hover,e.button===0&&!e.shiftKey)
   if(c?.raid&&player().load)return toast('Choose an empty worker to raid the stores')
   if(c?.type==='move'&&player().load){
-    const reminder=habitatView(s)?.loadedMove?.(s)
+    const reminder=habitatView(s)?.loadedMove?.(s,c)
     if(reminder){toast(reminder);act('home');return}
   }
   if(!e.button&&['orders','stores'].includes(c?.type))return openPanel(c.type)
@@ -830,11 +883,14 @@ function objective(a){
   if(s.incursion){
     const raid=realm.trips.find(t=>t.kind==='theft'&&t.to===realm.active)
     const left=raid?(1-raid.progress)*raid.duration:s.incursion.ends-s.time
+    if(s.group?.mode==='gate')return ['Raid · '+gateStatus(s),'Follow their blue rings. P releases the party or repeats this defense next time.']
+    if(raid&&!raiding(realm,raid))return ['Red still here · '+clock(Math.max(0,Math.ceil(left-1e-6))),
+      'They can’t steal now. Press P to protect workers or H to shelter underground.']
     return ['Raid · '+clock(Math.max(0,Math.ceil(left-1e-6))),'Press P to hold the glowing entrance, or post guards from the Atlas.']
   }
   const clutch=clutchHint(s,a)
   if(clutch)return clutch
-  const clash=clashHint(s,a)
+  const clash=clashHint(s,a,realm)
   if(clash)return clash
   if(s.hungry>0)return ['The workers are hungry',(inboundSugar(s)||'Find fruit now. ')+'Workers will start dying in '+clock(120-s.hungry)+'.']
   if(a.errand==='marker'){
@@ -906,12 +962,31 @@ function objective(a){
     return ['Habitat secured','Open Atlas to check supplies, guide selection or plan the next flight.']
   }
   if(s.history.holding||(!s.history.won&&sisters().length>=8&&s.sugar>1))return lateObjective(s)
+  const next=queuedPatch(a)
+  if(next)return ['Next · '+patchLabel(s,next),'Finish delivering '+a.load+', then '+(next.repeat?'repeat this trail if safe.':'make one trip.')+' Click another patch to change it.']
   const firstJob=firstWorkerGoal(s,a,scents,a.scentId)
   if(firstJob)return firstJob
+  const pickup=!inside&&pickupGoal(s,a)
+  if(pickup)return pickup
   const carried=habitatView(s)?.carried?.(s,a)
   if(carried)return carried
+  const chamber=chamberGoal(s,a)
+  if(chamber)return chamber
+  if(a.haul&&(a.task==='feed'||a.task==='tunnel'&&a.job==='feed'))
+    return ['Feeding one larva','She’ll go back to the trail if food remains and the way is safe.']
+  if(a.haul&&a.load==='protein'&&s.larvae&&fungalMeals(s))
+    return a.haul.feedOnce?['Nursery stop queued',!s.rooms&&s.habitat==='home'&&s.sugar>1&&!s.searchNest?
+      'Unload and feed, then repeat. Press N to skip feeding. K adds a dig for one sugar.':
+      'Unload, feed one larva, then return to the trail. Press N again to skip feeding.','feed']:
+      ['A meal for the larva','Press N to feed once after unloading, then resume Repeat. Skip the stop to reach the next load sooner.','feed']
+  const scout=scoutGoal(s,a)
+  if(scout)return scout
+  const meal=earlyMealGoal(s,a)
+  if(meal)return meal
   if(s.habitat==='home'&&a.load==='protein'&&s.issued===1&&s.larvae&&!s.stats.fed)
-    return ['A meal for the larva',a.afterDrop?.type==='feed'?'Feeding after delivery. The older pupa needs no food.':'Press N to feed the larva after delivery. The older pupa needs no food.']
+    return ['A meal for the larva','Press N to feed the larva after delivery. The older pupa needs no food.','feed']
+  if(a.haul&&a.load==='sugar'&&!a.haul.loads&&!s.stats.delivered&&s.issued===1&&s.mode==='oak'&&!a.inside&&canBend(s,a))
+    return ['Choose your route','Right-click a bend to guide this load. Finish the trip to teach a trail to your sister.']
   if(!a.auto&&canBend(s,a))return ['Carry it home','Right-click a detour or press Shift + WASD to skirt Red. H goes straight home.']
   if(a.task==='forage'&&(!a.auto||!s.stats.delivered))return ['On the trail',a.reason+'. Bring a load home to teach your sisters the outward path.']
   if(!s.stats.delivered&&s.mode==='lean')return ['A lean summer','There’s a little sugar out west. Where will the next load come from?']
@@ -919,7 +994,7 @@ function objective(a){
   if(scents&&!s.stats.delivered&&a.task==='idle'&&dist(a,s.home)<50&&s.foods[a.source]?.heavy)return ['Back at the entrance','Choose another savory scent for protein or a gold one for sugar.']
   const scentHint=scents&&habitatView(s)?.scentHint?.(s,a)
   if(scentHint)return scentHint
-  if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click a scent to investigate, or walk with WASD. Sweet food fuels the workers.']
+  if(!s.stats.delivered)return ['Find the first meal',matchMedia('(pointer:coarse)').matches?'Tap a gold scent to collect sugar. Drag to survey, pinch to zoom.':'Click gold for sugar or coral for protein. Walk with WASD and press E near food to bring back one load.']
   if(s.larvae&&!fungalMeals(s))return ['Grow the next meal',leafNeeded(s)?'Collect fruit to bring leaves for the fungus.':'Assign a Nurse in Workers, or leave a General on Auto. Open Lineage to see the garden.']
   if(s.history.won&&s.sugar>1)return ['Beyond the oak','Use Atlas to visit a daughter nest, send settlers or guard the gates. Menu → Missions tracks your campaign.']
   if(s.history.firsts.sister&&s.time-s.history.firsts.sister.time<30&&sisters().length===2&&s.habitat==='home'&&s.sugar>1)
@@ -928,6 +1003,13 @@ function objective(a){
   if(s.contact&&!a.inside&&!s.rival.seen&&s.time-s.history.firsts.neighbor?.time<60)return ['Where do they live?','Shadow a rival east or pull back. A lone carrier is vulnerable.']
   if(s.mode==='lean'&&s.foods[0].amount===0&&!s.foods.some(f=>f.seen&&f.kind==='sugar'&&f.amount))return ['The peach is gone','Look south under the oak or east by the slab. Your colony needs more fruit.']
   if(s.sugar<=1)return ['Running on empty','Follow a sweet scent. Workers need sugar to stay alive.']
+  const reserve=lastLoadGoal(s,a,inside,scents)
+  if(reserve)return reserve
+  const lesson=handoffGoal(s,a,inside)
+  if(lesson&&s.firstTrip?.repeat)return mealScent.goal(s,a,scents)??lesson
+  if(lesson?.[2]?.startsWith('teachFirst:')&&firstReturn(site(realm),Number(lesson[2].split(':')[1])))
+    return ['Which path should she learn?','Open Brood to teach your outward path or use your return bend both ways.','stores']
+  if(lesson)return lesson
   if(!s.stats.fed&&s.lineage?.species==='fungus'&&s.larvae&&(s.protein||s.brood.some(b=>b.extra))){
     return ['Tend the brood',s.brood.some(b=>b.extra)?
       'Feed twice for a large sister. Open Brood to stop after one meal.':
@@ -957,6 +1039,19 @@ function hud(){
   const a=player()
   if(!a)return
   const view=unlocks(s,realm)
+  // The deadline follows game time. Keep the focused button in place as
+  // seconds change, and never cover a higher-priority alert or stop play.
+  const opportunity=race.update(realm,view,speed,!modal&&!lens&&!editing&&!trial&&!s.over&&
+    !s.incursion&&(reportPriority<5||performance.now()>=birthUntil),paused)
+  if(opportunity){
+    const link='site:'+opportunity.id
+    if(reportKind!=='QUEEN RACE'||$('birth').querySelector('button')?.dataset.act!==link)
+      report('QUEEN RACE',opportunity.body,link,'Atlas · B','map',2000,4)
+    const span=$('birth').querySelector('span')
+    if(span.firstChild.textContent!==opportunity.title)span.firstChild.textContent=opportunity.title
+    if(span.lastChild.data!==opportunity.body)span.lastChild.data=opportunity.body
+    birthUntil=performance.now()+2000
+  }else if(reportKind==='QUEEN RACE')birthUntil=0
   teach(view)
   $('territory').hidden=!view.atlas
   $('mapTools').children[1].hidden=!view.workers&&follow
@@ -970,7 +1065,7 @@ function hud(){
   $('territory').classList.toggle('alert',realm.log.at(-1)!==atlasRead)
   html('time',clock(s.time))
   html('pause',icon(paused?'play':'pause'))
-  html('speed',speed+'×')
+  html('speed',race.pace(speed)+'×')
   $('routeTitle').hidden=$('routeTools').hidden=!editing
   $('pauseLabel').hidden=!paused||!!modal||!!editing
   for(const id of ['dock','status'])$(id).hidden=!!editing
@@ -988,36 +1083,64 @@ function hud(){
   const pause=reservePause(s,a)
   $('status').title=(pause?.why||a.reason)+(view.workers?' · Click to inspect':'')
   $('mapTools').children[1].classList.toggle('active',follow)
-  html('stores',[
+  // A changing balance must not steal keyboard focus or swallow a click
+  // between pointerdown and pointerup. Keep each pantry button in place.
+  const stores=$('stores')
+  const balances=[
     ['sugar',s.sugar,gold],['protein',s.protein,coral],['brood',s.brood.length,cream],['workers',sisters().length,'#b8df99']
-  ].map(([name,n,color])=>button(name==='workers'&&view.workers?'workers':'stores',`<span style="color:${color}">${icon(name)}</span><span>${n}<small>${name.toUpperCase()}</small></span>`)).join(''))
-  $('trip').hidden=!inside||w<=900||performance.now()>tripUntil
+  ]
+  if(!stores.childElementCount)stores.innerHTML=balances.map(([name,,color])=>
+    button('stores',`<span style="color:${color}">${icon(name)}</span><span></span>`)).join('')
+  balances.forEach(([name,n],i)=>{
+    const item=stores.children[i],act=name==='workers'&&view.workers?'workers':'stores'
+    if(item.dataset.act!==act)item.dataset.act=act
+    const text=`${n}<small>${name==='sugar'?sugarLabel(s):name.toUpperCase()}</small>`
+    if(item._html!==text)item.lastElementChild.innerHTML=item._html=text
+  })
+  const liveHandoff=!!$('handoff')?.isConnected
+  $('trip').hidden=!inside||w<=900||performance.now()>tripUntil||liveHandoff&&!s.stats.lost
   $('birth').hidden=performance.now()>birthUntil
   let [title,hint,goalAction]=objective(a)
   if(inside&&title==='Find the first meal'&&a.task==='idle'&&!a.load)
     hint=a.inside?'Press E to surface and search for sugar.':'Press Tab to see the yard again. '+(scents?'Click a gold scent for sugar.':'Press Q to show food scents.')
   const terrain=inside?null:terrainView(s)
   const local=terrain?.goal?.(s,a)
-  if(local)[title,hint]=local
+  if(local)[title,hint,goalAction]=local
   const pupa=s.brood.find(b=>b.stage==='pupa')
   const eta=pupa&&sisters().length===1?'<div class="eta">First sister · '+clock((1-pupa.progress)*240)+'<progress value="'+pupa.progress.toFixed(2)+'" max="1"></progress></div>':''
   const warning=terrain?.warning?.(s,a,view.orders)
   const danger=warning?'<div class="eta">'+warning+'</div>':exposed(a.x,a.y)&&s.heat>.4?'<div class="eta">Hot pavement · seek the crack</div>':''
   hint=goalText(hint)
   // The nursery already labels this pupa's countdown. Leave space for Visit queen.
-  const readout=inside&&eta?'':eta+danger+(view.workers?'<div class="eta">'+cycle()+'</div>':'')
+  const nursery=nurseryReadout(s,clock,inside)
+  const readout=(nursery??(inside?'':eta))+danger+
+    (view.workers&&(!nursery||s.heat>.4)?'<div class="eta">'+cycle()+'</div>':'')
   if(link){
     html('goal',link.card(icon))
+  }else if(liveHandoff&&title==='Two workers'){
+    $('goal').dataset.act='stores'
+    const control=a.auto?'T to take over '+statusName(a)+'.':'T for Auto, or lead '+statusName(a)+' yourself.'
+    html('goal','<small>BROOD '+icon('brood')+'</small><span>'+control+'</span>'+readout)
   }else{
     if(goalAction)$('goal').dataset.act=goalAction
-    const label=goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
+    const label=goalAction==='feed'?(a.haul?.feedOnce?'SKIP MEAL':'FEED · N')+icon('feed'):
+      goalAction==='dig'?(a.haul?.digOnce?'SKIP DIG · K':'DIG · K')+icon('dig'):
+      goalAction?.startsWith('opening:bring-')?'REPEAT HERE '+icon('order'):
+      goalAction?.startsWith('opening:early-')?'SCOUT · 2 MIN '+icon('map'):
+      goalAction==='opening:end'?'END SHIFT '+icon('close'):
+      goalAction?.startsWith('mealScent:')?'FOLLOW NORTHWEST '+icon('scent'):
+      goalAction?.startsWith('pickupOnce:')?'TAKE ONE · E '+icon('ant'):
+      goalAction?.startsWith('teachFirst:')?'TEACH ROUTE '+icon('order'):
+      goalAction==='orders'?'FORAGING ORDERS '+icon('order'):goalAction==='stores'?'BROOD '+icon('brood'):s.searchNest?'NEST SEARCH · ORDERS '+icon('order'):habitat?'HABITAT ORDERS '+icon('map'):'FIELD JOURNAL '+icon('journal')
     html('goal','<small>'+label+'</small><b>'+title+'</b><span>'+hint+'</span>'+readout)
   }
   const task=a.task==='deposit'?'Unloading':pause?pause.label:a.errand==='marker'&&a.auto&&a.task==='idle'?'Renewing trail':a.task==='tunnel'?({feed:'To nursery',dig:'To dig site',deposit:'To pantry',exit:'To exit',visit:'To queen'}[a.job]||'Tunnel'):cap(a.task)
   const patch=a.haul&&s.foods[a.haul.source]
   html('status',icon('ant')+'<div><small>'+(!follow?'OBSERVING':a.grip?'PAIRED HAUL':a.inspecting?'NEST SEARCH':a.haul?'REPEAT · '+a.haul.loads+' STORED':a.auto?'AUTO · '+cap(a.role||'general').toUpperCase():'IN CONTROL')+'</small><b>'+statusName(a)+frameLabel(a)+'</b><span class="detail">'+(patch?.seen?patch.name+' · ':'')+task+(a.nextJob?' → '+a.nextJob:'')+(a.load?' · '+a.load:'')+(a.progress>0?' · '+Math.round(a.progress*100)+'%':'')+'</span></div>')
   const pick=inside?['exit','Surface','exit','E']:['home','Nest','home','H']
-  const actions=[pick,...(inside?[['feed','Feed','feed','N'],['dig','Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.haul?'End repeat':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  const mealLabel=a.haul?.feedOnce?'Skip feed':a.haul&&a.load==='protein'&&s.larvae&&fungalMeals(s)?'Feed once':'Feed'
+  const actions=[pick,...(inside?[['feed',mealLabel,'feed','N'],['dig',a.haul?.digOnce?'Skip dig':'Dig','dig','K']]:[['survey',survey?'Drive':'Survey','map','V'],['scents','Scents','scent','Q']]),['orders','Orders','order','O'],['auto',a.grip?'Let go':a.inspecting?'Recall':a.haul?'End repeat':a.auto?'Take over':'Auto','auto','A'],inside?['visit','Queen','eye','G']:soloLift(a)?['help','Backtrack','retreat','C']:['help','Call','help','C'],['cancel','Stop','cancel','Z']]
+  if(!inside&&(goalAction==='feed'||a.haul?.digOnce&&a.load==='protein')&&s.issued<=2)actions.splice(1,0,['feed',mealLabel,'feed','N'])
   const visibleActions=actions.filter(([action])=>{
     if(action==='orders')return view.orders
     if(action==='auto')return a.grip||view.workers||a.auto||a.inspecting
@@ -1034,6 +1157,11 @@ function openRoute(id,points,gather=false,draft,repeat=false){
   if(!food?.seen||!food.amount)return
   editing={food,gather,draft,repeat,alternative:draft?null:terrainView(s)?.route?.(s,food),points:points?.slice()??food.planned?.points.slice()??[],previous:{zoom,cam,follow,survey}}
   cam={x:(s.home.x+food.x)/2,y:(s.home.y+food.y)/2}
+  const planner=activeViews(s).find(v=>v.plan?.(s,food))
+  if(planner){
+    editing.planner=planner
+    cam=planner.center?.(s,food,editing.points)??cam
+  }
   zoom=editing.alternative?.fit(w,h)??Math.min(1.4,(w-200)/(Math.abs(s.home.x-food.x)+310),(h-200)/(Math.abs(s.home.y-food.y)+310))
   follow=false;survey=true;keys.clear();htmlToastClear()
   updateRoute()
@@ -1046,7 +1174,12 @@ function updateRoute(){
   const title=alt?.title??'TRAIL PLANNING'
   const tip=alt?.tip??'Click up to eight bends from nest to food. WASD pans. Workers take this path on future trips.'
   html('routeTitle','<small>'+title+' · PAUSED</small><b>'+food.name+' · '+details+'</b><span>'+tip+'</span>')
-  const duration=path=>' · '+planRoute(s,food,path).seconds+'s'
+  const preview=editing.planner?.forecast?.(s,food,plan,editing.gather,editing.repeat)
+  if(preview)html('routeTitle','<small>'+editing.planner.name+' · PAUSED</small><b>'+preview.detail+'</b><span>'+preview.tip+'</span>')
+  const duration=path=>{
+    const p=planRoute(s,food,path)
+    return ' · '+(preview?.duration?.(p)??p.seconds)+'s'
+  }
   if(editing.draft){
     const d=editing.draft
     html('routeTitle','<small>TEACH A DETOUR · PAUSED</small><b>'+food.name+' · '+details+
@@ -1093,7 +1226,7 @@ function openPanel(name,interruption=false){
     case 'campaign':
       title='Colony atlas'
       if(!atlasView(realm,view).nodes.some(n=>n.id===selected))selected=realm.active
-      body=expeditionHTML(realm,selected,notice,objective(player()),!!departure(realm),view)
+      body=expeditionHTML(realm,selected,notice,terrainView(s)?.goal?.(s,player())??objective(player()),!!departure(realm),view)
       notice='';atlasRead=realm.log.at(-1)
       break
     case 'chooseLand':
@@ -1110,7 +1243,7 @@ function openPanel(name,interruption=false){
       break
     case 'memory':
       title='Trail memories'
-      body=traceHTML(realm,selected)
+      body=traceHTML(realm,selected,interruption?.inspected)
       break
     case 'missions':
       title='The campaign'
@@ -1146,7 +1279,7 @@ function openPanel(name,interruption=false){
       break
     case 'groupPanel':
       title='Field party'
-      body=reclaimHTML(realm,site(realm))+groupHTML(s)
+      body=reclaimHTML(realm,site(realm))+groupHTML(s,raidFor(realm))
       break
     case 'orders':{
       title='Foraging orders'
@@ -1156,14 +1289,14 @@ function openPanel(name,interruption=false){
       const d=taughtReturn(site(realm))
       body=(d?row(d.title,btn('detour','Teach this detour','order')):'')+ordersHTML(s,btn,view,realm)+
         '<div class="orderReport"><strong>'+cycle()+'</strong>'+forecastText+
-        (view.rival?btn('groupPanel','Field party · P','workers'):'')+'</div>'+
+        (view.rival||s.group||s.gateWatch||raidFor(realm)?btn('groupPanel','Field party · P','workers'):'')+'</div>'+
         (habitatView(s)?.orders?.(s)||'')+trafficHTML(s)+standing
       break
     }
     case 'stores':
       title='Inside the nest'
-      body=row('Sugar · worker energy and excavation',s.sugar)+row('Protein · larval food',s.protein)+row('In transit',sisters().filter(a=>a.load).length+' loads')+row('Workers and brood',sisters().length+s.brood.length+' / '+s.capacity)+
-        firstTripHTML(s)+nurseryHTML(s,row)+btn('home','Return to nest','home')
+      body=row('Sugar · worker energy and excavation',s.sugar)+row('Protein · larval food',s.protein)+row('Loads in transit',sisters().filter(a=>a.load).length)+row('Workers and brood',sisters().length+s.brood.length+' / '+s.capacity)+
+        sugarHTML(s)+firstTripHTML(s,site(realm))+nurseryHTML(s,row)+btn('home','Return to nest','home')
       break
     case 'distress':
       title='Colony alerts'
@@ -1182,7 +1315,7 @@ function openPanel(name,interruption=false){
       break
     case 'inspect':
       title=statusName(a)
-      body=inspectorHTML(s,a,button,row)+cohortHTML(s,a)
+      body=inspectorHTML(s,a,button,row,mealButton(realm,a))+cohortHTML(s,a)
       break
     case 'end':case 'restart':
       title=name==='end'?'The last worker':'Begin again?'
@@ -1200,7 +1333,7 @@ function openPanel(name,interruption=false){
         studyHTML(btn)+
         '<details><summary>Controls and field guide</summary><p>Shortcuts unlock with their tools. Show everything enables them immediately.</p><h2>Walk the trail</h2><p>Click to move. On touchscreens drag to survey, pinch to zoom and tap Follow to return. Click a scent or food source to repeat safe solo trips until it runs out. Click it again to finish this trip, or press T to take control. Shift-click for one trip. Hold WASD to steer. While carrying food, right-click a waypoint or press Shift + a WASD direction to detour and continue home. H cancels the detour. Bring a detour home to compare it in Orders and teach it both ways. Drag with the middle mouse button to survey. V fits the whole yard. Zoom with the wheel and pan with WASD. Press V or F to restore your zoom and follow again. Click a worker to inspect her. Press E near a food source to collect. Survey reveals routes, threats and heat. Tab swaps views without moving a worker.</p>'+
         '<p>Gold scents lead to sugar. Coral scents lead to protein. A beetle takes two workers or one large sister. Call a free sister when you reach it. Click a red-ringed rival to shadow her. Get too close and the smaller group retreats. Ties scatter both sides.</p>'+
-        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Press K in the yard or nest to dig. A carrier unloads first. Watch the nursery for new workers. In Orders, Send me makes one trip. Hold or Shift-click Send me to repeat a solo run. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. Brood sets one destination for your first sister before she emerges. She’ll choose her own work if you leave it open.</p>'+
+        '<h2>At the nest</h2><p>Loads go into storage automatically. Click a chamber to visit, feed or dig. Press K in the yard or nest to dig. A carrier unloads first. Watch the nursery for new workers. In Orders, choose Repeat or Once under Send me. Use Finish trip to end a repeat after the current load. Send colony focuses free carriers there until you restore balance. The map icon edits a trail. In Brood you can give your first sister a single trip or a route you’ve already repeated. She’ll choose her own work if you leave it open.</p>'+
         '<p><strong>Space</strong> pause · <strong>X</strong> speed · <strong>F</strong> follow · <strong>V</strong> survey · <strong>H</strong> nest · <strong>E</strong> exit · <strong>R</strong> retreat · <strong>Esc</strong> menu</p></details>'
   }
   if(trial){
@@ -1223,7 +1356,7 @@ function openPanel(name,interruption=false){
   if(trial)$('panel').querySelectorAll('[data-act="frontier"],[data-act="sharedFlight"],[data-act="archive"]').forEach(el=>el.remove())
   $('shade').hidden=false;$('panel').scrollTop=0
   if(name==='memory')mountTrace($('panel'),realm,selected,interruption)
-  if(name==='orders')bindAtlas(s,action)
+  if(name==='orders')bindAtlas(s)
   if(name==='chooseLand')bindLand((seed,mode)=>start(seed,false,mode))
   if(name==='campaign')drawEarth($('earth'),atlasView(realm,view),selected,id=>action('site:'+id),followAt,id=>action('pacific:'+id),(id,journey)=>{selected=id;openPanel('memory',{journey})})
   $('panel').querySelector('button')?.focus({preventScroll:true})
@@ -1259,7 +1392,7 @@ function followAt(place,id,draft){
     save()
     return
   }
-  if(draft){openRoute(draft.id,draft.points);return}
+  if(draft){openRoute(draft.id,draft.points,!!draft.repeat,undefined,!!draft.repeat);return}
   if(id!=null&&s.ants.some(a=>!a.rival&&a.id===id)){
     act('follow',{id})
     cam={x:player().x,y:player().y}
@@ -1276,6 +1409,7 @@ function shortcut(key,args){
   action(key)
 }
 function action(key){
+  if(key==='campaign'&&!modal&&race.destination)key='site:'+race.destination
   if(key.startsWith('study:')){
     studyControl(key.split(':')[1],s)
     return openPanel(s.over?'end':'menu')
@@ -1348,7 +1482,9 @@ function action(key){
   }
   if(type==='opening'){
     const result=openingOrder(s,arg,command)
-    if(arg.startsWith('track-self-')&&s.track?.mission?.direct){
+    if(arg.startsWith('track-self-')&&s.track?.mission?.direct||
+       arg.startsWith('track-watch-')&&s.track?.lookout?.exits||
+       arg.startsWith('track-tail-')&&player()?.task==='shadow'){
       keys.clear()
       leaveOverview();follow=true;survey=false
       changeScene(false)
@@ -1395,7 +1531,7 @@ function action(key){
     save();openPanel('distress');return
   }
   if(type==='relief'){
-    notice=addRelief(realm,arg,key.split(':')[2])
+    notice=addRelief(realm,...key.split(':').slice(1))
     save();openPanel('distress')
     return
   }
@@ -1432,10 +1568,10 @@ function action(key){
     openPanel(s.over?'end':'restart');$('panel').scrollTop=scroll;return
   }
   if(type==='group'){
-    const result=groupOrder(s,arg)
+    const result=groupOrder(s,arg,raidFor(realm))
     if(reportKind==='FIELD PARTY')birthUntil=0
     save()
-    if(arg.startsWith('size-'))openPanel('groupPanel')
+    if(arg.startsWith('size-')||arg.startsWith('watch-'))openPanel('groupPanel')
     else closePanel()
     toast(result)
     return
@@ -1516,6 +1652,13 @@ function action(key){
     $('panel').scrollTop=top
     return
   }
+  if(type==='mealMemory'&&modal==='inspect'){
+    const link=mealMemory(realm,s.ants.find(a=>!a.rival&&a.id===id))
+    if(!link)return toast('This return is no longer in the field record')
+    selected=link.site
+    openPanel('memory',{journey:link.journey,inspected:id})
+    return
+  }
   if(type==='recallFall'){
     const n=site(realm,arg),seed=Number(key.split(':')[2])
     const trip=n?.memories?.findLast(t=>t.seed===seed&&t.path.length)
@@ -1528,11 +1671,12 @@ function action(key){
   }
   if(type==='oldTrail'&&modal==='memory'){
     const n=site(realm,selected)
-    const draft=retrace(n,replayList(n)[id])
+    const r=replayList(n)[id],draft=retrace(n,r)??reviewLoss(n,r)
+    const gather=key.endsWith(':gather')&&n.id===realm.active&&!!draft?.water?.worker
     if(!draft?.points||!visit(realm,n.id))return
     closePanel()
     if(s!==n.sim)inhabit()
-    openRoute(draft.id,draft.points)
+    openRoute(draft.id,draft.points,gather)
     return
   }
   if(type==='replayBreak'){selected=arg;openPanel('memory',true);return}
@@ -1547,7 +1691,7 @@ function action(key){
     $('panel').querySelector('[data-act="markers:'+arg+':0"]')?.focus({preventScroll:true})
     return
   }
-  if(type==='packer'){followAt(arg,Number(key.split(':')[2]));return}
+  if(type==='packer'||type==='watchScout'){followAt(arg,Number(key.split(':')[2]));return}
   if(type==='markers'){notice=markerOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
   if(type==='pledge'){notice=pledgeOrder(realm,arg,Number(key.split(':')[2]));save();openPanel('campaign');return}
   if(type==='climate'){notice=seasonOrder(realm,arg,key.split(':')[2]);save();openPanel('campaign');return}
@@ -1555,7 +1699,7 @@ function action(key){
   if(type==='lineage'){const top=$('panel').scrollTop;toast(lineageOrder(s,arg));save();openPanel('lineages');$('panel').scrollTop=top;return}
   if(type==='intercept'){
     birthUntil=0
-    if(!site(realm,arg)?.sim?.incursion||!visit(realm,arg))return toast('The raid is over')
+    if(!(site(realm,arg)?.sim?.incursion||raidFor(realm,arg))||!visit(realm,arg))return toast('The raid is over')
     if(s!==site(realm).sim)inhabit()
     speed=1
     openPanel('groupPanel')
@@ -1600,8 +1744,30 @@ function action(key){
     closePanel();inhabit();toast(message);return
   }
   if(type==='branch'){selected=arg;openPanel('branch');return}
-  if(type==='errand'){
-    const result=chooseTrip(s,id)
+  if(type==='mealScent')return mealScent.take(s,player(),scents,id,act,toast)
+  if(type==='pickupOnce'){
+    if(!inside&&pickupGoal(s,player())?.[2]===key)return selectFood(id)
+    return toast('Walk closer to the food')
+  }
+  if(type==='teachBend'||type==='forgetBend'){
+    const f=s.foods[id]
+    if(!f||s.issued!==1||s.rooms||!f.seen||!f.taught||s.habitat!=='home')return
+    if(type==='forgetBend'){
+      if(!f.planned)return
+      send('trail',{id,points:null,resumeWalk:true})
+    }else{
+      const d=firstReturn(site(realm),id)
+      if(!d)return toast('That return is no longer available')
+      send('trail',{id,points:d.points})
+      if(!f.planned)return
+      forgetBend(s,f)
+    }
+    save()
+    openPanel('stores')
+    return
+  }
+  if(type==='errand'||type==='teachFirst'){
+    const result=chooseTrip(s,id,type==='teachFirst'||key.split(':')[2]==='repeat')
     save()
     closePanel()
     toast(result)
@@ -1647,7 +1813,7 @@ function action(key){
       scents=true
       act('move',{x:s.home.x,y:s.home.y})
       return toast('Back to the entrance · look for another savory scent')
-    case 'scents':scents=!scents;return
+    case 'scents':scents=!scents;if(!scents)mealScent.clear();return
     case 'scene':
       leaveOverview()
       changeScene(!inside)
@@ -1668,7 +1834,7 @@ function action(key){
       follow=true;survey=false;changeScene(followsNest())
       return
     case 'pause':paused=!paused;sound(paused?'pause':'resume');keys.clear();return
-    case 'speed':speed=speed===1?2:speed===2?4:speed===4&&realm.unlocked?8:1;return
+    case 'speed':if(race.resume())return;speed=speed===1?2:speed===2?4:speed===4&&realm.unlocked?8:1;return
     case 'detour':{
       const draft=taughtReturn(site(realm))
       if(reportKind==='DETOUR DELIVERED')birthUntil=0
@@ -1710,8 +1876,19 @@ function action(key){
   }
 }
 window.addEventListener('pointerdown',()=>sound('unlock'),{capture:true,once:true})
+// A meal may become available while the pointer is down on the journal.
+// Never apply the replacement action, especially a second meal or a skip.
+let pressingGoal
+function goalControl(){
+  const goal=$('goal')
+  return [goal.dataset.act,goal.querySelector('small')?.textContent,s.player].join('|')
+}
+document.addEventListener('pointerdown',e=>{
+  pressingGoal=e.target.closest('#goal')?goalControl():null
+},true)
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]')
+  if(b?.id==='goal'&&e.detail&&(!pressingGoal||pressingGoal!==goalControl()))return
   if(b){
     if(!$('frontier'))study?.click(s,b.dataset.act)
     action(b.dataset.act)
@@ -1761,7 +1938,7 @@ document.addEventListener('keydown',e=>{
   }
   keys.add(k)
   if(k==='e'&&!inside){
-    const f=s.foods.find(f=>f.amount&&f.seen&&dist(f,player())<80)
+    const f=atFood(s,player())
     if(f&&!player().load)selectFood(f.id)
     else if(dist(player(),gate(s,player()))<75)act('enter')
     else toast('Get closer to food or the nest')
@@ -1789,13 +1966,17 @@ function frame(now){
   finally{feedback.frame(now)}
 }
 function drawFrame(now){
+  mealScent.check(s,player(),scents)
+  // Keep a paused clash review clickable. Its old position would otherwise
+  // become bare ground and a late click could interrupt the retreat.
+  if(paused&&reportKind==='FIELD PARTY'&&birthUntil>prev)birthUntil+=now-prev
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
   if(feedback.panel.open){requestAnimationFrame(frame);return}
   listen(s,lens?player():cam,lens?.heading||0,!modal&&!paused&&!editing&&!s.over&&!inside&&!$('frontier')&&!$('pacific'))
   study?.frame(s,modal||paused||editing||s.over||$('frontier'))
   if($('frontier')){requestAnimationFrame(frame);return}
   if(!modal&&!paused&&!editing){
-    acc+=dt*speed
+    acc+=dt*race.pace(speed)
     while(acc>=1/30&&!s.over){tick();acc-=1/30}
   }
   if(now-autosave>10000){
@@ -1823,7 +2004,7 @@ function drawFrame(now){
   if(s.over){macro.hidden=true;requestAnimationFrame(frame);return}
   macro.hidden=!lens||inside||!!editing
   if(lens)macro.hidden=!documentary(macro,s,dt,keys,lens,paused,action)
-  if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover,!!lens)
+  if(inside&&!editing)drawNest(ctx,s,w,h,s.time,hover,!!lens,lockedHint(s,realm,'inspect',player()))
   else if(macro.hidden)surface()
   canvas.style.cursor=grab?'grabbing':lens?filmHover(macro,s,hover):!editing&&hit(hover)?'pointer':'crosshair'
   hud()

@@ -5,6 +5,7 @@ import {campaign,site,mission} from '../src/campaign.js'
 import {createGame,step,worker} from '../src/sim.js'
 import {inherit,founders,lineageOrder} from '../src/lineage.js'
 import {queenOrder} from '../src/queens.js'
+import {relocate,settle} from '../src/migration.js'
 
 function pair(){
   const w=campaign(createGame(73))
@@ -94,6 +95,43 @@ test('an inherited era alone cannot count as local selection',()=>{
   assert.equal(child.eras,1)
   recordCohort({lineage:child},{},{number:2})
   assert.equal(child.cohort,undefined)
+})
+
+test('a traveling daughter cannot stand in for a resident, but another daughter can',()=>{
+  const [w,s,garden]=pair()
+  const home=site(w)
+  lineageOrder(s,'dune')
+  lineageOrder(s,'era')
+  const daughter=worker(s)
+  recordCohort(s,{},daughter)
+  assert.equal(adaptationProof(w).branches[0].family.number,daughter.number)
+  const trip=relocate(home,garden,1,daughter.id)
+  assert.ok(trip)
+  assert.ok(!adapted(w))
+  settle(home,garden,{...trip,duration:40})
+  assert.ok(!adapted(w))
+  const next=worker(s)
+  recordCohort(s,{},next)
+  assert.equal(adaptationProof(w).branches[0].family.number,next.number)
+  const restored=JSON.parse(JSON.stringify(w))
+  assert.equal(adaptationProof(restored).branches[0].family.number,next.number)
+})
+
+test('a projected family cannot hide a climate penalty among its current sisters',()=>{
+  const [w,s]=pair()
+  s.lineage.genes.climate=-.4
+  lineageOrder(s,'close')
+  lineageOrder(s,'dune')
+  lineageOrder(s,'era')
+  const daughter=worker(s)
+  recordCohort(s,{},daughter)
+  assert.ok(s.lineage.genes.climate>0)
+  assert.ok(!adapted(w))
+  assert.match(adaptationAdvice(w),/resident upkeep/)
+  const older=s.ants.filter(a=>a.career?.inherited)
+  s.ants=s.ants.filter(a=>!older.includes(a))
+  for(let i=0;i<3;i++)worker(s)
+  assert.ok(adapted(w))
 })
 
 test('closing the corridor limits founding flights as well as succession',()=>{

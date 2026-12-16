@@ -68,6 +68,15 @@ def play(browser, role, folder):
     page.wait_for_function('!debugGame().opening.active',timeout=110000)
     page.keyboard.press('Space')
     expect(card).to_contain_text('Field report',timeout=5000)
+    # A fresh rival sighting can outlast the shift. Keep its choice
+    # available, and require the result both before and after Pass.
+    dismiss=card.locator('[data-act="opening:track-dismiss"]')
+    if dismiss.count():
+        expect(card.locator('.shift-result')).to_contain_text('Worker 02')
+        snap('contact-and-report')
+        dismiss.click()
+    expect(card).to_contain_text('Shift complete')
+    expect(card).to_contain_text('Sugar')
     snap('report')
     result=page.evaluate('debugGame().opening')
     assert page.evaluate('debugGame().ants.find(a=>a.id===debugGame().opening.id).role')=='general'

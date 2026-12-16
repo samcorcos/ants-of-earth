@@ -18,7 +18,7 @@ with TemporaryDirectory() as directory, sync_playwright() as pw:
             p.on('request', lambda r: requests.append(r.url) if '/api/' in r.url else None)
             if won:
                 prepare_yard(p)
-            p.goto(f'http://127.0.0.1:{port}/')
+            p.goto(f'http://127.0.0.1:{port}/', timeout=90000)
             return p
 
         entry = '#panel [data-act="frontier"]'

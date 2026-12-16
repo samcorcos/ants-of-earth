@@ -1,8 +1,25 @@
+import {dist} from './terrain.js'
+
 // Match the existing habitat staffing rules without reassigning a worker.
 const candidate=a=>a.auto&&!a.haul&&(!a.role||a.role==='general'||a.role==='carrier')
 export const freeTender=a=>candidate(a)&&!a.inside&&!a.load&&['idle','scout','forage'].includes(a.task)
 const number=a=>'#'+String(a.number??a.id+1).padStart(2,'0')
 const local=s=>s.ants.filter(a=>!a.rival)
+
+// A scout warning must offer the same backup the Call command can send.
+export const canAnswerHelp=(s,a)=>a.id!==s.player&&a.auto&&!a.haul&&!a.rival&&!a.load&&
+  !['feed','dig','shaft'].includes(a.task==='home'||a.task==='tunnel'?a.job:a.task)
+
+// A tie goes to the first eligible worker in colony order, just as
+// for the original stable distance sort. Previewing never assigns her.
+export function helpResponder(s,caller){
+  let nearest,distance=Infinity
+  for(const a of s.ants)if(canAnswerHelp(s,a)){
+    const d=dist(caller,a)
+    if(d<distance){nearest=a;distance=d}
+  }
+  return nearest
+}
 
 // An assigned tender keeps her underlying role. Don't count her as a
 // forager again until she is released. A new player order can supersede

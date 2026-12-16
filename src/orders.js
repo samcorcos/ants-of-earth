@@ -1,30 +1,51 @@
+import {terrainView,habitatView} from './mechanics/view.js'
 import {pullHTML} from './drag.js'
 import {icon} from './icons.js'
 import {hidingJam} from './kitchen.js'
 import {strong} from './descent.js'
-import {routeReport,soloCarrier} from './haul.js'
+import {routeReport,soloCarrier,startBlock} from './haul.js'
 import {plumReport} from './border.js'
 import {harvestLink} from './harvest.js'
-import {pantryTime} from './economy.js'
+import {fansOut,sweepingGeneral} from './search.js'
+import {pantryTime,reserveTarget} from './economy.js'
 import {reserveLabel} from './reasons.js'
-import {distressQueue} from './distress.js'
+import {raidFor,raidClock,raiding} from './raids.js'
 import {drawAtlas,atlasHit} from './atlas.js'
-import {planRoute} from './trail.js'
+import {learnedCircuit,planRoute} from './trail.js'
 import {searchHTML as relocateHTML} from './resettle.js'
 import {satelliteHTML} from './satellite.js'
 import {autoForager,roseCost} from './staffing.js'
 
-function rushCost(s,hands,realm){
+function searchHint(s,hands){
+  const sweeps=hands.filter(sweepingGeneral)
+  if(sweeps.length<2)return ''
+  if(s.recruit?.mode==='gate'&&sweeps.every(a=>fansOut(s,a)))
+    return 'No fruit listed. '+sweeps.length+' searching for scents. News spreads at either entrance. Scattered workers can leave carriers alone.'
+  return 'No fruit listed. Try Standing orders → Search → Fan out with Recruitment → Scout reports. Searchers check sweet scents but may leave carriers alone.'
+}
+
+function rushCost(s,hands,realm,sites,current,hint){
   // Only these jobs are redirected by Assign. Loaded workers finish their
   // trip first. A task such as nursing can still take priority on Auto.
   const ready=hands.filter(a=>!a.load&&['idle','scout','forage','waiting'].includes(a.task)).length
   const crew=ready?(ready===1?'One worker':'Up to '+ready+' workers')+' can switch now.':'Workers finish their current jobs first.'
-  if(realm?.trips.some(t=>t.kind==='theft'&&t.to===realm.active)){
-    const raid=distressQueue(realm).find(q=>q.kind==='raid'&&q.id===realm.active)
+  const raid=realm&&s.group?.mode!=='gate'&&raidFor(realm)
+  if(raid){
+    if(!raiding(realm,raid))
+      return '<b class="alarm">Red still here · '+raidClock(s,raid)+'.</b> No theft possible. A Field party (P) can shield workers at the entrance.'
     const defense=realm.nodes.find(n=>n.id===realm.active)?.defense||0
-    if(raid&&defense<(s.shaft?2:1))
-      return '<b class="alarm">Red raid in '+raid.seconds+'s.</b> '+crew+' A rush can leave the gate open. Use Send me for one trip.'
+    if(defense<(s.shaft?2:1))
+      return '<b class="alarm">Raid · '+raidClock(s,raid)+'.</b> '+crew+' A rush can leave the gate open. Send a Field party (P) or pay 4 sugar per post.'
   }
+  // An outbound hunter can be called off by Focus. A sister already
+  // carrying a meal will finish the trip, even after a change of orders.
+  if(s.larvae&&!s.protein&&s.sugar>=3&&sites.some(f=>f.kind==='sugar')&&
+     !s.ants.some(a=>!a.rival&&!a.visiting&&a.load==='protein')){
+    const prey=!current.load&&!current.haul&&sites.find(f=>f.kind==='protein'&&!f.heavy&&!(f.alarm>s.time))
+    const action=prey?'Use Send me at '+prey.name+' #'+(prey.id+1)+'.':'Leave someone to find prey.'
+    return crew+' '+(s.larvae===1?'A larva needs':s.larvae+' larvae need')+' protein. A fruit rush can delay growth. '+action
+  }
+  if(hint)return hint
   return crew+' Spare workers stop scouting and escorting. Specialists keep their roles.'
 }
 
@@ -47,29 +68,48 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
   const focusCost=hands.length?'Ignores alarms':queue?'After emergence':'Needs Auto'
   const focused=s.focus>=0
   const pantry=reserveLabel(s)
+  const hint=!fruit.length&&!focused&&view.workers&&workers.length>=4&&s.sugar<reserveTarget(s,workers.length)?
+    searchHint(s,hands):''
   const effect=queue?
     (current.load?'Unload before using Send me. ':'Use Send me for a trip now. ')+
     'After emergence, Auto workers rush the queued patch even through alarms.'+
     (s.firstTrip?' The first trip set in Brood takes priority if safe.':''):
     !hands.length?roseCost(s)||'Assign a generalist or carrier to Auto before sending the colony.':
-    rushCost(s,hands,realm)
+    rushCost(s,hands,realm,sites,current,hint)
   function site(f){
     const repeating=current.haul?.source===f.id
     const partner=f.heavy&&!strong(current)
     const helper=partner&&soloCarrier(s,f)
-    const plan=planRoute(s,f,f.planned?.points)
-    const alert=f.id===0&&hidingJam(s)&&s.focus===0?' · Focus paused until 115s':f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
+    const standard=planRoute(s,f,f.planned?.points)
+    const learned=learnedCircuit(s,f)
+    const plan=terrainView(s)?.orderTrip?.(s,current,f,standard)??learned??standard
+    const warning=habitatView(s)?.routeWarning?.(s,plan.path)||''
+    const detour=plan===learned&&plan.seconds-standard.seconds>=Math.max(8,standard.seconds/4)
+    const time=plan.via?'~'+plan.seconds+'s via '+plan.via:detour?
+      'Auto ~'+plan.seconds+'s · Direct ~'+standard.seconds+'s':plan.seconds+'s'
+    const title=detour?' title="Auto takes the learned path out and chooses a route home. Use Plan trail → Direct → Set trail to mark both legs."':''
+    const paused=f.id===0&&hidingJam(s)
+    const alert=paused?' · '+(s.focus===0?'Focus':'Auto')+' paused until 115s':f.alarm>s.time?' · Alarm':plan.risk?' · Rival':plan.hot?' · Hot':''
     const number='<b class="'+f.kind+'">'+(f.id+1)+'</b>'
-    const repeat=helper?'repeat:'+f.id+':'+helper.id:partner||repeating?'':'repeat:'+f.id
+    // A safe solo run is the first choice. One trip and lending a
+    // stronger sister are distinct orders, including for keyboard users.
+    const blocked=startBlock(s,current,f)
+    const once=button('go:'+f.id,'Once',null,'dispatchOnce')
+    const self=repeating?button('releaseHaul:'+current.id,'Finish trip<span>Then Auto</span>',null,'dispatchSelf'):
+      helper?'<div class="dispatchPair">'+
+        button('repeat:'+f.id+':'+helper.id,'Repeat<span>Worker '+String(helper.number).padStart(2,'0')+'</span>',null,'dispatchAgain')+
+        button('go:'+f.id,'Send me<span>Pair up</span>',null,'dispatchSelf')+'</div>':
+      blocked?button('go:'+f.id,'Send me<span>'+(partner?'Pair up':'One trip')+'</span>',null,'dispatchSelf'):
+      '<div class="dispatchChoice" role="group" aria-label="Send me to '+f.name+' #'+(f.id+1)+'"><span>Send me</span>'+
+        button('repeat:'+f.id,'Repeat',null,'dispatchAgain')+once+'</div>'
     const edit=f.planned?'Edit trail':'Plan trail'
     const command=f.id===s.focus?'Release focus':queue?'Queue colony':'Send colony'
-    const hint=helper?'Hold: Worker '+String(Number(helper.number)).padStart(2,'0')+' solo':repeat?'Hold to repeat':partner?'Needs help':'One trip'
-    return '<div class="site list" data-site="'+f.id+'" data-repeat="'+repeat+'">'+number+
+    return '<div class="site list" data-site="'+f.id+'">'+number+
       '<span><b>'+(f.id===plum?.food?'Border plum':f.name)+'</b> · '+f.amount+
-      '<span class="detail">'+plan.seconds+'s'+(helper?' · Pair for you':partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
+      '<span class="detail"'+title+'>'+time+warning+(helper?' · Pair for you':partner?' · Pair':f.heavy?' · Solo':'')+alert+(repeating?' · Repeating':'')+(f===last?' · Only known sugar':'')+'</span></span>'+
       '<button class="editTrail'+(f.planned?' marked':'')+'" data-act="plan:'+f.id+'" title="'+edit+'" aria-label="'+edit+' for '+f.name+'">'+icon('map')+'</button>'+
-      button('go:'+f.id,'Send me<span>'+hint+'</span>',null,'dispatchSelf')+
-      button(f.id===s.focus?'balance':'focus:'+f.id,command+'<span>'+(f.id===s.focus?'Restore balance':focusCost)+'</span>',null,'dispatchColony'+(f.id===s.focus?' active':''))+'</div>'
+      self+
+      button(f.id===s.focus?'balance':'focus:'+f.id,command+'<span>'+(f.id===s.focus?'Restore balance':paused?'Starts at 115s':focusCost)+'</span>',null,'dispatchColony'+(f.id===s.focus?' active':''))+'</div>'
   }
   const available=sites.length?sites.map(site).join(''):'<p>Follow a gold or coral scent outside the nest to find food.</p>'
   const advice=plum?'<div class="detail"><b>'+plum.title+' · Last seen '+plum.marks+'</b><br>'+plum.next+
@@ -77,11 +117,11 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
   const balance=focused?button('focus:-1','Restore balance','auto'):
     '<button disabled class="balanced">Balance on</button>'
   return '<div class="ordersGrid"><div><canvas id="atlas" width="840" height="578"></canvas>'+
-    (sites.length?'<span class="detail">Hold Send me or Shift-click to repeat a solo trip. Draw trails with the map icon.</span>':'')+
+    (sites.length?'<span class="detail">Repeat until the patch runs out or a trip becomes unsafe. Draw trails with the map icon.</span>':'')+
     '<div class="row">'+(view.workers?button('workers','Worker duties','workers'):'')+(view.rival?button('retreat','Retreat','retreat'):'')+'</div></div>'+
     '<div><div class="pantryLine"><strong>'+s.sugar+' sugar · '+Math.floor(Math.max(0,fuel)/60)+'m '+Math.max(0,fuel)%60+'s left<span class="detail">'+pantry+'</span></strong>'+balance+'</div>'+
     '<div id="sites">'+available+'</div>'+
-    (sites.length?'<div class="orderCost">'+effect+'</div>':'')+
+    (sites.length||hint?'<div class="orderCost">'+effect+'</div>':'')+
     advice+'</div></div>'+pullHTML(s,button)+routeReport(s)+harvestLink(s)
 }
 
@@ -90,7 +130,7 @@ export function standingOrders(s,button,settings,expanded){
   return body?'<details id="standing"'+(expanded?' open':'')+'><summary>Standing orders</summary>'+body+'</details>':''
 }
 
-export function bindAtlas(s,action){
+export function bindAtlas(s){
   const beetle=document.getElementById('beetle')
   beetle?.addEventListener('toggle',()=>{
     if(beetle.open)beetle.scrollIntoView({block:'nearest'})
@@ -119,26 +159,6 @@ export function bindAtlas(s,action){
     show(id)
     rows.find(r=>Number(r.dataset.site)===id)?.scrollIntoView({block:'nearest'})
   }
-  for(const row of rows){
-    row.onpointerenter=()=>show(Number(row.dataset.site))
-    const send=row.querySelector('.dispatchSelf'),repeat=row.dataset.repeat
-    if(!repeat)continue
-    let start
-    send.onpointerdown=e=>{if(e.button===0)start=e.timeStamp}
-    send.onpointercancel=()=>{start=null}
-    send.onclick=e=>{
-      const held=e.detail&&start!=null&&e.timeStamp-start>=450
-      start=null
-      if(!held&&!e.shiftKey)return
-      e.stopPropagation()
-      action(repeat)
-    }
-    send.onkeydown=e=>{
-      if(!e.shiftKey||!['Enter',' '].includes(e.key))return
-      e.preventDefault()
-      e.stopPropagation()
-      action(repeat)
-    }
-  }
+  for(const row of rows)row.onpointerenter=()=>show(Number(row.dataset.site))
   show(s.focus)
 }

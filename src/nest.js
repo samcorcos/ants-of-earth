@@ -254,13 +254,14 @@ export function nestTargets(s,w,h) {
     count(s.larvae,'larva','larvae')+'  ·  '+count(s.pupae,'pupa','pupae')
   if(away)add('orders',nursery,855,86,'Nursery empty','Escorts outside')
   else add('feed',nursery,855,86,sitter?'Feeding '+Math.floor(sitter.progress*100)+'%':
-       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?(digging?'Needs protein':'Seek a savory scent'):!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
+       s.larvae&&!fungalMeals(s)?'Grow a fungus crop':incoming?player.haul?.feedOnce?'Skip nursery stop':player.haul?'Feed once, then repeat':player.afterDrop?.type==='feed'?'Feed queued':'Feed after delivery':needProtein?(digging?'Needs protein':'Seek a savory scent'):!s.larvae?'Nursery':'Feed brood  ·  1 protein',nurseryDetail)
   if(!away)progress(sitter)
   if (s.rooms<4) {
     const pos=last(digPaths[s.rooms])
     const occupied=digger||workers.some(a=>a.inside&&Math.hypot(a.ux-pos.x,a.uy-pos.y)<45)
     add('dig',pos,pos.x,pos.y+(occupied?65:0),digger?'Digging '+Math.floor(digger.progress*100)+'%':
         compact?'Dig  ·  1 sugar':'Dig chamber  ·  1 sugar',egg.dig||egg.caution||'+3 spaces  ·  '+digTime(s)+' sec',70)
+    if(player?.haul?.digOnce&&!digger)targets.at(-1).title='Skip dig · 1 sugar'
     progress(digger)
   }
   if(s.rooms){
@@ -299,6 +300,8 @@ export function nestTargets(s,w,h) {
   for(const p of targets) {
     // Clear the bottom left inspector on tablet, and the surface toast on desktop.
     if(p.type==='exit'&&w>1100) p.x=w/2-Math.max(287,210*k)
+    // Keep the full queen label and click target beside the Brood card.
+    if(p.type==='visit'&&w>900&&p.y<282)p.x=Math.max(p.x,262+94*labelScale(w,h))
     if(p.type==='feed'&&w>900){
       // Keep the label and its hit area clear of the regional alert stack.
       const alerts=globalThis.document?.getElementById('distress')?.hidden===false
@@ -449,14 +452,14 @@ function motes(c,time) {
   }
   c.globalAlpha=1
 }
-function contextTip(c,s,p,w,h) {
+function contextTip(c,s,p,w,h,inspectHint) {
   if(!p||w<650||h<510)return
   const target=nestClick(s,p.x,p.y,w,h)
   if(!target)return
   let tip
   const earliest=s.brood.filter(b=>b.stage==='pupa').reduce((m,b)=>Math.max(m,b.progress),-1)
   switch(target.type){
-    case 'inspect': tip='Inspect worker '+String(s.ants.find(a=>a.id===target.id)?.number??target.id+1).padStart(2,'0'); break
+    case 'inspect': tip=inspectHint||'Inspect worker '+String(s.ants.find(a=>a.id===target.id)?.number??target.id+1).padStart(2,'0'); break
     case 'visit':
       tip=eggWindow(s).tip
       break
@@ -480,7 +483,8 @@ function contextTip(c,s,p,w,h) {
   c.font='13px system-ui'
   const half=c.measureText(tip).width/2+12
   const x=Math.max(half+10,Math.min(w-half-10,p.x))
-  const y=p.y>h-165?p.y-50:p.y+50
+  const notice=globalThis.document?.getElementById('birth')?.hidden===false
+  const y=p.y>h-(notice?265:165)?p.y-50:p.y+50
   c.fillStyle='#141a16f5'
   c.beginPath()
   c.roundRect(x-half,y-15,half*2,30,10)
@@ -491,7 +495,7 @@ function contextTip(c,s,p,w,h) {
   c.fillText(tip,x,y)
   c.restore()
 }
-export function drawNest(c,s,w,h,time,hover,clean=false) {
+export function drawNest(c,s,w,h,time,hover,clean=false,inspectHint) {
   const layout=view(w,h)
   c.save()
   c.drawImage(crossSection(w,h,s,layout),0,0,w,h)
@@ -544,6 +548,6 @@ export function drawNest(c,s,w,h,time,hover,clean=false) {
   const overFeed=near(feed,hover,scale)&&!feed.labelAction
   const looking=observe(c,s,w,h,hover,slots,overFeed,feed)
   label(c,feed,hover,scale)
-  if(!looking)contextTip(c,s,hover,w,h)
+  if(!looking)contextTip(c,s,hover,w,h,inspectHint)
   c.restore()
 }

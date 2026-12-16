@@ -1,9 +1,44 @@
 import {strong} from './descent.js'
 // One named carrier, one source or scent. Keep the standing role for later.
 // Colony priorities and the other carriers are deliberately untouched.
-const busy=(s,a)=>a.rival||a.visiting||a.errand||a.afterDrop||
+const busy=(s,a,redirect=false)=>a.rival||a.visiting||a.errand||a.afterDrop&&!(redirect&&queuedPatch(a))||
   s.group?.members.some(m=>m.id===a.id)||[s.satellite?.inner,s.satellite?.outer].includes(a.id)
 
+// The nursery and the first dig site share a tunnel. Let a carrier
+// spend the extra time there without giving up her proven route.
+export function nurseryDig(s,a){
+  if(!a?.haul||!a.auto||a.rival||a.afterDrop||a.visiting||s.over||s.searchNest||
+      s.habitat!=='home'||s.rooms)return false
+  if(a.haul.digOnce)return true
+  return !!(a.haul.feedOnce&&a.load==='protein'||a.task==='feed'||a.task==='tunnel'&&a.job==='feed')
+}
+
+// A new field click may replace another patch, never a protected job.
+export function queuedPatch(a){
+  const q=a.afterDrop
+  return q?.type==='move'&&q.queue===true&&Number.isInteger(q.scentId)?q:null
+}
+export function patchLabel(s,q){
+  const f=s.foods[q.scentId]
+  return f?.seen?f.name+' #'+(f.id+1):f?.kind==='protein'?'savory scent':'sweet scent'
+}
+export function queuePatch(s,a,c,notify){
+  const f=s.foods[c.scentId]
+  if(!f||f.x!==c.x||f.y!==c.y)return notify(s,'Choose a food scent')
+  if(a.haul?.feedOnce||a.haul?.digOnce||a.nextJob||a.afterDrop&&!queuedPatch(a))
+    return notify(s,'Finish the queued job first')
+  if(busy(s,a,true))return notify(s,'Another assignment needs her')
+  if(!(a.task==='deposit'||a.job==='deposit'&&['home','tunnel'].includes(a.task)))
+    return notify(s,'Return the current load first')
+  if(f.seen&&(!f.amount||c.repeat&&f.alarm>s.time))
+    return notify(s,f.amount?'Alarm on the trail':'Patch empty')
+  // Retain the current entrance, route, unloading progress and cargo.
+  // Recheck actual availability at the pantry, with no free observation.
+  releaseRoute(s,a,'New patch after delivery')
+  a.auto=false
+  a.afterDrop={type:'move',queue:true,scentId:c.scentId,x:c.x,y:c.y,repeat:c.repeat===true}
+  notify(s,'After delivery · '+patchLabel(s,a.afterDrop)+(c.repeat?' · Repeat if safe':' · Once'))
+}
 export function repeatBlock(s,a,f){
   if(!f?.seen||!f.amount)return 'Patch empty'
   if(f.heavy&&!strong(a))return 'A beetle may need a partner'
@@ -23,10 +58,16 @@ export function soloCarrier(s,f){
     (a.task==='idle'||a.source===f.id&&(a.task==='forage'||a.load))&&!repeatBlock(s,a,f))
 }
 
+const repeating=f=>'Repeating the '+f.name+' run'
+
 export function releaseRoute(s,a,reason){
   if(!a?.haul)return
   const {source,loads}=a.haul
   s.lastHaul={worker:a.number,source,loads,time:s.time,reason}
+  // Stopping a repeat leaves the current leg intact, including the
+  // destination stored while walking out through a tunnel.
+  const trip=a.outbound||a,f=s.foods[source]
+  if(f&&trip.reason===repeating(f))trip.reason='Finishing the '+f.name+' trip'
   delete a.haul
 }
 
@@ -48,19 +89,23 @@ export function followScent(s,a,f,surface,notify){
   notify(s,'Worker '+a.number+' · repeating if she can carry it safely')
 }
 
-export function startRoute(s,a,f,harvest,notify){
+export function startBlock(s,a,f){
+  const busyInside=!a.load&&['dig','shaft','feed','tunnel'].includes(a.task)
+  return repeatBlock(s,a,f)||(busyInside?'Finish the current job first':'')
+}
+
+export function startRoute(s,a,f,harvest,notify,announce=true){
   if(a.haul&&a.haul.source===f?.id){
     releaseRoute(s,a,'Released')
     return notify(s,'Worker '+a.number+' · back to colony work after this trip')
   }
-  const block=repeatBlock(s,a,f)
+  const block=startBlock(s,a,f)
   if(block)return notify(s,block)
-  if(['dig','shaft','feed','tunnel'].includes(a.task)&&!a.load)return notify(s,'Finish the current job first')
   releaseRoute(s,a,'New route')
   a.haul={source:f.id,loads:0}
   a.auto=true
-  if(!a.load&&!(f.heavy&&a.task==='forage'&&a.source===f.id))harvest(s,a,f,'Repeating the '+f.name+' run')
-  notify(s,'Worker '+a.number+' · repeating '+f.name+' alone')
+  if(!a.load&&!(f.heavy&&a.task==='forage'&&a.source===f.id))harvest(s,a,f,repeating(f))
+  if(announce)notify(s,'Worker '+a.number+' · repeating '+f.name+' alone')
 }
 
 export function haulStep(s,a,harvest,notify,discovery=false){
@@ -80,7 +125,7 @@ export function haulStep(s,a,harvest,notify,discovery=false){
     notify(s,'Worker '+a.number+' · '+block+' · back to colony work')
     return false
   }
-  harvest(s,a,f,'Repeating the '+f.name+' run')
+  harvest(s,a,f,repeating(f))
   return true
 }
 
@@ -91,7 +136,7 @@ export function routeReport(s){
     const patch=f?.seen?f.name+' #'+(f.id+1):'Following a scent'
     const status=f?.seen?loadCount(a.haul.loads)+' stored · '+f.amount+' left':'Repeat if safe to carry alone'
     return '<div class="list"><span>Worker '+String(a.number).padStart(2,'0')+' · '+patch+
-      '<span class="detail">'+status+'</span></span>'+
+      '<span class="detail">'+status+(a.haul.feedOnce?' · Feeding after delivery':'')+(a.haul.digOnce?' · Dig queued':'')+'</span></span>'+
       '<button data-act="watch:'+a.id+'">Follow</button>'+
       '<button data-act="releaseHaul:'+a.id+'">Release</button></div>'
   })

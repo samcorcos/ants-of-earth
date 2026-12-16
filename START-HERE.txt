@@ -32,7 +32,16 @@ FIELD CONTROLS
 Click a scent to follow it. Gold leads to sugar. Coral leads to protein.
 Click food to repeat safe solo trips until it runs out. Click it again
 to finish this trip. Shift-click for one trip. Press T to take over.
-Click the ground to walk or steer with WASD.
+Click the ground to walk or steer with WASD. Press E by small food to
+take one load. After delivery, teach the route to Worker 02. To switch
+patches on a return trip, click a new scent. She delivers first.
+
+On a repeating protein run, N adds one nursery stop. While the first
+meal is queued or being served, K adds the first chamber. Each stop
+can be skipped with the same key before work begins. Repeat continues.
+If 02 has the fruit run, the goal can offer 01 a scouting shift once
+the first room and meal are done. This leaves the moth unfinished.
+Choose Repeat here on a new find to put 01 back to work.
 Your worker carries small loads back to the pantry. A beetle marked Pair
 needs two workers. Press C to call a free sister. Alone? Try the moth
 northwest of home.
@@ -42,7 +51,7 @@ Tab       Look above or below ground     F       Follow the selected worker
 V         Show whole yard                Wheel   Zoom above ground
 M         Close-up without the HUD       Esc     Guide, audio, save or restart
 H         Return to the nest             E       Collect nearby food or emerge
-N         Feed a larva                   K       Dig in the nest view
+N         Feed a larva                   K       Dig from either view
 I         Inspect a worker               T       Release or take control
 C         Call a sister                  R       Retreat home
 Z         Stop the current job           O       Plan routes and set priorities

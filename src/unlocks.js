@@ -1,3 +1,4 @@
+import {lidRisk} from './kitchen.js'
 import {visibleWeb} from './webs.js'
 
 // Share the same milestones between controls and shortcuts.
@@ -61,6 +62,9 @@ export function habitatGoal(s){
       return 'Bring home four peach loads before rain. If time runs short, guard the rose for fresh honeydew.'
     case 'house':
       if(e.swept||t>=115)return 'Plan a quieter trail for the next breakfast. Busy trails draw attention.'
+      if(e.kitchen?.coveredJam)return 'The diner covered the jam. Loaded workers can still finish. The lid comes off in '+(115-t)+'s.'
+      if(e.policy&&t>=47&&t<115)return 'Auto jam trips pause for breakfast. Give a worker a direct order to risk a run.'
+      if(lidRisk(s)&&!e.policy&&!e.kitchen.singleFile)return 'Two ants at the rim can alert the diner. Try Single file in Habitat Orders and steer clear of the watched edge.'
       if(e.harvest>=3||e.breakfast)return 'Keep workers off exposed tiles until breakfast ends. Cleaning would wipe away the jam.'
       return 'Bring home three jam loads before breakfast ends. Stick to the edges to avoid a cleanup.'
     case 'creek':
@@ -115,7 +119,7 @@ export function lockedHint(s,w,type,a,{returning=false,backtrack=false}={}){
       if(!view.workers)return 'The second worker unlocks '+({lens:'Macro view',workers:'worker duties',inspect:'Inspect',help:'Call',auto:'Auto',follow:'Follow'})[type]+'.'
       break
     case 'retreat':case 'groupPanel':
-      if(!view.rival&&!s.group&&!w.trips.some(t=>t.kind==='theft'&&t.to===w.active))return 'Spot a rival to unlock Retreat and Field party.'
+      if(!view.rival&&!s.group&&!s.gateWatch&&!w.trips.some(t=>t.kind==='theft'&&t.to===w.active))return 'Spot a rival to unlock Retreat and Field party.'
       break
     case 'missions':case 'lineages':case 'turns':
       if(!view.summer)return 'Survive the summer challenge to unlock '+({missions:'Missions',lineages:'Lineage',turns:'Turning points'})[type]+'.'

@@ -164,7 +164,7 @@ test('a stale raid alert cannot interrupt a current assignment',()=>{
     assert.doesNotMatch(groupHTML(s),/group:gate/)
   }
   s.incursion={entry:point(s.home),ends:s.time+20}
-  assert.match(groupOrder(s,'gate'),/1 assigned · Holding the main entrance/)
+  assert.match(groupOrder(s,'gate'),/1 assigned · main entrance · .* at gate/)
   assert.deepEqual(s.group.anchor,s.home)
   delete s.incursion
   stepGroup(s)
@@ -207,7 +207,7 @@ test('a distant leader can send the same four workers through the east entrance 
   groupOrder(s,'size-4')
   const control=structuredClone(w)
   assert.match(groupOrder(site(control).sim,'rally'),/4 assigned/)
-  assert.match(groupOrder(s,'gate'),/4 assigned · Holding the east entrance/)
+  assert.match(groupOrder(s,'gate'),/4 assigned · east entrance · 0 at gate · 4 coming/)
   assert.deepEqual(s.group.anchor,s.shaft)
   const team=s.group.members
   assert.deepEqual(new Set(team),new Set(site(control).sim.group.members))

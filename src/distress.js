@@ -1,3 +1,4 @@
+import {raiding,raidClock,gateStatus,inField} from './raids.js'
 import {lastShift} from './last-shift.js'
 import {pantryTime} from './economy.js'
 import {kinWarning} from './kin-flight.js'
@@ -7,6 +8,7 @@ import {shortage} from './shortage.js'
 // Rebuild alerts from live tasks and the time-stamped campaign log. No wall
 // clock, extra event stream or independent save format to get out of sync.
 import {seasonForecast,seasonOrder} from './seasons-long.js'
+import {grainRelief} from './grain-relief.js'
 import {site,order} from './campaign.js'
 import {ecologyOrder} from './ecology.js'
 
@@ -24,7 +26,7 @@ function logKind(e){
 export function birthPriority(s,event){
   const sister=s.ants.find(a=>!a.rival&&a.id===event.id)
   if(!sister)return 0
-  if(sister.career?.frame?.raised||sister.career?.nurses?.some(n=>n.hand))return 2
+  if(sister.career?.frame?.raised||sister.career?.nurses?.some(n=>n.hand||n.trip))return 2
   return s.ants.filter(a=>!a.rival&&!a.visiting).length<6?1:0
 }
 const wellStocked=s=>s?.sugar>=7&&pantryTime(s,s.ants.filter(a=>!a.rival&&!a.visiting).length)>110
@@ -45,16 +47,21 @@ function raid(n,t){
   const s=n.sim, live=!!s.incursion
   const needed=s.shaft?2:1
   const ready=n.defense>=needed
+  const watch=gateStatus(s)
+  const building=!s.shaft&&s.ants.some(a=>!a.rival&&(a.task==='shaft'||a.job==='shaft'&&['home','tunnel'].includes(a.task)))
   const defend=button('post:'+n.id,'Post guard · 4',s.sugar<4)
   return {
     kind:'raid',id:n.id,live,seconds:eta(t),priority:live?0:1,
-    title:(live?'Raid':'Approaching raid')+' · '+n.name,
-    status:(t.side?t.side+(t.flank?' flank':'')+' · ':'')+(ready?'Guarded':n.defense+'/'+needed+' posts')+' · '+s.sugar+' sugar',
-    detail:(t.flank?'Their last party never returned. Red changed direction. Hold the entrance or move your rally point. ':'')+
+    title:'Raid · '+n.name,timing:raidClock(s,t),
+    status:(t.side?t.side+(t.flank?' flank':'')+' · ':'')+n.defense+'/'+needed+' posts · '+s.sugar+' sugar',
+    watch:watch?'Watch · '+watch:s.gateWatch?.size?'Watch · no party assigned':'',
+    warning:building?'East shaft underway · 2 posts if open':'',
+    detail:(t.field&&!live?'Red enters the yard first. The raid ends in '+eta(t)+'s. ':'')+
+      (t.flank?'Their last party never returned. Red changed direction. Hold the entrance or move your rally point. ':'')+
       (ready?'Posts ready to block a breakthrough.':
       'Each guard post costs 4 sugar from this pantry. '+(s.shaft?'Two posts cover both entrances.':'One post covers the entrance.')+
       ' A breakthrough can cost up to '+(s.shaft?12:8)+' sugar.'),
-    actions:(live?button('intercept:'+n.id,'Lead defense'):button('inspectSite:'+n.id,'View site'))+(ready?'':defend)
+    actions:(live||t.field?button('intercept:'+n.id,live?'Lead defense':'Meet Red'):button('inspectSite:'+n.id,'View site'))+(ready?'':defend)
   }
 }
 // Long seasons have an Atlas forecast. Surface just the last opportunity
@@ -64,13 +71,16 @@ function peak(w,n){
   if(f.level!==2||f.peakIn>90||!f.peakLeft)return
   const prepare=f.peakIn>0&&!f.prepared
   if(!prepare&&s.sugar>=8)return
+  const grain=grainRelief(s)
   return {
     kind:'peak',id:n.id,priority:1,seconds:f.peakIn||f.peakLeft,
     title:(f.event==='rain'?'Rain':'Drought')+(f.peakIn?' peaks':' eases')+' · '+n.name,
     status:s.sugar+' sugar · '+(prepare?s.protein+' protein':f.prepared?'Plum sheltered':'Send supplies'),
-    detail:prepare?'Exposed fruit disappears for nine minutes. For 8 sugar and 2 protein, a sheltered plum will ripen three loads every 45s. Rivals can collect them too.':
+    detail:grain?'Weather reserve opens in '+grain.heat+'s. Compare milling here with incoming sugar.':
+      prepare?'Exposed fruit disappears for nine minutes. For 8 sugar and 2 protein, a sheltered plum will ripen three loads every 45s. Rivals can collect them too.':
       'The pantry is running low. Use the Atlas to pledge supplies from another nest.',
-    actions:button('inspectSite:'+n.id,'View site')+(prepare?button('shelter:'+n.id,'Shelter plum',s.sugar<8||s.protein<2):'')
+    actions:button('inspectSite:'+n.id,'View site')+(grain?button('pantries::'+n.id,'Review sugar aid'):'')+
+      (prepare?button('shelter:'+n.id,'Shelter plum',s.sugar<8||s.protein<2):'')
   }
 }
 function flood(n){
@@ -103,9 +113,15 @@ export function distressQueue(w,full=false){
     const n=site(w,t.to)
     if(n?.owner!=='us'||!n.sim||n.sim.over||t.destSeed!=null&&t.destSeed!==n.sim.seed)continue
     if(t.kind==='theft'){
-      const source=site(w,t.from)
-      if(t.local?source?.sim?.seed!==t.sourceSeed||source?.sim?.over||!source?.sim?.ants.some(a=>a.rival&&!a.visiting):source?.owner!=='red')continue
-      items.push(raid(n,t))
+      if(raiding(w,t))items.push(raid(n,t))
+      else if(inField(w,t))items.push({
+        kind:'raid',id:n.id,live:true,stranded:true,seconds:eta(t),priority:0,
+        title:'Red still at '+n.name,timing:raidClock(n.sim,t),
+        status:'No theft possible · workers can still be hurt',
+        watch:gateStatus(n.sim),
+        detail:'The raiders lost their base. Hold the entrance until they withdraw or take injured workers inside.',
+        actions:button('intercept:'+n.id,'Lead defense')
+      })
     }else{
       const count=t.party.length
       items.push({kind:'move',id:n.id,priority:2,seconds:eta(t),title:'Migration · '+n.name,
@@ -153,7 +169,7 @@ export function respond(w,action,id){
   const n=site(w,id)
   const alerts=distressQueue(w).filter(item=>item.id===id)
   if(action==='shelter'&&alerts.some(a=>a.kind==='peak'))return seasonOrder(w,'prepare',id)
-  if(action==='post'&&alerts.some(a=>a.kind==='raid')){
+  if(action==='post'&&alerts.some(a=>a.kind==='raid'&&!a.stranded)){
     if(n.defense>=(n.sim.shaft?2:1))return 'The entrances are already guarded.'
     return order({...w,active:id},'defend',id)
   }
@@ -165,8 +181,10 @@ export function respond(w,action,id){
 
 function item(a,detail){
   return `<section class="d-${a.kind}">
-    <div><b>${esc(a.title)}</b>${a.seconds!=null?'<time>'+a.seconds+'s</time>':''}</div>
+    <div><b>${esc(a.title)}</b>${a.seconds!=null?'<time>'+esc(a.timing??a.seconds+'s')+'</time>':''}</div>
     ${a.status?'<span>'+esc(a.status).replace(/(\d+–\d+s) left$/, '<time>$1</time> left')+'</span>':''}
+    ${a.watch?'<span>'+esc(a.watch)+'</span>':''}
+    ${a.warning?'<span class="d-warning">'+esc(a.warning)+'</span>':''}
     ${detail?'<p>'+esc(a.detail)+'</p>':''}
     ${detail||a.kind==='raid'||a.kind==='scent'||a.kind==='flood'&&a.priority<3?'<div>'+a.actions+'</div>':''}
   </section>`
@@ -183,7 +201,7 @@ function replace(root,html){
   if(!root||html===last)return
   // Preserve pointer presses and keyboard focus across the countdown,
   // including at 8× when a nominal second lasts only 125 ms.
-  const clock=/<time>(\d+(?:–\d+)?s)<\/time>/g
+  const clock=/<time>([^<]*)<\/time>/g
   if(last&&html&&last.replace(clock,'#')===html.replace(clock,'#')){
     const times=root.querySelectorAll('time')
     let i=0

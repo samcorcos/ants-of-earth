@@ -58,8 +58,16 @@ export function terraceRate(s,staff){
 export function showerLoss(s){
   return trained(s,'terrace')&&nurses(s)>=2?1:2
 }
+// Living cuttings and a queen's starter garden draw on the same loose
+// leaves. A clipping set aside for the finale cannot fund a flight.
+export function cuttingStock(s){
+  if(s.pathId!=='cuttings'||!current(s))return
+  const e=line(s)
+  if(e.starter)return 'banked'
+  if(e.clippings?.ready)return 'pending'
+}
 export function cuttingLeaves(s){
-  return trained(s,'cuttings')&&current(s)&&line(s).starter?2:4
+  return trained(s,'cuttings')&&cuttingStock(s)==='banked'?2:4
 }
 
 // Called only when a deep crop actually matures, never by a forecast.
@@ -143,5 +151,5 @@ export function compostHTML(s){
   if(!['terrace','cuttings'].includes(s.pathId))return ''
   const e=line(s)
   return '<p>Fungal crops fill stores up to 12 protein. Workers clear excess growth as spent substrate into a separate compost heap. Choose Adult crop for sugar. Composted here · '+(e.compost||0)+' protein.</p>'+
-    (s.pathId==='cuttings'&&current(s)&&e.starter?'<p>Worker '+e.starter.carrier+' brought fresh clippings. Nurse '+e.starter.nurse+' divided this garden. One living starter is ready for a cutting.</p>':'')
+    (cuttingStock(s)==='banked'?'<p>Worker '+e.starter.carrier+' brought fresh clippings. Nurse '+e.starter.nurse+' divided this garden. One living starter is ready for a cutting.</p>':'')
 }

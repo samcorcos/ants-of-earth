@@ -2,7 +2,10 @@
 // emerges. Her first run uses the ordinary outbound and return path.
 import {pantryTime,sugarPerLoad} from './economy.js'
 import {fungalMeals} from './tips.js'
+import {firstDuration,rimLesson} from './first-duration.js'
+import {firstReturn} from './old-trail.js'
 import {planRoute} from './trail.js'
+import {releaseRoute,startRoute} from './haul.js'
 
 const available=s=>s.habitat==='home'&&!s.over&&s.issued===1&&s.brood.some(b=>b.stage==='pupa')
 const safe=(s,f)=>f?.seen&&f.taught&&!f.heavy&&f.amount&&!(f.alarm>s.time)
@@ -27,7 +30,26 @@ export function tripNotice(s){
   return trip.name+' #'+(trip.source+1)+' · '+reason+'. '+recovery+' or let her choose.'
 }
 
-export function chooseTrip(s,id){
+// Only a route the first worker has run in person can be handed down.
+// A one-off errand is still available on any safe, supplied trail.
+function running(s){
+  const teacher=s.ants.find(a=>!a.rival&&a.number===1)
+  const job=teacher?.haul
+  // A hand-steered trip has no Repeat counter. Only offer a delivered
+  // trail from this worker, before any other forager could have taught it.
+  if(!job&&teacher?.career?.delivered&&!teacher.auto&&teacher.task==='idle'&&
+     !teacher.load&&!teacher.afterDrop&&available(s)){
+    const marked=f=>f.planned?.path?.length>=2&&f.planned.placed>=(f.fell||0)
+    const f=s.foods.filter(f=>safe(s,f)&&f.amount>=2&&(f.line?.length||marked(f)))
+      .sort((l,r)=>r.fades-l.fades)[0]
+    if(f)return f
+  }
+  if(!job?.loads||job.feedOnce||job.nurseTrip||job.digOnce)return
+  const f=s.foods[job.source]
+  if(safe(s,f)&&f.amount>=2)return f
+}
+
+export function chooseTrip(s,id,repeat=false){
   if(!available(s))return 'Worker 02 is unavailable'
   if(id===-1){
     delete s.firstTrip
@@ -35,14 +57,56 @@ export function chooseTrip(s,id){
   }
   const f=s.foods[id]
   if(!safe(s,f))return 'Pick an active trail you have already supplied'
+  if(repeat&&f!==running(s))return 'Repeat a safe trail with at least two loads left'
   s.firstTrip={source:id,name:f.name}
+  if(repeat){
+    s.firstTrip.repeat=true
+    return tripNotice(s)||'Worker 02 will take the '+f.name.toLowerCase()+' run when she emerges'
+  }
   return tripNotice(s)||'Worker 02 · '+f.name+' once, then colony duties'
+}
+
+// Once a worker proves the run, keep the lesson visible even when the
+// queen fills the last space. A personal meal or an actual dig still wins.
+export function handoffGoal(s,a,inside){
+  if(!available(s)||a.afterDrop||a.haul?.feedOnce||s.sugar<=1||s.rooms&&!a.haul)return
+  const f=a.haul?s.foods[a.haul.source]:running(s)
+  if(!f?.seen||a.haul&&!a.haul.loads)return
+  // Give the first meal precedence over setting a future protein trip.
+  if(f.kind!=='sugar'&&(a.haul||s.larvae&&!s.stats.fed))return
+  if(s.firstTrip?.repeat&&s.firstTrip.source===f.id){
+    if(tripNotice(s))return firstTripGoal(s,a,inside)
+    const next=!s.protein&&s.larvae?'Pick a savory scent near home to feed the larva.':
+      !s.rooms?'Press K to dig room for brood.':'Scout for a second fruit trail.'
+    return ['She’ll repeat '+f.name,next+' She takes over at emergence if any is left.','stores']
+  }
+  if(!running(s))return
+  if(!s.firstTrip&&!a.haul){
+    const walk=f.planned||s.mode==='oak'&&f.line?.length&&f.fades>=s.time+
+      Math.min(...s.brood.filter(b=>b.stage==='pupa').map(b=>(1-b.progress)*240))
+    return ['Teach your '+f.name.toLowerCase()+' trail',
+      'You brought this load home. Let Worker 02 '+(walk?'follow your path':'work this patch')+' when she emerges.','teachFirst:'+f.id]
+  }
+  if(!s.firstTrip)return ['Give her the '+f.name.toLowerCase()+' run',
+    'Open Brood to teach Worker 02 this trail. Then '+(s.protein?'dig or explore':'follow a savory scent for protein')+' while she grows.','stores']
+  if(!s.firstTrip.repeat&&s.firstTrip.source===f.id)
+    return ['One trip or the whole run?','Open Brood to let her repeat this trail. You can switch jobs now.','stores']
 }
 
 // Brood sets one destination. Orders can change the path for everyone.
 export function firstTripGoal(s,a,inside){
   const notice=tripNotice(s)
   if(notice)return ['Change her first trip',notice,'stores']
+  if(s.firstTrip?.repeat){
+    if(a.task==='dig'||a.task==='tunnel'&&a.job==='dig')
+      return ['Room for three',a.haul?'Digging costs one sugar. She’ll go back to her food run as soon as the chamber opens.':
+        'Digging costs one sugar. When the chamber opens, press E to surface and scout.']
+    return ['02 will repeat '+s.firstTrip.name,
+      'She starts when she emerges if the trail stays safe and stocked. '+(s.rooms?'Scout for another source of sugar.':'You can scout or dig now.'),'stores']
+  }
+  const patch=(!s.rooms||a.haul)&&running(s)
+  if(!s.firstTrip&&patch)return ['Give her the '+patch.name.toLowerCase()+' run',
+    'Open Brood to let your sister take over Repeat when she emerges. You’ll be free to explore.','stores']
   if(!s.firstTrip)return ['Her first pickup','Pick one destination in Brood, or leave it to her and look for more food.','stores']
   const title=s.firstTrip.name+' · one trip set'
   const needProtein=s.larvae&&!s.protein&&s.foods[s.firstTrip.source].kind!=='protein'
@@ -72,29 +136,74 @@ function tripAdvice(s,emerge,options){
   return need+' Bring protein now so she can nurse'+(prey?', or send her for it.':'.')
 }
 
-export function firstTripHTML(s){
+// Teaching the return changes both directions for future carriers. Keep
+// this separate from the choice to send Worker 02 once or on Repeat.
+function firstTurns(n,options,emerge){
+  if(!n||n.id!=='home'||n.sim?.rooms)return ''
+  return options.map(f=>{
+    if(f.planned)return '<div class="first-bend"><span class="detail">'+f.name+' #'+(f.id+1)+' · Marked both ways</span>'+
+      '<button data-act="forgetBend:'+f.id+'">Clear trail</button></div>'
+    const d=firstReturn(n,f.id)
+    if(!d)return ''
+    const time=firstDuration(n.sim,f,emerge,d.points)
+    const lesson=time?f.name+' #'+(f.id+1)+' · ~'+time+'s with your bend. ':d.title+'. '
+    return '<div class="first-bend"><span class="detail">'+lesson+'From the next pickup, carriers use it to return. Future trips use it both ways.</span>'+
+      '<button data-act="teachBend:'+f.id+'">Teach this bend</button></div>'
+  }).join('')
+}
+
+export function firstTripHTML(s,n){
   if(!available(s))return ''
   const options=s.foods.filter(f=>safe(s,f))
   if(!options.length&&!s.firstTrip)return ''
   const emerge=Math.ceil(Math.min(...s.brood.filter(b=>b.stage==='pupa').map(b=>1-b.progress))*240)
-  const choice=s.firstTrip?.source
+  const choice=s.firstTrip?.source,loop=s.firstTrip?.repeat
+  const offer=loop?s.foods[choice]:running(s)
   const buttons=options.map(f=>{
-    const time=planRoute(s,f,f.planned?.points).seconds
-    return '<button data-act="errand:'+f.id+'" class="'+(choice===f.id?'active':'')+'">'+
-      f.name+' #'+(f.id+1)+' · '+reward(f)+' · ~'+time+'s</button>'
+    const time=firstDuration(s,f,emerge)??planRoute(s,f,f.planned?.points).seconds
+    return '<button data-act="errand:'+f.id+'" class="'+(!loop&&choice===f.id?'active':'')+'">'+
+      f.name+' #'+(f.id+1)+' · '+(offer?'Once · ':'')+reward(f)+' · ~'+time+'s</button>'
   })
+  if(offer)buttons.unshift('<button data-act="errand:'+offer.id+':repeat" aria-pressed="'+!!loop+'" class="'+(loop?'active':'')+'">'+
+    'Repeat '+offer.name+' #'+(offer.id+1)+' · '+offer.amount+' left</button>')
   buttons.push('<button data-act="errand:-1" class="'+(choice==null?'active':'')+'">Let her choose</button>')
-  const rule=s.focus>=0?'One safe trip comes before colony orders.':'Pick one destination for a single trip.'
+  const rim=offer&&rimLesson(s,offer,emerge)
+  const rule=rim?rim+' On Repeat, you handle feeding.':
+    offer?'Choose one destination. On Repeat, she works until it’s empty or unsafe. You handle feeding and scouting.':
+    s.focus>=0?'One safe trip comes before colony orders.':'Pick one destination for a single trip.'
+  // A carrier on Repeat cannot nurse at the same time. If the offer
+  // comes from a finished hand trip, still explain the default choice.
+  const runningJob=offer&&(loop||s.ants.some(a=>!a.rival&&a.haul?.source===offer.id))
+  const advice=tripNotice(s)||(!runningJob||!s.larvae?tripAdvice(s,emerge,options):
+    pantryTime(s,1)<=emerge+60?'Sugar is tight. Bring fruit before she emerges.':
+    s.protein?'Feed from the pantry, or let her choose so she can nurse first.':
+    offer.kind==='protein'?'Feed the larva when protein arrives.':'Find protein for the hungry larva.')
   return '<div class="first-trip" style="margin-bottom:14px"><small>WORKER 02 · EMERGES IN '+emerge+'s</small>'+
-    '<span class="detail">'+rule+' '+(tripNotice(s)||tripAdvice(s,emerge,options))+'</span>'+
-    '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div></div>'
+    '<span class="detail">'+rule+' '+advice+'</span>'+
+    '<div class="row" style="flex-wrap:wrap">'+buttons.join('')+'</div>'+firstTurns(n,options,emerge)+'</div>'
 }
 
-export function firstDeparture(s,a,harvest){
+export function firstDeparture(s,a,harvest,notify){
   if(a.number!==2||a.rival||!s.firstTrip)return
   const r=s.firstTrip,f=s.foods[r.source]
   const reason=blocked(s,f)
   if(reason)r.blocked=reason
+  else if(r.repeat){
+    const teacher=s.ants.find(b=>!b.rival&&b.number===1)
+    const taking=teacher?.haul?.source===r.source
+    // A queued nursery stop owns the current load and its return record.
+    if(taking&&teacher.haul.digOnce){
+      r.blocked='chamber queued'
+      return
+    }
+    if(taking&&(teacher.haul.feedOnce||teacher.haul.nurseTrip)){
+      r.blocked='finishing a meal'
+      return
+    }
+    // The live inset already announces this assignment. Keep any refusal.
+    startRoute(s,a,f,harvest,notify,false)
+    if(a.haul&&taking)releaseRoute(s,teacher,'Passed to Worker 02')
+  }
   else harvest(s,a,f,'First trip · following your '+f.name+' trail')
 }
 

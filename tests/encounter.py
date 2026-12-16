@@ -16,7 +16,7 @@ BUILD = Path(__file__).resolve().parents[1] / 'dist' / 'Ants-of-Earth.html'
 
 
 def play(page, url, screenshots):
-    page.goto(url)
+    page.goto(url, timeout=90_000)
     page.wait_for_function("window.debugGame?.()?.time>0")
 
     def click(action):

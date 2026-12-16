@@ -1,3 +1,4 @@
+import {observeExits,lookoutOrder,lookoutHTML,drawExits,releaseLookout} from './lookout.js'
 // Follow the returning carrier's track in reverse. Red targets, food IDs and
 // route plans are private. We sample actual loaded movement and only give
 // the tracker another waypoint once she can sense it herself.
@@ -120,9 +121,23 @@ export function advanceContact(s,command){
     b.done=true
     b.trails=[]
     delete b.offer
+    releaseLookout(s,b)
     return
   }
+  if(b.lookout)observeExits(s,b)
   sample(s,b)
+}
+
+// Before the second worker there is nobody to delegate to. The scout can
+// deliberately give up her Repeat for a carrier she can see right now.
+function repeatChoice(s,o){
+  if(s.issued!==1||o.witness!==s.player)return
+  const a=local(s,s.player)
+  if(!a?.haul||!a.auto||a.inside||a.load||a.errand||a.health<.8||a.cooldown>s.time||
+    !['move','forage'].includes(a.task))return
+  const carrier=s.ants.find(b=>b.id===o.worker&&b.rival&&!b.visiting&&b.visible&&!b.inside&&
+    b.load===o.cargo&&dist(a,b)<380)
+  if(carrier)return {a,carrier,key:'tail-repeat-'+a.id+'-'+a.haul.source+'-'+carrier.id}
 }
 
 export function contactOrder(s,arg,command){
@@ -131,6 +146,7 @@ export function contactOrder(s,arg,command){
   if(arg==='dismiss'){
     b.done=true
     delete b.report
+    releaseLookout(s,b)
     delete b.offer
     if(!b.mission)b.trails=[]
     return 'Workers keep their duties'
@@ -142,8 +158,16 @@ export function contactOrder(s,arg,command){
   }
   const o=b.offer
   if(!o||!remaining(s,o))return 'The scent faded'
+  if(arg.startsWith('tail-repeat-')){
+    const choice=repeatChoice(s,o)
+    if(!choice||choice.key!==arg)return 'The moment passed · orders unchanged'
+    command(s,{type:'shadow',id:choice.carrier.id})
+    return 'Repeat ended · following Red'
+  }
+  if(arg.startsWith('watch-')||arg.startsWith('tail-'))return lookoutOrder(s,b,arg,command)
   const a=candidate(s,o)
   if(!a||arg!==taskKey(a))return 'Worker busy · check the trail again'
+  releaseLookout(s,b)
   b.mission={...o,id:a.id,number:a.number??a.id+1,first:o.index,escapes:a.career?.escapes||0}
   if(!a.auto)b.mission.direct=true
   b.done=true
@@ -170,7 +194,16 @@ export function contactHTML(s,panel=false){
       button('dismiss','Close')+'</div>'
   }
   if(!o)return ''
+  const choice=repeatChoice(s,o)
+  if(choice)return '<small>Red carrying '+choice.carrier.load+' · in sight</small><p>'+
+    label(choice.a)+' can follow her toward the nest. Close contact starts a fight.</p><div>'+
+    button(choice.key,'End Repeat &amp; shadow')+button('dismiss','Keep hauling')+'</div>'
   const a=candidate(s,o)
+  if(b.lookout){
+    const trace=a?button(taskKey(a),a.auto?'Send '+label(a)+(a.task==='forage'?' off food':''):'Trace it myself'):''
+    const view=lookoutHTML(s,b,button,trace)
+    if(view)return '<small>Red '+o.cargo+' trail · '+remaining(s,o)+'s</small>'+view
+  }
   const rivals=s.ants.filter(v=>v.rival&&v.visible&&!v.inside&&dist(v,o.mark)<240).length
   if(a&&!a.auto)return '<small>Red '+o.cargo+' trail · '+remaining(s,o)+'s</small><p>'+
     (a.task==='shadow'?'Stop shadowing and follow':'Follow')+' the scent back to the food? '+
@@ -190,6 +223,7 @@ export function contactHTML(s,panel=false){
 export function drawContact(ctx,s,zoom){
   const b=s.track,o=b?.mission||b?.offer
   if(!o||o.source!=null)return
+  if(b.lookout)drawExits(ctx,s,zoom)
   ctx.save()
   ctx.lineWidth=2/zoom
   ctx.strokeStyle='#ff8a69'

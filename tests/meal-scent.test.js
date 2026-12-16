@@ -1,0 +1,107 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,command,step} from '../src/sim.js'
+import {campaign,site} from '../src/campaign.js'
+import {chooseTrip} from '../src/first-trip.js'
+import {mealScent as cue} from '../src/meal-scent.js'
+import {dist} from '../src/terrain.js'
+import {load,dump} from '../src/save.js'
+
+function until(s,done){
+  for(let i=0;i<1800&&!done();i++)step(s)
+  assert.ok(done(),s.time+' '+s.message)
+}
+function start(){
+  cue.clear()
+  const s=createGame(42)
+  campaign(s)
+  const a=s.ants[0], [fruit,food]=s.foods
+  command(s,{type:'move',x:fruit.x,y:fruit.y,scentId:0,repeat:true})
+  until(s,()=>s.stats.delivered===1)
+  chooseTrip(s,0,true)
+  assert.equal(s.firstTrip.repeat,true)
+  until(s,()=>!a.inside&&a.task==='forage')
+  assert.ok(dist(a,food)<530)
+  return {s,a,food,fruit}
+}
+function take(s,a){
+  cue.take(s,a,true,1,(type,opts)=>command(s,{type,...opts}),assert.fail)
+}
+test('the second outbound trip can trade its two sugar for the observed savory trace',()=>{
+  const {s,a,food}=start()
+  assert.equal(cue.goal(s,a,true),undefined)
+  cue.observe(s,a,s.foods[2]) // A different bearing
+  assert.equal(cue.goal(s,a,true),undefined)
+  cue.observe(s,a,food)
+  until(s,()=>dist(a,food)>630)
+  const goal=cue.goal(s,a,true)
+  assert.match(goal[1],/^Pick a savory scent.*northwest.*\+2 sugar/)
+  assert.ok(goal[1].length<=140)
+  assert.equal(goal[2],'mealScent:1')
+  assert.equal(food.seen,false)
+  take(s,a)
+  assert.equal(a.scentId,1)
+  assert.equal(s.firstTrip.source,0)
+  until(s,()=>a.load==='protein')
+  assert.equal(s.stats.delivered,1)
+})
+test('queue on the way back, preserving carried sugar, the lesson and the nursery stop on the next load',()=>{
+  const {s,a,food}=start()
+  cue.observe(s,a,food)
+  until(s,()=>a.load==='sugar')
+  assert.ok(dist(a,food)>530)
+  const goal=cue.goal(s,a,true)
+  assert.match(goal[1],/After storing this sugar/)
+  assert.ok(goal[1].length<=140)
+  assert.doesNotMatch(goal.join(' '),/Moth|left|heavy|3 protein/)
+  const route=structuredClone(a.path)
+  take(s,a)
+  assert.deepEqual(a.path,route)
+  assert.equal(a.afterDrop.scentId,1)
+  assert.equal(food.seen,false)
+  const realm=campaign(s)
+  delete site(realm).sim
+  const saved=load(dump({s,realm})).s,b=saved.ants[0]
+  assert.equal(saved.firstTrip.source,0)
+  assert.equal(b.afterDrop.scentId,1)
+  until(saved,()=>b.load==='protein')
+  assert.equal(saved.stats.delivered,2)
+  command(saved,{type:'feed',queue:true,resume:true})
+  assert.equal(b.haul.feedOnce,true)
+  until(saved,()=>saved.stats.fed===1)
+  assert.equal(b.haul.source,1)
+})
+test('no recall of missing observations, a different worker, a new game, old scent or a new fall',()=>{
+  const base=start()
+  for(const expire of [
+    (s,a)=>cue.check(s,a,false),
+    (s,a)=>cue.check(s,{...a},true),
+    s=>cue.check(structuredClone(s),s.ants[0],true),
+    (s,a)=>{s.time+=30},
+    (s,a,f)=>{f.seen=true},
+    (s,a,f)=>{f.fell=s.time},
+    (s,a,f)=>{s.foods[1]={...f}},
+    (s,a,f)=>{s.foods[0].fell=s.time},
+    (s,a)=>{a.haul={...a.haul}},
+    (s,a)=>{s.firstTrip.source=2},
+    (s,a)=>{a.haul.feedOnce=true},
+    (s,a)=>{a.afterDrop={type:'dig'}},
+    (s,a)=>{a.nextJob='feed'}
+  ]){
+    const {s,a,food}=structuredClone(base)
+    cue.observe(s,a,food)
+    assert.ok(cue.goal(s,a,true))
+    expire(s,a,food)
+    assert.equal(cue.goal(s,a,true),undefined,String(expire))
+    cue.take(s,a,true,1,assert.fail,()=>{})
+  }
+})
+test('the reminder never reads the identity, amount or weight hidden by the badge',()=>{
+  const {s,a,food}=start()
+  for(const key of ['name','amount','heavy'])Object.defineProperty(food,key,{get(){assert.fail(key)}})
+  cue.observe(s,a,food)
+  assert.equal(cue.goal(s,a,true)[2],'mealScent:1')
+  cue.take(s,a,true,2,assert.fail,()=>{})
+  take(s,a)
+  assert.equal(a.scentId,1)
+})

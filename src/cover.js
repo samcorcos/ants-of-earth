@@ -9,7 +9,9 @@ export const windowName=seed=>'Fair Oaks · '+(seed-start+1)
 export function windowAnchor(seed,x=1150,y=1200){
   return [(seed-start)%cols*12+1+(x-1150)/40,Math.floor((seed-start)/cols)*8+3+(y-1200)/40]
 }
-function sample(i,j){
+// One cell covers exactly two pixels in each direction on the local Atlas.
+// Undefined marks a possible water cell in the original summer scene.
+export function sample(i,j){
   packed??=atob(coverData)
   const k=i+j*325,b=packed.charCodeAt(k>>1)
   return reflectance[k%2?b&15:b>>4]

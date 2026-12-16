@@ -1,8 +1,14 @@
+import {crossingPreview} from '../flood-walk.js'
 import {deck,sunriseBerry} from '../sunrise.js'
 import {dist} from '../terrain.js'
 
 export default {
   action:'sunrise',key:'u',
+  name:'SUNRISE',plan:(s,f)=>f.id===12,forecast:crossingPreview,
+  center(s,food,points){
+    const rows=[s.home.y,food.y,...points.map(p=>p.y)]
+    return {x:(s.home.x+food.x)/2,y:(Math.min(...rows)+Math.max(...rows))/2}
+  },
   ready(s,a){
     if(a.inside||a.load||a.auto||s.incursion||s.hungry)return false
     const f=s.foods[12]

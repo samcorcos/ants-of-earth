@@ -1,4 +1,5 @@
 import {dist,point} from './terrain.js'
+import {autoForager} from './staffing.js'
 // After the opening, a small group of insects colonizes fallen fruit. If
 // at least one remains with the same fermenting host a second group emerges.
 // Game clocks and yields stand in for many insect lifecycles.
@@ -54,8 +55,22 @@ export function huntReceipt(s,a){
   s.hunt.reports[f.id]={x:f.x,y:f.y,time:s.time,worker:a.number,name:f.name+' #'+(f.id+1)}
 }
 
-export function restPrey(s,f,crew){
-  return s.hunt?.strategy==='circuit'&&s.protein>=2&&f.clutch?.at>s.time&&f.amount<=1+crew
+export function restPrey(s,f,crew,a,clue){
+  if(s.hunt?.strategy!=='circuit'||s.protein<2||f.kind!=='protein')return false
+  // A remote hunt uses the same evidence as the rest of recruitment.
+  // Colony map, or a worker on scene, can still count actual insects.
+  if(clue&&(a.inside||dist(a,f)>=180))return clue.restUntil>s.time
+  return f.clutch?.at>s.time&&f.amount<=1+crew
+}
+
+// An old report can send a free carrier after prey Red has since taken.
+// She can still spare the last breeder on arrival and carry the news home.
+export function spareBreeder(s,a,f){
+  if(!s.recruit||s.recruit.mode==='classic'||a.rival||!autoForager(a)||
+     s.focus===f.id)return false
+  const p=s.pledge
+  if(p?.state==='packing'&&p.source===f.id&&p.packed<p.needed)return false
+  return restPrey(s,f,0)
 }
 
 export function scouting(s,team){
@@ -90,6 +105,24 @@ export function huntOrder(s,choice){
   return choice==='harvest'?'Collect prey as soon as possible':'Recheck productive ground and let insects breed'
 }
 
+function breedingReport(s){
+  if(!s.recruit||s.protein<2||s.hunt.strategy!=='circuit')return ''
+  // The projected hatch can outlast the count. Keep a short reminder
+  // to check the site. Neither a hatch nor the fate of the host is known.
+  for(const f of s.foods){
+    const note=s.recruit.reports[f.id]
+    if(!(note?.restUntil>s.time-45)||!f.seen||note.time<(f.fell||0)||
+       s.ants.some(a=>!a.rival&&!a.inside&&dist(a,f)<180))continue
+    const left=Math.ceil(note.restUntil-s.time)
+    const near=s.rival.seen&&dist(f,s.rival)<Math.min(dist(f,s.home),s.shaft?dist(f,s.shaft):Infinity)
+    return '<p>One insect reported at #'+(f.id+1)+' · '+clock(Math.floor(s.time-note.time))+' ago. '+
+      (near?'Red’s entrance is closer on the map. ':'')+
+      (left>0?'Possible hatch in '+clock(left)+'. Check then or harvest immediately to race Red.':
+        'A hatch may be due. Check the site before counting on it.')+'</p>'
+  }
+  return ''
+}
+
 export function huntHTML(s){
   const p=s.hunt
   if(!p)return ''
@@ -103,10 +136,11 @@ export function huntHTML(s){
     s.ants.some(a=>!a.rival&&!a.inside&&dist(a,f)<180))
   const observed=local?'<p>Patch '+(local.id+1)+' · another hatch possible in '+clock(Math.ceil(local.clutch.at-s.time))+
     (local.clutch.rose?' if the aphids stay plentiful.':' if the fruit lasts.')+'</p>':''
-  const show=local||last&&s.time-last.time<90
+  const heard=local?'':breedingReport(s)
+  const show=local||heard||last&&s.time-last.time<90
   const fan=s.searchPolicy==='fan'&&policy?' Fan out takes priority over revisits.':''
   return '<details'+(show?' open':'')+'><summary>Hunting · '+(policy?'Rest and revisit':'Harvest immediately')+'</summary><p>'+old+'</p>'+
-    observed+'<p>'+(policy?'With two protein in reserve, free workers leave one insect to breed.':'Workers can take the last insect before it breeds.')+
+    observed+heard+'<p>'+(policy?'With two protein in reserve, free workers leave one insect to breed.':'Workers can take the last insect before it breeds.')+
     ' After 3:30 near ripe fruit'+(s.habitat==='garden'?' or a healthy aphid colony':'')+', two more can emerge. Red can take them too.'+fan+'</p>'+
     '<button data-act="hunt:'+(policy?'harvest':'circuit')+'">'+(policy?'Harvest immediately':'Rest and revisit')+'</button></details>'
 }

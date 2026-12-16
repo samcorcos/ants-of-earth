@@ -39,7 +39,7 @@ def run(browser,w,h):
         p.add_init_script(clock)
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.route(origin+'/',lambda r:r.fulfill(path=(args.dist/'index.html').resolve()))
-        p.goto(origin+'/')
+        p.goto(origin+'/',timeout=90000)
         p.evaluate('frame()')
         if not mature:show_all(p)
         return p
@@ -55,7 +55,7 @@ def run(browser,w,h):
         }return false}"""%(frames,condition))
         assert finished,condition
 
-    def click(action,shift=False):
+    def click(action):
         b=p.locator('#panel [data-act="'+action+'"]').first
         box=b.evaluate("""e=>{
            e.scrollIntoView({block:'nearest'})
@@ -64,9 +64,7 @@ def run(browser,w,h):
            return e.contains(document.elementFromPoint(x,y))?[x,y]:null
         }""")
         assert box,action+' clipped'
-        if shift:p.keyboard.down('Shift')
         p.mouse.click(*box)
-        if shift:p.keyboard.up('Shift')
         p.evaluate('frame()')
 
     def orders():
@@ -84,7 +82,7 @@ def run(browser,w,h):
 
     p=start()
     orders()
-    assert not p.locator('[data-repeat^="repeat:"]').count()
+    assert not p.locator('[data-act^="repeat:"]').count()
     shot('fresh')
     p.keyboard.press('Escape')
     food(shift=True)
@@ -110,12 +108,12 @@ def run(browser,w,h):
     p=start(True)
     orders()
     shot('mature')
-    assert p.locator('[data-site="2"][data-repeat^="repeat:"]').count()==0
+    assert p.locator('[data-site="2"] [data-act^="repeat:"]').count()==0
     source=p.evaluate('''debugGame().foods.find(f=>f.seen&&f.amount&&!f.heavy&&!(f.alarm>debugGame().time)).id''')
-    click('go:'+str(source),shift=True)
+    click('repeat:'+str(source))
     assert p.evaluate('debugGame().ants[0].haul?.source')==source
     orders()
-    assert not p.locator(f'[data-repeat="repeat:{source}"]').count()
+    assert not p.locator(f'[data-act="repeat:{source}"]').count()
     shot('active')
     click('workers')
     other=p.evaluate('debugGame().ants.find(a=>!a.rival&&a.id!==0).id')

@@ -6,6 +6,7 @@ import {cost} from './lineage.js'
 import { frameHTML, frameLabel } from './descent.js'
 import { explain, reservePause } from './reasons.js'
 import {autoForager,onErrand,roseCost} from './staffing.js'
+import {patrolRest,patrolAdvice} from './wood.js'
 
 const duties = [
   ['general', 'auto', 'Forage and feed hungry larvae'],
@@ -20,6 +21,11 @@ const canGather = a => autoForager(a) || a.auto && a.haul && !a.visiting
 const canFeed = a => a.auto && !a.haul && !a.visiting && !onErrand(a) && ['nurse','general'].includes(a.role || 'general')
 const team = s => s.ants.filter(a => !a.rival)
 const duty = a => a.haul ? 'Repeat' : cap(a.role || 'general')
+// A lost clash costs .35 strength. Report the worker's condition even
+// when no rival is in view, without predicting where she will meet one.
+const woundedScout = a => a?.auto && a.task==='scout' && a.health<=.35 &&
+  !a.inside && !a.load && !a.haul && !a.visiting && !a.errand &&
+  ['general','carrier','scout'].includes(a.role || 'general')
 // Older saves may have no personal record. Never infer a worker's past
 // from her current job or from colony totals.
 function history(a) {
@@ -47,8 +53,10 @@ function history(a) {
   }
 }
 
-function activity(a,pause) {
+function activity(s,a,pause) {
   if(pause)return pause.label
+  const rest=patrolRest(s,a)
+  if(rest)return rest
   if(a.errand==='marker'&&a.auto)return a.reason==='Trail renewed · returning'?'Trail renewed · returning':a.task==='idle'?'Renewing trail':'Walking to dry fork'
   if(onErrand(a))return a.errand
   if (a.auto && a.task === 'idle') {
@@ -81,6 +89,11 @@ function advice(s, worker) {
   if (s.larvae && !colony.some(canFeed)) {
     return 'No one is feeding larvae automatically. Assign a Nurse or General.'
   }
+  if (woundedScout(worker) && othersGather && !s.scrap && !s.searchNest &&
+      !(s.opening?.active && s.opening.id===worker.id) &&
+      !s.group?.members.some(m=>m.id===worker.id)) {
+    return 'Another lost clash could kill her. Take control and press R to retreat, then rest near home. A Nurse walks home to recover and stops searching until reassigned.'
+  }
   return ''
 }
 
@@ -89,7 +102,7 @@ function tip(s, worker) {
   return text ? '<div class="labor-tip">'+text+'</div>' : ''
 }
 
-export function inspectorHTML(s, a, button, row) {
+export function inspectorHTML(s, a, button, row, mealButton='') {
   const pause=reservePause(s,a)
   const buttons = duties.map(([role, icon, desc]) => {
     const chosen = a.auto && (a.role || 'general') === role
@@ -109,7 +122,7 @@ export function inspectorHTML(s, a, button, row) {
   const {story} = history(a)
   return `<section class="labor">
     <div class="worker-log">
-      <b>${a.auto ? duty(a) : 'Manual'} · ${activity(a,pause)}</b>
+      <b>${a.auto ? duty(a) : 'Manual'} · ${activity(s,a,pause)}</b>
       <span>${a.inside ? 'Nest' : 'Surface'} · ${a.load || 'unloaded'}</span>
       <span style="color:var(--${strength<50?'gold':'leaf'})">${strength}% strength</span>
     </div>
@@ -118,6 +131,7 @@ export function inspectorHTML(s, a, button, row) {
     ${frameHTML(a)}${historyNote}${harvestLink(s,a)}
     ${l?.species==='seed'?'<div class="worker-history">'+grainClock(s,a)+' · '+grainTiming(biasOf(s,a))+'. Finish unloading a dry harvest in time to store a seed.</div>':''}
     ${a.career?.nurses?'<div class="worker-history">'+fedBy(a.career)+' in her birth nest.</div>':''}
+    ${mealButton}
     <p><strong>${pause?.why||a.reason}.</strong> ${explain(s,a)}</p>
     <div class="row">
       ${a.errand==='marker'&&a.auto&&a.reason!=='Trail renewed · returning'?'<span>Taking control interrupts this fork.</span>':''}
@@ -138,11 +152,14 @@ export function inspectorHTML(s, a, button, row) {
 export function colonyHTML(s, button, row) {
   const colony = team(s)
   const n = colony.filter(a=>a.auto).length
+  const patrol = s.wood&&colony.find(a=>a.id===s.wood.id)
+  const care = patrol&&patrolAdvice(s,patrol)
   const list = colony.map(a=>{
     const name = 'Worker '+String(a.number ?? a.id+1).padStart(2,'0')
     const role = a.auto ? duty(a) : 'Manual'
-    const label = '<b>'+name+'</b> · '+role+frameLabel(a)+
-      '<span class="detail">'+activity(a,reservePause(s,a))+(a.load?' · '+a.load:'')+
+    const risk = woundedScout(a)?' · <strong>'+Math.round(a.health*100)+'% strength</strong>':''
+    const label = '<b>'+name+'</b> · '+role+frameLabel(a)+risk+
+      '<span class="detail">'+activity(s,a,reservePause(s,a))+(a.load?' · '+a.load:'')+
         (s.lineage?.species==='seed'?' · '+grainClock(s,a):'')+'</span>'+
       '<span class="career-high">'+history(a).short+'</span>'
     return row(label, button('watch:'+a.id,'Follow')+button('inspect:'+a.id,'Inspect','inspect'))
@@ -155,6 +172,8 @@ export function colonyHTML(s, button, row) {
     </div>
     ${tip(s)}
     ${s.lineage?.species==='guard'?button('lineages','Wood ant patrol · '+(s.wood?s.wood.relief?'Answering calls':'Holding trail':'Roaming'),'workers'):''}
+    ${care?'<p>Worker '+String(patrol.number).padStart(2,'0')+' · '+Math.round(patrol.health*100)+'% · '+care+'</p>'+
+      (s.wood.relief?'':button('lineage:wood-relief','Delegate relief','workers')):''}
     ${list}
   </section>`
 }

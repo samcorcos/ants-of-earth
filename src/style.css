@@ -30,6 +30,10 @@ small,.tag{font:600 10px/1.6 "Segoe UI",Arial,sans-serif;letter-spacing:1.6px;di
 #toast,#pauseLabel{pointer-events:none;position:fixed;top:88px;left:50%;transform:translateX(-50%);max-width:min(420px,45vw);text-align:center;padding:9px 16px;border-radius:12px;background:#111a13eb;transition:opacity .3s}
 #toast:empty{opacity:0}
 #pauseLabel{top:38%;letter-spacing:2px;color:var(--gold)}
+/* Keep the center free to select ants and their labels while paused. */
+@media(min-width:921px) and (min-height:601px){
+  #pauseLabel{top:53px;left:auto;right:22px;transform:none;font:bold 11px/16px Arial;letter-spacing:1px;padding:0;border:none;box-shadow:none;background:none}
+}
 #status{left:22px;bottom:22px;justify-content:start;padding:12px 16px;gap:12px;max-width:245px}
 #status svg{width:25px;height:36px;color:var(--gold)}
 #status b{font:18px Georgia,serif}
@@ -112,8 +116,12 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 #panel .site .editTrail{color:#c2ccbc;padding:7px;display:flex;background:none}
 #panel .site .editTrail:hover,#panel .site .marked{color:var(--gold)}
 #panel .site .editTrail svg{width:18px;height:18px}
-#panel .dispatchSelf{background:#ffc85920;color:var(--gold)}
-#panel .dispatchSelf:active{box-shadow:inset 0 0 0 1px var(--gold)}
+#panel .site .dispatchChoice,#panel .site .dispatchPair{display:flex;flex-shrink:0;gap:3px}
+#panel .site .dispatchChoice{display:grid;grid-template-columns:auto auto}
+#panel .site .dispatchChoice>span{grid-column:1/-1;text-align:center;font-size:12px}
+#panel .site .dispatchChoice button,#panel .site .dispatchPair button{font-size:13px;padding:5px 7px}
+#panel .site .dispatchAgain,#panel .dispatchSelf{background:#ffc85920;color:var(--gold)}
+#panel .site .dispatchAgain:active,#panel .dispatchSelf:active{box-shadow:inset 0 0 0 1px var(--gold)}
 #standing{margin-top:14px;padding:12px 0;border-top:1px solid var(--line)}
 #standing summary{cursor:pointer;padding:6px 0}
 #standing>summary{color:var(--gold);font-weight:bold}
@@ -122,5 +130,17 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 #standing .policyChoices button{text-align:left;display:block}
 #standing .policyChoices span{margin-top:5px}
 @media(max-width:520px){#panel .site.list{display:grid;grid-template-columns:22px 1fr 1fr 30px}
-#panel .site>span{grid-column:2/4}#panel .site .dispatchSelf{grid-column:2}}
+#panel .site>span{grid-column:2/4}#panel .site>:is(.dispatchChoice,.dispatchPair,.dispatchSelf){grid-column:2}}
 .orderCost{font-size:13px;line-height:1.4;color:#efe3be;padding:8px 0}
+
+#goal .nursery-clock{font-variant-numeric:tabular-nums;gap:8px}
+#goal .nursery-clock+.nursery-clock{margin-top:4px}
+#goal .nursery-clock strong{font-weight:500;color:var(--milk)}
+
+.first-bend{display:flex;gap:12px;align-items:center;margin-top:10px}
+.first-bend button{flex-shrink:0}
+#goal:hover,#status[data-act]:hover{background:linear-gradient(120deg,#2d3828fa,#22291ffc);border-color:#ffda8a80}
+#goal:is([data-act=feed],[data-act=dig],[data-act^="teachFirst:"],[data-act^="mealScent:"],[data-act^="pickupOnce:"],[data-act^="opening:"]) small{
+  color:#292111;background:var(--gold);width:fit-content;max-width:100%;gap:9px;font-weight:700;
+  padding:3px 7px;letter-spacing:1px;line-height:1.3;border-radius:5px
+}

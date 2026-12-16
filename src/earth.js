@@ -1,15 +1,20 @@
+import {learnedWalk} from './trail-origin.js'
+import {landmark} from './hazel.js'
+import {riverBand} from './breeze-view.js'
 import {washLabel} from './markers.js'
 import * as paths from './data/atlas-paths.js'
 import {isWindow} from './cover.js'
 import {localRelief} from './landsat.js'
-import {pantryTime,lowSugarTime,starvationTime} from './economy.js'
+import {pantryTime,lowSugarTime,starvationTime,sugarStatus} from './economy.js'
 import {view as sunPose,spanPoint,park as parkNorth} from './sunrise-map.js'
 import {sunriseOptions,sunriseBerry} from './sunrise.js'
 import {replayList,snapshot,carriers,drawCarriers} from './tracememory.js'
+import {retrace} from './old-trail.js'
 import {parkSeed,parkAnchor} from './park.js'
 import {patchPlan} from './patch-routes.js'
 import {originalPeach} from './canopy.js'
 import {patchOverlay} from './mechanics/park.view.js'
+import {neighbors,migrationWalk,walkPosition} from './greenways.js'
 import {oceanDepth,oceanView,oceanPin,shorePin} from './pacific-atlas.js'
 import {layout} from './pacific-site.js'
 import {islandReady as pacificReady} from './pacific-world.js'
@@ -32,17 +37,36 @@ const cream='#fff4d4', gold='#ffda7f', mint='#b7edaa', red='#ff9676', ink='#0d20
 const tau=Math.PI*2
 // Project the actual Willow Creek nest and river landmarks, so the pin
 // stays over the entrance as the creek board comes into focus.
-const local={home:homeAnchor({}),garden:[278,97],house:[325,312],creek:projected(1150,1200)}
-function localSites(world){
-  const sites={...local,home:homeAnchor(world)}
-  // Rose and Pantry are fictional sites. When the player chooses a start
-  // near a marker, put that simulated neighbor clear of the selected land.
-  if(isWindow(world.seed)){
-    const [x,y]=sites.home
-    if(Math.abs(x-278)<125&&y<185)sites.garden=x>333?[110,103]:[480,103]
-    if(Math.abs(x-325)<125&&y>218)sites.house=x<245?[397,309]:[83,308]
-  }
-  return sites
+const local={home:homeAnchor({}),...neighbors,creek:projected(1150,1200)}
+const localSites=world=>({...local,home:homeAnchor(world)})
+
+// Move overlapping labels, never the coordinates used for a walk.
+function offsetPin(c,id,home,x,y,color){
+  if(!Object.hasOwn(neighbors,id)||Math.abs(home[0]-x)>=130||Math.abs(home[1]-y)>=89)return [x,y]
+  const u=x+(home[0]>x?-143:143),v=id==='garden'?88:290
+  const leader='M'+x+' '+y+'L'+u+' '+v
+  line(c,leader,4,ink)
+  line(c,leader,1,color)
+  dot(c,x,y,4,color,ink)
+  return [u,v]
+}
+
+function drawWalk(c,route,short){
+  const path=new Path2D()
+  for(const p of route.trail)path.lineTo(...p.at)
+  c.save()
+  c.lineJoin=c.lineCap='round'
+  if(short)c.setLineDash([6,7])
+  line(c,path,7,ink)
+  line(c,path,4,short?gold:mint)
+  c.restore()
+}
+
+function drawWalker(c,x,y,bearing,color){
+  c.save();c.translate(x,y);c.rotate(bearing)
+  dot(c,0,0,10,ink,color,1.5)
+  c.fillStyle=color;c.fill(new Path2D('M-5 -6L7 0L-5 6L-2 0Z'))
+  c.restore()
 }
 const regional={creek:[264,181],coast:[246,250],forest:[313,179],desert:[423,308]}
 import {freightLinks,supplyRoute} from './supply.js'
@@ -219,13 +243,13 @@ function report(n,w){
   if(!owned(n))return reason(({red:'Red · '+n.defense+' defense',kin:'Independent kin',wild:'Open ground'})[n.owner]||'Abandoned',
     n.owner==='red'?'Raid from a neighboring nest to reopen this ground.':n.detail)
   const s=n.sim, p=s.pledge, e=s.ecology
-  if(!s.sugar&&!s.lineage?.economy?.tray?.ripe)return reason('Out of sugar','Find fruit or send sugar. Worker losses begin in '+Math.max(0,Math.ceil(starvationTime-(s.hungry||0)))+'s without food.',9)
+  if(!s.sugar&&!s.lineage?.economy?.tray?.ripe)return reason('Out of sugar',sugarStatus(s)+'. Worker loss in '+Math.max(0,Math.ceil(starvationTime-(s.hungry||0)))+'s without food.',9)
   if(p?.state==='dry')return reason('Source empty','Choose another food source for the promised convoy.',6)
   if(p?.state==='blocked')return reason('Route cut','Restore control of a relay or choose another recipient.',6)
   const seconds=pantryTime(s,s.ants.filter(a=>!a.rival&&!a.visiting).length)
-  if(seconds<lowSugarTime&&!t.some(x=>x.kind==='supply'&&!x.interrupted&&x.cargo!=='protein'&&arrival(x)<seconds))
-    return reason('Sugar · '+Math.ceil(seconds)+'s',s.sugar+' sugar in store. Check returning workers before sending help.',5)
-  if(s.sugar<=2)return reason('Low sugar · '+s.sugar,'Top up reserves or check the foraging route.',5)
+  if(seconds<=lowSugarTime&&!t.some(x=>x.kind==='supply'&&!x.interrupted&&x.cargo!=='protein'&&arrival(x)<seconds))
+    return reason('Sugar · '+Math.ceil(seconds)+'s',s.sugar+' sugar in store. '+sugarStatus(s)+'.',5)
+  if(s.sugar<=2)return reason('Low sugar · '+s.sugar,sugarStatus(s)+'. Check the foraging route.',5)
   if(s.larvae&&!s.protein)return reason('Needs protein','Larvae are waiting. Gather prey or send protein.',5)
   if(n.id==='creek'&&e?.phase==='Water rising'&&!e.secured)return reason('Rising water','Move stores to the high bank before the flood.',6)
   if(n.id==='coast'&&e?.phase==='High tide'&&!e.secured)return reason('High tide','Recall foragers to keep beach loads safe.',4)
@@ -534,7 +558,8 @@ function crossing(ui){
     g.preview=null
     Object.assign(g,g.before)
   }else{
-    const plan=park?patchPlan(s):lake?shorePlan(s):riverPlan(s)
+    const local=g.site.id===ui.world.active
+    const plan=park?patchPlan(s,local?g.focus:undefined):lake?shorePlan(s):riverPlan(s)
     if(!plan)return
     g.before={x:g.x,y:g.y,step:g.step}
     g.preview=plan
@@ -548,11 +573,33 @@ function inspectRoute(ui,bridge){
   if(!p)return
   if(p.bridge){
     const route=bridge?p.bridge:p.direct
-    ui.onVisit?.(g.site.id,null,{id:p.id,points:route.waypoints})
+    const repeat=!!p.first&&p.first.id===g.focus
+    ui.onVisit?.(g.site.id,null,{id:p.id,points:route.waypoints,repeat})
   }else if(p.scout){
     const a=validWorkers(g.site.sim).find(a=>a.id===g.focus)
     if(a&&!a.load&&!a.inside)ui.onVisit?.(g.site.id,a.id,{scout:p.scout})
   }
+}
+function entranceLabels(c,g,caption){
+  const {home,shaft,foods}=g.site.sim
+  const {k,tx,ty}=g.pose
+  const x=tx+k*shaft.x,y=ty+k*shaft.y
+  if(x<25||x>620||y<100||y>268)return
+  c.save()
+  c.lineCap='round'
+  c.beginPath();c.moveTo(x,y);c.lineTo(tx+k*foods[0].x,ty+k*foods[0].y)
+  c.lineWidth=6;c.strokeStyle=ink;c.stroke()
+  c.setLineDash([2,5]);c.lineWidth=3;c.strokeStyle=cream;c.stroke();c.setLineDash([])
+  dot(c,x,y,10,ink,cream,2)
+  const m=tx+k*home.x,n=ty+k*home.y
+  if(m>90&&n>100&&n<268){
+    plate(c,m-81,n-13,56,26,ink+'ec')
+    text(c,m-53,n,'Main',cream,14)
+  }
+  const left=x>490?x-151:x+19
+  plate(c,left,y-8,132,26,ink+'ee')
+  text(c,left+66,y+5,caption,cream,14)
+  c.restore()
 }
 function crossingControls(ui,c,action,focus){
   const g=ui.ground,p=g.preview
@@ -569,6 +616,8 @@ function crossingControls(ui,c,action,focus){
     text(c,356,64,p.scent,'#ffe694',14)
   }
   const {k,tx,ty}=g.pose
+  const east=park&&p.east&&p.east.id===g.focus?'East shaft · ~'+p.east.seconds+'s':null
+  if(east)entranceLabels(c,g,east)
   const x=tx+k*(lake?1650:910),y=ty+k*(lake?805:1410)
   if(!park&&x>124&&x<636&&y>100&&y<284){
     plate(c,x-118,y-13,97,26,ink+'ee')
@@ -580,8 +629,9 @@ function crossingControls(ui,c,action,focus){
     action(x+width/2,y+18,width,36,cb,caption)
   }
   c.fillStyle=ink+'f4';c.beginPath();c.roundRect(11,293,628,54,13);c.fill()
-  const note=park?'If this light holds':p.bridge?p.food+' · review a trail':p.scout?(lake?'Explore the north bank':'Explore the south bank'):'Far bank depleted'
-  const detail=park?p.hint:lake?(p.bridge?'Mud slows loaded ants. Compare the dashed shortcut with the longer dry trail.':
+  const carrier=[p.first,p.next,east&&p.east].find(v=>v&&v.id===g.focus)
+  const note=carrier?'Worker '+carrier.number+(east?' · Repeat':carrier.load?' · load '+carrier.load:' · first load'):park?'If this light holds':p.bridge?p.food+' · review a trail':p.scout?(lake?'Explore the north bank':'Explore the south bank'):'Far bank depleted'
+  const detail=park?carrier?.hint||p.hint:lake?(p.bridge?'Mud slows loaded ants. Compare the dashed shortcut with the longer dry trail.':
     p.scout?'Scout with a free worker. Return to this map to plan a dry trail around the east tip.':
     'Look for fruit on dry ground. The green dot marks the eastern tip of the mudflat.'):p.bridge?'Flood · dashed trail slows recruiting. Return over the log for +1 sugar.':
     p.scout?'Scout with a free worker. A loaded return over the log during flood earns +1 sugar.':
@@ -589,11 +639,11 @@ function crossingControls(ui,c,action,focus){
   text(c,111,309,note,cream,14)
   text(c,325,332,detail,cream,14,'normal')
   if(p.bridge){
-    const direct='1  Direct · ~'+p.direct.seconds+'s'
-    const bridge=(park?'2  '+p.label+' · ~':lake?'2  East tip · ~':'2  Log · ~')+p.bridge.seconds+'s'
+    const direct='1  Direct · ~'+(carrier?.direct??p.direct.seconds)+'s'
+    const bridge=(park?'2  '+p.label+' · ~':lake?'2  East tip · ~':'2  Log · ~')+(carrier?.bridge??p.bridge.seconds)+'s'
     label(216,284,197,direct,false,()=>inspectRoute(ui,false))
     label(423,284,204,bridge,true,()=>inspectRoute(ui,true))
-    return [p.phase,p.scent,note,direct,bridge,detail].filter(Boolean).join('. ')
+    return [p.phase,p.scent,note,direct,bridge,east,detail].filter(Boolean).join('. ')
   }
   if(p.scout&&focus&&!focus.inside&&!focus.load){
     const caption='1  Scout far bank · '+workerName(focus)
@@ -620,10 +670,11 @@ function groundView(ui,c,action,pose){
   for(const f of s.foods){
     if(!f.seen||!f.amount)continue
     const drawn=f.planned?.placed>=(f.fell||0)
-    const route=drawn?f.planned.path:f.taught&&f.line
+    const route=drawn?f.planned.path:learnedWalk(s,f)
     if(route?.length){
       const bold=f.id===source
-      c.beginPath();c.moveTo(s.home.x,s.home.y)
+      const origin=drawn?s.home:route[0]
+      c.beginPath();c.moveTo(origin.x,origin.y)
       for(const p of route)c.lineTo(p.x,p.y)
       c.lineTo(f.x,f.y)
       c.strokeStyle='#0b120eb0';c.lineWidth=(bold?6:3.5)/k;c.stroke()
@@ -651,7 +702,8 @@ function groundView(ui,c,action,pose){
   const note=focus?(focus.inside?'Underground':focus.load?'Carrying '+focus.load:focus.reason||focus.task):'No worker available'
   const status=focus?workerName(focus)+' · '+note:note
   plate(c,11,10,231,30,ink+'ee')
-  text(c,126,26,g.site.name+' · '+(g.step?Math.round(k/magnify[0])+'×':'Whole yard'),cream,14)
+  const pin=s.mode==='park'&&landmark(s.seed)
+  text(c,126,26,(pin?'Hazel Ave · '+pin.short:g.site.name)+' · '+(g.step?Math.round(k/magnify[0])+'×':'Whole yard'),cream,14)
   for(const [x,dir] of [[570,1],[615,-1]]){
     plate(c,x-19,10,38,34,ink+'ee',gold)
     text(c,x,28,dir===1?'−':'+',gold,22)
@@ -692,7 +744,7 @@ function groundView(ui,c,action,pose){
     text(c,476,28,'Sunrise · U',gold,15)
     action(476,27,126,36,()=>sunTravel(ui,0),'Follow the American River to Sunrise')
   }
-  ui.canvas.setAttribute('aria-label',g.site.name+' ground. '+status+'. Select a worker or use left and right. Enter follows. Drag to pan. Plus and minus zoom. G returns to the atlas. '+hint)
+  ui.canvas.setAttribute('aria-label',g.site.name+' ground. '+(pin?'Hazel Avenue at '+pin.name+'. ':'')+status+'. Select a worker or use left and right. Enter follows. Drag to pan. Plus and minus zoom. G returns to the atlas. '+hint)
 }
 
 // Carry a single sightline through each transition. Never scale the
@@ -703,6 +755,7 @@ function groundView(ui,c,action,pose){
 function historyStrip(ui){
   ui.strip?.remove()
   ui.history=null
+  ui.riverAlert=null
   if(!ui.onReplay)return
   const rows=[]
   for(const n of ui.world.nodes){
@@ -711,11 +764,13 @@ function historyStrip(ui){
       const prior=n.lineBreak?.prior
       const broken=!n.lineBreak?.restored&&prior?.seed===r.seed&&prior.end===r.end&&prior.worker===r.worker
       const earlier=n.sim?.over||n.sim?.seed!==r.seed
-      const label=broken?'Last supply run':earlier?'Earlier settlement':r.fate
-      const rank=broken?5:n.id===ui.selected?4:earlier?3:r.fate.endsWith('lost')?2:1
+      const water=r.rise!=null&&r.fate==='Delivered'&&n.sim?.sunrise?retrace(n,r)?.water:null
+      const urgent=water&&water.left<lowSugarTime
+      const label=broken?'Last supply run':earlier?'Earlier settlement':water?'Sunrise · '+r.fate:r.fate
+      const rank=broken?7:urgent?water.old.ledge?6:5:n.id===ui.selected?4:earlier?3:r.fate.endsWith('lost')?2:1
       const age=earlier?'Earlier settlement':n.sim.lineage?.generation>r.generation?'Earlier model generation':'Current settlement'
       const detail=broken?'Supply halted · '+n.lineBreak.cause:age+' · '+r.fate
-      rows.push({n,r,index,label,rank,detail,broken})
+      rows.push({n,r,index,label,rank,detail,broken,water,urgent})
     })
   }
   if(!rows.length)return
@@ -725,7 +780,7 @@ function historyStrip(ui){
   select.setAttribute('aria-label','Locate a saved journey')
   const losses=rows.filter(({r})=>r.fate.endsWith('lost')).length
   const issue=rows.some(row=>row.broken)?' · supply halted':losses?' · '+losses+' lost':''
-  select.add(new Option('Trail memories · '+rows.length+issue))
+  select.add(new Option(rows[0].urgent?'Willow · '+rows[0].water.left+'s sugar':'Trail memories · '+rows.length+issue))
   for(const {n,r,label} of rows){
     const when=Math.floor(r.start/60)+':'+String(Math.floor(r.start%60)).padStart(2,'0')
     select.add(new Option(n.name+' · '+carriers(r)+' · '+r.name+' · '+label+' · Model Gen '+r.generation+' · '+when))
@@ -743,6 +798,12 @@ function historyStrip(ui){
     canvas.focus({preventScroll:true})
     canvas.scrollIntoView({block:'nearest'})
     fly(ui,from)
+  }
+  const alert=rows.findIndex(row=>row.urgent)
+  if(alert>=0)ui.riverAlert={
+    status:'Willow Creek · '+rows[alert].water.left+'s sugar',
+    action:'Trace Worker '+rows[alert].r.worker+'  ›',
+    open:()=>{select.selectedIndex=alert+1;select.onchange()}
   }
 }
 function exitHistory(ui){
@@ -767,9 +828,9 @@ function historicalAnchor(ui){
     h.image??=snapshot(r)
     const xx=r.path.map(p=>p.x),yy=r.path.map(p=>p.y)
     const left=Math.min(...xx),right=Math.max(...xx),top=Math.min(...yy),bottom=Math.max(...yy)
-    const k=Math.max(.21,Math.min(1.6,540/(right-left+90),245/(bottom-top+90)))
+    const k=Math.max(.21,Math.min(1.6,540/(right-left+90),(h.water?215:245)/(bottom-top+90)))
     const tx=Math.min(0,Math.max(650-3200*k,325-(left+right)*k/2))
-    const ty=Math.min(0,Math.max(460-2200*k,198-(top+bottom)*k/2))
+    const ty=Math.min(0,Math.max(460-2200*k,(h.water?177:198)-(top+bottom)*k/2))
     return {level,image:h.image,x:tx+p.x*k,y:ty+p.y*k,left:tx,top:ty,w:3200*k,h:2200*k,k}
   }
   const [x,y]=level===2?globePoint(id):level===1?regional[id]||regional.creek:
@@ -777,8 +838,36 @@ function historicalAnchor(ui){
     localSites(ui.world)[id]
   return {level,x,y,image:backdrop(level),left:0,top:0,w:650,h:460,k:level===0?map?.scale:null}
 }
+// Match the archived return to the public river projection. Only draw
+// today's direct option after this settlement has seen the same source.
+function drawRecordedPath(c,r,water,point,width){
+  const path=points=>{
+    const d=new Path2D()
+    for(const p of points)d.lineTo(...point(p))
+    return d
+  }
+  c.save()
+  c.lineJoin=c.lineCap='round'
+  if(water){
+    const direct=path(water.direct)
+    c.setLineDash([6,7])
+    line(c,direct,width+4,ink)
+    line(c,direct,width,water.cut.risk?red:cream)
+    c.setLineDash([])
+  }
+  const saved=path(r.path)
+  line(c,saved,width+4,ink+'d9')
+  line(c,saved,width,r.cargo==='sugar'?gold:red)
+  for(const risk of [water?.old.risk,water?.cut.risk])if(risk){
+    const [x,y]=point(risk.at)
+    dot(c,x,y,11,ink,red,2)
+    text(c,x,y+1,'!',red,16)
+  }
+  c.restore()
+}
+
 function historyMap(ui,c,action){
-  const {n,r,level,detail}=ui.history
+  const {n,r,level,detail,water}=ui.history
   const {image,x,y,left,top,w,h,k}=historicalAnchor(ui)
   c.drawImage(image,left,top,w,h)
   const color=r.cargo==='sugar'?gold:red
@@ -786,11 +875,7 @@ function historyMap(ui,c,action){
   const next=()=>historyZoom(ui,-1)
   const label=n.name+' · '+carriers(r)+' · Model Gen '+r.generation
   if(level<0){
-    const path=new Path2D()
-    for(const p of r.path)path.lineTo(left+p.x*k,top+p.y*k)
-    c.lineCap='round';c.lineJoin='round'
-    line(c,path,10,ink+'d9')
-    line(c,path,5,color)
+    drawRecordedPath(c,r,water,p=>[left+p.x*k,top+p.y*k],5)
     const last=r.path.at(-1),tx=left+last.x*k,ty=top+last.y*k
     dot(c,tx,ty,12,ink,color,3)
     if(r.fate.endsWith('lost'))line(c,'M'+(tx-5)+' '+(ty-5)+'l10 10m0 -10l-10 10',3,red)
@@ -800,20 +885,31 @@ function historyMap(ui,c,action){
     drawCarriers(c,r,ui.world.species,0,0,Math.atan2(q.y-r.path[0].y,q.x-r.path[0].x),false,0,2)
     c.restore()
   }else{
-    dot(c,x,y,19,ink+'ad',color,3)
+    const river=level===0&&n.id==='creek'&&r.rise!=null
+    if(river){
+      drawRecordedPath(c,r,water,p=>projected(p.x,p.y),3.5)
+      dot(c,...projected(r.path.at(-1).x,r.path.at(-1).y),7,cream,ink,2)
+    }
+    dot(c,x,y,river?11:19,ink+'ad',color,3)
     dot(c,x,y,7,color,ink,2)
-    const cx=Math.min(524,Math.max(126,x)),cy=y>255?y-50:y+50
+    const cx=river?460:Math.min(524,Math.max(126,x)),cy=river?214:y>255?y-50:y+50
     plate(c,cx-121,cy-20,242,40,ink,color)
-    text(c,cx,cy+1,n.name+'  ›',color,21)
+    text(c,cx,cy+1,(river&&r.source.x===sunriseBerry.x&&r.source.y===sunriseBerry.y?'Sunrise crossing':n.name)+'  ›',color,21)
     action(cx,cy,242,46,next,step)
   }
   action(x,y,62,62,next,step)
   plate(c,83,12,484,43,ink+'f2',color)
   text(c,325,35,label,cream,21)
-  plate(c,32,335,586,48,ink+'ef')
+  const then=r.rise>=1?'flood':r.rise>0?'rising water':'low water'
+  const context=water?'Then · '+then+'    /    Now · '+water.phase+' · '+water.left+'s sugar':''
+  if(water)plate(c,32,314,586,69,ink+'ef')
+  else plate(c,32,335,586,48,ink+'ef')
   c.save()
   c.font='bold 20px Arial';c.textAlign='center';c.fillStyle=color
-  c.fillText(r.name+' · '+detail,325,360,553)
+  if(water){
+    c.fillText(water.choice,325,361,553)
+    text(c,325,334,context,cream,16)
+  }else c.fillText(r.name+' · '+detail,325,360,553)
   c.restore()
   const chip=(x,w,t,f,bright)=>{
     plate(c,x,392,w,56,bright?gold:ink+'f4',gold)
@@ -823,7 +919,8 @@ function historyMap(ui,c,action){
   chip(15,172,'Live atlas',()=>exitHistory(ui))
   if(level<2)chip(199,194,'Zoom out',()=>historyZoom(ui,1))
   chip(405,230,step+'  ›',next,true)
-  ui.canvas.setAttribute('aria-label','Trail memories · '+['Saved route','Fair Oaks','California','Earth'][level+1]+' · '+label+' · '+r.name+' · '+detail+'. Enter to '+step+'. Minus zooms out. G returns to live atlas.')
+  const compare=water?' Sunrise crossing. '+context+'. '+water.choice+'.':''
+  ui.canvas.setAttribute('aria-label','Trail memories · '+['Saved route','Fair Oaks','California','Earth'][level+1]+' · '+label+' · '+r.name+' · '+detail+'.'+compare+' Enter to '+step+'. Minus zooms out. G returns to live atlas.')
 }
 
 function sunWorker(ui){
@@ -1165,20 +1262,42 @@ function draw(ui,pose){
   const node=id=>world.nodes.find(n=>n.id===id)
   const tint=n=>n?.owner==='us'?mint:n?.owner==='red'?red:cream
   const region=id=>level===1&&local[id]?'creek':id
+  let routeHint=''
   if(ui.ground)groundView(ui,c,action,pose)
   else if(ui.supply)drawNetwork(c,ui,action)
   else if(level!==2){
+    const home=node('home'),target=node(selected)
+    if(level===0&&isWindow(world.seed))riverBand(c)
+    const short=level===0&&world.active==='home'&&target?.owner==='us'&&target.sim?.rooms&&migrationWalk(home,target,'scout')
+    const walkers=[]
     for(const [from,to] of freightLinks(world)){
       if(!sites[from]||!sites[to]||!node(from)||!node(to))continue
       const [x,y]=sites[from], [u,v]=sites[to]
       const path='M'+x+' '+y+'L'+u+' '+v
       const bright=region(selected)===from||region(selected)===to
+      const closed=sealed(world,from,to),direct=sameEdge(from,to,world.bypass)
+      // A dotted freight connection is schematic. Keep it distinct from
+      // both walking trails, especially where the river forces a detour.
+      if(short&&!closed&&!direct){line(c,path,1.3,'#fff7cf5a');continue}
       line(c,path,5,'#11221796')
       c.setLineDash([6,6])
-      const closed=sealed(world,from,to),direct=sameEdge(from,to,world.bypass)
       line(c,path,closed||direct?3:bright?2.5:1.6,closed?danger:direct?mint:bright?gold:'#fff7cfb0')
       c.setLineDash([])
       if(closed)closure(c,sites[from],sites[to])
+    }
+    if(short){
+      const cover=migrationWalk(home,target,'carrier')
+      drawWalk(c,cover.route,false)
+      drawWalk(c,short.route,true)
+      routeHint='Scout · short '+short.seconds+'s. Carrier · cover '+cover.seconds+'s. '
+      if(cover.route.bridge||short.route.bridge){
+        const [x,y]=projected(spanPoint.x,spanPoint.y)
+        for(const u of [x-7,x+7]){
+          line(c,'M'+u+' '+(y-10)+'v20',4,ink)
+          line(c,'M'+u+' '+(y-10)+'v20',2,cream)
+        }
+        routeHint+='Sunrise crossing. '
+      }
     }
     for(const t of world.trips||[]){
       const path=t.route||[t.from,t.to]
@@ -1186,25 +1305,30 @@ function draw(ui,pose){
       const leg=Math.min(path.length-2,Math.floor(progress)),p=progress-leg
       const a=sites[region(path[leg])],b=sites[region(path[leg+1])]
       if(!a||!b||a===b||!Number.isFinite(p))continue
-      const x=a[0]+(b[0]-a[0])*p,y=a[1]+(b[1]-a[1])*p
-      c.save();c.translate(x,y);c.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]))
-      dot(c,0,0,10,ink,gold,1.5)
-      c.fillStyle=gold;c.fill(new Path2D('M-5 -6L7 0L-5 6L-2 0Z'))
-      c.restore()
+      const walk=level===0&&t.kind==='move'&&t.from==='home'&&t.sourceSeed===home?.sim?.seed&&
+        migrationWalk(home,node(t.to),t.named?t.party[0].role:undefined,t.start)
+      const mapped=walk&&walk.seconds===t.duration
+      if(mapped)drawWalk(c,walk.route,!walk.covered)
+      const [x,y,bearing]=mapped?walkPosition(walk.route,t.start,t.duration*p):
+        [a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p,Math.atan2(b[1]-a[1],b[0]-a[0])]
+      if(mapped)walkers.push([x,y,bearing,walk.covered?mint:gold])
+      else drawWalker(c,x,y,bearing,gold)
     }
-    for(const [id,[x,y]] of Object.entries(sites)){
+    for(const [id,position] of Object.entries(sites)){
       const n=node(id)
       if(!n)continue
       const hub=level===1&&id==='creek'
       const chosen=region(selected)===id
       const active=region(world.active)===id
       const color=tint(n)
+      const [x,y]=level===0&&isWindow(world.seed)?offsetPin(c,id,sites.home,...position,color):position
       const label=hub?'Fair Oaks':n.name
       const select=hub?zoom(0):()=>onSelect(id)
       const title=hub?'Zoom to the neighborhood':id==='home'&&placeName(world.seed)?n.name+' · '+placeName(world.seed):n.name
       const w=Math.max(110,label.length*8.3+30)
       const park=level===0&&world.seed===parkSeed&&id==='home'
-      const [cx,cy]=park?[x-99,y+23]:level===0?[x,id==='creek'?y-41:y+41]:({
+      const north=id==='creek'||id==='garden'&&short&&sites.home[1]>y
+      const [cx,cy]=park?[x-99,y+23]:level===0?[x,north?y-41:y+41]:({
         creek:[171,171],coast:[155,265],forest:[391,153],desert:[500,295]
       })[id]
       if(chosen)dot(c,x,y,22,'#ffcc592e',gold,2.4)
@@ -1223,9 +1347,20 @@ function draw(ui,pose){
       action(x,y,48,46,select,title)
       action(cx,cy,w,32,select,title)
     }
+    for(const marker of walkers)drawWalker(c,...marker)
     if(level===0){
       const name=placeName(world.seed)
-      if(name)text(c,sites.home[0]-(world.seed===parkSeed?99:0),sites.home[1]+(world.seed===parkSeed?52:69),name,cream,14)
+      const pin=landmark(world.seed)
+      if(pin){
+        const label='Hazel Ave · '+pin.short
+        const d=Math.hypot(pin.x-442,pin.y-170)
+        const leader='M'+(pin.x+(442-pin.x)*24/d)+' '+(pin.y+(170-pin.y)*24/d)+'L442 170H390'
+        line(c,leader,4,ink)
+        line(c,leader,1.7,'#8fe7ff')
+        plate(c,307,154,166,32,ink+'f5','#8fe7ff')
+        text(c,390,171,label,'#bcf3ff',16)
+        routeHint+='Hazel Avenue at '+pin.name+'. Blue marks simulated river cooling. '
+      }else if(name)text(c,sites.home[0]-(world.seed===parkSeed?99:0),sites.home[1]+(world.seed===parkSeed?52:69),name,cream,14)
       if(!world.localOnly){
       plate(c,460,31,175,32,ink+'df',gold)
       text(c,547,48,'Beyond the creek',gold,15)
@@ -1240,6 +1375,14 @@ function draw(ui,pose){
     plate(c,34,74,150,34,ink,gold)
     text(c,109,92,'California',gold,16)
     action(109,91,160,44,zoom(1),'Zoom to California')
+    if(ui.riverAlert){
+      const alert=ui.riverAlert
+      plate(c,15,124,190,62,ink,red)
+      text(c,110,143,alert.status,cream,15)
+      text(c,110,167,alert.action,gold,17)
+      action(110,155,190,62,alert.open,alert.action)
+      routeHint=alert.status+'. Use Trail memories to trace her journey. '
+    }
     if(ui.pacificReady){
       const point=oceanPin(layout(world.pacific?.id||'hilo',10))
       dot(c,point.x,point.y,7,mint,ink,2)
@@ -1289,7 +1432,7 @@ function draw(ui,pose){
   plate(c,513,406,119,42,showing?gold:ink+'ea',gold)
   text(c,573,428,'Supply · S',showing?ink:gold,15)
   action(573,427,119,42,()=>toggleSupply(ui),'View all seven sites and supply routes')
-  if(!ui.supply&&!ui.ground)canvas.setAttribute('aria-label',names[level]+' atlas. '+(returning?'Tracking '+destination.name+' · '+workerName(a)+'. ':'')+(world.seed===parkSeed?'U opens the Sunrise crossing. ':'')+'Use plus or minus to zoom, arrows to select sites, Enter to confirm. G inspects ground. S shows supply routes.'+(ui.pacificReady?' P shows the Hawaiian Islands.':''))
+  if(!ui.supply&&!ui.ground)canvas.setAttribute('aria-label',names[level]+' atlas. '+routeHint+(returning?'Tracking '+destination.name+' · '+workerName(a)+'. ':'')+(world.seed===parkSeed?'U opens the Sunrise crossing. ':'')+'Use plus or minus to zoom, arrows to select sites, Enter to confirm. G inspects ground. S shows supply routes.'+(ui.pacificReady?' P shows the Hawaiian Islands.':''))
 }
 
 function switchScale(ui,level){

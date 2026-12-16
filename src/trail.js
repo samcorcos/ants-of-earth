@@ -1,7 +1,8 @@
 import {parkPace} from './park.js'
 import {muddy,wetEmpty,wetLoaded} from './natoma.js'
-import { dist, exposed, point, route } from './terrain.js'
+import { dist, exposed, point, route, shadedRoute } from './terrain.js'
 import { pantryPath } from './tunnels.js'
+import { learnedWalk } from './trail-origin.js'
 
 // One projected carrier circuit, pantry to pantry. Surface pickup is instant.
 // Assumes today's heat and positions hold, and a partner is ready at heavy prey.
@@ -29,7 +30,27 @@ export function planRoute(s,f,waypoints=[]) {
   }
   markers.pop()
   if(path.length<2)return empty
+  return price(s,path,markers)
+}
 
+// The unmarked trail teaches the outward walk only. A loaded Auto worker
+// gets a fresh path home and can take the shaded crossing. Special routes,
+// shafts and a waiting partner need their own forecast.
+export function learnedCircuit(s,f){
+  if(!f?.seen||!f.amount||f.heavy||f.planned||s.shaft||s.satellite||s.searchNest||s.pacific||
+    s.pathId==='mesh'&&s.pathEarned||s.habitat&&s.habitat!=='home'||
+    !['oak','lean','crossing'].includes(s.mode))return
+  const out=learnedWalk(s,f)
+  if(!out?.length||dist(out.at(-1),f)>1)return
+  const back=shadedRoute(s,f,s.home,route(s,f,s.home))
+  if(!back.length)return
+  return price(s,out.concat(back),[],out.length-1)
+}
+
+// A marked path pays empty and loaded speed on every leg. A circuit has
+// separate legs on either side of the pickup. Fine footprints can also
+// consume the last fraction of a tick at each turn.
+function price(s,path,markers,pickup=0){
   const rivals=s.ants.filter(a=>a.rival&&a.visible&&!a.inside)
   const stretches=[]
   let seconds=serviceSeconds, hot=false, risk=false, mud=false
@@ -38,7 +59,8 @@ export function planRoute(s,f,waypoints=[]) {
     // Resolve bends in the narrow shaded crack without adding artificial
     // navigation nodes to the simulation or drawing each sample individually.
     const n=Math.ceil(length/10)
-    let from=a, stretch
+    const rate=pickup?(i<=pickup?1/70:1/53):carrierPace
+    let from=a, stretch,elapsed=0
     for(let j=1;j<=n;j++) {
       const to=j===n?b:{x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n}
       const sun=s.heat>0&&exposed((from.x+to.x)/2,(from.y+to.y)/2)
@@ -46,7 +68,9 @@ export function planRoute(s,f,waypoints=[]) {
       const danger=rivals.some(p=>nearSegment(p,from,to))
       const pace=s.mode==='park'?parkPace((from.x+to.x)/2,(from.y+to.y)/2,s.time,s.seed):1
       const slow=sun&&s.heat>=.4||pace<.704
-      seconds+=(wet?1/(70*wetEmpty)+1/(53*wetLoaded):carrierPace)*length/n/(sun?1-.65*s.heat:pace)
+      const cost=(wet?1/(70*wetEmpty)+1/(53*wetLoaded):rate)*length/n/(sun?1-.65*s.heat:pace)
+      if(pickup)elapsed+=cost
+      else seconds+=cost
       mud ||= wet
       hot ||= slow
       risk ||= danger
@@ -56,6 +80,7 @@ export function planRoute(s,f,waypoints=[]) {
       } else stretch.to=to
       from=to
     }
+    if(pickup)seconds+=Math.max(1,Math.ceil(elapsed*30))/30
   }
   return {path,waypoints:markers,stretches,seconds:Math.ceil(seconds),hot,risk,mud}
 }

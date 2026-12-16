@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from earned_tools import single_trip
 from shutil import which
-import subprocess
+from frontier import summer_save
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -43,7 +43,7 @@ def play(page, url, screenshots):
         if screenshots:
             page.screenshot(path=screenshots / f'{name}.png')
 
-    page.goto(url)
+    page.goto(url,timeout=90000)
     wait("s.history.won && w.active === 'home' && s.sugar >= 15")
     page.keyboard.press('b')
     click('site:garden')
@@ -75,7 +75,7 @@ def play(page, url, screenshots):
     page.keyboard.press('Space')
     capture('honeydew')
     page = page.context.browser.new_page(viewport=page.viewport_size, storage_state=emergence)
-    page.goto(url)
+    page.goto(url,timeout=90000)
     wait("w.active==='garden' && s.firstClutch")
     expect(page.locator('#pauseLabel')).to_be_visible()
     pos = page.evaluate('worldToScreen(debugGame().foods[0])')
@@ -101,7 +101,7 @@ def main():
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
-    fixture = subprocess.check_output(['node', HERE / 'mature.js'], text=True)
+    fixture = summer_save()
     assert json.loads(fixture)['s']['history']['won']
     with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [

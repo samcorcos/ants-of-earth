@@ -5,6 +5,18 @@ import {dist,point} from './terrain.js'
 
 const names={classic:'Roam',fan:'Fan out',return:'Retrace',adapt:'Adapt'}
 const policy=(s,a)=>s.searchPolicy??a?.career?.inherited?.search??s.lineage?.search??'classic'
+const followingPrey='Following a savory scent'
+export const atGate=(s,a)=>a.inside||dist(s.home,a)<88||s.shaft&&dist(s.shaft,a)<88
+
+// A newly fallen fruit can reuse a patch. The player's map knows about
+// other visits, but an independent worker has only her own or gate news.
+export function knowsSite(s,a,f,here){
+  const own=s.recruit.memory[a.id]?.[f.id],heard=here&&s.recruit.reports[f.id]
+  return own?.time>=(f.fell||0)||heard?.time>=(f.fell||0)
+}
+export const fansOut=(s,a)=>policy(s,a)==='fan'
+export const sweepingGeneral=a=>a.task==='scout'&&a.auto&&a.role==='general'&&
+  !a.haul&&!a.load&&a.reason!==followingPrey
 const bearings=['east','southeast','south','southwest','west','northwest','north','northeast']
 function bearing(s,p){
   return (8+Math.round(Math.atan2(p.y-s.home.y,p.x-s.home.x)*4/Math.PI))%8
@@ -35,7 +47,7 @@ function share(s,a){
 function advice(s,kind,a){
   // Take an immutable snapshot when choosing a search near either gate.
   // A new home delivery cannot redirect a scout already out in the field.
-  if(a&&(a.inside||dist(s.home,a)<88||s.shaft&&dist(s.shaft,a)<88))a.briefing=s.harvestReports
+  if(a&&atGate(s,a))a.briefing=s.harvestReports
   const scores=[],reports=(a?a.briefing:s.harvestReports)?.[kind]
   let latest
   for(const r of Object.values(reports??{})){
@@ -61,18 +73,23 @@ export function recordSearch(s,a){
   slot[key]={strength:Math.min(6,weight(slot[key],s.time)+gain),at:s.time}
 }
 
-function scent(s,a,kind,team){
+function scent(s,a,kind,team,independent){
   if(a.inside)return
+  const here=independent&&atGate(s,a)
   let best,score=Infinity
   for(const f of s.foods){
     const d=dist(a,f)
-    if(d>=530||f.seen||!f.amount)continue
+    if(d>=530)continue
+    if(independent){
+      if(f.alarm>s.time||knowsSite(s,a,f,here))continue
+    }else if(f.seen)continue
+    if(!f.amount)continue
     if(f.kind!==kind&&a.role!=='scout')continue
     // Follow a real odor, without using stock size to rank remote patches.
     const value=d+(team.some(b=>dist(b.target,f)<120)?300:0)+(f.kind===kind?0:120)
     if(value<score){best=f;score=value}
   }
-  if(best)return {point:point(best),why:best.kind==='sugar'?'Closing on a sweet scent':'Following a savory scent'}
+  if(best)return {point:point(best),why:best.kind==='sugar'?'Closing on a sweet scent':followingPrey}
 }
 
 export function searchTarget(s,a,kind='sugar'){
@@ -80,7 +97,7 @@ export function searchTarget(s,a,kind='sugar'){
   if(a.rival||!a.auto||mode==='classic'||!Object.hasOwn(names,mode))return
   const learned=mode==='adapt'?advice(s,kind,a):null
   const team=learned?[]:s.ants.filter(b=>b!==a&&!b.rival&&b.task==='scout'&&b.target)
-  const local=scent(s,a,kind,team)
+  const local=scent(s,a,kind,team,learned&&s.recruit?.mode==='gate')
   if(local)return local
   const book=s.searchBook?.[kind]
   let best,score=Infinity
@@ -131,7 +148,7 @@ export function searchHTML(s){
     classic:'Explore nearby in short loops.',
     fan:'Spread out to cover more ground, delaying revisits.',
     return:'Revisit successful directions, missing fresh ground.',
-    adapt:'Avoid depleted areas, even if fruit falls there again.'
+    adapt:s.recruit?.mode==='gate'?'Trust nearby scents. Several workers can chase the same find.':'Avoid depleted areas, even if fruit falls there again.'
   }
   const mixed=!s.searchPolicy&&s.ants.some(a=>!a.rival&&policy(s,a)!==inherited)
   const searching=s.ants.filter(a=>!a.rival&&a.task==='scout').length
@@ -148,6 +165,6 @@ export function searchHTML(s){
     '<p>'+hint+' Memories halve in three minutes.</p>'
   return '<details'+(policy(s)==='classic'&&!dry?'':' open')+'><summary>Search · '+(mixed?'Mixed families':names[policy(s)])+'</summary>'+
     (dry?'<p>Export trail empty. Fan out to find fresh ground or try a successful bearing.</p>':'')+
-    '<div class="policyChoices">'+menu+'</div><p>'+searching+' searching now. Changes apply to the next search. New sisters favor '+names[inherited]+'.'+(mixed?' Older sisters still follow their family’s pattern.':'')+'</p>'+
+    '<div class="policyChoices">'+menu+'</div><p>'+searching+' searching now. New routes start next leg. New sisters favor '+names[inherited]+'.'+(mixed?' Older sisters still follow their family’s pattern.':'')+'</p>'+
     description+'</details>'
 }

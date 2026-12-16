@@ -1,3 +1,4 @@
+import {recentGround} from './yard-cache.js'
 import {noiseRows,soilPixels} from './soil.js'
 import {groundPark,parkSky} from './mechanics/park.view.js'
 import {drawSilt} from './mechanics/natoma.view.js'
@@ -5,18 +6,15 @@ import { coolY, slabLeft } from './terrain.js'
 // A provisional patch of oak litter. Coordinates and geometry come from the sim.
 // All detail is baked once in world space so camera motion never resamples a seed.
 const W = 3200, H = 2200, TAU = Math.PI * 2
-let terrain, key
+const terrain=recentGround(s=>{
+  const canvas=document.createElement('canvas')
+  canvas.width=W
+  canvas.height=H
+  paint(canvas.getContext('2d',{alpha:false}),s)
+  return canvas
+})
 export function drawYard(ctx, s, clouds=true) {
-  const next = s.mode==='park'?'park:'+s.seed:s.mode==='natoma'?'lake:'+s.seed:(s.groundSeed??s.seed)+'/'+s.home.x+'/'+s.home.y
-  if (!terrain || key !== next) {
-    const canvas = document.createElement('canvas')
-    canvas.width = W
-    canvas.height = H
-    paint(canvas.getContext('2d', {alpha:false}), s)
-    terrain = canvas
-    key = next
-  }
-  ctx.drawImage(terrain,0,0)
+  ctx.drawImage(terrain(s),0,0)
   if (s.rival) {
     drawHeat(ctx,s)
     if(clouds&&s.mode==='park')parkSky(ctx,s)

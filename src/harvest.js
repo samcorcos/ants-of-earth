@@ -5,6 +5,7 @@ import {biasOf} from './worker-traits.js'
 import {workerSeconds} from './economy.js'
 import {available,readiness} from './migration.js'
 import {links} from './supply.js'
+import {countReturn,pairHTML,pairOrder} from './branch-harvest.js'
 
 const resident=a=>!a.rival&&!a.visiting
 const local=(s,a)=>!a.origin||a.career.homeSeed===s.seed
@@ -17,7 +18,7 @@ const pct=v=>(v>0?'+':'')+v+'%'
 export function pickedFruit(s,a,f){
   if(a.sharedPick)delete a.sharedPick
   if(f.kind!=='sugar'||!s.lineage||s.satellite?.outer===a.id)return
-  if(a.origin||s.ants.some(b=>b.origin&&resident(b)))
+  if(a.origin||s.harvestPair||s.ants.some(b=>b.origin&&resident(b)))
     a.sharedPick={id:f.id,time:s.time,fall:f.fell||0}
 }
 export function weighFruit(s,a,units){
@@ -30,6 +31,7 @@ export function weighFruit(s,a,units){
   const old=a.fruitRun
   const same=old?.id===trip.id&&old.fall===trip.fall
   a.fruitRun={id:f.id,fall:trip.fall,at:s.time,seconds:s.time-trip.time,sugar:units+(same?old.sugar:0)}
+  if(s.harvestPair)countReturn(s,a,trip,units)
 }
 
 export function sharedPair(s,who){
@@ -43,6 +45,11 @@ export function sharedPair(s,who){
       const h=host.fruitRun
       if(!h||!resident(host)||!local(s,host)||who&&guest!==who&&host!==who)continue
       if(h.id!==r.id||h.fall!==r.fall||s.time-h.at>240)continue
+      const route=s.harvestPair
+      // The invitation belongs to the two workers the player chose, even
+      // if another carrier happened to unload from this patch more recently.
+      if(!who&&route?.source===r.id&&route.fall===r.fall&&route.host.id===host.id&&route.guest.id===guest.id)
+        return {host,guest,f}
       const stamp=Math.min(h.at,r.at)
       if(stamp>latest){best={host,guest,f};latest=stamp}
     }
@@ -51,7 +58,10 @@ export function sharedPair(s,who){
 }
 
 export function harvestLink(s,a){
+  const race=s.harvestPair
+  if(race&&(!a||race.host.id===a.id||race.guest.id===a.id))return '<button data-act="welcome">Shared route · '+s.foods[race.source].name+'</button>'
   const pair=sharedPair(s,a)
+  if(!pair&&!race&&(a?a.origin&&!local(s,a):s.ants.some(b=>resident(b)&&!local(s,b))))return '<button data-act="welcome">Share a fruit patch</button>'
   if(!pair&&!s.harvestSeat)return ''
   return '<button data-act="welcome">'+(pair?'Shared harvest · '+pair.f.name+' #'+(pair.f.id+1):'Reserved for a sister')+'</button>'
 }
@@ -66,6 +76,8 @@ const request=(a,g)=>({from:a.id,seed:a.sim.seed,bias:g.career.inherited.climate
 export function harvestOrder(w,action){
   const n=find(w,w.active),s=n.sim
   if(!live(n))return 'This nest is no longer available'
+  const notice=pairOrder(w,n,action)
+  if(notice)return notice
   if(action==='release'){
     delete s.harvestSeat
     return 'The next egg can take the open place'
@@ -89,8 +101,9 @@ export function sharedStep(w,n,order,log){
     if(live(n))log(w,n.name+' · shared harvest invitation ended. The nursery is open.',n.id)
     return
   }
-  const away=a.sim
-  const b=available(away).find(b=>family(away,b,r)&&free(b)&&away.satellite?.inner!==b.id&&away.satellite?.outer!==b.id&&away.opening?.active?.id!==b.id)
+  const away=a.sim,shift=away.opening?.active?away.opening.id:null
+  const b=available(away).find(b=>family(away,b,r)&&free(b)&&b.id!==shift&&
+    away.satellite?.inner!==b.id&&away.satellite?.outer!==b.id)
   r.wait=readiness(a,n,1)||(!b?'Waiting for a free forager':away.sugar<3?'Keep two sugar behind':'')
   if(r.wait)return
   const count=w.trips.length
@@ -107,15 +120,17 @@ function line(s,a,label){
 }
 export function harvestHTML(w,n){
   const s=n.sim,r=s.harvestSeat,p=sharedPair(s)
+  const route=pairHTML(w,n)
   const pending=r?'<p>'+find(w,r.from).name+' · priority for '+Math.max(0,Math.ceil(r.until-w.time))+'s. '+(r.wait?.startsWith('Reserve ')?'Dig here or wait for a vacancy.':r.wait||'')+'</p>'+
     '<button data-act="harvest:release">Leave room for local brood</button>':''
-  if(!p)return pending
+  if(!p)return route+pending
   const {host,guest,f}=p,a=source(w,n,guest)
   const remote=a?'<p>On '+a.name+' ground, climate would cost the local worker '+pct(climate(s,host,a.id))+' and the visitor '+pct(climate(s,guest,a.id))+'.</p>':''
   const canInvite=a&&guest.career.inherited&&!r&&!s.refuge&&!s.welcome&&a.sim.ants.some(b=>family(a.sim,b,request(a,guest))&&free(b))
-  return '<section><small>SHARED HARVEST · '+f.name+' #'+(1+f.id)+' · '+f.amount+' left</small>'+
+  const same=s.harvestPair?.host.id===host.id&&s.harvestPair.guest.id===guest.id&&s.harvestPair.source===f.id
+  return route+'<section>'+(same?'':'<small>SHARED HARVEST · '+f.name+' #'+(1+f.id)+' · '+f.amount+' left</small>'+
     line(s,host,'Local')+line(s,guest,guest.origin)+
-    '<p>Returns include unloading. Both feed the same nest. Estimated upkeep includes size and climate, before weather.</p>'+remote+
+    '<p>Returns include unloading. Estimated upkeep includes size and climate, before weather.</p>')+remote+
     (f.amount?'<button data-act="focus:'+f.id+'">Focus carriers here</button>':'')+
     pending+(canInvite?'<p>'+a.name+' has '+a.sim.ants.filter(resident).length+' workers and '+a.sim.sugar+' sugar. Hold the next place for up to 5 min instead of an egg. One free General or Carrier of her family moves permanently, leaving at least two workers and two sugar.</p>'+
       '<button data-act="harvest:invite">Invite from '+a.name+' · 1 sugar there</button>':'')+'</section>'

@@ -1,10 +1,12 @@
 // Reports live on individual workers. A sister must reach the gate to share
 // what she saw. No worker reads remote food amounts or a player's orders.
 import {dist} from './terrain.js'
+import {helpResponder} from './staffing.js'
+import {gateRadius} from './red-gate.js'
 import {briefScout} from './exodus.js'
 import {redReserveNote} from './red-reserve.js'
 
-const home=(s,a)=>a.inside||dist(a,s.rival)<80
+const home=(s,a)=>a.inside||dist(a,s.rival)<gateRadius
 export function initRival(s){
   if(!s.rival.intel){
     const board={}
@@ -36,18 +38,39 @@ function exchange(s,a){
   a.reports={...board}
 }
 
-function see(s,a,f,others){
+const loneTime=80
+
+// A fresh encounter on a later visit can change the outcome of an
+// approach. Never read a rival worker's job, species or intended target.
+function heldAgain(s,a,f,post){
+  if(!post||a.task!=='forage'||a.source!==f.id||a.raidMate!=null||a.load||
+    f.kind!=='sugar'||!f.amount||dist(a,post)<110)return false
+  const old=a.reports[f.id]
+  // Encounters happen just after sightings. Require a lone sighting on
+  // the exact defeat tick, then a fresh approach after the retreat cooled.
+  if(!(old?.lone>s.time)||old.lone!==old.defeat+loneTime||old.guarded>s.time||
+    !(old.at<old.avoid&&old.avoid<=s.time)||old.amount!==f.amount)return false
+  // A fight already within reach, or backup visibly holding the patch,
+  // changes the odds. Do not abandon a companion under attack.
+  if(dist(post,s.rival)<180||s.ants.some(b=>b!==a&&!b.inside&&b.task!=='flee'&&
+    (b.rival?dist(a,b)<235&&dist(b,post)<110:dist(a,b)<45)))return false
+  // With nowhere else to find fruit, risk the crossing as usual.
+  return Object.entries(a.reports).some(([id,r])=>+id!==f.id&&s.foods[id]?.kind==='sugar'&&
+    r.amount>0&&s.time-r.at<120&&!(r.guarded>s.time||r.avoid>s.time))
+}
+
+function see(s,a,f,others,recheck){
   const old=a.reports[f.id]
   const update={...old,at:s.time,amount:f.amount}
   if(s.border?.food===f.id)update.foreign=!s.border.done&&s.border.marks>0
-  if(others>1){
+  if(recheck||others>1){
     update.guarded=s.time+100
     delete update.lone
     const report=s.redScout
-    if(a.visible&&report?.scout===a.id&&report.patch===f.id&&report.time>s.time-20)
+    if(others>1&&a.visible&&report?.scout===a.id&&report.patch===f.id&&report.time>s.time-20)
       report.defended=true
-  }else if(others===1){
-    update.lone=s.time+80
+  }else if(others===1&&!(a.task==='move'&&old?.guarded>s.time)){
+    update.lone=s.time+loneTime
     // Teach the same observable rule to both sides. A player can only
     // identify the patch if a sister can see both it and the Red worker.
     if(a.visible&&f.seen&&!f.heavy&&f.amount>=2&&a.task!=='flee'&&
@@ -70,7 +93,7 @@ export function rivalRepelled(s,a){
     avoid:s.time+(old.defeat>s.time-180||old.guarded>s.time?120:35)}
 }
 
-// A snag is a route hazard, not a fight. The carrier still has to reach
+// A web or flood causes a brief detour. The carrier still has to reach
 // the gate to stop new trips. Keep the last count and its original age.
 export function rivalSnagged(s,a){
   const old=a.reports?.[a.source]
@@ -95,7 +118,7 @@ function witness(s,a){
   }
 }
 
-export function rivalObserve(s){
+export function rivalObserve(s,surface,notify){
   initRival(s)
   for(const a of s.ants){
     if(!a.rival||a.visiting)continue
@@ -103,11 +126,19 @@ export function rivalObserve(s){
     if(!a.inside){
       for(const f of s.foods){
         if(Math.abs(a.x-f.x)>=180||Math.abs(a.y-f.y)>=180||dist(a,f)>=180)continue
-        let others=0
+        let others=0,post
         for(const b of s.ants){
-          if(!b.rival&&!b.inside&&b.task!=='flee'&&dist(b,f)<175&&dist(a,b)<235)others++
+          if(b.rival||b.inside||b.task==='flee'||dist(b,f)>=175||dist(a,b)>=235)continue
+          others++
+          if(!b.load&&!b.moving&&dist(b,f)<80)post=b
         }
-        see(s,a,f,others)
+        const recheck=surface&&heldAgain(s,a,f,post)
+        see(s,a,f,others,recheck)
+        if(recheck){
+          a.source=-1
+          surface(s,a,s.rival,'move','Returning to report a defended fruit')
+          if(a.visible&&f.seen)notify?.(s,'Red checked '+f.name+' '+(f.id+1)+' again and turned back empty. Hold it or move on.','alarm')
+        }
       }
       witness(s,a)
     }
@@ -166,11 +197,16 @@ export function rivalNote(s){
   if(s.redScout&&s.time-s.redScout.time<20&&(!seen||seen.time<s.redScout.time-10)){
     if(s.redScout.defended)return 'Red saw backup at '+s.redScout.name+'. Watch nearby food for a detour.'
     const patch=s.foods[s.redScout.patch]
-    const here=patch&&s.ants.some(a=>a.id===s.player&&!a.inside&&dist(a,patch)<175)
+    const here=patch&&s.ants.find(a=>a.id===s.player&&!a.inside&&dist(a,patch)<175)
     const watching=patch&&s.ants.some(a=>a.id===s.redScout.scout&&a.visible&&!a.inside&&dist(a,patch)<180)
-    const team=s.ants.some(a=>!a.rival&&a.id!==s.player&&a.auto&&!a.load&&!['feed','dig','shaft'].includes(a.task))
-    return 'Red spotted a lone sister at '+s.redScout.name+'. '+
-      (team&&here&&watching?'Call help (C) before the scout leaves.':'Watch for a pair on the return trip.')
+    const responder=here&&watching&&helpResponder(s,here)
+    const warning='Red spotted a lone sister at '+s.redScout.name+'. '
+    if(!responder)return warning+'Watch for a pair on the return trip.'
+    const name='Worker '+(responder.number??responder.id+1)
+    if(responder.task==='assist'||responder.outbound?.job==='assist')
+      return warning+name+' is answering a call. Watch for a pair if she arrives late.'
+    if(responder.inside)return warning+name+' is underground. Watch for a pair or switch patches.'
+    return warning+'Call help (C) to bring '+name+'. Watch for a pair if she arrives late.'
   }
   if(!seen||s.time-seen.time>45)return redReserveNote(s)
   return seen.kind==='pair'?'Red is racing in pairs. Escort a carrier or switch patches.':

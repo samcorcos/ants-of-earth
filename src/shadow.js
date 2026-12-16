@@ -1,3 +1,4 @@
+import {reachedGate} from './lookout.js'
 import { dist, exposed, point, route } from './terrain.js'
 
 const sight = 380
@@ -39,7 +40,8 @@ export function beginShadow(s, a, rival) {
 export function trackShadow(s, a, dt = 1 / 30) {
   const rival = observed(s, a, a.shadowId)
   if (!rival || a.auto) {
-    const reason = a.auto ? 'Returning to colony duties' : 'Lost sight · search nearby'
+    const reason = a.auto ? 'Returning to colony duties' : reachedGate(s,a)
+      ? 'Red entrance confirmed · nearby fights favor Red' : 'Lost sight · search nearby'
     Object.assign(a, { task: 'idle', shadowId: null, path: [], target: null, moving: false, reason })
     if (!a.auto) report(s, reason)
     return

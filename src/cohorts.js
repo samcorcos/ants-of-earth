@@ -1,4 +1,50 @@
 import {releaseShift} from './opening.js'
+import {fungalMeals} from './tips.js'
+
+// The Oak opening starts with an older pupa and a hungry larva. Food in
+// transit or on the shelf does not start a clock. A full nest stops laying
+// new eggs but each of these two brood already has her own place.
+export function openingBrood(s){
+  if(s?.mode!=='oak'||s.habitat!=='home'||s.over||s.founding||s.firstClutch||s.searchNest||
+    s.incubation||s.stats?.lost||!s.issued||s.issued>3)return
+  const crew=s.ants.filter(a=>!a.rival&&!a.visiting)
+  if(crew.length!==s.issued||crew.some(a=>a.origin)||!crew.some(a=>a.number===1))return
+  const starter=s.issued===1?s.brood[0]:null
+  if(s.issued===1&&(starter?.stage!=='pupa'||starter.nurses?.length))return
+  const time=(b,span)=>Math.max(1,Math.ceil((1-b.progress)*span-1e-7))
+  const firstSeconds=starter?time(starter,240):null
+  const birth=crew.find(a=>a.number===3)
+  const result=(next,b,seconds=null,remaining=0,worker)=>{
+    const record=b.nurses?.at(-1)
+    return {sister:'03',next,firstSeconds,seconds,remaining,actor:worker?.number??null,
+      feeder:record?.number??null,hand:record?.hand??null,trip:!!record?.trip,
+      large:!!(b.major||b.extra||b.frame?.raised)}
+  }
+  if(birth)return result('emerged',birth.career)
+  // A later, ordinary larva can reach pupation while a major is growing.
+  // Compare progress before attributing a nurse's work to Worker 03.
+  const other=s.brood.filter(b=>b!==starter)
+  const pupa=other.filter(b=>b.stage==='pupa').sort((a,b)=>b.progress-a.progress)[0]
+  if(pupa)return result('pupa',pupa,time(pupa,240))
+  const growing=other.find(b=>b.stage==='growing')
+  const larva=other.find(b=>b.stage==='larva')
+  if(growing){
+    const left=time(growing,45)
+    const uncertain=larva||other.some(b=>b.stage==='egg'&&time(b,55)<left)
+    return result('growing',growing,uncertain?null:left+240)
+  }
+  if(!larva)return
+  const hungry=(next,a)=>result(next,larva,null,larva.extra&&!larva.nurses?.length?2:1,a)
+  if(!fungalMeals(s))return hungry('fungus')
+  const serving=crew.find(a=>a.task==='feed'||a.job==='feed'&&['home','tunnel'].includes(a.task))
+  if(serving)return hungry('feeding',serving)
+  const queued=crew.find(a=>a.haul?.feedOnce||a.afterDrop?.type==='feed'||a.nextJob==='feed')
+  if(queued)return hungry('queued',queued)
+  if(s.protein)return hungry('stored')
+  const carrier=crew.find(a=>a.load==='protein')
+  return carrier?hungry('carrying',carrier):hungry('protein')
+}
+
 // Worker lifespan and job-related exposure run on a compressed game clock.
 // The particular rates are tuning choices. They represent the extra hazards
 // of field work, not a lifespan measured for any of the playable species.

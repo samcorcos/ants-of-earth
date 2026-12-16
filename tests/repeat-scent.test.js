@@ -174,3 +174,100 @@ test('a Feed or Dig queued while Repeat is unloading takes control without resta
     assert.equal(a.auto,false)
   }
 })
+
+const feedAndResume=s=>command(s,{type:'feed',queue:true,resume:true})
+
+test('the first protein can reach the nurse early while a single worker still gathers the whole moth',()=>{
+  const s=createGame(42),a=s.ants[0]
+  scent(s,1)
+  until(s,()=>a.task==='deposit'&&a.progress>.3)
+  const plain=reload(s),progress=a.progress
+  feedAndResume(s)
+  assert.equal(a.progress,progress)
+  assert.equal(s.protein,0)
+  assert.match(routeReport(s),/Feeding after delivery/)
+  for(const copy of [s,reload(s)]){
+    const b=copy.ants[0]
+    assert.equal(b.haul.feedOnce,true)
+    until(copy,()=>b.task==='feed')
+    assert.equal(copy.protein,1)
+    assert.equal(b.haul.loads,1)
+    assert.equal(b.haul.feedOnce,undefined)
+    until(copy,()=>b.career.fed===1)
+    assert.equal(copy.protein,0)
+    assert.equal(copy.foods[1].amount,2)
+    until(copy,()=>copy.time>=68)
+    assert.equal(b.haul.loads,2)
+    until(copy,()=>!b.haul)
+    assert.equal(copy.lastHaul.reason,'Patch empty')
+    assert.equal(copy.lastHaul.loads,3)
+    assert.equal(copy.protein,2)
+    assert.equal(b.career.fed,1)
+    until(copy,()=>copy.issued===3,250)
+    assert.equal(copy.ants.find(q=>q.number===3&&!q.rival).career.nurses[0].number,1)
+    assert.ok(copy.time<275)
+  }
+  until(plain,()=>plain.time>=68)
+  assert.equal(plain.stats.delivered,3)
+  assert.equal(plain.protein,3)
+  until(plain,()=>plain.issued===3,260)
+  assert.ok(plain.time>315)
+})
+
+test('skipping the nursery restores the unbroken loop, and a later order replaces the stop',()=>{
+  for(const next of ['skip','releaseHaul','dig']){
+    const s=createGame(42),a=s.ants[0]
+    scent(s,1)
+    until(s,()=>a.load)
+    feedAndResume(s)
+    if(next==='skip'){
+      feedAndResume(s)
+      assert.equal(a.haul.feedOnce,undefined)
+      until(s,()=>a.career.delivered===2)
+      assert.equal(s.protein,2)
+      assert.equal(a.career.fed,0)
+    }else{
+      command(s,{type:next,id:a.id})
+      assert.equal(a.haul,undefined)
+      until(s,()=>a.career.delivered===1)
+      assert.equal(s.protein,1)
+      if(next==='dig'){
+        until(s,()=>a.career.dug===1)
+        assert.equal(a.career.fed,0)
+      }
+    }
+  }
+})
+
+test('the stop follows the worker across a change of camera and rechecks the pantry at delivery',()=>{
+  for(const competing of [false,true]){
+    const s=createGame(42),a=s.ants[0]
+    scent(s,1)
+    until(s,()=>a.task==='deposit'&&a.progress>.95)
+    feedAndResume(s)
+    const b=worker(s)
+    if(competing)Object.assign(b,{auto:false,task:'feed',inside:true,progress:0,ux:860,uy:196})
+    command(s,{type:'follow',id:b.id})
+    assert.equal(s.player,b.id)
+    until(s,()=>a.career.delivered)
+    assert.equal(a.haul.loads,1)
+    assert.equal(a.haul.feedOnce,undefined)
+    assert.equal(a.job==='feed',!competing)
+    until(s,()=>s.stats.fed,20)
+    assert.equal(a.career.fed,competing?0:1)
+    assert.equal(b.career.fed,competing?1:0)
+    assert.equal(s.protein,0)
+  }
+})
+
+test('an alarm while the carrier nurses cancels the next trip, preserving the real meal',()=>{
+  const s=createGame(42),a=s.ants[0],f=scent(s,1)
+  until(s,()=>a.load)
+  feedAndResume(s)
+  until(s,()=>a.task==='feed')
+  f.alarm=s.time+60
+  until(s,()=>!a.haul)
+  assert.equal(a.career.fed,1)
+  assert.equal(s.lastHaul.reason,'Alarm on the trail')
+  assert.equal(f.amount,2)
+})

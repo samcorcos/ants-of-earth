@@ -9,6 +9,8 @@ import {createGame,step,command} from '../src/sim.js'
 import {order,workers} from '../src/campaign.js'
 import {initHistory,recordHistory} from '../src/history.js'
 import {dist} from '../src/terrain.js'
+import {forageRace} from './forage-race.js'
+import {rotation} from './rotation.js'
 
 const renew=process.argv.includes('--renew')
 const choices=renew?['auto','refocus']:['auto','focus','fixed32']
@@ -78,6 +80,8 @@ function run(seed,mode,controller){
 }
 
 export function standing(modes,seeds,controller){
+  if(process.argv.includes('--rotation'))return rotation(controller)
+  if(process.argv.includes('--race'))return forageRace(controller,nearest)
   const rows=[],ratios=[]
   for(const seed of seeds)for(const mode of modes){
     const group=run(seed,mode,controller)

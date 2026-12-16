@@ -1,3 +1,4 @@
+import {learnedWalk} from './trail-origin.js'
 import {drawShelter} from './resettle.js'
 import { drawYard } from './yard.js'
 
@@ -66,10 +67,11 @@ export function drawAtlas(canvas,s,highlightId){
   sites.sort((a,b)=>priority(a)-priority(b))
   for(const f of sites){
     const planned=f.planned&&f.planned.placed>=(f.fell||0)
-    const path=planned?f.planned.path:f.taught&&f.line
+    const path=planned?f.planned.path:learnedWalk(s,f)
     if(!path?.length)continue
     c.beginPath()
-    c.moveTo(s.home.x,s.home.y)
+    const origin=planned?s.home:path[0]
+    c.moveTo(origin.x,origin.y)
     for(const p of path)c.lineTo(p.x,p.y)
     c.lineTo(f.x,f.y)
     c.strokeStyle=ink+'bb'

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createGame,worker,step,command} from '../src/sim.js'
 import {createLineage,traits} from '../src/lineage.js'
 import {campaign,site,order} from '../src/campaign.js'
+import {openingChoice,openingOrder} from '../src/opening.js'
 import {relocate,settle} from '../src/migration.js'
 import {harvestHTML,harvestOrder,sharedPair,sharedStep} from '../src/harvest.js'
 
@@ -44,12 +45,12 @@ test('same route, roster and harvest, opposite survival on each side of the cros
   assert.ok(parent.dry<wetDaughter.dry&&daughter.dry<dryParent.dry)
 })
 
-function joined(){
+function joined(destination='creek',source='desert'){
   const w=campaign(createGame())
-  w.active='creek'
-  const n=site(w),a=site(w,'desert')
-  Object.assign(n,{owner:'us',sim:controlled('creek')})
-  Object.assign(a,{owner:'us',sim:controlled('desert','desert',43)})
+  w.active=destination
+  const n=site(w),a=site(w,source)
+  Object.assign(n,{owner:'us',sim:controlled(destination,'creek')})
+  Object.assign(a,{owner:'us',sim:controlled(source,'desert',43)})
   const s=n.sim
   s.capacity=4
   worker(a.sim);worker(a.sim)
@@ -113,4 +114,26 @@ test('cancel, lost access, replacement and timeout release the nursery without s
   s.capacity++;s.sugar=3;s.lay=101
   step(s)
   assert.equal(s.brood.length,1)
+})
+
+test('a standing invitation waits for a home worker to finish her short shift',()=>{
+  const {w,a,n,s}=joined('house','home')
+  const home=a.sim,{a:carrier,fruit}=openingChoice(home)
+  for(const b of home.ants)if(b!==carrier&&b.id!==home.player)
+    command(home,{type:'role',id:b.id,role:'nurse'})
+  openingOrder(home,'carrier-'+carrier.id+'-'+fruit.id,command)
+  assert.ok(home.opening.active)
+  s.capacity++
+  assert.match(harvestOrder(w,'invite'),/Waiting/)
+  const sugar=home.sugar
+  sharedStep(w,n,order,()=>{})
+  assert.equal(w.trips.length,0)
+  assert.equal(s.harvestSeat.wait,'Waiting for a free forager')
+  assert.equal(home.sugar,sugar)
+  assert.ok(home.opening.active)
+  openingOrder(home,'end',command)
+  sharedStep(w,n,order,()=>{})
+  assert.equal(w.trips.length,1)
+  assert.equal(w.trips[0].party[0].career.originKey,home.seed+'/'+carrier.id)
+  assert.equal(home.sugar,sugar-1)
 })

@@ -1,5 +1,6 @@
 """After npm run build, run python3 tests/red-region-alert.py [--screenshots /tmp/raid]."""
 from argparse import ArgumentParser
+from json import dumps
 from pathlib import Path
 from shutil import which
 from subprocess import run
@@ -7,20 +8,24 @@ from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_server import serve_fixture, fixture_origin as ORIGIN
+
 ROOT = Path(__file__).resolve().parents[1]
-ORIGIN = 'http://127.0.0.1'
 
 
 def play(browser, fixture, change, folder):
     # At t=1351 Worker 2 returns from Plum 18. Without a detour Rose
     # receives a raid 60 seconds later. Both branches run to the same instant.
-    state = {'cookies': [], 'origins': [{'origin': ORIGIN, 'localStorage': [
-        {'name': 'ants-of-earth.1', 'value': fixture}]}]}
-    page = browser.new_page(viewport={'width': 1000, 'height': 650}, storage_state=state)
+    page = browser.new_page(viewport={'width': 1000, 'height': 650})
+    # Seed each fork before the document reads its slot. Under heavy load
+    # the second context occasionally started with a fresh, unpaused yard.
+    page.add_init_script(f"""if (location.origin === '{ORIGIN}' && !localStorage.getItem('ants-of-earth.1'))
+        localStorage.setItem('ants-of-earth.1', {dumps(fixture)})""")
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.route(ORIGIN + '/yard', lambda r: r.fulfill(path=ROOT / 'dist' / 'Ants-of-Earth.html'))
-    page.goto(ORIGIN + '/yard')
+    serve_fixture(page, ROOT / 'dist' / 'Ants-of-Earth.html')
+    page.goto(ORIGIN + '/')
+    assert abs(page.evaluate('debugWorld().time') - 1351) < 1
     expect(page.locator('#pauseLabel')).to_be_visible()
     press = page.keyboard.press
     if page.evaluate("debugWorld().active!=='garden'"):

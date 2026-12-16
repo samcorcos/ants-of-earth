@@ -6,6 +6,8 @@ import {preparePark} from './park.js'
 import {prepareNatoma} from './natoma.js'
 import {rememberShore} from './shoreline.js'
 import {tripList} from './shipment.js'
+import {nurseryStop,keepMeal,raisedWorker,nurseJourney} from './meal-trace.js'
+import {addPoint,loss} from './return-path.js'
 // Sparse, serializable return journeys. A snapshot belongs to the site, even
 // after abandonment, succession or refounding. No artist's route is invented.
 import {terrain} from './terrain.js'
@@ -16,36 +18,29 @@ import {drawFood,drawAnt} from './art.js'
 import {drawSatellite} from './satellite.js'
 
 const maxMemories=16
-const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+const clock=t=>{
+  const sec=Math.floor(t+1e-8)
+  return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
+}
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
 const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 export const carriers=r=>r.partner?'Workers '+r.worker+' & '+r.partner:'Worker '+r.worker
 const title=r=>'Model Gen '+r.generation+' · '+clock(r.start)+' · '+carriers(r)+' · '+r.name+(r.fromCache?' relay':'')+' · '+r.fate
-function addPoint(r,p){
-  const path=r.path
-  const last=path.at(-1)
-  if(last&&Math.abs(last.x-p.x)<.05&&Math.abs(last.y-p.y)<.05&&dist(last,p)<.05)return
-  // Straight walking produces many nearly collinear samples. Keep turns.
-  if(path.length>1){
-    const prev=path.at(-2)
-    const dx=p.x-prev.x,dy=p.y-prev.y
-    if((last.x-prev.x)*(p.x-last.x)+(last.y-prev.y)*(p.y-last.y)>0&&
-       Math.abs((last.x-prev.x)*dy-(last.y-prev.y)*dx)<.025*Math.hypot(dx,dy)){
-      // This point replaces the previous straight segment's endpoint.
-      last.x=p.x
-      last.y=p.y
-      return
-    }
-  }
-  if(path.length>=160){
-    r.sampled=true
-    path.splice(1,158,...path.slice(1,159).filter((_,i)=>i%2===1))
-  }
-  path.push({x:p.x,y:p.y})
-}
+const losses=new Map([
+  [loss.silk,'Silk caught this load. Check for fresh silk before bending the trail or posting a guard.'],
+  [loss.flood,'Floodwater took this load. Cross on the Sunrise ledge or wait for low water.'],
+  [loss.tied,'Both sides scattered. One more escort could tip a close encounter.'],
+  [loss.gate,'Red had two extra defenders near the entrance. Try a wider route.'],
+  [loss.outnumbered,'Red outnumbered the carrier’s group. Travel with an escort or try a different route.'],
+  [loss.fallen,'A worker died in a clash with Red. Let injured workers recover before returning.']
+])
 
 function finish(node,r,w,fate){
   const list=node.memories??=[]
+  // Only the player's own return can identify the cause. Keep old saves,
+  // unrelated losses and missing workers with no witness generic.
+  if(node.owner==='us'&&losses.has(r.fate)&&
+     fate===(r.fate===loss.fallen?'Carrier lost':'Load lost'))fate=r.fate
   r.fate=fate
   r.end=w.time
   delete r.prior
@@ -56,12 +51,12 @@ function finish(node,r,w,fate){
   // losses preferentially. Repeated deliveries only replace the latest.
   rememberShore(node,r)
   const epoch=list.filter(m=>m.generation===r.generation&&m.seed===r.seed)
-  const replace=epoch.find(m=>m.fate===fate&&!m.first)
+  const replace=epoch.find(m=>m.fate===fate&&!m.first&&!keepMeal(w,node.sim,m))
   if(replace)list.splice(list.indexOf(replace),1)
   r.first=!epoch.length
   list.push(r)
   if(list.length>maxMemories){
-    const spare=list.findIndex((m,i)=>i>0&&!m.first&&i<list.length-1)
+    const spare=list.findIndex((m,i)=>i>0&&!m.first&&i<list.length-1&&!keepMeal(w,node.sim,m))
     list.splice(spare>0?spare:1,1)
   }
 }
@@ -134,14 +129,15 @@ export function recordTrace(w,n){
     }
     if(s.sunrise)r.rise=Math.min(1,Math.max(0,(s.ecology.age%150-65)/35))
     r.lastSeen=w.tick
-    // x/y stop at the entrance. Tunnel travel uses independent ux/uy.
-    addPoint(r,a)
+    // Floodwater can take a load after this tick's recording pass. Keep
+    // the contact point instead of the empty worker's following stride.
+    if(a.load||!losses.has(r.fate))addPoint(r,a)
     if(!a.load){
       finish(n,r,w,a.career?.delivered>r.prior?'Delivered':a.career?.relayed>r.priorDrops?'Cached':'Load lost')
       const p=s.pledge
       if(r.fate==='Delivered'&&p?.last?.id===a.id&&p.last.time===s.time){
         n.exportTrip={...r,destination:p.to,carrierKey:p.last.key}
-      }
+      }else nurseryStop(a,r)
       delete runs[a.id]
     }else active++
   }
@@ -165,7 +161,47 @@ export function replayList(n){
   const r=pass.trace
   return [{...r,pass},...list.filter(t=>t.end!==r.end||t.worker!==r.worker||t.seed!==r.seed)]
 }
-export function traceHTML(w,id){
+
+export const mealMemory=(w,a)=>nurseJourney(w,a,replayList)
+export function mealButton(w,a){
+  const link=mealMemory(w,a)
+  return link?'<button data-act="mealMemory:'+a.id+'">Replay Worker '+String(link.nurse).padStart(2,'0')+
+    '’s '+escape(link.name.toLowerCase())+' trip before feeding her</button>':''
+}
+
+// A failed return is evidence of a past hazard. Its partial track never
+// becomes a new route. Only offer the present colony's own active plan.
+export function reviewLoss(n,r,active){
+  const why=losses.get(r?.fate)
+  if(!why)return
+  const note='The cross marks the loss. '+why
+  const s=n.sim
+  if(n.owner!=='us'||!s||s.over||s.seed!==r.seed||r.habitat!==n.id||r.fromCache||
+     (s.groundSeed??s.seed)!==(r.groundSeed??r.seed))return {note}
+  const f=s.foods.find(f=>f.seen&&f.amount&&f.kind===r.cargo&&f.name===r.name&&dist(f,r.source)<1)
+  if(!f)return {note}
+  const plan=f.planned
+  const points=plan?.points&&plan.placed>=(f.fell||0)?plan.points.map(p=>({...p})):[]
+  // An alarm normally stops new recruitment. Focus overrides it. The
+  // active colony can release that order without losing the drawn route.
+  if(n.id===active&&s.focus===f.id&&f.alarm>s.time)
+    return {note:note+' Focus still sends gatherers here despite the alarm.',id:f.id,points,balance:true}
+  return {note,id:f.id,points}
+}
+
+function drawLoss(c,p,z){
+  c.save()
+  c.translate(p.x,p.y)
+  c.scale(1/z,1/z)
+  c.beginPath()
+  c.arc(0,0,17,0,2*Math.PI)
+  c.moveTo(-6,-6);c.lineTo(6,6)
+  c.moveTo(6,-6);c.lineTo(-6,6)
+  c.strokeStyle='#25140f';c.lineWidth=8;c.stroke()
+  c.strokeStyle='#ff9278';c.lineWidth=4;c.stroke()
+  c.restore()
+}
+export function traceHTML(w,id,inspected){
   const n=pick(w,id)
   const list=replayList(n)
   return '<section class="trace-book"><small>'+escape(n.name)+' · '+list.length+' saved</small>'+
@@ -175,9 +211,11 @@ export function traceHTML(w,id){
     '<input type="range" min="0" max="1000" value="0" aria-label="Distance along the trail">'+
     '<div class="trace-controls"><button data-trace="play">Pause</button><button data-trace="zoom">Follow worker</button><output></output></div>'+
     '<p class="trace-fate" aria-live="polite"></p>'+
+    '<div class="trace-care" hidden></div>'+
     '<div class="trace-draft"><p></p><button hidden></button></div>'+
     '<p class="trace-note">Recorded surface path · replay speed varies with distance. The first trip stays here as newer memories replace repeated runs.</p>')+
-    '<button data-act="site:'+escape(n.id)+'">Back to '+escape(n.name)+'</button></section>'
+    (Number.isInteger(inspected)?'<button data-act="inspect:'+inspected+'">Back to worker</button>':
+      '<button data-act="site:'+escape(n.id)+'">Back to '+escape(n.name)+'</button>')+'</section>'
 }
 
 export function snapshot(r){
@@ -249,7 +287,10 @@ export function mountTrace(panel,w,id,interruption=false){
     ctx.strokeStyle=r.cargo==='sugar'?'#ffda72':'#ff9676';ctx.lineWidth=5/z;ctx.stroke()
     ctx.beginPath();ctx.arc(x,y,Math.max(18/z,r.partner?52:27),0,2*Math.PI)
     ctx.strokeStyle='#fff5cf';ctx.lineWidth=2.5/z;ctx.stroke()
-    drawCarriers(ctx,r,w.species,x,y,Math.atan2(b.y-a.y,b.x-a.x),walking,distance/70,z)
+    const marked=losses.has(r.fate),dropped=marked&&ratio===1
+    if(!dropped||r.fate!==loss.fallen)
+      drawCarriers(ctx,dropped?{...r,cargo:null}:r,w.species,x,y,Math.atan2(b.y-a.y,b.x-a.x),walking,distance/70,z)
+    if(marked)drawLoss(ctx,r.path.at(-1),z)
     slider.value=Math.round(ratio*1000)
     play.textContent=walking?'Pause':ratio===1?'Replay':'Play'
     zoom.textContent=close?'Full route':r.partner?'Follow pair':'Follow worker'
@@ -263,12 +304,39 @@ export function mountTrace(panel,w,id,interruption=false){
   }
   function load(){
     r=list[Number(choose.value)]
-    const draft=retrace(n,r)
+    const care=root.querySelector('.trace-care')
+    const child=raisedWorker(w,r)
+    care.hidden=!child
+    care.replaceChildren()
+    if(child){
+      const {nest,a}=child
+      const follow=document.createElement('button')
+      follow.dataset.act=nest.id===w.active?'watch:'+a.id:'packer:'+nest.id+':'+a.id
+      follow.textContent='Follow Worker '+String(a.number).padStart(2,'0')+' at '+nest.name
+      care.append(carriers(r)+' returned, then fed this sister as a larva. ',follow)
+    }
+    const incident=reviewLoss(n,r,w.active)
+    const draft=incident??retrace(n,r)
     root.querySelector('.trace-draft p').textContent=draft?.note||''
     const edit=root.querySelector('.trace-draft button')
     edit.hidden=!draft?.points
-    edit.textContent=(n.id===w.active?'Review':'Visit '+n.name+' and review')+' Worker '+r.worker+'’s trail'
+    edit.textContent=(n.id===w.active?'Review':'Visit '+n.name+' and review')+
+      (incident?' today’s '+r.name.toLowerCase()+' trail':' Worker '+r.worker+'’s trail')
     edit.dataset.act='oldTrail:'+choose.value
+    root.querySelector('.trace-draft .crossing, .trace-draft .balance')?.remove()
+    if(incident?.balance){
+      const release=document.createElement('button')
+      release.className='balance primary'
+      release.textContent=incident.points.length?'Restore balance · keep this trail':'Restore balance · let workers choose food'
+      release.dataset.act='balance'
+      edit.after(release)
+    }else if(n.id===w.active&&draft?.water?.worker){
+      const gather=document.createElement('button')
+      gather.className='crossing primary'
+      gather.textContent='Plan a trip with Worker '+draft.water.worker
+      gather.dataset.act='oldTrail:'+choose.value+':gather'
+      edit.after(gather)
+    }
     const s=n.sim
     if(r.fate==='Grip lost'&&n.id===w.active&&s?.seed===r.seed&&!s.over&&!s.drag&&
        s.fragment?.until>s.time&&dist(s.fragment,r.path.at(-1))<.2&&r.recoverUntil===s.fragment.until){

@@ -1,12 +1,45 @@
 import {dist,point} from './terrain.js'
 import {rivalSnagged} from './rival.js'
+import {recordLoss,loss} from './return-path.js'
 
 // Garden only. Low tangle webs can catch ground traffic with sticky threads.
 // Choosing a patch from recent passages, leaving an empty line and the time
 // needed to break silk are compressed game rules, not measured rates.
-export const radius=56, warning=16, empty=28, clear=5
+export const radius=56, warning=16, empty=28, clear=5, passages=4
 export const redLoss='Red lost a load in the silk'
-const sampleLife=85
+const sampleLife=85,nearGate=240,guardReach=90
+const gateDistance=(s,p)=>Math.min(dist(p,s.home),s.shaft?dist(p,s.shaft):Infinity)
+export const homeWeb=(s,w)=>gateDistance(s,w)<=nearGate
+const brushing=(a,w)=>!a.rival&&!a.inside&&!a.load&&a.task!=='flee'&&
+  ((!a.auto&&dist(a,w)<radius)||(a.role==='guard'&&dist(a,w)<guardReach))
+
+const clearingPost={
+  label:'Clearing silk',
+  why:'Holding a crossing near home',
+  detail:'She can stop for five seconds while her escort is safe. A clear path also helps Red.'
+}
+
+// One roving Guard can finish disturbing silk already underfoot. She never
+// walks toward a remote web or abandons a threatened forager to clear one.
+export function guardPost(s,a,ward){
+  const w=s.web
+  if(!w||a.role!=='guard'||!a.auto||!brushing(a,w)||!homeWeb(s,w))return
+  if(a.visiting||a.errand||a.haul||a.inspecting||s.group?.members.some(m=>m.id===a.id)||
+     s.incursion||s.searchNest?.step==='escort')return
+  if(ward){
+    const f=s.foods[ward.source]
+    const meal=ward.load==='protein'||!ward.load&&f?.seen&&f.kind==='protein'
+    if(f?.seen&&f.alarm>s.time||ward.health<1&&dist(a,ward)<300||
+       meal&&s.larvae&&!s.protein)return
+  }
+  for(const b of s.ants){
+    if(b===a||b.inside)continue
+    if(b.rival){
+      if(b.visible&&(dist(a,b)<300||ward&&dist(b,ward)<300))return
+    }else if(brushing(b,w)&&(!b.auto||b.task==='idle'&&b.wait>0))return
+  }
+  return clearingPost
+}
 
 // Use worker sight, never the camera. The resetting spinner and the
 // disappearance of a neglected web can both give away distant traffic.
@@ -28,13 +61,13 @@ function observe(s,p){
   for(const a of s.ants){
     if(!a.load||a.inside){delete a.webLogged;continue}
     if(!a.moving||a.webLogged)continue
-    // The garden includes contested patches once our scouts find the
-    // food. Red traffic there keeps counting even after the scout leaves.
+    // Foot traffic is physical. Our scouts may never learn the name of
+    // the patch, or even see this spider.
     if(a.visiting)continue
     const f=s.foods[a.source]
-    if(!f?.seen||dist(f,a)<95)continue
-    const d=a.rival?dist(a,s.rival):Math.min(dist(a,s.home),s.shaft?dist(a,s.shaft):Infinity)
-    if(d>240||d<125)continue
+    if(!f||dist(f,a)<95)continue
+    const d=a.rival?dist(a,s.rival):gateDistance(s,a)
+    if(d>nearGate||d<125)continue
     a.webLogged=true
     p.traces.push({...point(a),time:s.time,source:f.id,angle:a.angle})
   }
@@ -44,7 +77,7 @@ function observe(s,p){
 function build(s,p){
   // Require four distinct passages in the same small area. Multiple
   // converging food lines can share this vulnerability.
-  let best,visits=3
+  let best,visits=passages-1
   for(const a of p.traces){
     if(!s.foods[a.source]?.amount)continue
     const traffic=p.traces.filter(b=>dist(a,b)<=radius).length
@@ -57,7 +90,11 @@ function build(s,p){
   p.traces=[]
   for(const a of s.ants)delete a.webLogged
   p.built++
-  if(visibleWeb(s))report(s,'Spider spinning across the '+s.foods[best.source].name+' trail · '+warning+'s to detour or clear it','alarm')
+  if(visibleWeb(s)){
+    const f=s.foods[best.source]
+    const trail=f.seen?'the '+f.name+' trail':'a busy trail'
+    report(s,'Spider spinning across '+trail+' · '+warning+'s to detour or clear it','alarm')
+  }
 }
 
 function abandon(s,p,text,delay){
@@ -71,6 +108,7 @@ function snag(s,p,w,a){
   // No change to a player's chosen route. The carrier escapes by dropping
   // her load. Returning empty cannot count as a delivery or teach a route.
   const load=a.load
+  recordLoss(s,a,loss.silk)
   a.load=null
   if(a.roseDrop)delete a.roseDrop
   if(a.task==='home')a.job='enter'
@@ -83,7 +121,7 @@ function snag(s,p,w,a){
   w.ready=s.time+18
   w.strike=s.time
   if(!a.rival)report(s,'Silk snagged a carrier · '+load+' lost. Bend the trail or stand on the web.','alarm')
-  else if(a.visible&&!a.visiting)report(s,redLoss)
+  else if(a.visible&&!a.visiting&&visibleWeb(s))report(s,redLoss)
 }
 
 // Call after perception, every sixth simulation tick. All observations and
@@ -102,7 +140,7 @@ export function stepWeb(s){
     const before=p.traces.at(-1)
     observe(s,p)
     // Avoid warnings when the garden is about to be washed clean.
-    if(p.traces.length>=4&&before!==p.traces.at(-1)&&(!s.ecology||s.ecology.age%150<105-warning))build(s,p)
+    if(p.traces.length>=passages&&before!==p.traces.at(-1)&&(!s.ecology||s.ecology.age%150<105-warning))build(s,p)
     return
   }
   if(s.time>=w.ends||s.time-w.last>=empty){
@@ -112,8 +150,7 @@ export function stepWeb(s){
   // A guard patrolling the affected segment can protect a passing load.
   // Sustained disturbance also brings down the web. A lone worker under
   // manual control can do the same by staying on the silk.
-  const clearing=s.ants.some(a=>!a.rival&&!a.inside&&!a.load&&a.task!=='flee'&&
-    ((!a.auto&&dist(a,w)<radius)||(a.role==='guard'&&dist(a,w)<90)))
+  const clearing=s.ants.some(a=>brushing(a,w))
   w.clearing=clearing?w.clearing+.2:0
   if(w.clearing>=clear-1e-8){
     p.cleared++

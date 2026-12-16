@@ -54,6 +54,8 @@ test('empty ground and one laden worker lingering on the line never attract a sp
   stepWeb(outside)
   assert.deepEqual(outside,before)
   const s=garden()
+  // Keep this stretch of ground empty on both sides.
+  for(const a of s.ants)a.auto=false
   play(s,9)
   assert.equal(s.spider.traces.length,0)
   const a=s.ants[0]
@@ -137,4 +139,11 @@ test('a carrier gets advance warning, loses the load on contact, and the same we
   stepWeb(s)
   assert.equal(s.web,null)
   assert.match(s.message,/Rain/)
+})
+
+test('only a click on the spider warns a carrier to go home before clearing silk',()=>{
+  const s=busy(),view=habitatView(s)
+  const target=view.hit(s,s.web)
+  assert.match(view.loadedMove(s,target),/Deliver your load/)
+  assert.equal(view.loadedMove(s,{type:'move',...s.rival}),'')
 })

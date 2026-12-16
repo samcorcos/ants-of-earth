@@ -3,6 +3,10 @@ import test from 'node:test'
 import {command,createGame,step,worker} from '../src/sim.js'
 import {groupHTML,groupOrder,stepGroup} from '../src/groups.js'
 import {dist} from '../src/terrain.js'
+import {clashHint} from '../src/clash.js'
+import {advance,campaign,site,visit} from '../src/campaign.js'
+import {recordHistory} from '../src/history.js'
+import {load,dump} from '../src/save.js'
 
 function run(s,seconds){
   for(let i=0;i<Math.round(seconds*30);i++){step(s);stepGroup(s)}
@@ -75,4 +79,105 @@ test('manual changes, an empty patch or a new fall cannot send a stale party',()
     assert.equal(guard.role,action==='role'?'nurse':'carrier')
     assert.notEqual(a.task,'forage')
   }
+})
+
+function retryCampaign(){
+  const {s}=clash(),w=campaign(s),other=createGame(64)
+  campaign(other)
+  other.habitat='house'
+  Object.assign(site(w,'house'),{owner:'us',sim:other})
+  groupOrder(s,'retry')
+  assert.ok(s.group.retry)
+  return w
+}
+function tick(w){
+  const active=site(w).sim
+  step(active)
+  recordHistory(active)
+  advance(w,1/30)
+}
+function resume(w){
+  const nodes=w.nodes.map(n=>n===site(w)?{...n,sim:undefined}:n)
+  const {s,realm}=load(dump({s:site(w).sim,realm:{...w,nodes}}))
+  site(realm).sim=s
+  return realm
+}
+
+test('a visit during retreat or after departure lets the party finish once and release the leader',()=>{
+  const receipts=[]
+  for(const depart of ['stay','retreat','outbound','return']){
+    let w=retryCampaign(),s=site(w).sim
+    if(depart==='outbound'){
+      for(let i=0;i<600&&!s.group?.retry.sent;i++)tick(w)
+      assert.ok(s.group?.retry.sent)
+    }
+    if(depart!=='stay'){
+      assert.ok(visit(w,'house'))
+      tick(w)
+      assert.ok(s.group?.retry)
+      w=resume(w)
+      s=site(w,'home').sim
+      if(depart==='return')assert.ok(visit(w,'home'))
+    }
+    const lead=s.ants.find(a=>a.id===s.player)
+    const guard=s.ants.find(a=>a.role==='guard')
+    for(let i=0;i<1200&&s.group;i++)tick(w)
+    assert.equal(s.group,null)
+    assert.equal(s.clash.returned,true)
+    assert.equal(lead.career.delivered,1)
+    assert.equal(lead.auto,w.active==='house')
+    assert.equal(guard.role,'carrier')
+    assert.ok(guard.auto)
+    receipts.push(s.tick)
+  }
+  assert.equal(new Set(receipts).size,1)
+})
+
+test('depletion releases a regroup while away and an explicit order at home still takes precedence',()=>{
+  for(const away of [true,false]){
+    const w=retryCampaign(),s=site(w).sim,lead=s.ants[0]
+    assert.ok(visit(w,'house'))
+    tick(w)
+    assert.ok(s.group?.retry)
+    if(away)s.foods[0].amount=0
+    else{
+      assert.ok(visit(w,'home'))
+      command(s,{type:'move',x:1080,y:1110})
+    }
+    tick(w)
+    assert.equal(s.group,null)
+    assert.equal(lead.auto,away)
+    if(!away)assert.equal(lead.task,'move')
+    assert.ok(!s.ants.some(a=>a.role==='guard'))
+  }
+})
+
+test('a leader lost during a regroup leaves her surviving escort on its previous duty',()=>{
+  const w=retryCampaign(),s=site(w).sim,lead=s.ants[0]
+  const escort=s.ants.find(a=>a.role==='guard'),red=s.ants.find(a=>a.rival)
+  assert.ok(visit(w,'house'))
+  Object.assign(lead,{health:.3,cooldown:0})
+  Object.assign(red,{x:lead.x+3,y:lead.y,auto:false,inside:false,cooldown:0,task:'idle'})
+  for(let i=0;i<6&&s.ants.includes(lead);i++)tick(w)
+  assert.ok(!s.ants.includes(lead))
+  assert.equal(s.group,null)
+  assert.equal(s.player,escort.id)
+  assert.equal(escort.role,'carrier')
+  assert.ok(escort.auto)
+  assert.notEqual(escort.task,'escort')
+  assert.ok(!escort.resumeWork)
+})
+
+test('only a second playable nest prompts a visit during regrouping',()=>{
+  const w=retryCampaign(),s=site(w).sim,a=s.ants[0],other=site(w,'house')
+  const hint=()=>clashHint(s,a,w)[1]
+  assert.match(hint(),/You can visit another nest.*Stop to cancel/)
+  other.owner='kin'
+  assert.doesNotMatch(hint(),/visit/)
+  other.owner='us'
+  other.sim.incubation={}
+  assert.doesNotMatch(hint(),/visit/)
+  other.sim.incubation=null
+  other.sim.over=true
+  assert.doesNotMatch(hint(),/visit/)
 })

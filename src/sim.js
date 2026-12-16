@@ -1,3 +1,5 @@
+import {spentSugar} from './sugar.js'
+import {autoForager,helpResponder} from './staffing.js'
 import {handOff,finishHandOff} from './hand-off.js'
 import {pioneerReceipt,layClutch,clutchTime} from './founding.js'
 import {dragOrder,dragStep,scrapStep,takeScrap,dropGrip} from './drag.js'
@@ -7,11 +9,11 @@ import {firstDeparture,firstReceipt} from './first-trip.js'
 import {recordCohort} from './adaptation.js'
 import {meshPace} from './trail-path.js'
 import {fungalMeals,useTip,relief,leafNeeded} from './tips.js'
-import {releaseRoute,startRoute,followScent,haulStep,soloCarrier,repeatBlock} from './haul.js'
-import {handler,stepMechanics,habitatRule,terrainRule,afterAging} from './mechanics/index.js'
-import {recordClash} from './clash.js'
+import {nurseryDig,queuePatch,releaseRoute,startRoute,followScent,haulStep,soloCarrier,repeatBlock} from './haul.js'
+import {handler,stepMechanics,habitatRule,terrainRule,returnCarrier,afterAging} from './mechanics/index.js'
+import {recordClash,survivorStatus} from './clash.js'
 import {pickedFruit,weighFruit} from './harvest.js'
-import {huntReceipt,huntTarget,restPrey,scouting} from './prey.js'
+import {huntReceipt,huntTarget,restPrey,spareBreeder,scouting} from './prey.js'
 import {eatSprout} from './storeroom.js'
 import {pacificPace} from './pacific-pace.js'
 import {homecoming,holdAtGate,restSavings} from './harvester.js'
@@ -22,20 +24,20 @@ import {rivalPace,initRival,rivalSense,rivalObserve,rivalPartner,rivalRepelled} 
 import {migrationSense,proposeMove} from './exodus.js'
 import {redGoal,redReceipt} from './red-reserve.js'
 import {packDeposit} from './pledge.js'
-import {woodEscort} from './wood.js'
+import {woodEscort,patrolAlert} from './wood.js'
 import {advanceSatellite,cacheDrop,shuttle,shuttlePickup} from './satellite.js'
 import {nutrition,meal,rememberMeal} from './brood.js'
 import {hatchFrame,strong,frameLoad,carryPace} from './descent.js'
 import {ageWorkers,succeedWorker} from './cohorts.js'
 import {sampleTrails,recruitSense,gateScout} from './recruit.js'
 import {prepareTraffic} from './traffic.js'
-import {gate,startShaft,finishShaft} from './entrances.js'
+import {gate,startShaft,finishShaft,shaftCost} from './entrances.js'
 import {shaftPath,workTime} from './tunnels.js'
 import {reserveTarget,workerSeconds,sugarPerLoad,starvationTime} from './economy.js'
 import {configureScenario} from './scenarios.js'
 import {beginShadow,trackShadow,shadowTarget} from './shadow.js'
 import {planRoute} from './trail.js'
-import {terrain,route,dist,point,passable,exposed,heat,shadedRoute} from './terrain.js'
+import {terrain,route,dist,point,passable,recordFootstep,exposed,heat,shadedRoute} from './terrain.js'
 import {entrance,pantryPath,queenPath,nursePath,digPaths} from './tunnels.js'
 
 function notify(s,text,kind='info'){
@@ -84,6 +86,12 @@ export function createGame(seed=42,mode='oak',groundSeed=seed){
 }
 
 function reset(a,task='idle',reason='Awaiting orders'){
+  // Close a freehand stroke at key-up or when a click takes over. A
+  // visibility-graph route already supplies all its own endpoints.
+  if(a.task==='drive'&&task!=='drive'&&!a.load&&!a.rival&&a.crumbs?.length&&dist(a,a.crumbs.at(-1))>.01){
+    a.crumbs.push(point(a))
+    if(a.crumbs.length>120)a.crumbs.shift()
+  }
   if(a.scentId!=null)delete a.scentId
   if(task!=='escort'&&a.relieveAt!=null)delete a.relieveAt
   if(a.nextJob&&!(a.task==='tunnel'&&task===a.job))delete a.nextJob
@@ -156,7 +164,6 @@ export function harvest(s,a,f,reason){
 }
 
 const roles=['general','carrier','nurse','scout','guard']
-const hauler=b=>!b.role||b.role==='general'||b.role==='carrier'
 const onFoodRoute=b=>b.task==='forage'||b.task==='waiting'||b.task==='tunnel'&&b.outbound?.job==='forage'
 const feeding=b=>b.task==='feed'||(b.task==='tunnel'||b.task==='home')&&b.job==='feed'
 
@@ -214,6 +221,15 @@ function escort(s,a){
       +(a.escortId===b.id?200:0)-(covered?500:0)-dist(a,b)/4
     if(value>best){best=value;ward=b}
   }
+  if(a.role==='guard'){
+    const post=habitatRule(s)?.guardPost?.(s,a,ward)
+    if(post){
+      a.escortId=null
+      reset(a,'idle',post.label)
+      a.wait=.4
+      return
+    }
+  }
   a.escortId=ward?.id??null
   if(!ward){
     if(!a.inside&&dist(a,s.home)>60) return surface(s,a,s.home,'move','Returning to guard the entrance')
@@ -252,6 +268,12 @@ export function command(s,c,continuing=false){
   // A dig that cannot start must not cost the worker her repeat route,
   // shared carry, shelter search or any other assignment.
   if(c.type==='dig'&&a&&!s.over){
+    if(c.queue&&a.haul?.digOnce){
+      delete a.haul.digOnce
+      return notify(s,'Skipping the dig · Repeat stays on')
+    }
+    // Pressing K again at the dig site must not release her route.
+    if(a.haul&&(a.task==='dig'||a.task==='tunnel'&&a.job==='dig'))return
     const why=digBlocked(s,a)
     if(why&&!(why===noSugar&&a.load==='sugar'))return notify(s,why)
   }
@@ -261,6 +283,8 @@ export function command(s,c,continuing=false){
   if(c.type==='shadow'&&!shadow)return
   if(s.group?.retry&&s.player===s.group.lead&&!['trail','assign','help','role','nutrition'].includes(c.type))s.group.retry.canceled=true
   if(!a||s.over) return
+  if(a.load&&c.type==='move'&&c.queue===true&&Number.isSafeInteger(c.scentId))
+    return queuePatch(s,a,c,notify)
   if(a.resumeWork&&!continuing&&!['assign','help','follow','switch','trail','role','nutrition'].includes(c.type))delete a.resumeWork
   if(s.drag){
     const target=c.type==='switch'||c.type==='role'?s.ants.find(v=>v.id===c.id):a
@@ -284,6 +308,24 @@ export function command(s,c,continuing=false){
     startRoute(s,a,s.foods[c.id],harvest,notify)
     if(a.haul)releaseShift(s,a,'Assigned a route')
     return
+  }
+  // A nursery stop belongs to this load. It follows the carrier if
+  // we switch sisters. It never redirects a later trip or spends in advance.
+  if(c.type==='feed'&&c.resume&&a.haul){
+    if(feeding(a))return notify(s,'Feeding now · then back to the trail')
+    if(a.load!=='protein'||a.source!==a.haul.source)return notify(s,'Bring back a protein load first')
+    if(a.haul.feedOnce){
+      delete a.haul.feedOnce
+      return notify(s,a.haul.digOnce?'Unload, dig, then repeat':'Skipping the nursery · Repeat stays on')
+    }
+    if(!s.larvae)return notify(s,'No hungry larvae')
+    if(!fungalMeals(s))return notify(s,'Need fungal food · keep a Nurse underground')
+    a.haul.feedOnce=true
+    return notify(s,a.haul.digOnce?'Unload, feed, dig, then repeat':'Unload, feed once, then repeat')
+  }
+  if(c.type==='dig'&&c.queue&&nurseryDig(s,a)){
+    a.haul.digOnce=true
+    return notify(s,'Feed, dig for one sugar, then repeat · K skips the dig')
   }
   if(c.type==='releaseHaul'){
     const b=s.ants.find(v=>!v.rival&&v.id===c.id)
@@ -329,9 +371,13 @@ export function command(s,c,continuing=false){
     case 'trail': {
       if(!f?.amount||!f.seen)return notify(s,'This source is unavailable')
       if(c.points===null){
+        // Only undoing a first Brood lesson can restore the distinct
+        // outbound walk. A normal Orders release still clears both.
+        const resume=c.resumeWalk===true&&s.habitat==='home'&&!s.rooms&&s.issued===1&&
+          f.taught&&f.line?.length&&f.planned?.placed>=(f.fell||0)
         f.planned=null
-        f.line=null
-        return notify(s,'Workers can choose their path again')
+        if(!resume)f.line=null
+        return notify(s,resume?'Worker 01’s outward trail restored':'Workers can choose their path again')
       }
       const plan=planRoute(s,f,c.points)
       if(!plan.path.length)return notify(s,'The trail is blocked')
@@ -341,8 +387,8 @@ export function command(s,c,continuing=false){
     case 'assign':
       if(c.id!==-1&&(!f?.seen||!f.amount)) return notify(s,'Find an active food source first')
       s.focus=c.id
-      for(const b of s.ants) if(!b.rival&&b.auto&&!b.haul&&hauler(b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
-      if(f?.heavy&&!s.ants.some(v=>!v.rival&&v.auto&&!v.haul&&hauler(v)&&strong(v))&&s.ants.filter(v=>!v.rival&&v.auto&&!v.haul&&hauler(v)).length<2){
+      for(const b of s.ants) if(!b.rival&&autoForager(b)&&!b.load&&['idle','forage','scout','waiting'].includes(b.task)) reset(b)
+      if(f?.heavy&&!s.ants.some(v=>!v.rival&&autoForager(v)&&strong(v))&&s.ants.filter(v=>!v.rival&&autoForager(v)).length<2){
         return notify(s,'Beetles take two · pair a worker or lead the harvest')
       }
       if(f&&s.issued===1&&!a.auto)return notify(s,'Focus set · waiting for a worker on Auto')
@@ -368,8 +414,7 @@ export function command(s,c,continuing=false){
       return notify(s,'Worker released to colony duties')
     case 'help': {
       const waiting=s.foods[a.source]
-      const helpers=s.ants.filter(b=>b!==a&&b.auto&&!b.haul&&!b.rival&&!b.load&&!['feed','dig','shaft'].includes(b.task)&&!(b.task==='tunnel'&&b.job==='shaft'))
-      const b=helpers.sort((u,v)=>dist(a,u)-dist(a,v))[0]
+      const b=helpResponder(s,a)
       if(!b) return notify(s,'No free worker to answer')
       if(waiting?.heavy&&waiting.amount&&['forage','waiting'].includes(a.task)) harvest(s,b,waiting)
       else surface(s,b,a,'assist','Answering your call')
@@ -437,6 +482,7 @@ export function command(s,c,continuing=false){
       surface(s,a,s.home,'flee','Retreating from danger')
       return
     case 'cancel':
+      if(s.track?.lookout?.id===a.id)delete s.track.lookout
       a.afterDrop=null
       a.auto=false
       reset(a)
@@ -468,6 +514,14 @@ export function command(s,c,continuing=false){
   nest(s,a,['home','drop'].includes(c.type)?'enter':c.type,c.east===false?s.home:c.east&&s.shaft?s.shaft:gate(s,a))
 }
 
+// Run the surviving order once, on the worker who actually unloaded.
+export function afterCredit(s,a){
+  if(!a.afterDrop||a.id!==s.player||s.over||a.load)return
+  const queued=a.afterDrop
+  a.afterDrop=null
+  command(s,queued,true)
+}
+
 function work(s,a,c,dt){
   const job=a.task
   a.progress+=dt/workTime(s,job,a.rival)
@@ -486,10 +540,6 @@ function work(s,a,c,dt){
     habitatRule(s)?.deposit?.(s,a)
     if(a.rival){redReceipt(s,a);proposeMove(s,a)}
     if(!a.rival){
-      if(a.roseDrop){
-        if(a.source===3&&s.ecology?.rose)s.ecology.rose.banked=true
-        delete a.roseDrop
-      }
       if(s.crop)cropReceipt(s,a)
       if(s.pulse)homecoming(s,a)
       recordSearch(s,a)
@@ -505,20 +555,35 @@ function work(s,a,c,dt){
         f.fades=s.time+240
       }
     }
+    const feedOnce=a.haul?.feedOnce&&a.haul.source===a.source&&a.load==='protein'
+    if(a.haul?.feedOnce)delete a.haul.feedOnce
     a.load=null
     a.source=-1
+    if(feedOnce){
+      // A sister may already be feeding this larva. Count only real
+      // meals in the pantry and workers committed to the nursery.
+      const serving=s.ants.filter(b=>!b.rival&&feeding(b)).length
+      if(s.searchNest?.step!=='escort'&&Math.min(s.larvae,s.protein,fungalMeals(s))>serving)
+        return nest(s,a,'feed')
+      notify(s,'No meal needed or available · returning to the trail')
+    }
+    if(a.haul?.digOnce)return chamberStop(s,a)
     if(a.afterDrop&&a.id===s.player){
-      const queued=a.afterDrop
-      a.afterDrop=null
-      command(s,queued,true)
+      // A marked load or an escort may pay the last unit later in this
+      // same campaign tick. Only defer a rejection until credit settles.
+      const job=a.afterDrop.type
+      const short=job==='shaft'?s.sugar<shaftCost:job==='dig'?!s.sugar:job==='feed'&&!s.protein
+      if(!short||!a.tripRecord)afterCredit(s,a)
     }
   }else if(job==='shaft'){
     if(finishShaft(s)){
+      spentSugar(s,'shaft')
       credit(a,'dug')
       notify(s,'East entrance opened · watch both gates','dig')
     }else notify(s,'The shaft needs six sugar to open')
   }else if(job==='dig'&&c.sugar&&c.rooms<4){
     c.sugar--
+    if(!a.rival)spentSugar(s,'chamber')
     credit(a,'dug')
     c.rooms++
     if(c.buildTo<=c.rooms)c.buildTo=0
@@ -535,7 +600,20 @@ function work(s,a,c,dt){
       if(!a.rival) notify(s,note)
     }
   }else if(!a.rival) notify(s,'Supplies ran out')
+  if(job==='feed'&&a.haul){
+    delete a.haul.nurseTrip
+    if(a.haul.digOnce)return chamberStop(s,a)
+  }
   if(next&&a.id===s.player&&!a.auto)command(s,{type:next},true)
+}
+
+// Nothing is prepaid. Another worker can still finish the chamber or
+// use the last sugar before this worker finishes feeding.
+function chamberStop(s,a){
+  delete a.haul.digOnce
+  const why=digBlocked(s,a)
+  if(why||s.rooms||s.searchNest)return notify(s,(why||'Plans changed')+' · skipping the dig')
+  nest(s,a,'dig')
 }
 
 function travelTunnel(s,a,dt){
@@ -594,8 +672,11 @@ function auto(s,a,c){
   const carriers={sugar:0,protein:0}
   const routes=new Map()
   let nurses=0, waitingNurses=0, available=0
+  // A tender or a sister on a short fruit shift cannot answer a lift.
+  // A new colony Focus explicitly replaces the shift.
+  const committed=s.opening?.active&&s.focus<0?s.opening.id:null
   for(const b of team){
-    if(b.auto&&!b.haul&&hauler(b)) available++
+    if(autoForager(b)&&b.id!==committed) available++
     if(b.load){
       carriers[b.load]++
       // The player has reached the pantry and will feed after unloading.
@@ -634,7 +715,7 @@ function auto(s,a,c){
   const paused=!a.rival&&s.crop&&cropPause(s,a)
   const priority=a.rival?undefined:habitatRule(s)?.foodPriority
   const signals=a.rival?rivalSense(s,a):recruitSense(s,a)
-  let best, score=-Infinity
+  let best,packing=false,score=-Infinity,pairBusy=false
   for(const f of s.foods){
     const clue=signals?.get(f.id),amount=clue?.amount??(a.rival?0:f.amount)
     if(!amount||(a.rival?!clue:!f.seen))continue
@@ -645,12 +726,22 @@ function auto(s,a,c){
     const crew=routes.get(f.id)||0
     const partner=f.heavy&&crew%2===1
     if(f.heavy&&!partner&&((available<2&&!strong(a))||crew>=amount)) continue
+    // A player-directed hunt can send several pairs. A sister already on
+    // the trail or carrying the first beetle cannot join a second pair.
+    // The worker answering a waiting partner can still leave immediately.
+    if(!a.rival&&s.focus===f.id&&f.heavy&&!partner&&!strong(a)&&
+      !team.some(b=>b!==a&&autoForager(b)&&!b.load&&b.task==='idle')){
+      pairBusy=true
+      continue
+    }
     if(f.heavy&&!partner&&c.sugar<=1&&!carriers.sugar) continue
     const p=c.pledge
+    // Another worker on this route cannot pack a named sister's pledge.
     const exporting=p?.state==='packing'&&p.source===f.id&&c.sugar>=4&&
-      p.packed+(crew+team.filter(v=>v.load&&v.source===f.id).length)*(f.kind==='sugar'?sugarPerLoad:1)<p.needed
+      (p.emigrant!=null?p.emigrant===a.id&&p.packed<p.needed:
+      p.packed+(crew+team.filter(v=>v.load&&v.source===f.id).length)*(f.kind==='sugar'?sugarPerLoad:1)<p.needed)
     if(!focus){
-      if(!a.rival&&!exporting&&s.hunt&&restPrey(s,f,crew))continue
+      if(!a.rival&&!exporting&&s.hunt&&restPrey(s,f,crew,a,clue))continue
       if(!partner&&crew>=amount) continue
       if(!partner&&!exporting&&(f.kind==='sugar'?sugarNeed:proteinNeed)<=0) continue
     }
@@ -658,20 +749,23 @@ function auto(s,a,c){
     const heatCost=exposed(f.x,f.y)?s.heat*6:0
     const value=-heatCost+(focus?200:0)+need-dist(f,base)/180+(clue?.score??(!a.rival&&f.taught?5:0))
       +(partner?22:0)-crew*2
-    if(value>score){score=value;best=f}
+    if(value>score){score=value;best=f;packing=exporting}
   }
   if(s.pulse&&holdAtGate(s,a,best,carriers.sugar+carriers.protein))return
   if(a.rival&&best){
     const helper=rivalPartner(s,a,best,signals.get(best.id))
     if(helper)harvest(s,helper,best,'Racing a lone forager in a pair')
   }
-  if(best) return harvest(s,a,best,c.pledge?.state==='packing'&&c.pledge.source===best.id?'Packing exports from '+best.name:signals?.get(best.id)?.why)
+  if(best) return harvest(s,a,best,packing?'Packing exports from '+best.name:signals?.get(best.id)?.why)
   // Use spare labor only after normal harvesting, brood care and Focus.
   // A scout takes one leg. A relief escort checks back in after 15s or
   // as soon as the load is safe. Neither changes the worker's role.
   if(!a.rival&&sugarNeed<=0&&team.length>=6&&s.focus<0&&a.role==='general'){
     const inField=team.filter(b=>b.task==='scout'||b.outbound?.job==='scout').length
-    const fruit=s.foods.reduce((n,f)=>n+(f.kind==='sugar'&&f.seen?f.amount:0),0)
+    // Spare workers only know the same opportunities they could use
+    // to start a trip. A distant harvest cannot send one scouting.
+    const fruit=s.foods.reduce((n,f)=>n+(f.kind==='sugar'&&f.seen?
+      (signals?signals.get(f.id)?.amount??0:f.amount):0),0)
     if(inField<Math.ceil(team.length*.35)&&fruit<=team.length*8)return scout(s,a)
     const exposed=team.find(b=>!b.inside&&b.load&&!team.some(c=>c.task==='escort'&&c.escortId===b.id))
     if(exposed&&s.rival.seen&&team.filter(b=>b.task==='escort'||b.outbound?.job==='escort').length<2){
@@ -684,6 +778,11 @@ function auto(s,a,c){
   }
   if(sugarNeed<=0&&(proteinNeed<=0||!a.rival&&scouting(s,team))){
     if(!a.inside) return nest(s,a)
+    if(pairBusy){
+      a.reason='Waiting for a free beetle partner'
+      a.wait=1
+      return
+    }
     a.reason=paused?'Full crops · met #'+a.tasted.peer+' at the pantry':s.hunt&&proteinNeed>0?'A scout is searching for prey':c.sugar>=goal&&c.protein>=6?'Reserves full · waiting for demand':'Supplies inbound · waiting for carriers'
     a.wait=2+(a.id%7)/3
     return
@@ -703,12 +802,12 @@ function pick(s,a,f,partner){
   a.load=f.kind
   a.source=f.id
   f.amount--
-  rule?.pickup?.(s,a,f)
+  const label=rule?.pickup?.(s,a,f)
   if(!f.amount&&s.focus===f.id) s.focus=-1
   if(!a.rival){
     pickedFruit(s,a,f)
     if(s.searchPolicy==='adapt'||a.searchSample)observeHarvest(s,a,f)
-    notify(s,'Collected '+(a.roseDrop?'fresh honeydew':f.kind)+' · returning home','pickup')
+    notify(s,'Collected '+(label??f.kind)+' · returning home','pickup')
     if(!a.markedTrip&&a.crumbs.length>1&&(!a.auto||!f.line)){
       const first=a.crumbs[0]
       const approach=dist(s.home,first)>20?route(s,s.home,first):[]
@@ -724,7 +823,7 @@ function pick(s,a,f,partner){
     a.job='deposit'
     return
   }
-  const learned=!a.rival&&a.auto&&f.taught&&gate(s,a)!==s.shaft&&terrainRule(s.mode)?.carrier?.(s,a,f)
+  const learned=!a.rival&&a.auto&&f.taught&&gate(s,a)!==s.shaft&&returnCarrier(s,a,f)
   if(learned){
     surface(s,a,s.home,'home',learned.reason,learned.path)
     a.job='deposit'
@@ -736,6 +835,10 @@ function pick(s,a,f,partner){
 function arrive(s,a){
   // A nearby scent can be reached before the next perception tick.
   if(a.task==='move'&&a.scentId!=null&&dist(a,s.foods[a.scentId])<180)return
+  // Backtrack is a surface walk. Reaching the entrance empty-handed
+  // ends the failed search just as entering and leaving the nest would.
+  // Turning away before she gets there still counts as a real detour.
+  if(a.task==='move'&&!a.load&&!a.rival&&dist(a,s.home)<1)a.crumbs=[point(a)]
   if(a.task==='trace')return // Pick the next local scent at the perception step.
   if(a.task==='escort'){
     a.refresh=0
@@ -759,6 +862,11 @@ function arrive(s,a){
   if(a.task==='forage'||a.task==='waiting'){
     const f=s.foods[a.source]
     if(f?.amount){
+      if(f.clutch&&spareBreeder(s,a,f)){
+        nest(s,a)
+        a.reason='Leaving the last '+f.name+' to breed'
+        return
+      }
       if(f.heavy&&(!strong(a)||s.ants.some(b=>b!==a&&b.rival===a.rival&&b.task==='waiting'&&b.source===f.id))){
         const b=s.ants.find(b=>b!==a&&b.rival===a.rival&&!b.inside&&!b.load&&dist(b,f)<75&&
           ((onFoodRoute(b)&&b.source===f.id)||b.task==='guard'||b.task==='assist'))
@@ -782,7 +890,9 @@ function arrive(s,a){
             reset(a)
             return
           }
-          if(a.wait>0) return
+          // Honor the same approaching worker shown by the pickup hint.
+          // Leave promptly if she gets diverted after the normal timeout.
+          if(a.wait>0||!a.rival&&inboundLift(s,a)) return
           reset(a)
           return
         }
@@ -836,10 +946,7 @@ function travel(s,a,dt){
   a.moving=true
   if(driving)Object.assign(a,passable(s,{x:x+dx*t,y:y+dy*t}))
   else {a.x=x+dx*t; a.y=y+dy*t}
-  if(!a.rival&&!a.load&&(t===1||!a.crumbs.length||dist(a,a.crumbs[a.crumbs.length-1])>=24)){
-    a.crumbs.push(point(a))
-    if(a.crumbs.length>120) a.crumbs.shift()
-  }
+  if(!a.rival&&!a.load)recordFootstep(s,a,x,y,t===1)
   if(driving) a.drive=null
   else if(t===1){
     a.path.shift()
@@ -853,7 +960,10 @@ function grow(s,c,dt,workers,last,size=0){
   const sprouts=!rival&&s.lineage?.economy?.tray?.ripe
   if(c.energy>=workerSeconds&&(c.sugar||sprouts)){
     if(sprouts)eatSprout(s)
-    else c.sugar--
+    else {
+      c.sugar--
+      if(!rival)spentSugar(s,'upkeep')
+    }
     c.energy-=workerSeconds
   }
   c.energy=Math.min(workerSeconds,c.energy)
@@ -896,7 +1006,7 @@ function grow(s,c,dt,workers,last,size=0){
       if(!rival){rememberMeal(born,b);recordCohort(s,b,born)}
       succeedWorker(s,born)
       if(!rival){
-        firstDeparture(s,born,harvest)
+        firstDeparture(s,born,harvest,notify)
         notify(s,'Worker '+born.number+' emerges','birth')
         Object.assign(s.events.at(-1),{id:born.id,number:born.number})
       }
@@ -976,9 +1086,10 @@ function lose(s,a,c,cause){
     return notify(s,'Colony lost · '+cause,'alarm')
   }
   if(a.id===s.player){
+    // Move the camera only. The next carrier, defender or nurse keeps
+    // working until the player deliberately takes over.
     s.player=survivor.id
-    // A camera handoff must not pause another worker’s standing route.
-    if(!survivor.haul&&!a.resumeWork&&(cause!=='old age'||!a.auto))survivor.auto=false
+    return notify(s,'Worker lost · '+cause+' · '+survivorStatus(survivor),'alarm')
   }
   notify(s,'Worker lost · '+cause,'alarm')
 }
@@ -993,11 +1104,12 @@ function repel(s,a,tie=false){
   if(f) f[a.rival?'redAlarm':'alarm']=s.time+60
   if(a.health<=0) return lose(s,a,a.rival?s.rival:s,'overwhelmed by rivals')
   if(!a.rival){
-    notify(s,(tie?'Tie · both sides scattered':'Outnumbered · retreating')+(a.load?' · '+a.load+' dropped':''),'alarm')
+    const shelter=s.incursion&&a.id===s.player&&a.health<=.35?' · H to shelter underground':''
+    notify(s,(tie?'Tie · both sides scattered':'Outnumbered · retreating')+(a.load?' · '+a.load+' dropped':'')+shelter+patrolAlert(s,a),'alarm')
     if(a.id===s.player)s.events.at(-1).clash=true
   }
   if(a.rival)rivalRepelled(s,a)
-  if(a.roseDrop)delete a.roseDrop
+  habitatRule(s)?.discard?.(s,a)
   if(a.searchSample)a.searchSample=null
   if(a.afterDrop)a.afterDrop=null
   a.load=null
@@ -1015,7 +1127,7 @@ function encounters(s){
     const ours=group.filter(v=>!v.rival).length+defenders(s.home)
     const theirs=group.filter(v=>v.rival).length+defenders(s.rival)
     if(theirs>=ours){
-      if(a.id===s.player)recordClash(s,a,b,ours,theirs,defenders(s.home),defenders(s.rival))
+      recordClash(s,a,b,ours,theirs,defenders(s.home),defenders(s.rival))
       repel(s,a,theirs===ours)
     }
     if(ours>=theirs) repel(s,b)
@@ -1092,12 +1204,12 @@ export function step(s,dt=1/30){
   grow(s,s.rival,dt,reds,lastRed)
   if(s.tick%6===0){
     const anyRival=perceive(s)
-    rivalObserve(s)
+    rivalObserve(s,surface,notify)
     migrationSense(s,surface,notify)
     const rule=habitatRule(s)
     rule?.beforeSample?.(s)
-    sampleTrails(s)
-    rule?.afterSample?.(s)
+    sampleTrails(s,surface)
+    rule?.afterSample?.(s,surface,notify)
     if(anyRival)encounters(s)
     advanceContact(s,command)
   }

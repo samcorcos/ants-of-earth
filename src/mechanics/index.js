@@ -9,9 +9,10 @@ import shoreline from '../shoreline.js'
 import mesquite from '../mesquite.js'
 import windfall from '../windfall.js'
 import border from '../border.js'
+import tide from '../tide.js'
 
 // Explicit order is part of replay behavior. Views follow this same order.
-export const rules=[hopper,litter,kitchen,rose,natoma,park,sunrise,shoreline,mesquite,windfall,border]
+export const rules=[hopper,litter,kitchen,rose,natoma,park,sunrise,shoreline,mesquite,windfall,border,tide]
 
 // A habitat owns a single one-second clock. Resolve that rule once per
 // worker decision, never for each candidate food or for a rival worker.
@@ -22,6 +23,16 @@ export const habitatRule=s=>habitats.get(s.habitat)
 // of the yard by returning undefined where the regular heat model applies.
 const terrains=new Map()
 export const terrainRule=mode=>terrains.get(mode)
+
+// A terrain can teach a route both ways. A local crossing may apply only
+// at pickup, even on a board with the ordinary terrain and habitat clock.
+const carriers=rules.filter(rule=>rule.carrier)
+export function returnCarrier(s,a,f){
+  for(const rule of carriers)if(rule.applies(s)){
+    const choice=rule.carrier(s,a,f)
+    if(choice)return choice
+  }
+}
 
 const commands=new Map()
 const steps=[],afterAge=[]

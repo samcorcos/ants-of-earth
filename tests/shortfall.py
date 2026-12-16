@@ -31,7 +31,7 @@ with sync_playwright() as pw:
         if strategy=='relief':
             snap(p,'01-warning')
             p.locator('#distress [data-act=distress]').click()
-            share=p.locator('[data-act="relief:creek:house"]')
+            share=p.locator('[data-act="relief:creek:house:desert"]')
             share.scroll_into_view_if_needed()
             snap(p,'02-share')
             share.click()

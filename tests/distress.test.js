@@ -84,3 +84,34 @@ test('peak warning respects the seasonal deadline and actual shelter economics',
   assert.equal(site(late,'desert').sim.sugar,18)
   assert.equal(w.active,'creek')
 })
+
+test('the remote clock changes at field arrival and paid posts stay visible while a party is coming',()=>{
+  const w=incident(),home=site(w,'home'),s=home.sim,t=w.trips[0]
+  delete s.incursion
+  t.field=true
+  t.progress=0
+  const alert=()=>distressQueue(w).find(a=>a.kind==='raid')
+  const point={...s.home}
+  s.ants=[{id:0,...point},{id:1,...point,inside:true},{id:2,...point,x:point.x+750},
+    {id:3,...point,task:'shaft'},{id:4,...point}]
+  s.group={mode:'gate',members:[{id:0},{id:1},{id:2}]}
+  const view=()=>distressHTML(w)
+  assert.match(view(),/Red in 25s.*<\/time>/)
+  assert.match(view(),/raid ends in 45s/)
+  assert.match(view(),/East shaft underway/)
+  assert.equal(alert().watch,'Watch · 1 at gate · 2 coming')
+  respond(w,'post','home')
+  assert.match(view(),/1\/1 posts · 6 sugar/)
+  assert.doesNotMatch(view(),/post:home/)
+  t.progress=25/45-1e-10
+  assert.match(view(),/Red arriving/)
+  s.incursion={entry:point,ends:s.time+20}
+  assert.match(view(),/20s left/)
+  s.ants[1].inside=false
+  s.ants[2].x=point.x+45
+  s.shaft={x:point.x+360,y:point.y+40}
+  assert.equal(alert().watch,'Watch · 3 at gate · 0 coming')
+  assert.match(view(),/1\/2 posts · 6 sugar/)
+  assert.match(view(),/post:home/)
+  assert.doesNotMatch(view(),/East shaft underway/)
+})

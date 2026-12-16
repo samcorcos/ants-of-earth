@@ -1,7 +1,9 @@
+import {breeze} from './breeze.js'
 import {liftingPair} from './carrion.js'
 import {repeatBlock} from './haul.js'
 import {strong} from './descent.js'
 import {ledge} from './sunrise.js'
+import {bendPreview} from './flood-walk.js'
 import {parkPace,green} from './park.js'
 import {marshPace} from './natoma.js'
 import {field3D,fieldHit} from './field3d.js'
@@ -70,6 +72,7 @@ function terrain(s,a){
   if(a.inside)return 'Nest'
   if(s.mode==='park'&&green(a.x,a.y,s.seed)!=null){
     const pace=parkPace(a.x,a.y,s.time,s.seed)
+    if(breeze(a.x,a.y,s.seed))return 'River breeze'
     return pace<1?'Sun · '+Math.round(pace*100)+'% speed':'In shade'
   }
   if(s.mode==='natoma'){
@@ -189,6 +192,15 @@ export function filmHover(canvas,s,p){
     label=q.food.name+' · '+q.food.amount+' · '+hint
   }
   else if(q?.gate)label=q.gate==='shaft'?'East shaft':'Home'
+  else if(q&&s.sunrise){
+    // A stationary pointer on a paused frame need not recalculate both
+    // journeys. An order can replace the path before the clock advances.
+    const a=s.ants.find(a=>a.id===s.player),old=controls.bend
+    if(!old||old.a!==a||old.path!==a?.path||old.tick!==s.tick||old.x!==q.x||old.y!==q.y){
+      controls.bend={a,path:a?.path,tick:s.tick,x:q.x,y:q.y,label:bendPreview(s,a,q)?.detail||''}
+    }
+    label=controls.bend.label
+  }
   write(tip,label)
   if(label){
     tip.style.left=Math.max(170,Math.min(innerWidth-170,p.x))+'px'

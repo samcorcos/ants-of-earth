@@ -1,6 +1,6 @@
 """Run desktop acceptance tests in independent Chromium processes."""
 from argparse import ArgumentParser
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from importlib.util import find_spec
 import os
 from pathlib import Path
@@ -24,18 +24,20 @@ archive bend desktop-orders biology-turns border caretaker earth-lock earth fiel
 field3d-click field3d-route field3d frontier-alert frontier-arrival frontier-corridor
 frontier-crowd frontier-district frontier-field frontier-generation frontier-habitat
 frontier-harvest frontier-unlock frontier-rebuild frontier-scouts frontier-shore frontier-visitor
-frontier fungus groups handoff intercept kitchen living-road mission-tree nursery-lens
+frontier fungus groups handoff intercept kitchen jam-rim living-road mission-tree nursery-lens
 place pledge plum projection recruit red-region-alert red-strategy resettle rose-orders
-rose satellite-start satellite server-honeydew server-landings-browser server-return-browser
+rose rose-trace satellite-start hazel satellite server-honeydew server-landings-browser server-return-browser
 server-rival-browser server-seeds-browser shared-field shoreline solo-lift sunrise-return
 sunrise ui-ladder web welcome wood-path wood launcher frontier-restart frontier-wait
-unloading camera-repeat moth-loop away-scent canopy red-silk narration narration-access frontier-trial frontier-blockade frontier-grace frontier-replay frontier-carrier frontier-spill frontier-first-route frontier-map-polls frontier-natoma frontier-aid frontier-assignment
+unloading camera-repeat worker-pointer moth-loop meal-stop pass-route redirect lookout away-scent canopy red-silk narration narration-access frontier-trial frontier-blockade frontier-grace frontier-replay frontier-carrier frontier-spill frontier-first-route frontier-map-polls frontier-natoma frontier-aid frontier-assignment
+shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss flood-walk scout-agreement
 """.split()
 
 
 # These cases need a campaign in a particular state. Their own controllers
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
+    'branch-harvest': (['branch-harvest-run.js', '{tmp}'], '.'),
     'grain-window': (['grain-window-run.js', '{tmp}'], '.'),
     'scouting-sire': (['scouting-sire-run.js', '{tmp}'], '.'),
     'delegate': (['delegation-diff.js', '--fixture', '{tmp}/landing.json'], 'landing.json'),
@@ -47,7 +49,7 @@ GENERATED = {
 # Deliberately separate from regressions. These are either not desktop
 # scenarios or depend on particular historical exports, timing or hardware.
 MANUAL = {
-    'saved game': '''watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
+    'saved game': '''ancestry-mixed care-route silk-crossing corridor cultivar paired-relief shaft-window sunrise-scent gate-recovery field3d-river watch-marker backup-aid crossing endings family-track founding-plan frontier-practice
         hopper hunt kin-males pacific-atlas paired queens recovery refuge relief
         seasons-client seed-rescue shortfall'''.split(),
     'touch or mixed': '''ancestry atlas-opening brood-client clash contact culture daughter
@@ -55,10 +57,10 @@ MANUAL = {
         frontier-compact harvest heat-client kin-client kin-race litter mesquite migrant-client
         mission-review mixed-family nutrition old-trail pacific place-park rescue-story
         review-beds storeroom touch turns ui-review'''.split(),
-    'benchmark': 'field3d-profile load-browser perf-dialog render'.split(),
-    'long playtest': 'playthrough review-alerts review'.split(),
+    'benchmark': 'field3d-turn field3d-profile load-browser perf-dialog render'.split(),
+    'long playtest': 'earned-opening playthrough review-alerts review'.split(),
     'utility': '''earned_tools browser_server earth_data frontier_landing pacific-data place-park-data
-        sunrise-data tournament-play'''.split(),
+        sunrise-data hazel-data tournament-play'''.split(),
 }
 
 
@@ -102,16 +104,42 @@ def report_failure(name, result, log):
     print(output, flush=True)
 
 
-def run_case(name, origin, logs, timeout):
+def run_case(name, origin, logs, timeout, summer):
     started = monotonic()
     log = logs / (name + '.log')
     with log.open('wb') as output, TemporaryDirectory(prefix='ants-' + name + '-') as folder:
-        env = dict(os.environ, ANTS_TEST_ORIGIN=origin, PYTHONUNBUFFERED='1', TMPDIR=folder)
+        env = dict(os.environ, ANTS_TEST_ORIGIN=origin, ANTS_TEST_SUMMER=str(summer),
+                   PYTHONUNBUFFERED='1', TMPDIR=folder)
         for command in commands(name, Path(folder)):
             result = invoke(command, output, env, max(0, timeout - (monotonic() - started)))
             if result != 'PASS':
                 break
     return result, monotonic() - started, log
+
+
+def schedule(selected, jobs, start):
+    """Mix multi-profile worlds with solo games instead of launching all worlds at once."""
+    def shared(name):
+        return name == 'frontier' or name.startswith(('frontier-', 'server-'))
+
+    worlds = [n for n in selected if shared(n)]
+    solo = [n for n in selected if not shared(n)]
+    live = {}
+    while worlds or solo or live:
+        while len(live) < jobs:
+            # Each active shared test can own several renderers plus a Node server.
+            # Always leave room for a long one. Split the last few worlds by CPU.
+            count = sum(shared(name) for name in live.values())
+            if worlds and (count == 0 or not solo and count < max(1, jobs // 2)):
+                name = worlds.pop(0)
+            elif solo:
+                name = solo.pop(0)
+            else:
+                break
+            live[start(name)] = name
+        done, _ = wait(live, return_when=FIRST_COMPLETED)
+        for f in done:
+            yield live.pop(f), f
 
 
 def main():
@@ -163,9 +191,10 @@ def main():
         print(f'{len(selected)} cases · {min(len(selected), args.jobs)} workers · {origin}', flush=True)
         print(f'{"Case":<27} {"Status":<12}   Seconds', flush=True)
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            futures = {pool.submit(run_case, case, origin, logs, args.timeout): case for case in selected}
-            for future in as_completed(futures):
-                name = futures[future]
+            def start(name):
+                return pool.submit(run_case, name, origin, logs, args.timeout, Path(temp) / 'summer.json')
+
+            for name, future in schedule(selected, args.jobs, start):
                 result, duration, log = future.result()
                 print(f'{name:<27} {result:<12} {duration:8.1f}', flush=True)
                 if result != 'PASS':

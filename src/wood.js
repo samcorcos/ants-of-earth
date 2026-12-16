@@ -4,6 +4,7 @@ import {stand,onWatch,watchOrder,watchPanel} from './mesquite.js'
 // conditions for releasing her are game abstractions. Contact, harvesting,
 // movement and the Patrol / Shelter rewards are still ordinary worker rules.
 import {dist,point,route} from './terrain.js'
+import {gate} from './entrances.js'
 
 const wood=s=>s.lineage?.species==='guard'
 const safe=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -13,6 +14,25 @@ const known=(s,f)=>f?.kind==='sugar'&&!f.perennial&&f.seen&&(rosette(s,f)||f.tau
 const eligible=(s,a)=>a&&!a.rival&&a.role==='guard'&&a.auto&&!a.errand&&!onWatch(s,a)&&
   !s.group?.members.some(m=>m.id===a.id)
 const name=a=>'Worker '+String(a.number).padStart(2,'0')
+// One more lost contact costs .35 health. The ordinary entrance recovery
+// clock in step() is the only source of healing. Live raids take priority.
+const vulnerable=(s,a)=>s.wood?.id===a?.id&&eligible(s,a)&&a.health<=.35&&!(s.incursion?.ends>s.time)
+export function patrolAlert(s,a){
+  if(!vulnerable(s,a))return ''
+  return ' · '+name(a)+' at '+Math.round(100*a.health)+'% · '+
+    (s.wood.relief?'Will rest at the entrance':'Workers → Delegate relief')
+}
+export function patrolRest(s,a){
+  if(!s.wood?.relief||!vulnerable(s,a)||a.load||!['idle','escort'].includes(a.task))return ''
+  return a.inside||dist(a,gate(s,a))<70?'Resting at the entrance':'Returning to rest'
+}
+export function patrolAdvice(s,a){
+  if(!vulnerable(s,a)||a.load||!['idle','escort','flee'].includes(a.task))return ''
+  const seconds=Math.max(1,Math.ceil((.35-a.health)*25))
+  return 'Another hit could kill her. '+(s.wood.relief?'She needs':'Delegate relief to rest for')+
+    ' about '+seconds+'s at the entrance. Her next carrier may travel alone.'
+}
+
 function duty(s){
   const chosen=s.ants.find(a=>a.id===s.wood?.id)
   if(eligible(s,chosen))return chosen
@@ -29,6 +49,8 @@ export function woodOrder(s,action){
   }
   if(action==='wood-relief'&&s.wood){
     s.wood.relief=!s.wood.relief
+    const guard=duty(s)
+    if(s.wood.relief&&patrolAdvice(s,guard))return name(guard)+' will rest before returning to '+label(s.foods[s.wood.source])
     return s.wood.relief?'Patrol can answer calls':'Patrol stays on its trail'
   }
   if(!/^wood-\d+$/.test(action))return 'Choose a taught fruit trail'
@@ -83,16 +105,23 @@ export function woodEscort(s,a,surface,harvest){
   if(near&&!f.amount&&!loads.length&&!rosette(s,f)){
     return release(s,a,label(f)+' empty · '+name(a)+' returns to roving patrol')
   }
-  const alarm=p.relief&&relief(s,team,f)
+  const rest=patrolRest(s,a)
+  const alarm=rest?{goal:gate(s,a),reason:rest}:p.relief&&relief(s,team,f)
   const food=p.relief&&!alarm&&near&&f.amount&&s.sugar<=4
   const call=alarm?.reason||(food?'Hauling fruit for a low pantry':'')
   if(call!==p.call){
     p.call=call
-    if(call){
+    if(call&&!rest){
       p.last=call
       p.calls++
       report(s,name(a)+' · '+call)
     }
+  }
+  if(rest&&a.inside){
+    a.escortId=null
+    a.reason=rest
+    a.wait=.4
+    return true
   }
   if(food){
     a.escortId=null
@@ -125,17 +154,20 @@ export function woodHTML(s){
   const button=(id,text,chosen=false)=>'<button data-act="lineage:wood-'+id+'" aria-pressed="'+chosen+'">'+text+'</button>'
   const sites=s.foods.filter(f=>known(s,f))
   const stem=s.habitat==='garden'
+  const care=patrolAdvice(s,guard)
   const old=s.lastWood
   const history=!p&&old&&s.time-old.at<360?'<p>Last patrol · '+label(s.foods[old.source])+' emptied. '+
     name({number:old.worker})+' returned to roaming.'+(old.calls?' Last call · '+safe(old.last)+'.':'')+'</p>':''
   return cropHTML(s)+watchPanel(s)+'<h2>Tree patrol</h2><p>Wood ants revisit familiar trees for aphid honeydew. Post one Guard to escort a single fruit trail.</p>'+
     (!guard?'<button data-act="workers">'+(s.mesquite?.posts?'Assign another Guard for tree patrol':'Assign a Guard on Auto in Workers')+'</button>':
-    '<p>'+name(guard)+' · '+(p?label(s.foods[p.source])+' · '+(p.relief?'Answering calls':'Holding trail')+'<br>'+safe(guard.reason):'Roving patrol')+'</p>')+history+
+    '<p>'+name(guard)+' · '+Math.round(guard.health*100)+'% · '+(p?label(s.foods[p.source])+' · '+(p.relief?'Answering calls':'Holding trail')+'<br>'+safe(guard.reason):'Roving patrol')+'</p>')+history+
     (guard?'<div class="choices">'+button('roam','Roam',!p)+sites.map(f=>button(f.id,label(f),p?.source===f.id)).join('')+'</div>':'')+
+    (care?'<p>'+care+'</p>':'')+
     (p?'<div class="choices">'+button('relief',p.relief?'End relief':'Delegate relief',p.relief)+
       (guard?'<button data-act="watch:'+guard.id+'">Watch guard</button>':'')+'</div>'+
       '<p>Relief leaves the trail for raids, '+(stem?'a tender facing two ladybirds, ':'')+
       'or a loaded sister near visible Red. At four sugar or less she may carry fruit home herself.'+
+      (care?'':' At 35% strength or less she rests before resuming patrol.')+
       (p.calls?' Calls answered · '+p.calls+'. Latest · '+safe(p.last):'')+'</p>':
       !sites.length?'<p>Deliver a fruit load to teach the trail'+(stem?' or find the aphid stem':'')+'.</p>':'')
 }

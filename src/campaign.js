@@ -1,3 +1,4 @@
+import {raiding,raidFor,raidDuration,raidFieldTime} from './raids.js'
 import {handOff} from './hand-off.js'
 import {guide,leaveJourney,seal,chamberStep} from './founding.js'
 import {walkMarkers} from './markers.js'
@@ -28,7 +29,7 @@ import {shipmentStops,shipmentReport} from './shipment.js'
 import {arriveLocal,localRaidStep,redVictim,settleRed,redRegionStep,raidReady,redDeparture,redReturn,contestRed,lostFlight} from './red-region.js'
 import {recolonize} from './recolonize.js'
 import {severPledges,pledgeStep} from './pledge.js'
-import {seasonStep} from './seasons-long.js'
+import {seasonStep,landingWeather} from './seasons-long.js'
 import {hatchFrame,nextFamilySeed} from './descent.js'
 import {mobilize,partyNames,returnParty} from './foray.js'
 import {departureBlock,depart,arriveSpecial} from './budding.js'
@@ -36,10 +37,10 @@ import {recordTrace} from './tracememory.js'
 import {endingStep} from './endings.js'
 import {arriveParty,withdrawParty} from './incursion.js'
 import {readiness,relocate,settle} from './migration.js'
-import {stepGroup} from './groups.js'
+import {stepGroup,standDown} from './groups.js'
 // The atlas owns one ordinary simulation per inhabited patch. No simulation
 // holds a reference back to the atlas, so a save is a plain JSON tree.
-import {createGame,step,surface} from './sim.js'
+import {createGame,step,surface,afterCredit} from './sim.js'
 import {initHistory,recordHistory} from './history.js'
 import {prepareHabitat,tickHabitat} from './ecology.js'
 import {createLineage,founders,inherit,traits} from './lineage.js'
@@ -76,12 +77,15 @@ function log(w,text,id){
   if(w.log.length>80)w.log.shift()
   return text
 }
+// A regroup leader can be fleeing, resting or making the escorted trip.
+// Keep her in charge until the party releases her.
+const regrouping=s=>s.group?.retry&&s.group.lead===s.player
 export function visit(w,id){
   if(id===w.active)return true
   if(site(w,id)?.owner!=='us'||site(w,id).sim?.incubation)return false
   if(w.journey)leaveJourney(w)
   const s=site(w).sim
-  if(s&&!s.over){
+  if(s&&!s.over&&!regrouping(s)){
     const a=s.ants.find(a=>a.id===s.player)
     handOff(a)
   }
@@ -192,7 +196,7 @@ export function order(w,kind,id,pick){
     const party=relocate(a,n,count,named?pick:null)
     if(!party)return 'That worker is no longer free'
     if(named)party.named=true
-    const seconds=migrationTime(a,n)
+    const seconds=migrationTime(a,n,named?party.party[0].role:undefined)
     send(w,a,n,'move',seconds,party)
     if(named)return log(w,'Worker '+party.party[0].number+' leaves '+a.name+' for '+n.name+' · '+seconds+'s',n.id)
     return log(w,'Migration to '+n.name+' · '+count+' on the way'+(seconds<40?' · '+seconds+'s':''),n.id)
@@ -260,7 +264,7 @@ export function order(w,kind,id,pick){
   }
   if(kind==='split'&&a!==n&&n.owner==='us'){
     independent(w,n)
-    return log(w,n.name+' now follows its own lineage. Its workers keep foraging.',id)
+    return log(w,n.name+' now follows its own lineage. Check local care in the Atlas.',id)
   }
   if(kind==='steward'&&n.owner==='kin'&&!n.sim.over&&a.owner==='us'&&!s.over){
     if(w.trips.some(t=>t.from===a.id||t.to===a.id||t.route?.includes(a.id))||s.incursion||s.reclaim)
@@ -294,7 +298,7 @@ function arrive(w,t){
     s.habitat=n.id;s.lineage=t.lineage
     hatchFrame(s,s.ants[0])
     s.sugar=5;s.protein=1;s.ants[0].auto=true
-    const report=arriveSpecial(a,t,s)
+    const report=arriveSpecial(a,t,s,t.special?.kind==='garden'?landingWeather(w,n.id):undefined)
     // Compressed establishment gives both routes a larva and pupa. Only
     // the bud's two adults physically leave the source colony.
     s.founding={adults:workers(s),brood:s.brood.length,emerged:0,eggs:0,local:0}
@@ -365,6 +369,7 @@ function arrive(w,t){
   if(t.kind==='theft'){
     if(!n.sim)return redReturn(a,t,'cancel')
     const held=withdrawParty(n.sim,t)
+    standDown(n.sim,t)
     if(n.owner!=='us'||!raiding(w,t))return redReturn(a,t,'cancel')
     if(held)return log(w,'Your workers scattered Red at '+n.name+redReturn(a,t,'scattered'),n.id)
     const guards=n.sim.shaft?2:1
@@ -375,12 +380,6 @@ function arrive(w,t){
     else a.stores+=amount
     return log(w,'Red took '+amount+' sugar from '+n.name+redReturn(a,t,'loot',amount),n.id)
   }
-}
-function raiding(w,t){
-  const base=site(w,t.from)
-  if(t.destSeed!=null&&site(w,t.to).sim?.seed!==t.destSeed)return false
-  if(!t.local)return base.owner==='red'&&(t.redSeed==null||base.redNest?.seed===t.redSeed)
-  return base.sim?.seed===t.sourceSeed&&!base.sim.over&&base.sim.ants.some(a=>a.rival&&!a.visiting)
 }
 function red(w,shortcut){
   const yard=site(w,'home')
@@ -414,8 +413,8 @@ function red(w,shortcut){
       const victim=raider&&redVictim(raider,ours(w).filter(a=>adjacent(raider.id,a.id)),w.time)
       if(victim){
         const team=redDeparture(raider,victim.id,w.time)
-        send(w,raider,victim,'theft',45,{...team,field:true,destSeed:victim.sim.seed})
-        log(w,'Red raiding '+victim.name+' in 45s · '+(team.flank?'last party lost, switching to ':'from ')+team.side+' · guard an entrance',victim.id)
+        send(w,raider,victim,'theft',raidDuration,{...team,field:true,destSeed:victim.sim.seed})
+        log(w,'Red raiding '+victim.name+' in '+(raidDuration-raidFieldTime)+'s · '+(team.flank?'last party lost, switching to ':'from ')+team.side+' · guard an entrance',victim.id)
       }
     }
   }
@@ -542,14 +541,17 @@ function advanceTick(w,dt){
     }
     // The foreground records immediately after step(), before food bonuses,
     // habitat changes or defenses. Use the same heat and pantry sample here.
+    const party=n.id!==w.active&&regrouping(s)?s.group:null
     if(n.id!==w.active){
       step(s,dt)
       recordHistory(s)
     }
     if(s.pledge?.washout)walkMarkers(w,s.pledge.washout,s,surface)
-    stepGroup(s,dt)
+    stepGroup(s,dt,s.gateWatch?.size||s.group?.wave?raidFor(w,n.id):null)
+    // A survivor may already be leading another task after a loss.
+    if(party&&s.group!==party)handOff(s.ants.find(a=>a.id===party.lead))
     recordTrace(w,n)
-    traits(s,dt)
+    traits(s,dt,afterCredit)
     if(n.id!=='home')tickHabitat(s,dt)
   }
   advancePacific(w,dt,log)
@@ -559,7 +561,7 @@ function advanceTick(w,dt){
     if(t.kind==='supply'&&w.finale?.relay&&w.finale.status==='running')
       t.relayStart??=w.tick-Math.round((w.time-t.start)*30)
     t.progress=Math.min(1,t.relayStart==null?(w.time-t.start)/t.duration:(w.tick-t.relayStart)/(30*t.duration))
-    if(t.field&&!t.raiders&&t.progress>=1-20/t.duration&&t.progress<1){
+    if(t.field&&!t.raiders&&t.progress>=1-raidFieldTime/t.duration&&t.progress<1){
       const n=site(w,t.to)
       if(n.owner==='us'&&raiding(w,t)){
         if(!arriveLocal(n.sim,t))arriveParty(n.sim,t)

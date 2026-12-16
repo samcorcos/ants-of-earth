@@ -1,6 +1,7 @@
 """An earned shortage, explicit authorization, reload and cancellation."""
 import gzip
 from pathlib import Path
+from browser_server import serve_fixture, fixture_origin as url
 from shutil import which
 import sys
 from playwright.sync_api import sync_playwright, expect
@@ -8,14 +9,13 @@ from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]
 default=root/'tests/fixtures/saves/rose-v3.json.gz'
 source=Path(sys.argv[1]).read_text() if len(sys.argv)>1 else gzip.open(default,'rt').read()
-url='http://localhost'
 state={'cookies':[],'origins':[{'origin':url,'localStorage':[{'name':'ants-of-earth.1','value':source}]}]}
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'))
     page=browser.new_page(storage_state=state,viewport={'width':1280,'height':720})
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route(url+'/',lambda r:r.fulfill(path=root/'dist/Ants-of-Earth.html'))
+    serve_fixture(page, root/'dist/Ants-of-Earth.html')
     page.goto(url)
     page.set_default_timeout(60000)
     page.locator('#stockWatch').click()

@@ -1,7 +1,7 @@
 // A hypothetical wood-ant outpost in a dry wash. Reuse the rose's aphids,
 // ladybirds and physical guard radius. The dry stem gets no rain reprieve.
 import {dist} from './terrain.js'
-import {roseStep} from './rose.js'
+import {roseStep,stemDefense} from './rose.js'
 import {biasOf} from './worker-traits.js'
 
 const site=w=>w.nodes.find(n=>n.id==='desert')
@@ -78,8 +78,7 @@ export function watchStep(s,delivered,report){
     }
     return
   }
-  const atStem=near.filter(a=>!a.load&&a.task!=='flee'&&dist(a,f)<90)
-  r.guards=Math.max(0,atStem.filter(a=>!a.rival).length-atStem.filter(a=>a.rival).length)
+  r.guards=stemDefense(near,f).guards
   m.guarded=r.guards>0
   if(m.guarded)m.held++
   const note=(_,text,kind)=>{

@@ -1,7 +1,8 @@
+import {breeze} from './breeze.js'
 import {specimen,catchSite,liftingPair} from './carrion.js'
 import {frameScale} from './descent.js'
 import {ledge} from './sunrise.js'
-import {drawSunrise} from './mechanics/sunrise.view.js'
+import {rampHeight,rampHit,stream} from './creek3d.js'
 // The camera observes the same authoritative worker positions as the plan view.
 // All animated poses, geometry and lights are transient, outside saved state.
 import {
@@ -15,7 +16,8 @@ import {muddy,shore} from './natoma.js'
 import {drawYard} from './yard.js'
 import {drawBiome} from './biomes.js'
 import {drawHabitat} from './habitat-view.js'
-import {beach,drawSea,drawRiver,riverWet,rim} from './locality.js'
+import {beach,drawRiver,riverWet} from './locality.js'
+import {drawSea,rim} from './mechanics/tide.view.js'
 import {drawShaft} from './entrances.js'
 
 const cameras=new WeakMap()
@@ -460,7 +462,8 @@ function start(canvas,reduced){
 }
 
 function shadowAt(r,x,z,w,d,yaw){
-  r.shadow.add(v(x,.09,z),w,1,d,0x210f09,yaw)
+  const ground=r.world?.sunrise?rampHeight(x,z):0
+  r.shadow.add(v(x,ground+.09,z),w,1,d,0x210f09,yaw)
 }
 function stick(list,p,q,radius,col,thickness=radius){
   const axis=q.clone().sub(p)
@@ -480,7 +483,7 @@ function visible(r,x,y,z,radius){
 // while slowing down or turning. A large turn, missed step or unreachable
 // foothold starts a new contact instead of stretching the limb.
 const segmentLengths=[[12.1,13.1],[8.2,10.1],[9.7,11.9]]
-export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0){
+export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0,step,floor){
   const phase=(gait+(side*(pair===0?-1:1)>0 ? .5 : 0))%1
   const swing=clamp((phase-.6)/.4,0,1)
   const stride=effort*(swing?-5.4*Math.cos(Math.PI*swing):5.4-18*phase)
@@ -490,17 +493,30 @@ export function legPose(P,h,pair,side,gait,effort,last,top,scale=1,lateral=0){
   const femur=segmentLengths[pair+1][0]*scale,tibia=segmentLengths[pair+1][1]*scale
   // Dragging workers face one another, so their gait is sideways.
   // Shorten the step across the body to keep each foot in reach.
-  const x=pair*14.52+(lateral?0:stride)
-  const z=side*(15-1.75*pair-2.11*lift)+lateral*stride*.5
+  // At a bend the outside feet sweep further forward. The front and
+  // rear also reach across in opposite directions around the thorax.
+  const restX=pair*14.52,restZ=side*(15-1.75*pair)
+  const x=restX+stride*(step?step.forward-restZ*step.turn:lateral?0:1)
+  const z=restZ-2.11*side*lift+stride*(step?step.across+restX*step.turn:lateral*.5)
   let foot=P(x,.62+3.55*lift,z)
   let claw=P(x+(pair||-.7)*3.2,.26+3.66*lift,z+side*2.33)
+  // On the ramp each foot reaches the surface below its own contact.
+  // The rigid body above it follows the center of the thorax.
+  if(floor){
+    foot.y=floor(foot.x,foot.z)+(.62+3.55*lift)*scale
+    claw.y=floor(claw.x,claw.z)+(.26+3.66*lift)*scale
+  }
   if(top){
     const touch=top(claw.x,claw.z)
     claw.y=Math.max(claw.y,touch+.26*scale)
     const ankle=Math.max(touch*.76,top(foot.x,foot.z),top((foot.x+claw.x)/2,(foot.z+claw.z)/2)*.88)
     foot.y=Math.max(foot.y,ankle+.62*scale)
   }
-  if(last&&phase<=.6&&last.phase<=phase&&last.foot.distanceToSquared(foot)<16*scale*scale&&
+  // A pivot can move the nominal footprint farther than a straight
+  // stride. Keep a planted foot unless it would fold under the body.
+  if(last&&phase<=.6&&last.phase<=phase&&
+    last.foot.distanceToSquared(foot)<(step?100:16)*scale*scale&&
+    (!step||side*((last.foot.z-coxa.z)*step.c-(last.foot.x-coxa.x)*step.s)>scale)&&
     last.foot.distanceToSquared(coxa)<(femur+tibia-.2*scale)**2){
     foot=last.foot
     claw=last.claw
@@ -611,9 +627,25 @@ function poseBearing(old,a,time){
   const dt=time-(old?.time??0)
   const facing=a.task==='waiting'?-1.05:a.angle
   if(!old||dt<0||dt>=.7)return facing
-  const cap=(a.inspecting||a.queen?7:18)*dt
+  // Leave time for alternating support through a reversal at 30 Hz.
+  const cap=(a.inspecting||a.queen?7:11)*dt
   const delta=facing-old.angle
   return old.angle+clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-cap,cap)
+}
+
+// The centre can stand still while the feet walk an arc. Convert the
+// observed displacement to body coordinates once for all six legs.
+// A middle foot sits 15 units from the centre, the rear row about 17.
+export function turnStep(old,spot,angle,scale,travel){
+  const yaw=angle-old.angle
+  if(spot.time===old.time)return old.step
+  if(Math.abs(yaw)<1e-5)return null
+  const dx=(spot.x-old.x)/scale,dz=(spot.y-old.y)/scale
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const distance=Math.hypot(travel/scale,15*yaw)
+  const stride=travel/scale+Math.abs(yaw)*16
+  return {c,s,forward:(dx*c+dz*s)/stride,across:(dz*c-dx*s)/stride,
+    turn:yaw/stride,advance:distance/18}
 }
 
 function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
@@ -627,10 +659,12 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   const yaw=new Quaternion().setFromAxisAngle(up,-angle)
   const queen=!!a.queen
   const scale=queen?1.23:frameScale(a)
-  const gait=((live?old.gait:a.inspecting ? .29*(a.id%3) : 0)+travel/((lateral?9:18)*scale))%1
-  const effort=live?old.effort+(Number(!!a.moving)-old.effort)*Math.min(1,dT*17):0
+  const step=live&&!grip&&turnStep(old,spot,angle,scale,travel)
+  const advance=dT===0?0:step?step.advance:travel/((lateral?9:18)*scale)
+  const gait=((live?old.gait:a.inspecting ? .29*(a.id%3) : 0)+advance)%1
+  const effort=live?old.effort+(Number(!!a.moving||!!step)-old.effort)*Math.min(1,dT*17):0
   const feet=[]
-  r.poses.set(a,{x:spot.x,y:spot.y,time:spot.time,angle,gait,effort,feet})
+  r.poses.set(a,{x:spot.x,y:spot.y,time:spot.time,angle,gait,effort,feet,step})
   const lift=Math.cos(gait*turn*2)*effort*.48
   const braced=a.task==='waiting'||grip?.step==='cut'
   const pull=braced?Math.max(0,Math.sin(spot.time*4.4))**2:0
@@ -641,11 +675,15 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
   // In leafcutters the larger workers have disproportionately broad heads.
   const large=form.lobes&&scale>1
   const width=form.width*(large?1.3:1),height=form.height*(large?1.19:1)
-  const P=(x,y,z)=>v(x*scale,y*scale,z*scale).applyQuaternion(yaw).add(v(spot.x,0,spot.y))
+  const floor=s.sunrise?rampHeight:null
+  const ground=floor?floor(spot.x,spot.y):0
+  const support=floor?(x,z)=>Math.max(floor(x,z),r.contacts.top(x,z)):r.contacts.top
+  const P=(x,y,z)=>v(x*scale,y*scale,z*scale).applyQuaternion(yaw).add(v(spot.x,ground,spot.y))
   const limb=(p,q,radius,color)=>{
     stick(r.limbs,p,q,radius*scale,color)
     if(a.id!==s.player)return
-    const x1=p.x+p.y*.55,z1=p.z-p.y*.32,x2=q.x+q.y*.55,z2=q.z-q.y*.32
+    const h1=p.y-(floor?floor(p.x,p.z):0),h2=q.y-(floor?floor(q.x,q.z):0)
+    const x1=p.x+h1*.55,z1=p.z-h1*.32,x2=q.x+h2*.55,z2=q.z-h2*.32
     shadowAt(r,(x1+x2)/2,(z1+z2)/2,Math.hypot(z2-z1,x2-x1)*.89,radius*scale*2.1,
       new Quaternion().setFromAxisAngle(up,-Math.atan2(z2-z1,x2-x1)))
   }
@@ -721,8 +759,8 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
     const down=ray(sweep,-.56+.22*Math.sin(t+.2)-probe*.27)
     const tip=elbow.clone().addScaledVector(down,8.16*scale)
     const club=elbow.clone().addScaledVector(down,10.85*scale)
-    tip.y=Math.max(tip.y,r.contacts.top(tip.x,tip.z)+.82*scale)
-    club.y=Math.max(club.y,r.contacts.top(club.x,club.z)+.42*scale)
+    tip.y=Math.max(tip.y,support(tip.x,tip.z)+.82*scale)
+    club.y=Math.max(club.y,support(club.x,club.z)+.42*scale)
     limb(root,elbow,.45,thorax)
     limb(elbow,tip,.29,leg)
     if(distant||!form.club)limb(tip,club,.31,leg)
@@ -737,7 +775,7 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       // forefoot adjustments while working the loose portion with the jaws.
       const reach=braced&&j===1
       const pose=legPose(P,h,j,side,reach?spot.time*4.4/turn:gait,
-        reach ? .22 : effort,live&&old.feet[feet.length],r.contacts.top,scale,lateral)
+        reach ? .22 : effort,live&&old.feet[feet.length],r.contacts.top,scale,lateral,reach?null:step,floor)
       feet.push(pose)
       const {hip,coxa,knee,foot,claw}=pose
       limb(hip,coxa,1.13,thorax)
@@ -748,9 +786,9 @@ function worker(r,s,a,distant=false,spot={x:a.x,y:a.y,time:s.time}){
       if(distant)continue
       if(a.id===s.player){
         const tip=claw.clone().sub(foot).normalize().multiplyScalar(1.45*scale).add(claw)
-        tip.y=Math.max(.18*scale+r.contacts.top(tip.x,tip.z),tip.y)
+        tip.y=Math.max(.18*scale+support(tip.x,tip.z),tip.y)
         limb(claw,tip,.26,leg)
-        if(claw.y<1)shadowAt(r,claw.x,claw.z,2.1*scale,1.4*scale,yaw)
+        if(claw.y-(floor?floor(claw.x,claw.z):0)<1)shadowAt(r,claw.x,claw.z,2.1*scale,1.4*scale,yaw)
       }
       shadowAt(r,foot.x,foot.z,4*scale,2.28*scale,yaw)
       shadowAt(r,knee.x+1,knee.z-2,6.5*scale,3.65*scale,yaw)
@@ -928,6 +966,8 @@ function food(r,f,a,still,drag){
 // so the moving water never requires uploading the entire yard again.
 function waterways(r,s,x,z){
   const coast=s.habitat==='coast'
+  if(r.current)r.current.visible=false
+  if(r.deck)r.deck.visible=false
   if(!coast&&s.habitat!=='creek'){
     if(r.water)r.water.visible=false
     return
@@ -954,13 +994,13 @@ function waterways(r,s,x,z){
     c.setTransform(.5,0,0,.5,0,0)
     c.clearRect(0,0,3200,2200)
     if(coast)drawSea(c,s,level)
-    else drawRiver(c,s,level)
-    if(s.sunrise)drawSunrise(c)
+    else drawRiver(c,s,level,false)
     map.needsUpdate=true
     r.waterState=state
   }
+  if(!coast)stream(r,s,level,x,z)
   r.water.visible=true
-  r.water.position.set(1600,.26,1100+(coast?210*(1-rise):0))
+  r.water.position.set(1600,coast ? .26 : .02,1100+(coast?210*(1-rise):0))
   if(coast){
     const wall=s.ecology.secured
     for(const [i,[X,Z,angle]] of rim.entries()){
@@ -1112,9 +1152,12 @@ function landscape(r,s,a){
       if(s.habitat==='creek'&&Math.abs(X-910)<38&&Math.abs(Z-1410)<180)continue
       if(s.mode==='natoma'&&muddy(X,Z))continue
       const gravel=rand()
-      if(gravel<.77&&(!r.low||d<175)&&visible(r,X,0,Z,9)){
-        const size=.29+rand()**3*3.5
-        r.stone.add(v(X,0,Z),size*1.24,size*.69,size,house?0xd2a96c:gravel<.52?0xa87752:0x866045)
+      const bank=s.habitat==='creek'&&riverWet({x:X,y:Z})
+      if(bank&&riverWet({x:X,y:Z},r.currentLevel))continue
+      if(gravel<(bank ? .96 : .77)&&(!r.low||d<175)&&visible(r,X,0,Z,9)){
+        const size=bank ? .69+rand()**2*4.5 : .29+rand()**3*3.5
+        const tone=bank?(gravel<.5?0x594f40:0x59645f):house?0xd2a96c:gravel<.52?0xa87752:0x866045
+        r.stone.add(v(X,0,Z),size*1.24,size*.69,size,tone)
         if(d<85)r.contacts.add(X,0,Z,size*1.24,size*.69,size)
         if(d<170)shadowAt(r,X+size*.27,Z-size*.3,size*2.3,size*1.58)
       }
@@ -1122,10 +1165,11 @@ function landscape(r,s,a){
       // as the running speed and Atlas. Individual plants are inferred.
       const cover=park?green(X,Z,s.seed):null
       const rim=cover!==null&&cover>=53
-      const threshold=cover===null ? .82 : rim ? .62 : .96
+      const windy=cover!==null&&!rim&&breeze(X,Z,s.seed)
+      const threshold=cover===null ? .82 : rim ? .62 : windy ? .89 : .96
       if(house||(X>1820&&X<2280)||gravel<threshold||
          (s.habitat==='coast'&&beach({x:X,y:Z}))||
-         (s.habitat==='creek'&&riverWet({x:X,y:Z})))continue
+         bank)continue
       const tall=clamp((across(X,Z)+Math.max(0,ahead(X,Z))-(a.inspecting||a.grip?73:48))/82,0,1)
       if(tall<.07||!visible(r,X,34,Z,67)||
         s.obstacles.some(o=>(X-o.x)**2+(Z-o.y)**2<(o.r+3)**2))continue
@@ -1140,7 +1184,8 @@ function landscape(r,s,a){
         const length=tall*(11+rand()*57)*(arid ? .48 : 1)
         const sway=1+.11*Math.sin(s.time*1.8+i+j)
         const root=v(X,0,Z)
-        const tip=v(X+Math.sin(lean)*length*.52*sway,length,Z+Math.cos(lean)*length*.42)
+        const wind=windy ? .34+.23*Math.sin(s.time*2.84-X/82+Z/130) : 0
+        const tip=v(X+length*(Math.sin(lean)*.52*sway+wind),length,Z+Math.cos(lean)*length*.42)
         const thick=tall*(1.4+rand()*3.1)
         const axis=tip.clone().sub(root)
         const bend=new Quaternion().setFromUnitVectors(up,axis.clone().normalize())
@@ -1201,8 +1246,8 @@ function wetGround(c,seed){
 function refreshGround(r,s){
   const state=[s.seed,s.mode,s.habitat,s.home.x,s.home.y,s.rooms,s.shaft?.x,s.rival?.seen,s.ecology?.phase,s.ecology?.secured,s.ecology?.swept,s.ecology?.guarded,s.mode==='natoma'?0:Math.round(s.heat*5)].join('/')
   if(state===r.state)return
-  // Keep damp banks, water, polished tiles and the stone crossing smooth.
-  r.terrain.material=(s.mode==='natoma'||s.sunrise||['house','coast','creek'].includes(s.habitat))?r.smooth:r.earth
+  // The creek has a separate moving surface above the gritty banks.
+  r.terrain.material=(s.mode==='natoma'||['house','coast'].includes(s.habitat))?r.smooth:r.earth
   const c=r.map.image.getContext('2d')
   if(r.reduced)c.setTransform(.5,0,0,.5,0,0)
   drawYard(c,s,false)
@@ -1326,7 +1371,13 @@ export function groundHit(camera,x,y,s,a){
     if(d<1&&d<best){best=d;aim.food=f}
   }
   if(aim.food)return aim
-  if(X<0||X>3200||Z<0||Z>2200||Math.hypot(X-a.x,Z-a.y)>460)return null
+  // Intersect the gentle bevel as well as the datum plane. Test food
+  // first so a raised fruit stays clickable from the end of the ramp.
+  if(s.sunrise){
+    const h=rampHit(X,Z,dx,dz)
+    aim.x=X-dx*h;aim.y=Z-dz*h
+  }
+  if(X<0||X>3200||Z<0||Z>2200||Math.hypot(aim.x-a.x,aim.y-a.y)>460)return null
   if(Math.hypot(X-s.home.x,Z-s.home.y)<30)aim.gate='home'
   else if(s.shaft&&Math.hypot(X-s.shaft.x,Z-s.shaft.y)<24)aim.gate='shaft'
   return aim
@@ -1413,7 +1464,7 @@ function render(r,canvas,s,a,dt,keys,still,trail,lens){
       new MeshBasicMaterial({color:0xffdf82,transparent:true,depthWrite:false}))
     if(!q.parent){q.rotation.x=-Math.PI/2;q.renderOrder=3;r.scene.add(q)}
     q.visible=true
-    q.position.set(mark.x,.53,mark.y)
+    q.position.set(mark.x,.53+(s.sunrise?rampHeight(mark.x,mark.y):0),mark.y)
     q.scale.setScalar(14-6*(mark.until-s.time))
     q.material.opacity=clamp(mark.until-s.time,0,.95)
   }else if(r.guide)r.guide.visible=false

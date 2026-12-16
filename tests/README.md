@@ -29,6 +29,8 @@ These programs are separate because they measure speed, compare policies, requir
 | `node tests/policies.js` or `node tests/policies.js --recovery` | Opening policies and heat recovery |
 | `npm run bench` and `node --expose-gc tests/scale.js` | Throughput, memory and command latency |
 | `node tests/campaign-run.js trail --save /tmp/victory.json` | Earn a full campaign save by playing through the simulation |
+| `python3 tests/earned-opening.py walk /tmp/ant-walk` | A fresh 1× player at the rock. Compare `sweet`, `teach`, `moth` and `chamber` in separate directories. Use `--log-only` to avoid capture delays. |
+| `node tests/opening-brood-run.js /tmp/brood && node tests/opening-beetle.js /tmp/brood` | Same-time brood and beetle lifts after early, late and missing meals |
 | `python3 tests/playthrough.py --speed 1 --screenshots /tmp/ants` | Observe a real-time half hour after building |
 | `npm run test:browser -- web launcher frontier-restart` | Check solo offline play, the Python launcher and two local players across a cold server restart on free ports |
 

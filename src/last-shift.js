@@ -37,8 +37,8 @@ function candidates(w,n){
   for(const a of w.nodes){
     if(a===n||a.owner!=='us'||!a.sim||a.sim.over||!links.some(pair=>pair.includes(a.id)&&pair.includes(n.id)))continue
     if(readiness(a,n,1))continue
-    const eta=migrationTime(a,n)
     for(const worker of available(a.sim)){
+      const eta=migrationTime(a,n,worker.role)
       const life=ageInfo(a.sim,worker).early-eta
       if(life>360)choices.push({a,worker,life,eta})
     }

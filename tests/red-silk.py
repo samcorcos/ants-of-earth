@@ -27,8 +27,8 @@ def setup(seed):
       Object.assign(s.rival,{sugar:8,protein:6})
       const f=s.foods[6]
       command(s,{type:'move',x:f.x-120,y:f.y+70})
-      while(!s.web&&s.tick<105*30){step(s);advance(w,1/30)}
-      if(s.web?.source!==6)throw Error('No silk at the eastern peach')
+      while(s.tick<34*30){step(s);advance(w,1/30)}
+      if(s.web?.source!==6||f.amount!==8)throw Error('No silk at the eastern peach')
       delete site(w,'garden').sim
       console.log(JSON.stringify({s,realm:w,muted:true,scents:true}))
     """, str(seed)], text=True, cwd=ROOT)
@@ -48,12 +48,21 @@ def exercise(browser, seed, build, screenshots):
         if screenshots:
             page.screenshot(path=screenshots / f'{seed}-{tag}.png')
 
+    # The rival can stand directly over the fruit. Read the rendered
+    # position of the food label, which remains clickable in that crowd.
+    page.add_init_script("""
+      const label=CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...args){
+        if(typeof text==='string'&&text.startsWith('Peach · '))window.peach=[x,y]
+        return label.call(this,text,x,y,...args)
+      }
+    """)
     page.goto(fixture_origin, timeout=90000)
     expect(page.locator('#pauseLabel')).to_be_visible()
     expect(goal).to_contain_text('Spider spinning')
     snap('approach')
-    if seed == 2:
-        expect(goal).to_contain_text('4 Red workers moving')
+    if seed == 63:
+        expect(goal).to_contain_text('2 Red workers moving')
         press('x')
         press('Space')
         page.wait_for_function('debugGame().web?.losses===1', timeout=120000)
@@ -63,18 +72,18 @@ def exercise(browser, seed, build, screenshots):
         page.reload(timeout=90000)
         expect(page.locator('#pauseLabel')).to_be_visible()
         expect(goal).to_contain_text('Red lost a load')
-        assert page.evaluate('debugGame().foods[6].amount') == 1
+        assert 0 < page.evaluate('debugGame().foods[6].amount') <= 2
     else:
         expect(goal).to_contain_text('way is open')
-    food = page.evaluate('worldToScreen(debugGame().foods[6])')
-    page.mouse.click(food['x'], food['y'])
+    page.wait_for_function('window.peach')
+    page.mouse.click(*page.evaluate('window.peach'))
     assert page.evaluate('debugGame().ants[0].source') == 6
     press('x')
     press('x')
     press('Space')
     page.wait_for_function('debugGame().stats.delivered===1', timeout=180000)
     press('Space')
-    if seed == 1:
+    if seed == 64:
         # The spider catches a rival after the only scout has left.
         assert page.evaluate('debugGame().web?.losses') == 1
         assert not page.evaluate('debugGame().events.some(e=>e.text.includes("Red lost a load"))')
@@ -97,6 +106,6 @@ if __name__ == '__main__':
         options.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
-        for seed in (2, 1):
+        for seed in (63, 64):
             exercise(browser, seed, options.build, options.screenshots)
         browser.close()

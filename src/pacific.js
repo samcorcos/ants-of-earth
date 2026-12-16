@@ -1,6 +1,6 @@
 // A separate island watch keeps the seven-site mainland graph intact.
 // A cargo accident is a fictional event. No home location enters this model.
-import {command,step} from './sim.js'
+import {command,step,afterCredit} from './sim.js'
 import {inherit,traits} from './lineage.js'
 import {habitats,prepare,layout,depart} from './pacific-site.js'
 
@@ -146,7 +146,7 @@ export function advancePacific(w,dt,log){
   const s=p.sim
   if(p.phase==='rest'&&s.tick-p.start>=150*30)tide(p)
   step(s,dt)
-  traits(s,dt)
+  traits(s,dt,afterCredit)
   if(s.over){
     p.phase='lost'
     note(w,log,'The introduced island colony died out. The habitat record remains.')

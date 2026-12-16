@@ -1,5 +1,6 @@
 import {activeKey,archiveKey,version,dump,load,playable,loadArchive} from './save.js'
 import { species } from './lineage.js'
+import { lowSugarTime } from './economy.js'
 
 // Keep one small, atomically replaced collection, separate from the active
 // game. Local storage budgets vary, so retire continuations before stories.
@@ -23,9 +24,22 @@ function identity(data){
   for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619)
   return (hash>>>0).toString(36)+'-'+text.length.toString(36)
 }
+// The last autosave may be one tick before starvation. Keep one earlier
+// decision in memory without replacing the player's save or writing on pause.
+let rescue
+export function rememberShortage(s,snapshot){
+  if(s.hungry<lowSugarTime||s.sugar||s.over||s.ants.some(a=>!a.rival&&a.id!==s.player)){
+    rescue=undefined
+    return
+  }
+  if(rescue?.nest===s&&rescue.id===s.player)return
+  // A bad save must never halt live play. The normal save path reports errors.
+  rescue={nest:s,id:s.player}
+  try{rescue.raw=dump(snapshot())}catch{}
+}
 function previous(data){
   try{
-    const old=load(localStorage.getItem(activeKey))
+    const old=load((rescue?.nest===data.s?rescue.raw:null)??localStorage.getItem(activeKey))
     if(playable(old) && kind(old)===kind(data) && seed(old)===seed(data) &&
        elapsed(old)<=elapsed(data))return old
   }catch{}
@@ -133,7 +147,7 @@ export function archiveHTML(){
     const records=read()
     return '<div class="archives"><p>Restarting or losing your last nest leaves a story here. Resuming a colony first archives your current run.</p>'+
       (records.length?'':'<h2>Your first story is still unfolding.</h2>')+
-      '<p class="detail">This browser keeps up to 24 stories and 6 playable saves as space allows. A lost colony can return to its last living autosave.</p>'+
+      '<p class="detail">This browser keeps up to 24 stories and 6 playable saves as space allows. Return to a living save. If your last worker goes hungry, the archive can rewind up to a minute of that shortage.</p>'+
       records.map(entry).join('')+'</div>'
   }catch{return '<p>Lineage archives are unavailable in this browser. Your current colony is unchanged.</p>'}
 }

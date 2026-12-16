@@ -123,6 +123,7 @@ if __name__=='__main__':
         errors=[]
         def open_page(**kwargs):
             p=b.new_page(viewport={'width':1440,'height':900},**kwargs)
+            p.set_default_navigation_timeout(90_000)
             p.on('pageerror',lambda e:errors.append(str(e)))
             def handle(route):
                 if route.request.url=='http://localhost/':

@@ -36,6 +36,9 @@ export function failedStop(w,t){
 export function shipmentReport(w,t,arrived){
   const n=lookup(w,t.from),kind=t.cargo||'sugar'
   if(t.senderSeed!=null&&t.senderSeed!==n.sim?.seed)return
+  const pair=n?.sim?.harvestPair
+  if(pair?.sentAt!=null&&pair.sentAt===t.start&&pair.from===t.to&&pair.guest.number===t.packedBy)
+    pair.delivered=arrived?(t.barrier?4:6):0
   if(!arrived){
     const id=t.interrupted||t.route&&failedStop(w,t)||t.to
     lineBreak(w,n,t.to,kind,'Lost contact at '+lookup(w,id).name)

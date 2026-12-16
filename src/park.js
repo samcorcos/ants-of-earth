@@ -1,3 +1,4 @@
+import {breeze} from './breeze.js'
 import {windowAnchor,windowGrid,isWindow} from './cover.js'
 import {followRim} from './canopy.js'
 export {southRim as parkWay} from './canopy.js'
@@ -35,11 +36,22 @@ export function bare(x,y,seed){
   const cover=green(x,y,seed)
   return cover!==null&&cover<53
 }
+// Match the ten-unit segments used in the steady route comparison.
+export function cooledPath(points,seed){
+  return points.slice(1).some((q,i)=>{
+    const p=points[i],steps=Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)/10)
+    for(let j=0;j<steps;j++){
+      const t=(j+.5)/steps,x=p.x+(q.x-p.x)*t,y=p.y+(q.y-p.y)*t
+      if(breeze(x,y,seed)&&bare(x,y,seed))return true
+    }
+    return false
+  })
+}
 // A passing cloud is local to the park. The long pavement cycle stays
 // unchanged. Full illumination lasts 28 seconds after the start.
 export const parkLight=t=>Math.min(1,Math.max(0,(Math.abs(t%120-60)-20)/12))
 export function parkPace(x,y,time,seed){
-  return bare(x,y,seed)?1-.74*parkLight(time):1
+  return bare(x,y,seed)&&!breeze(x,y,seed)?1-.74*parkLight(time):1
 }
 export function preparePark(s){
   s.mode='park'

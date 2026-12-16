@@ -29,7 +29,7 @@ export function roadDelivery(s,a,t){
 
 export const roadGoal={
   goal:'At each of two nests, deliver food from two marked patches and share one of the trails. The two richest nests each spend four sugar at 40s and 80s.',
-  tip:'In Orders, mark both trails with the map icons. Shift-click Send me on the richer patch. After that delivery a different worker must pick up there and return on the same trail.'
+  tip:'In Orders, mark both trails with the map icons. Choose Repeat under Send me on the richer patch. After that delivery a different worker must pick up there and return on the same trail.'
 }
 
 function evidence(n,run){

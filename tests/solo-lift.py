@@ -39,6 +39,9 @@ def play(page):
 
     single_trip(page, 372, 171)  # the other savory scent
     wait('#status', 'Home · protein')
+    # Rejected trips to the southern beetle must not teach the next
+    # worker to walk there on the way to the northwestern moth.
+    assert page.evaluate('debugGame().foods[1].line.every(p=>p.y<=debugGame().home.y+1)')
     page.keyboard.press('n')
     wait('#toast', 'Larva fed')
     print('Both solo exits worked. First larva fed at', page.locator('#time').inner_text())

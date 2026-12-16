@@ -4,10 +4,10 @@ from pathlib import Path
 from shutil import which
 from subprocess import run
 from tempfile import TemporaryDirectory
+from browser_server import serve_fixture, fixture_origin as origin
 from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
-origin = 'http://127.0.0.1'
 args = ArgumentParser()
 args.add_argument('--screenshots', type=Path)
 folder = args.parse_args().screenshots
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={'width': 1280, 'height': 720}, storage_state=state)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.route(origin+'/', lambda r: r.fulfill(path=root / 'dist' / 'Ants-of-Earth.html'))
+        serve_fixture(page, root / 'dist' / 'Ants-of-Earth.html')
         page.goto(origin+'/')
         expect(page.locator('#distress')).to_contain_text('NW flank')
         if folder and not defend:

@@ -1,7 +1,7 @@
 #opening{position:fixed;left:22px;bottom:120px;width:238px;padding:12px;font-size:13px}
 .short-shift small{color:var(--leaf);letter-spacing:1px;line-height:1.5;font-size:11px;text-transform:uppercase}
 .short-shift p{margin:7px 0;color:var(--milk)}
-.short-shift div{display:flex;gap:6px;align-items:center}
+.short-shift div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #opening button,#panel .short-shift button{background:#ffffff12;padding:7px 10px;font-weight:bold;font-size:13px}
 #opening .short-close{position:absolute;right:3px;top:3px;background:none;font-size:17px;line-height:1}
 #opening button:hover,#panel .short-shift button:hover{background:#ffffff22;color:var(--gold)}
@@ -15,3 +15,5 @@
   #opening{bottom:auto;top:79px;right:10px;left:auto;width:180px}
   #opening small{font-size:10px;letter-spacing:.2px}
 }
+
+#opening .shift-result{display:block;margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}

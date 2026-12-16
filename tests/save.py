@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-from browser_server import fixture_origin as ORIGIN
+from browser_server import serve_fixture, fixture_origin as ORIGIN
 ACTIVE = 'ants-of-earth.1'
 BACKUP = 'ants-of-earth.backup'
 
@@ -18,7 +18,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         saved = {'cookies': [], 'origins': [{'origin': ORIGIN, 'localStorage': [
             {'name': ACTIVE, 'value': raw}]}]}
         p = browser.new_page(storage_state=saved, viewport={'width':1280,'height':720})
-        p.route(ORIGIN+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+        serve_fixture(p, ROOT/'dist/Ants-of-Earth.html')
         p.on('pageerror', lambda error: errors.append(str(error)))
         p.goto(ORIGIN)
         popup = p.locator('#recover')
@@ -46,7 +46,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     saved = {'cookies': [], 'origins': [{'origin': ORIGIN, 'localStorage': [
         {'name': ACTIVE, 'value': raw}]}]}
     p = browser.new_page(storage_state=saved, viewport={'width':1280,'height':720})
-    p.route(ORIGIN+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    serve_fixture(p, ROOT/'dist/Ants-of-Earth.html')
     p.on('pageerror', lambda error: errors.append(str(error)))
     p.add_init_script("""
       const read = Storage.prototype.getItem
@@ -64,7 +64,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
     p.close()
 
     p = browser.new_page(viewport={'width':1280,'height':720})
-    p.route(ORIGIN+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    serve_fixture(p, ROOT/'dist/Ants-of-Earth.html')
     p.on('pageerror', lambda error: errors.append(str(error)))
     p.add_init_script("""
       // Record the transient status even on a slow first paint.
@@ -91,7 +91,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
 
     # The sleeping tab must not undo a save on idle, manual save or reload.
     ctx = browser.new_context(viewport={'width':1280,'height':720})
-    ctx.route(ORIGIN+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    serve_fixture(ctx, ROOT/'dist/Ants-of-Earth.html')
     ctx.on('weberror', lambda error: errors.append(str(error.error)))
     writer, sleeping = ctx.new_page(), ctx.new_page()
     writer.goto(ORIGIN)

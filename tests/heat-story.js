@@ -10,6 +10,7 @@ import {build} from 'esbuild'
 import {step,command} from '../src/sim.js'
 import {recordHistory} from '../src/history.js'
 import {advance,site,order} from '../src/campaign.js'
+import {raidClock,timeLeft} from '../src/raids.js'
 
 const {values}=parseArgs({options:{save:{type:'string'}}})
 
@@ -31,7 +32,9 @@ function checkStart(raw){
   assert.equal(s.ants.filter(a=>!a.rival).length,10)
   assert.deepEqual(s.foods.filter(f=>f.seen&&f.amount&&f.kind==='sugar').map(f=>[f.name,f.amount]),[['Plum',3],['Peach',29]])
   const raid=w.trips.find(t=>t.kind==='theft'&&t.to==='home')
-  assert.equal(Math.round((1-raid.progress)*raid.duration),36)
+  assert.equal(raidClock(s,raid),'Red in 16s')
+  assert.equal(timeLeft(raid),36)
+  assert.match(heat.story,/Red enters in 16s and can steal sugar at 36s/)
 }
 
 // Load the same compressed bytes and outcome logic as the offline client.
@@ -50,9 +53,10 @@ function replay(raw,key){
   if(key==='plum')command(s,{type:'assign',id:8})
   if(key==='peach')command(s,{type:'assign',id:12})
   if(key==='personal')command(s,{type:'food',id:12})
-  let result,elapsed,minimum=s.sugar
+  let result,elapsed,entry,minimum=s.sugar
   for(let i=0;i<120*30;i++){
     tick(s,w)
+    if(s.incursion)entry??=Math.round(w.time-run.start)
     minimum=Math.min(minimum,s.sugar)
     if(!result){
       result=heatResult(run,w)
@@ -63,7 +67,10 @@ function replay(raw,key){
   assert.equal(s.history.won,['auto','plum','personal'].includes(key),key)
   if(key==='peach')assert.match(result,/Red took 6 sugar/)
   if(key==='guard')assert.match(result,/guard post/)
-  if(key==='auto')assert.ok(minimum>=3)
+  if(key==='auto'){
+    assert.equal(entry,16)
+    assert.ok(minimum>=3)
+  }
   if(s.history.won)assert.match(result,/slab cooled/)
   return {plan:key,elapsed,minimum,stockAt120:s.sugar,held:s.history.won,result}
 }

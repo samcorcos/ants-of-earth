@@ -2,24 +2,34 @@
 // occasionally sends one free generalist on a specific job, or pays for local
 // protection. It never controls kin through the player's active nest.
 import {chamberStatus} from './staffing.js'
+import {mismatch} from './culture.js'
+import {timeLeft} from './trip-time.js'
+import {gardenDuty} from './garden-labor.js'
+import {fungalMeals} from './tips.js'
 import {command} from './sim.js'
+import {deliveredReport} from './recruit.js'
 import {searchTarget} from './search.js'
+import {hidingJam} from './kitchen.js'
 import {ecologyOrder} from './ecology.js'
 import {seasonForecast,seasonOrder} from './seasons-long.js'
-import {pantryTime,reserveTarget,normalReserve} from './economy.js'
+import {grainRelief,millOnce,sugarBeforeLoss,ticksToLoss} from './grain-relief.js'
+import {failedStop} from './shipment.js'
+import {pantryTime,reserveTarget,normalReserve,lowSugarTime,sugarCarriers,sugarStatus} from './economy.js'
 import {beach} from './locality.js'
 import {dist} from './terrain.js'
 
 const residents=s=>s.ants.filter(a=>!a.rival&&!a.visiting)
+const review=9
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const workerName=a=>'Worker '+String(a.number).padStart(2,'0')
 const doing=(a,job)=>a.afterDrop?.type===job||a.task===job||(['home','tunnel'].includes(a.task)&&a.job===job)
 const standing=n=>n.owner==='us'&&n.delegated==='standing'
-const free=(s,a)=>a.auto&&!a.haul&&a.role==='general'&&!a.load&&!a.errand&&!a.afterDrop&&a.health>=.8&&
+const ordinary=(s,a,role='general')=>a.auto&&!a.haul&&a.role===role&&!a.load&&!a.errand&&!a.afterDrop&&
   a.id!==s.satellite?.outer&&a.id!==s.satellite?.inner&&
   !s.group?.members.some(m=>m.id===a.id)&&!(s.opening?.active&&s.opening.id===a.id)&&
   (a.task==='idle'||a.task==='scout'||a.task==='forage'&&!s.foods[a.source]?.heavy)
+const free=(s,a,role)=>a.health>=.8&&ordinary(s,a,role)
 
 function dispatch(s,a,task){
   // Use the normal path, capacity, payment and handling timers. A one-off
@@ -81,10 +91,66 @@ function firstChamber(w,n,s,log){
       team.some(a=>doing(a,'dig')))return
   const f=w.climateStart==null?null:seasonForecast(w,n)
   if(f?.level===2&&f.startsIn<=600&&f.peakLeft>0)return
-  const helper=team.find(a=>a.task==='idle'&&free(s,a))
+  const helper=team.find(a=>a.task==='idle'&&free(s,a)&&!gardenDuty(s,a))
   if(!helper)return
   dispatch(s,helper,{type:'dig'})
   if(doing(helper,'dig'))log(w,n.name+' · '+workerName(helper)+' started the first chamber · nursery full',n.id)
+}
+
+// An independent daughter can inherit a whole workforce posted to an
+// ordinary bed that cannot grow. Preserve a viable crop and ongoing jobs.
+function stalledGarden(s,team){
+  if(s.lineage?.species!=='fungus'||!team.length||team.some(a=>a.role!=='nurse'))return
+  const e=s.lineage.economy
+  if(!e||e.deep)return
+  if(!e.garden)return 'the garden needs leaves'
+  if(team.length===1&&mismatch(s))return 'one Nurse can only tend moisture here'
+}
+
+// At the last two reviews before a loss, give a visible load or damp
+// shelf one more chance. A local worker's travel time is uncertain
+// until she is unloading.
+function emergencyMill(w,n){
+  const s=n.sim
+  const g=grainRelief(s)
+  if(!g?.risk||g.thin||g.loss>2*review)return
+  // Trust only a dispatched, connected sugar party addressed to this
+  // branch. A protein trade going the other way cannot feed her.
+  if(w.trips?.some(t=>t.kinEndpoint===n.id&&t.to===n.id&&!t.interrupted&&
+    t.cargo!=='protein'&&['reunite','exchange','supply'].includes(t.kind)&&
+    t.route?.length&&!failedStop(w,t)&&sugarBeforeLoss(s,t)))return
+  const incoming=sugarCarriers(s)
+  if(g.loss>review&&(incoming.length||s.lineage.economy.tray))return
+  if(incoming.some(a=>a.task==='deposit'&&sugarBeforeLoss(s,a)))return
+  return millOnce(s,g.key)
+}
+
+export function releaseAdvice(w,n){
+  const s=n.sim
+  if(n.owner!=='us')return ''
+  if(s.lineage?.species==='seed'){
+    const g=grainRelief(s)
+    if(!g?.risk)return ''
+    const tray=s.lineage.economy.tray
+    // Granting independence resets care. The first check runs after
+    // local growth on the next whole campaign second.
+    const late=30-w.tick%30>=ticksToLoss(s)
+    const advice=g.thin?'Upkeep can take the last dry seed immediately. '+
+      (tray?'In Lineage, Return seeds then Mill now before release. Setup sugar stays spent.':'Check incoming sugar before release.'):
+      late?'The first check could be too late. Mill now before release.':
+      s.focus>=0?'The chosen trail pauses nest care. Mill now or restore Balance before release.':
+      'Independent kin may mill '+g.amount+' dry seeds before heat. They keep Weather reserve.'
+    return '<p class="alarm">Without food a worker could be lost in '+g.loss+'s. '+advice+'</p>'
+  }
+  if(s.lineage?.species!=='fungus')return ''
+  const trip=w.trips.find(t=>t.kind==='move'&&t.to===n.id&&t.destSeed===s.seed)
+  if(trip){
+    return '<p class="alarm">Workers still crossing cannot settle after independence. Wait about '+timeLeft(trip)+'s for this party to arrive.</p>'
+  }
+  const reason=stalledGarden(s,residents(s))
+  if(!reason||s.focus>=0)return ''
+  const offer=s.lineage.economy.garden?(s.rooms?'Send a Nurse':'Dig a chamber and send a Nurse')+' before release to grow this crop. ':''
+  return '<p>'+offer+'After independence an idle Nurse can switch to General because '+reason+'.</p>'
 }
 
 export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n.delegated){
@@ -95,7 +161,7 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
   if(!s.care?.active)s.care={...begin(s,time),delegated:n.owner==='us',standing:standing(n)}
   const c=s.care
   if(time<c.next)return
-  c.next=time+9
+  c.next=time+review
   const team=residents(s)
   const fuel=pantryTime(s,team.length)
   function note(text,important=false){
@@ -134,11 +200,26 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
     c.priority='Keeping the assigned food trail'
     return
   }
-  const spare=team.filter(a=>free(s,a))
+  if(n.owner==='kin'){
+    const milled=emergencyMill(w,n)
+    if(milled)return note('Milled '+milled.amount+' dry seed'+(milled.amount===1?'':'s')+
+      ' to avoid a loss · '+milled.left+' left in Weather reserve',true)
+    const why=stalledGarden(s,team)
+    const grower=why&&team.find(a=>a.inside&&a.task==='idle'&&!a.grip&&free(s,a,'nurse'))
+    if(grower){
+      command(s,{type:'role',role:'general',id:grower.id})
+      if(grower.role==='general')return note(workerName(grower)+' became a General · '+why,true)
+    }
+  }
+  // An emergency grower is physically at the garden even while her
+  // movement task is idle. Leave that shift intact for ordinary orders.
+  const candidates=team.filter(a=>free(s,a))
+  const grower=candidates.find(a=>gardenDuty(s,a))
+  const spare=grower?candidates.filter(a=>!gardenDuty(s,a)):candidates
   const helper=spare.find(a=>a.task==='idle')||spare.find(a=>a.task==='scout')||spare[0]
   const inbound=team.some(a=>a.load==='sugar'||a.task==='forage'&&s.foods[a.source]?.kind==='sugar')
   const shortage=fuel<50||s.sugar<=2
-  if(!helper){
+  if(!helper&&!grower){
     c.priority=shortage?'Low sugar · waiting for a free generalist':'Workers committed to existing jobs'
     return
   }
@@ -147,13 +228,19 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
   // Leave the carriers in charge of interpreting those scent reports.
   const local=s.recruit&&s.recruit.mode!=='classic'
   const fruit=s.foods.filter(f=>f.kind==='sugar'&&f.seen&&!(f.alarm>s.time)&&
+    !(f.id===0&&hidingJam(s))&&
     (local?f.taught:f.amount>0))
   if(shortage&&!inbound&&!local&&fruit.length){
-    const source=fruit.sort((a,b)=>dist(a,helper)-dist(b,helper))[0]
-    dispatch(s,helper,{type:'food',id:source.id})
-    return note(workerName(helper)+' diverted to '+source.name+' · '+s.sugar+' sugar left',true)
+    const runner=helper||grower
+    const source=fruit.sort((a,b)=>dist(a,runner)-dist(b,runner))[0]
+    dispatch(s,runner,{type:'food',id:source.id})
+    return note(workerName(runner)+' diverted to '+source.name+' · '+s.sugar+' sugar left',true)
   }
-  if(!shortage&&s.larvae&&s.protein&&!team.some(a=>doing(a,'feed')||a.role==='nurse'&&a.auto&&!a.haul)){
+  if(!helper){
+    c.priority=workerName(grower)+' tending an emergency crop'
+    return
+  }
+  if(!shortage&&s.larvae&&s.protein&&fungalMeals(s)&&!team.some(a=>doing(a,'feed')||a.role==='nurse'&&a.auto&&!a.haul)){
     dispatch(s,helper,{type:'feed'})
     return note(workerName(helper)+' called to feed a larva')
   }
@@ -174,23 +261,59 @@ export function caretakerStep(w,n,log,enabled=n.owner==='kin'||n.owner==='us'&&n
       return note(workerName(helper)+' scouting for fruit · '+probe.why,!fruit.length)
     }
   }
-  c.priority=shortage?'Waiting for a returning carrier':c.stocking?'Building a sugar reserve':'Balancing stores and brood'
+  c.priority=shortage?'Checking sugar routes':c.stocking?'Building a sugar reserve':'Balancing stores and brood'
+}
+
+// A keeper decides every nine seconds. Read loads at display time, including
+// when opening an older save between decisions. An outward trip can fail.
+export function carePriority(s){
+  const priority=s.care.priority
+  if(priority==='Balancing stores and brood'||priority==='Building a sugar reserve'){
+    if(pantryTime(s,residents(s).length)>lowSugarTime)return priority
+  }else if(priority!=='Checking sugar routes'&&priority!=='Waiting for a returning carrier')return priority
+  return sugarStatus(s)
+}
+
+// Ground marks can still attract a forager after an empty report reaches
+// the gate. Only use delivered news, including when viewing a distant nest.
+export function trailConflict(n){
+  const s=n.sim,r=s?.recruit
+  if(n.owner!=='us'||!s?.care?.active||s.over||s.focus>=0||!r||r.mode==='classic')return ''
+  const team=residents(s)
+  if(pantryTime(s,team.length)>lowSugarTime||sugarCarriers(s).length)return ''
+  let best
+  for(const a of team){
+    if(a.task!=='forage'||!ordinary(s,a)||a.source===s.pledge?.source||gardenDuty(s,a))continue
+    const f=s.foods[a.source],report=deliveredReport(s,f)
+    if(f?.kind!=='sugar'||report?.amount!==0)continue
+    const age=s.time-report.time
+    if(age>=0&&(!best||age<best.age))best={a,f,age}
+  }
+  if(!best)return ''
+  const {a,f,age}=best
+  return '<p class="detail">'+workerName(a)+' is heading to '+escape(f.name)+' #'+(f.id+1)+
+    '. A report at the nest says it was empty '+Math.floor(age)+'s ago. Follow to look for other food, or use Retreat (R) and then Auto (T) after she rests.</p>'+
+    '<button data-act="watchScout:'+n.id+':'+a.id+'">Follow '+workerName(a)+'</button>'
 }
 
 function changes(s,c){
-  return (s.stats.delivered-c.delivered)+' loads · '+(s.stats.fed-c.fed)+' fed · '+
-    (s.rooms-c.rooms)+' chambers added · '+(s.stats.lost-c.losses)+' deaths'
+  const loads=s.stats.delivered-c.delivered,rooms=s.rooms-c.rooms,lost=s.stats.lost-c.losses
+  return loads+(loads===1?' load':' loads')+' · '+(s.stats.fed-c.fed)+' fed · '+
+    rooms+(rooms===1?' chamber':' chambers')+' added · '+lost+(lost===1?' death':' deaths')
 }
 
 export function caretakerHTML(w,n){
   const s=n.sim,c=s?.care
   if(!c)return n.owner==='kin'?'<p class="detail">Independent workers are checking their stores.</p>':''
+  const cue=trailConflict(n)
+  const aid=cue&&w.nodes.some(other=>other.id!==n.id&&other.owner==='us'&&other.sim&&!other.sim.over)?
+    '<button data-act="pantries::'+n.id+'">Review sugar aid</button>':''
   const items=c.history.map(e=>'<li>'+clock(e.time)+' · '+escape(e.text)+'</li>').join('')
   const summary=c.standing?(c.active?'Delegated care':'Last delegated period'):c.delegated?(c.active?'While you are away':'Last time away'):
     c.active?'Independent decisions':'Last independent period'
   return '<section class="habitat"><small>'+summary+'</small>'+
-    (c.active?'<b>'+escape(c.priority)+'</b><p class="detail">'+clock(pantryTime(s,residents(s).length))+
-      ' of sugar at current staffing · target '+reserveTarget(s)+'</p>':'')+
+    (c.active?'<b>'+escape(carePriority(s))+'</b><p class="detail">'+clock(pantryTime(s,residents(s).length))+
+      ' of sugar at current staffing · target '+reserveTarget(s)+'</p>'+cue+aid:'')+
     '<details><summary>Since '+clock(c.start)+' · '+(c.outcome||changes(s,c))+'</summary>'+
     (items?'<ul>'+items+'</ul>':'<p>Workers kept their existing duties.</p>')+'</details></section>'
 }
@@ -201,7 +324,8 @@ export function firstRoomHTML(n,manual=''){
   if((n.firstRoom||manual)&&(s.buildTo||residents(s).some(a=>doing(a,'dig'))))
     return '<p class="detail">'+chamberStatus(s)+'</p>'
   if(!n.firstRoom)return manual
-  return '<p class="detail">First chamber on Auto · an idle General digs for 1 sugar at full capacity with 2 workers and 8 sugar. Send colony or severe weather pauses this.</p>'+
+  const garden=s.ants.some(a=>gardenDuty(s,a))?' Generals tending the emergency crop stay with it.':''
+  return '<p class="detail">First chamber on Auto · an idle General digs for 1 sugar at full capacity with 2 workers and 8 sugar. Send colony or severe weather pauses this.'+garden+'</p>'+
     '<button data-act="manualRoom:'+n.id+'">Leave the first chamber to me</button>'
 }
 
@@ -211,7 +335,8 @@ export function delegateHTML(w,n){
   const status=legacy?(n.id===w.active?'on standby':'while away'):n.delegated?'delegated':'your orders'
   const scope=legacy?'Older order · works only while away. Stop and delegate again for continuous care.':
     'Care continues during visits. Send colony pauses new care orders. Restore balance to resume them.'
+  const garden=n.sim.lineage?.species==='fungus'?' Nest care interrupts an emergency crop only for urgent sugar. It looks for another free General first.':''
   return '<section class="habitat"><small>Nest care · '+status+'</small>'+firstRoomHTML(n)+
-    '<p class="detail">'+scope+' Free workers on Auto can feed larvae, dig the first two chambers and spend food on weather protection. You direct flights and shipments.</p>'+
+    '<p class="detail">'+scope+' Free workers on Auto can feed larvae, dig the first two chambers and spend food on weather protection.'+garden+' You direct flights and shipments.</p>'+
     '<button data-act="delegate:'+n.id+'">'+(n.delegated?'Stop delegated care':'Delegate care')+'</button></section>'
 }

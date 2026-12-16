@@ -5,7 +5,7 @@ Use the earned seed-42 save as a starting point, then only normal controls.
 import argparse
 from pathlib import Path
 from shutil import which
-import subprocess
+from frontier import summer_save
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -38,7 +38,7 @@ def play(page, screenshots):
         }'''), flush=True)
 
     page.route("http://127.0.0.1/yard", lambda route: route.fulfill(path=BUILD))
-    page.goto("http://127.0.0.1/yard")
+    page.goto("http://127.0.0.1/yard", timeout=90000)
     expect(page.locator('#pauseLabel')).to_be_visible()
     press('x')
     press('x')
@@ -63,11 +63,11 @@ def play(page, screenshots):
     click('group:defend-2')
     wait("g.mode==='defend' && g.food===2")
     saved = page.evaluate('debugGame().group')
-    page.reload()
+    page.reload(timeout=90000)
     expect(page.locator('#pauseLabel')).to_be_visible()
     assert page.evaluate('debugGame().group') == saved
-    press('x')
-    press('x')
+    # Keep 1× after reload. At 4× the target can flee between spotting the
+    # interception and pausing, which automatically dismisses the escorts.
     press('Space')
     wait("s.ants.some(a=>a.rival && a.visible && a.cooldown<=s.time)")
     press('Space')
@@ -79,10 +79,13 @@ def play(page, screenshots):
     press('Space')
     wait(f"s.tick > {before + 10} && party?.every(a=>a.reason.includes('Intercepting'))")
     press('Space')
+    assert page.evaluate("debugGame().group?.mode === 'intercept'")
     capture('04-intercept')
     press('p')
     click('group:retreat')
     wait("!g && s.ants.some(a=>!a.rival && a.task==='flee' && a.role==='general')")
+    press('x')
+    press('x')
     press('Space')
     wait("leader.inside && !leader.load")
     capture('05-home')
@@ -97,7 +100,7 @@ if __name__ == '__main__':
         directory.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=which('chromium'))
-        fixture = subprocess.check_output(['node', HERE / 'mature.js'], text=True)
+        fixture = summer_save()
         state = {'cookies': [], 'origins': [{'origin':'http://127.0.0.1', 'localStorage': [
             {'name':'ants-of-earth.1', 'value':fixture}]}]}
         page = browser.new_page(viewport={'width': 1366, 'height': 768}, storage_state=state)

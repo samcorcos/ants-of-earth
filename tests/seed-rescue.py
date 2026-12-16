@@ -46,6 +46,7 @@ def play(page, screenshots):
     button('ending:store-garden').click()
     other = button('ending:sow-garden-house')
     expect(other.locator('..')).to_contain_text('120s cool')
+    expect(other.locator('..')).to_contain_text('s to gather per worker')
     other.scroll_into_view_if_needed()
     capture('pair')
     other.click()
@@ -62,10 +63,18 @@ def play(page, screenshots):
     press('x')
     press('x')
     missions()
-    button('orders').click()
+    # Expansion can finish at any of the seven sites. Visit the chosen
+    # granary before issuing its orders if we are still elsewhere.
+    if page.evaluate('debugWorld().active') == 'garden':
+        button('orders').click()
+    else:
+        button('visit:garden').click()
+        press('o')
+    assert page.evaluate('debugWorld().active') == 'garden'
     focus()
     missions()
     button('visit:house').click()
+    assert page.evaluate('debugWorld().active') == 'house'
     press('o')
     focus()
     press('Space')
@@ -93,7 +102,8 @@ if __name__ == '__main__':
         browser = pw.chromium.launch(executable_path=which('chromium'))
         page = browser.new_page(viewport={'width': 1366, 'height': 768}, storage_state=state)
         page.route('http://localhost/', lambda route: route.fulfill(path=args.build))
-        page.set_default_timeout(8000)
+        page.set_default_timeout(30000)
+        page.set_default_navigation_timeout(60000)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         try:

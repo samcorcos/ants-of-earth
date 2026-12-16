@@ -3,10 +3,39 @@
 // for the cues an aphid aggregation leaves on a plant.
 import {holdPair,repelPair} from './wood-path.js'
 import {dist} from './terrain.js'
-import {stepWeb} from './webs.js'
+import {stepWeb,guardPost} from './webs.js'
+import {traceSugar} from './rose-trace.js'
 const capacity=6
 export function roseCommunity(e){
   return e.rose??={aphids:4,growth:0,cues:0,lost:0,repelled:0,visits:0,rest:0}
+}
+
+// One active rival occupies one defender. A passing carrier or retreat
+// cannot tend aphids for either side. Only workers on the stem can report
+// the balance, and only if the competing workers are in sight.
+export function stemDefense(ants,stem){
+  let defenders=0,rivals=0,visible=0,witness
+  for(const a of ants){
+    if(a.inside||a.load||a.task==='flee'||dist(a,stem)>=90)continue
+    if(a.rival){
+      rivals++
+      if(a.visible)visible++
+    }else{
+      defenders++
+      witness??=a
+    }
+  }
+  return {guards:Math.max(0,defenders-rivals),defenders,rivals,
+    witness:visible&&visible===rivals?witness:undefined}
+}
+
+function contest(s,defense,report){
+  const {witness,defenders,rivals,guards}=defense
+  if(!witness)return
+  const extra=rivals-defenders+1
+  const text='Worker '+String(witness.number).padStart(2,'0')+' saw '+rivals+' Red at the rose · '+
+    (guards?guards+' of '+defenders+' free to tend':'send '+extra+' more with empty jaws')
+  if(!s.events?.some(e=>e.time>s.time-15&&e.text===text))report(s,text,guards?'info':'alarm')
 }
 // Count crowding only when honeydew stays on an already productive shoot.
 // An actual pickup clears the cue. Orders and approaching carriers do not.
@@ -136,10 +165,10 @@ function garden(s,e,ants,delivered,t,{staff,report,phase,replenish,warn,achieve}
   if(stem.max!==6)Object.assign(stem,{amount:2,max:6})
   staff(s,ants,stem,'Protecting aphids')
   const r=roseCommunity(e)
-  const guarding=ants.filter(a=>!a.inside&&!a.load&&dist(a,stem)<90).length
-  const contested=s.ants.some(a=>a.rival&&!a.inside&&dist(a,stem)<110)
-  r.guards=contested?0:guarding
+  const defense=stemDefense(s.ants,stem)
+  r.guards=defense.guards
   e.guarded=r.guards>0
+  if(r.aphids)contest(s,defense,report)
   roseStep(s,t,stem,report)
   e.phase=phase(s,t)
   if(t===0){
@@ -182,16 +211,30 @@ function garden(s,e,ants,delivered,t,{staff,report,phase,replenish,warn,achieve}
 }
 
 export default {
-  id:'rose',habitat:'garden',second:garden,tend:tendRose,
+  id:'rose',habitat:'garden',second:garden,tend:tendRose,guardPost,
   applies:s=>s.habitat==='garden',
-  afterSample:stepWeb,
+  afterSample(s,surface,notify){
+    stepWeb(s)
+    traceSugar(s,surface,notify)
+  },
   pickup(s,a,f){
     // Take protected droplets first. Red can consume one too. A fresh
     // drop grown after this pickup can never qualify this load.
     if(f.id===3&&s.ecology?.rose?.fresh){
       s.ecology.rose.fresh--
-      if(!a.rival)a.roseDrop=true
+      if(!a.rival){
+        a.roseDrop=true
+        return 'fresh honeydew'
+      }
     }
+  },
+  deposit(s,a){
+    if(!a.roseDrop)return
+    if(a.source===3&&s.ecology?.rose)s.ecology.rose.banked=true
+    delete a.roseDrop
+  },
+  discard(s,a){
+    if(a.roseDrop)delete a.roseDrop
   },
   foodPriority(s,f,routes){
     if(s.focus<0&&s.ecology?.rose?.thin&&f.id===3&&f.amount>=4&&
@@ -207,7 +250,9 @@ export default {
   orders(s,actions,t){
     const e=s.ecology
     actions.push({id:'thin',label:e.rose?.thin?'Stop extra harvesting':'Collect at 4 drops'})
-    return roseStatus(e)+' · '+s.foods[3].amount+'/6 drops. '+
+    const traced=s.ants.some(a=>a.rival&&a.visible&&a.task==='trace')
+    return (traced?'Red is following sugar. An escort can deter scouts next trip. ':'')+
+      roseStatus(e)+' · '+s.foods[3].amount+'/6 drops. '+
       (e.success?'':'Bank 4 peach loads before 105s ('+e.harvest+'/4) or deliver fresh honeydew from the guarded stem. '+
         (s.ants.some(a=>a.roseDrop&&a.load)?'Fresh drop on the way. ':
           s.satellite?.loads.some(d=>d.roseDrop)?'Fresh drop at relay. ':

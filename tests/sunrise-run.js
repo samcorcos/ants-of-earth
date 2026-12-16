@@ -97,7 +97,7 @@ for(const age of [2,68,127]){
     command(s,{type:'food',id:12})
     while(!n.memories?.length&&s.time<age+120)tick(trial)
     const run=n.memories?.[0]
-    assert.equal(run?.fate,age===68&&kind==='direct'?'Load lost':'Delivered')
+    assert.equal(run?.fate,age===68&&kind==='direct'?'Sunrise flood · load lost':'Delivered')
     assert.equal(run.worker,a.number)
     assert.equal(run.rise!=null,true)
     console.log(age,kind,run.fate,'at',s.time.toFixed(1),'s')

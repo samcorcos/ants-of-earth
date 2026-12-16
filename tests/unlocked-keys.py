@@ -1,6 +1,7 @@
 """Keyboard and direct worker selection respect the same rungs as the dock."""
 from earned_tools import show_all
 from pathlib import Path
+from browser_server import serve_fixture, fixture_origin as ORIGIN
 from shutil import which
 from playwright.sync_api import sync_playwright,expect
 
@@ -10,8 +11,8 @@ with sync_playwright() as pw:
     p=browser.new_page(viewport={'width':1280,'height':720})
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.route('http://localhost/',lambda r:r.fulfill(path=build))
-    p.goto('http://localhost/')
+    serve_fixture(p, build)
+    p.goto(ORIGIN)
     press=p.keyboard.press
     toast=p.locator('#toast')
     panel=p.locator('#panel')

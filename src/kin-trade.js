@@ -1,10 +1,11 @@
 // Joint stores travel on the same trails as normal supplies. Only the
 // invited endpoint may be independent. Kin never become free relay sites.
 import {supplyRoute,supplyTime} from './supply.js'
-import {failedStop} from './shipment.js'
+import {failedStop,shipmentReport} from './shipment.js'
 import {scentBarrier} from './scent.js'
 import {endCaretaking} from './caretaker.js'
 import {turnedAway} from './estrangement.js'
+import {kinTarget,flightForecast} from './kin-flight.js'
 
 const cargo=(kind,barrier)=>kind==='kinReturn'?(barrier?1:2):(barrier?4:6)
 const name=(w,id)=>w.nodes.find(n=>n.id===id).name
@@ -12,14 +13,15 @@ export function kinTerms(w,a,n,cost){
   if(a===n||a.owner!=='us'||!a.sim||a.sim.over||n.owner!=='kin'||!n.sim||n.sim.over)
     return {reason:'Choose an independent branch'}
   const pending=w.trips.find(t=>t.kinEndpoint===n.id&&!t.interrupted)
-  if(pending)return {reason:(pending.kind==='reunite'?'Reunion party':'Exchange')+' on the trail · '+Math.ceil((1-pending.progress)*pending.duration)+'s'}
+  if(pending)return {reason:(pending.kind==='reunite'?'Reunion party':pending.kind==='supply'?'Harvest gift':'Exchange')+' on the trail · '+Math.ceil((1-pending.progress)*pending.duration)+'s'}
   const out=supplyRoute(w,a.id,n.id,n.id)
   if(!out)return {reason:'No open trail from '+a.name+'. Visit a closer nest, wait for traffic or back this branch instead.'}
   const booked={...w,trips:[...w.trips,{route:out,kinEndpoint:n.id}]}
   const back=supplyRoute(booked,n.id,a.id,n.id)
   // Keep the same two-protein reserve as independent flights. A trade
   // cannot spend an announced queen's ration to cancel her departure.
-  const reserve=2+(n.intent?cost(w.nodes.find(b=>b.id===n.intent.to)).protein:0)
+  const target=n.intent&&w.nodes.find(b=>b.id===n.intent.to)
+  const reserve=2+(target?cost(target).protein:0)
   return {out,back,reserve,eta:supplyTime(out),sugar:cargo('exchange',scentBarrier(w,out)),protein:back&&cargo('kinReturn',scentBarrier(w,back))}
 }
 
@@ -43,6 +45,7 @@ export function kinOrder(w,a,n,kind,send,log,cost){
 
 export function kinArrival(w,t,n,log){
   const broken=t.interrupted||failedStop(w,t)
+  if(t.kind==='supply'&&t.packedBy!=null)shipmentReport(w,t,!broken)
   if(broken)return log(w,'Kin party lost contact at '+name(w,broken),t.from)
   const what=t.cargo||'sugar',amount=cargo(t.kind,t.barrier)
   n.sim[what]+=amount
@@ -62,10 +65,18 @@ export function kinArrival(w,t,n,log){
 
 export function kinHTML(w,a,n,button,cost){
   const {reason,out,back,reserve,eta,sugar,protein}=kinTerms(w,a,n,cost)
-  if(reason)return '<p>'+reason+'</p>'
-  const left=n.intent?n.intent.at-w.time+1e-5:0
-  const warning=n.intent?'<p class="alarm">Queen for '+name(w,n.intent.to)+' in '+Math.max(0,Math.floor(left))+'s. '+
-    (left>=eta?'Reunite now to stop this flight.':'Too late by reunion. Back this branch from a free nest to stop her.')+'</p>':''
+  const target=kinTarget(w,n)
+  let warning=''
+  if(target){
+    const left=n.intent.at-w.time
+    const party=w.trips.find(t=>t.kind==='reunite'&&t.kinEndpoint===n.id&&!t.interrupted)
+    const response=party?((1-party.progress)*party.duration<=left+1e-5?'Reunion due before departure.':'Reunion due after departure.'):
+      !reason&&left+1e-5>=eta&&a.sim.sugar>=12?'Reunite now to stop this flight.':
+      'Reunion cannot stop her from here right now. Back this branch from a free nest or let her fly.'
+    warning='<p class="alarm">Queen for '+target.name+' in '+Math.max(0,Math.ceil(left-1e-5))+'s. '+
+      flightForecast(w,n,target)+' '+response+'</p>'
+  }
+  if(reason)return warning+'<p>'+reason+'</p>'
   const trade=n.sim.protein<2+reserve?'Trade needs '+(reserve+2)+' protein · kin keep '+reserve:
     !back?'Return trail blocked':'Trade 6 sugar for 2 protein · '+protein+' back in '+supplyTime(back)+'s'
   return '<p>'+out.map(id=>name(w,id)).join(' → ')+' · '+eta+'s<br>Send 6 sugar. '+sugar+' arrive'+

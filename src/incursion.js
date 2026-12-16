@@ -1,3 +1,4 @@
+import {raidFieldTime,gateRadius} from './raids.js'
 import {worker} from './sim.js'
 import {passable,dist,route,point} from './terrain.js'
 
@@ -20,7 +21,7 @@ export function arriveParty(s,t){
       visiting:true,reason:'Raiding the pantry',visible:false})
     t.raiders.push(a.id)
   }
-  s.incursion={entry:point(entry),ends:s.time+20}
+  s.incursion={entry:point(entry),ends:s.time+raidFieldTime}
 }
 export function withdrawParty(s,t){
   if(!t.raiders)return false
@@ -38,7 +39,7 @@ export function drawIncursion(ctx,s,zoom){
   ctx.save()
   ctx.strokeStyle='#ff8561';ctx.lineWidth=3/zoom
   ctx.beginPath()
-  ctx.arc(a.x,a.y,76+Math.sin(s.time*4)*8,0,Math.PI*2)
+  ctx.arc(a.x,a.y,gateRadius+Math.sin(s.time*4)*8,0,Math.PI*2)
   ctx.stroke()
   ctx.setLineDash([10/zoom,8/zoom])
   for(const b of s.ants)if(b.visiting&&b.visible&&b.health===1){

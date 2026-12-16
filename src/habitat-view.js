@@ -6,9 +6,10 @@ import {habitatRule} from './mechanics/index.js'
 import {drawWash} from './mechanics/mesquite.view.js'
 import {drawKitchen} from './mechanics/kitchen.view.js'
 import {drawRose} from './mechanics/rose.view.js'
-import {drawTide,drawRiver} from './locality.js'
+import {drawRiver} from './locality.js'
+import {drawTide} from './mechanics/tide.view.js'
 
-const ground={mesquite:drawWash}
+const ground={mesquite:drawWash,tide:drawTide}
 
 // Called over terrain and food, before ants and labels.
 export function drawHabitat(ctx,s,screen,zoom){
@@ -52,7 +53,7 @@ export function drawHabitat(ctx,s,screen,zoom){
     }
     drawKitchen(ctx,s,zoom)
   }
-  ground[habitatRule(s)?.id]?.(ctx,s,line)
+  ground[habitatRule(s)?.id]?.(ctx,s,line,t)
   if(s.habitat==='creek'||s.habitat==='forest'){
     oval(bank.x,bank.y,72,49,'#301d13a3')
     oval(bank.x,bank.y-8,70,47,e.secured?'#819355':'#93663e')
@@ -73,7 +74,6 @@ export function drawHabitat(ctx,s,screen,zoom){
       }
     }
   }
-  if(s.habitat==='coast')drawTide(ctx,s,Math.min(1,Math.max(0,(t-60)/30)))
   if(s.habitat==='creek')drawRiver(ctx,s,Math.min(1,Math.max(0,(t-65)/35)))
   if(s.sunrise)drawSunrise(ctx)
   ctx.restore()

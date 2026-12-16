@@ -10,6 +10,14 @@ const offset=(s,a)=>shift(biasOf(s,a))
 const closes=240+480*Math.asin(.4)/Math.PI
 const opens=960-closes
 
+// The communal reserve responds to pavement heat. A worker's inherited
+// collection hours can change which loads fill it.
+export function reserveWait(s){
+  if(s.heat>=.4)return 0
+  const t=s.time%960
+  return closes-t+(t>closes?960:0)
+}
+
 export function grainReady(s,a,after=0){
   const delay=offset(s,a)
   return !delay&&!after?s.heat<.4:heat(s.time+after-delay)<.4
@@ -54,6 +62,12 @@ export function grainOutlook(s){
 // Add the cause to the usual delivery notice. With coincident deliveries
 // the old event format cannot identify which worker made which trip.
 export function grainReceipt(s,a,count,damp){
+  const r=s.harvestPair
+  const line=r&&(a.id===r.host.id?r.host:a.id===r.guest.id?r.guest:null)
+  if(line&&line.at===s.time){
+    line.seeds+=count
+    line.grain=count?'stored':damp?'wet':grainReady(s,a)?'full':'closed'
+  }
   if(a.id!==s.player)return
   const event=s.events?.at(-1)
   if(event?.kind!=='delivery'||event.time!==s.time)return

@@ -1,26 +1,31 @@
 import {freeTender} from './staffing.js'
 import {ledge,sweep} from './sunrise.js'
 import {pullStep,dropLeaf,vent} from './litter.js'
-import {pacificWatch} from './pacific-pace.js'
-import {habitatRule} from './mechanics/index.js'
+import {habitatRule,rules} from './mechanics/index.js'
+import {displaceRed} from './red-gate.js'
 // Deliberately compressed ecological cycles. Patches retain their simulation
 // IDs so discovery, competition, carrying and orders use ordinary worker AI.
-import {beach,riverWet,onBridge} from './locality.js'
+import {riverWet,onBridge} from './locality.js'
 import {dist, point, route} from './terrain.js'
 
 const cycle = 150
 const bank = vent
 const titles = {
   garden:'The rose stem', house:'Kitchen traffic', creek:'American River bend',
-  desert:'Dry wash', forest:'Damp litter', coast:'Monterey Bay'
+  desert:'Dry wash', forest:'Damp litter'
 }
 const policies = {
   garden:['Protect aphids','Release tender'],
   house:['Hide at breakfast','Risk the counter'],
   creek:['Staff the high bank','Release porter'],
   desert:['Rest at noon','Work in the sun'],
-  forest:['Vent the nest','Seal vents'],
-  coast:['Recall at high tide','Forage through tide']
+  forest:['Vent the nest','Seal vents']
+}
+// Existing habitat clocks can move their setup and labels into the
+// registry independently. Worker-only rules have no habitat title.
+for(const rule of rules)if(rule.habitat&&rule.title){
+  titles[rule.habitat]=rule.title
+  policies[rule.habitat]=rule.policies
 }
 const valid = id => Object.hasOwn(titles,id)
 const group = s => s.ants.filter(a=>!a.rival)
@@ -31,7 +36,7 @@ const phase = (s,t) => {
     case 'creek': return t<65?'Low water':t<100?'Water rising':'Flood'
     case 'desert': return t<45?'Dawn':t<115?'Noon':'Dusk'
     case 'forest': return t<50?'Dew':t<105?'Spore bloom':'Dry air'
-    case 'coast': return t<60?'Low tide':t<90?'Tide rising':'High tide'
+    default: return habitatRule(s)?.phase?.(s,t)
   }
 }
 
@@ -98,10 +103,7 @@ export function prepareHabitat(s,id){
     fruit.amount=fruit.max=5
     e.policy=true
   }
-  if(id==='coast') {
-    e.policy=true
-    s.foods[2].name='Stranded beetle'
-  }
+  habitatRule(s)?.prepare?.(s,e)
 }
 
 // Reserve an actual available worker, never an abstract fraction of labor.
@@ -160,12 +162,6 @@ export function ecologyOrder(s,action){
     report(s,policies[s.habitat][Number(!e.policy)])
     return true
   }
-  if(id==='wall'&&s.habitat==='coast'&&!e.secured&&s.sugar>=3&&e.phase!=='High tide'){
-    e.secured=true
-    s.sugar-=3
-    report(s,'Shell breakwater up for one tide · beach loads protected')
-    return true
-  }
   if(id==='levee'&&s.habitat==='creek'&&s.sugar>=2&&!e.secured&&e.phase!=='Flood'){
     s.sugar-=2
     e.secured=true
@@ -187,6 +183,10 @@ function warn(s,f){
 function crossesWater(s,f){
   const planned=f.planned&&f.planned.placed>=(f.fell||0)
   const path=planned?f.planned.path:f.taught&&f.line?.length?[s.home,...f.line]:[s.home,...route(s,s.home,f)]
+  return pathFlooded(s,path)
+}
+
+function pathFlooded(s,path){
   for(let i=1;i<path.length;i++){
     const a=path[i-1], b=path[i], count=Math.ceil(dist(a,b)/12)
     for(let j=1;j<=count;j++){
@@ -206,6 +206,7 @@ function creek(s,e,ants,t){
     }
   }
   if(t===100){
+    displaceRed(s,cycle,pathFlooded,report)
     release(s)
     if(!e.secured)spill(s,'sugar',Math.ceil(s.sugar/2),'Flood reached the lower pantry')
     else if(!s.sugar&&!e.success)report(s,'The high bank is empty · bring sugar or send a convoy before the flood recedes','alarm')
@@ -215,8 +216,8 @@ function creek(s,e,ants,t){
     // stores lost, rounded up, that last unit would otherwise be gone.
     if(e.secured&&s.sugar>0)achieve(s,t===100?'The pantry stayed dry through a flood':'The high bank sheltered fresh supplies')
     for(const f of s.foods)if(f.seen&&f.amount&&crossesWater(s,f))warn(s,f)
+    if(s.sunrise)for(const a of s.ants)sweep(s,a,report)
     for(const a of ants){
-      if(s.sunrise)sweep(s,a,report)
       // Sample both sides of the log. Turning round at the midpoint
       // never counts as a safe crossing.
       if(a.load&&onBridge(a)&&a.y>=1500)a.onLog=true
@@ -264,32 +265,6 @@ function forest(s,e,ants,t){
   }
 }
 
-function coast(s,e,ants,delivered,t){
-  if(t===0){
-    e.harvest=0
-    replenish(s.foods[2],8)
-    e.secured=false
-  }
-  pacificWatch(s,e,t)
-  if(t>=60&&e.policy&&!e.secured)for(const f of s.foods)if(beach(f))warn(s,f)
-  if(t>=90&&!e.secured){
-    for(const a of ants)if(!a.inside&&a.load&&beach(a)){
-      a.load=null
-      a.job='enter'
-      a.reason='Returning empty after high tide'
-      e.loss++
-      report(s,'A wave swept a load off the wrack line','alarm')
-    }
-  }else{
-    const loads=delivered.filter(id=>beach(s.foods[id])).length
-    if(loads){
-      s.sugar+=loads
-      e.harvest+=loads
-      if(e.harvest>=2)achieve(s,'Beach harvest secured · one extra sugar per dry load')
-    }
-  }
-}
-
 const effects={warn,report,replenish,achieve,staff,phase}
 function advance(s){
   const e=s.ecology, t=++e.age%cycle
@@ -312,7 +287,6 @@ function advance(s){
   switch(s.habitat){
     case 'creek':return creek(s,e,ants,t)
     case 'forest':return forest(s,e,ants,t)
-    case 'coast':return coast(s,e,ants,delivered,t)
   }
 }
 
@@ -366,7 +340,7 @@ export function ecologyView(s){
         e.success?'Flooded trails slow recruitment. ':
         e.secured?'Empty high bank. Bring fruit or send sugar before 150s. ':
         'No dam or porter. Deliver across the log before 150s or prepare for the next flood. '
-      detail+='Mark both ends of the log west of home. Deliver northbound loads during the flood for +1 sugar each.'
+      detail+='Mark both ends of the log west of home. Deliver northbound loads during the flood for +1 sugar each. A flooded Red nest may move to fruit on dry ground.'
       actions.push({id:'levee',label:'Build dam · 2 sugar',disabled:s.sugar<2||e.secured||t>=100})
       break
     case 'forest':
@@ -376,10 +350,6 @@ export function ecologyView(s){
           'Clear the vent to protect protein. '+(s.lineage?.species==='fungus'?
             'Save a clipping if there’s room for one. ':'Keep a prey meal if fewer than six remain. ')+
           'Or feed 2 larvae and empty the stores before mold strikes.')
-      break
-    case 'coast':
-      detail=(e.secured?'Shells protect this tide. ':'Carry loads above the seaweed before high tide at 90s. ')+'Bank 2 beach loads ('+e.harvest+'/2) for 1 extra sugar each.'+(e.secured?'':' Recall diverts new trips inland at 60s.')
-      actions.push({id:'wall',label:'Breakwater · 3 sugar',disabled:s.sugar<3||e.secured||t>=90})
       break
   }
   return {title:titles[s.habitat]+' · '+e.phase+' '+t+'s / 150s',detail,actions}

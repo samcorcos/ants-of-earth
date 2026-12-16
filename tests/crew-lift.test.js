@@ -95,3 +95,48 @@ test('Auto leaves the meal to a player unloading, but serves it after cancellati
     }
   }
 })
+
+test('a real late responder keeps the beetle pickup alive until arrival or recall',()=>{
+  for(const outcome of ['lift','recall','alone']){
+    const s=createGame(42),a=s.ants[0],f=s.foods[2]
+    function until(done){
+      while(!done()){
+        assert.ok(s.time<235,'Waiting for '+done+' at '+s.time)
+        step(s)
+      }
+    }
+    // Leave about a minute before 02 emerges. Only the early start
+    // has no possible partner during the entire wait.
+    until(()=>s.time>=(outcome==='alone'?105:118))
+    command(s,{type:'move',scentId:f.id,x:f.x,y:f.y,repeat:true})
+    until(()=>a.task==='waiting')
+    if(outcome==='alone'){
+      until(()=>a.wait<=0)
+      assert.equal(s.issued,1)
+      assert.equal(a.task,'idle')
+      assert.equal(f.amount,f.max)
+      continue
+    }
+    until(()=>s.issued===2)
+    assert.ok(a.wait>0&&a.wait<5)
+    const b=s.ants.find(v=>!v.rival&&v!==a)
+    command(s,{type:'help'})
+    assert.match(liftHint(s,a),/Worker 02/)
+    until(()=>a.wait<=0||a.load)
+    assert.equal(a.task,'waiting')
+    assert.match(liftHint(s,a),/Worker 02/)
+    if(outcome==='recall'){
+      command(s,{type:'switch',id:b.id})
+      command(s,{type:'cancel'})
+      step(s)
+      assert.equal(a.task,'idle')
+      assert.equal(f.amount,f.max)
+    }else{
+      until(()=>a.load)
+      assert.equal(b.load,'protein')
+      assert.equal(f.amount,f.max-2)
+      until(()=>s.stats.delivered===2)
+      assert.equal(s.protein,2)
+    }
+  }
+})

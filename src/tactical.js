@@ -1,3 +1,4 @@
+import {learnedWalk} from './trail-origin.js'
 import { coolY, dist, exposed, slabLeft } from './terrain.js'
 
 const ink='#121b17', sage='#c0f7c3', red='#ff876e', gold='#ffda72'
@@ -86,9 +87,10 @@ export function drawTactics(ctx,s,time,hoverWorld,zoom){
     const focused=s.focus===f.id
     const alert=f.alarm>time
     const color=alert?red:focused?gold:sage
-    if(f.taught && f.line?.length){
+    const walk=learnedWalk(s,f)
+    if(walk){
       ctx.globalAlpha=focused||near(f,48)?1:Math.min(.7,.22+(f.fades-time)/240)
-      trace([s.home,...f.line],color,focused?2.4:1.6,[6,7],focused?17:0)
+      trace(walk,color,focused?2.4:1.6,[6,7],focused?17:0)
       ctx.globalAlpha=1
     }
     if(focused||alert)range(f,41,color)

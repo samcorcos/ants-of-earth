@@ -45,5 +45,6 @@ export function followRim(s,a,f,sunny){
   const [left,right]=mark.way
   const path=a.load?[right,left]:[left,right]
   const side=mark.way===southRim?'south':'north'
-  return {path:[...path,point(goal)],reason:(a.haul?'Renewing':'Following')+' the '+side+' rim scent · Peach'}
+  const cue=a.load?'at the peach':'by the entrance'
+  return {path:[...path,point(goal)],reason:(a.haul?'Renewing the route':'Trying a detour')+' · '+side+' rim scent '+cue}
 }

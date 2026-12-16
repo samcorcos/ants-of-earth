@@ -11,6 +11,7 @@ with game_origin(path.parent) as origin, sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_default_timeout(30000)
+    page.set_default_navigation_timeout(90000)
     page.goto(f'{origin}/{path.name}')
 
     def click(action):

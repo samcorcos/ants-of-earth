@@ -25,80 +25,6 @@ export function beach({x,y}){
   return wet
 }
 
-export const rim=[]
-for(let i=1;i<coast.length;i++){
-  const [x,y]=coast[i-1],[u,v]=coast[i]
-  const n=Math.ceil(Math.hypot(u-x,v-y)/14)
-  for(let j=0;j<n;j++)rim.push([x+(u-x)*j/n,y+(v-y)*j/n,Math.atan2(v-y,u-x)])
-}
-rim.push([...coast.at(-1),0])
-
-export function drawSea(ctx,s,rise){
-  ctx.save()
-  const offset=210*(1-rise)
-  const surf=()=>{
-    ctx.beginPath()
-    for(const [x,y] of coast)ctx.lineTo(x,y+offset)
-  }
-  surf()
-  ctx.lineTo(3200,2200)
-  ctx.lineTo(0,2200)
-  ctx.closePath()
-  ctx.fillStyle='#20667e88'
-  ctx.fill()
-  ctx.save()
-  ctx.clip()
-  ctx.lineJoin='round'
-  for(const [width,color] of [[128,'#41bcbb44'],[55,'#81e4d444'],[18,'#90ece84d']]){
-    surf()
-    ctx.strokeStyle=color
-    ctx.lineWidth=width
-    ctx.stroke()
-  }
-  ctx.beginPath()
-  for(let i=0;i<200;i++){
-    const x=i*329%3200,y=1260+i*147%940
-    ctx.moveTo(x,y)
-    ctx.lineTo(x+19+10*Math.sin(s.time+i),y)
-  }
-  ctx.lineWidth=2
-  ctx.strokeStyle='#c4eced77'
-  ctx.stroke()
-  ctx.restore()
-  ctx.beginPath()
-  for(const [x,y] of rim)ctx.lineTo(x,y+offset+4*Math.sin(.036*x+s.time*2))
-  ctx.strokeStyle='#d4fff9aa'
-  ctx.lineWidth=3
-  ctx.stroke()
-  ctx.restore()
-}
-
-export function drawTide(ctx,s,rise){
-  drawSea(ctx,s,rise)
-  ctx.save()
-  // The permanent wrack marks the high-water boundary even at low tide.
-  if(s.ecology.secured){
-    for(const [x,y,angle] of rim){
-      ctx.beginPath()
-      ctx.ellipse(x,y,10,7,angle,0,2*Math.PI)
-      ctx.fillStyle='#695648'
-      ctx.fill()
-      ctx.beginPath()
-      ctx.ellipse(x,y-2,8,5,angle,0,2*Math.PI)
-      ctx.fillStyle='#ffdeac'
-      ctx.fill()
-    }
-  }else{
-    for(const [i,[x,y,angle]] of rim.entries()){
-      ctx.beginPath()
-      ctx.ellipse(x,y+3*Math.sin(i*21),8,2+i%3,angle+.3*Math.sin(i),0,2*Math.PI)
-      ctx.fillStyle=i%3?'#595327af':'#7c5c30ae'
-      ctx.fill()
-    }
-  }
-  ctx.restore()
-}
-
 // Lower American River, north up. Projected NHD centerline from the
 // Bureau of Reclamation. Banks, flood width and driftwood are imagined.
 export const river=[
@@ -135,7 +61,7 @@ export function riverWet({x,y},rise=1){
   return false
 }
 
-export function drawRiver(ctx,s,rise){
+export function drawRiver(ctx,s,rise,ripples=true){
   const width=riverWidth(rise)
   ctx.save()
   ctx.lineJoin='round'
@@ -147,22 +73,25 @@ export function drawRiver(ctx,s,rise){
     ctx.strokeStyle=color
     ctx.stroke()
   }
-  // Short ripples follow the direction of flow, right to left.
-  ctx.beginPath()
-  for(const [i,b] of bends.entries()){
-    const length=Math.sqrt(b.d2)
-    const count=Math.ceil(length*width/2700)
-    for(let j=0;j<count;j++){
-      const t=1-(s.time*38/length+(i*37+j*61)%101/101)%1
-      const side=width*(.36*Math.sin(i*17+j*41))/length
-      const x=b.u+b.dx*t+b.dy*side,y=b.v+b.dy*t-b.dx*side
-      ctx.moveTo(x,y)
-      ctx.lineTo(x+b.dx*14/length,y+b.dy*14/length)
+  // The 3D view keeps this background cached while its current moves.
+  if(ripples){
+    // Short ripples follow the direction of flow, right to left.
+    ctx.beginPath()
+    for(const [i,b] of bends.entries()){
+      const length=Math.sqrt(b.d2)
+      const count=Math.ceil(length*width/2700)
+      for(let j=0;j<count;j++){
+        const t=1-(s.time*38/length+(i*37+j*61)%101/101)%1
+        const side=width*(.36*Math.sin(i*17+j*41))/length
+        const x=b.u+b.dx*t+b.dy*side,y=b.v+b.dy*t-b.dx*side
+        ctx.moveTo(x,y)
+        ctx.lineTo(x+b.dx*14/length,y+b.dy*14/length)
+      }
     }
+    ctx.lineWidth=2
+    ctx.strokeStyle='#d2fbef80'
+    ctx.stroke()
   }
-  ctx.lineWidth=2
-  ctx.strokeStyle='#d2fbef80'
-  ctx.stroke()
   ctx.translate(log.x,log.y)
   const bark=ctx.createLinearGradient(-log.width/2,0,log.width/2,0)
   bark.addColorStop(0,'#5a371d')

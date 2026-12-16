@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from shutil import which
 from subprocess import Popen, PIPE
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -52,8 +52,17 @@ def order(page, key):
 
 @cache
 def summer_save():
-    """Replay a real summer once per test process, without touching the server."""
-    return subprocess.check_output(['node', 'tests/mature.js'], cwd=ROOT, text=True)
+    """Earn one deterministic starting colony per suite. Each page gets a copy."""
+    path = os.environ.get('ANTS_TEST_SUMMER')
+    if path and Path(path).is_file():
+        return Path(path).read_text()
+    save = subprocess.check_output(['node', 'tests/mature.js'], cwd=ROOT, text=True)
+    if path:
+        # Parallel first callers can both earn it. Publish only complete runs.
+        with NamedTemporaryFile('w', dir=Path(path).parent, delete=False) as out:
+            out.write(save)
+        os.replace(out.name, path)
+    return save
 
 
 def prepare_yard(page):

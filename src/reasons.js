@@ -1,8 +1,19 @@
 import {workTime} from './tunnels.js'
+import {gardenDuty,bedWorkers,workingBed} from './garden-labor.js'
+import {mismatch,moistureAdvice} from './culture.js'
 import {reserveTarget} from './economy.js'
 import {redGoal} from './red-reserve.js'
 import {strong} from './descent.js'
 import {onErrand} from './staffing.js'
+import {carriedReport} from './recruit.js'
+import {patrolAdvice} from './wood.js'
+import {habitatRule} from './mechanics/index.js'
+
+function posting(s,a){
+  if(a.task!=='idle'||a.role!=='guard'||!a.auto)return
+  const post=habitatRule(s)?.guardPost?.(s,a)
+  if(post&&a.reason===post.label)return post
+}
 
 // A temporary increase by the keeper expires when demand eases. Choosing
 // the same number by hand instead makes it a standing player order.
@@ -14,6 +25,18 @@ export function reserveLabel(s){
 // An idle worker checks demand every few seconds. The last carrier can
 // unload or be recalled between checks. Report only what is observable now.
 export function reservePause(s,a){
+  if(a.role==='guard')return posting(s,a)
+  if(gardenDuty(s,a))return {label:'Tending emergency crop',why:'Refilling the fungal reserve for brood meals'}
+  // Idle describes movement. An assigned Nurse can still be maintaining
+  // a crop. Report the whole bed without claiming which sister grew it.
+  if(a.task==='idle'&&a.role==='nurse'&&s.lineage?.species==='fungus'&&workingBed(s,a)){
+    const e=s.lineage.economy
+    if(!e.deep&&!e.garden)return {label:'Garden needs leaves',why:'Bring fruit for the next fungal crop'}
+    if(mismatch(s)&&bedWorkers(s)<2)
+      return {label:'Tending moisture',why:'Growth stopped. '+moistureAdvice(s)}
+    const label=(e.deep?'Deep bed':'Garden')+' · '+Math.floor(100*(e.deep?.progress??e.progress))+'% grown'
+    return {label,why:label+(e.deep?' · '+Math.floor(e.deep.mold)+'% mold':'')}
+  }
   if(a.rival||!a.auto||a.task!=='idle'||!(a.reason?.startsWith('Supplies inbound')||a.reason?.startsWith('Reserves full')))return
   const goal=reserveTarget(s)
   if(s.sugar>=goal&&s.protein>=6)return {label:'Reserves full',why:'Both pantry targets are met'}
@@ -45,6 +68,13 @@ function report(b,verb){
 // Describe observable conditions now. Stores and orders can change between
 // dispatch and inspection, so avoid inventing a past reason from today's stock.
 export function explain(s,a){
+  const duty=describe(s,a)
+  const report=carriedReport(s,a)
+  return report?duty+' '+report:duty
+}
+function describe(s,a){
+  const care=patrolAdvice(s,a)
+  if(care)return care
   if(s.habitat==='garden'&&a.id===s.ecology?.staff&&onErrand(a))
     return 'She protects the rose instead of gathering food or feeding brood. Release her in the Atlas to resume her usual work.'
   const c=a.rival?s.rival:s
@@ -93,6 +123,10 @@ export function explain(s,a){
     case 'forage': {
       if(!f?.amount) return 'The patch is empty. This trip ends when she reaches it.'
       const stock=f.kind==='sugar'?c.sugar+' of '+(a.rival?redGoal(s):reserveTarget(s))+' sugar':c.protein+' of 6 protein'
+      const news=a.outbound?.reason||a.reason
+      if(news?.includes(' agree · '))return 'Two workers reported rich fruit. Up to three recruits can follow their trail. The pantry holds '+stock+'.'
+      if(news?.startsWith('Changing trails after'))return 'She chose another reported patch. Red may have moved since the sighting. The pantry holds '+stock+'.'
+      if(news?.startsWith('Your haul shift'))return 'A haul shift takes priority over gate reports. Change her job to redirect her now.'
       const motive=!a.auto?'Your harvest order takes priority.':c.focus===f.id?'The colony is focused here.':
         'The pantry holds '+stock+' toward its reserve.'
       return motive+' '+(f.heavy?strong(a)?'She can lift this prey alone.':'She needs a partner to lift this prey.':'She returns with one load if food remains.')
@@ -105,9 +139,12 @@ export function explain(s,a){
       return 'Release the movement keys to stop. You can also click a destination.'
     default:
       if(!a.auto) return a.load?'Send her home to unload or release her to colony duties.':'She waits for your next order. Choose Auto to let her find work.'
-      if(a.role==='guard') return 'She waits for an exposed forager. Nearby guards help turn back rivals.'
+      if(a.role==='guard') return posting(s,a)?.detail??'She waits for an exposed forager. Nearby guards help turn back rivals.'
       if(a.role==='nurse') return hungry+', '+c.protein+' protein stored. She feeds when a meal is available for an untended larva.'
       if(a.role==='scout') return 'She sets off again to find supplies for the carriers.'
+      if(gardenDuty(s,a))return mismatch(s)&&bedWorkers(s)<2?
+        'Growth is stopped. Assign a Nurse and wait for her to reach the nest.':
+        'She stays a General while helping an ordinary crop. Only assigned Nurses can tend a deep bed.'
       if(reservePause(s,a))return c.sugar+'/'+reserveTarget(s)+' sugar and '+c.protein+'/6 protein in store. Next check in '+Math.max(1,Math.ceil(a.wait))+'s.'
       return stores+' She checks for new work as stocks and incoming loads change.'
   }

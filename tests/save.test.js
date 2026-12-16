@@ -1,25 +1,94 @@
 import {gunzipSync} from 'node:zlib'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {load,dump,version,backupKey,readActive,activeKey,loadArchive} from '../src/save.js'
-import {step} from '../src/sim.js'
+import {step,command} from '../src/sim.js'
+import {contactOrder} from '../src/contact.js'
 import {recordHistory} from '../src/history.js'
 import {leaveJourney} from '../src/founding.js'
 import {settleRed} from '../src/red-region.js'
 import {advance,site} from '../src/campaign.js'
+import {departureBlock} from '../src/budding.js'
+import {lineageOrder,traits} from '../src/lineage.js'
 
 const fixture=name=>readFileSync(new URL('./fixtures/saves/'+name+'.json',import.meta.url),'utf8')
 
-for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v3','trace-v4','pulling-v4','scent-v5','summer-v6']){
+// Exercise each real save exactly once, including compressed additions.
+// Queen incubation has a separate controlled branch below.
+const saves=new URL('./fixtures/saves/',import.meta.url)
+for(const file of readdirSync(saves).sort()){
+  const match=/^(.+)\.json(\.gz)?$/.exec(file)
+  if(!match||file==='incubating.json')continue
+  const [,name,gz]=match
   const schema=Number(name.match(/-v(\d+)$/)?.[1])||(['beetle','reserved'].includes(name)?2:1)
   test('v'+schema+' '+name+' migrates, simulates a minute and round-trips',()=>{
-    const raw=['rose-v3','trace-v4','scent-v5','summer-v6'].includes(name)?gunzipSync(readFileSync(new URL('./fixtures/saves/'+name+'.json.gz',import.meta.url))).toString():fixture(name)
+    const data=readFileSync(new URL(file,saves))
+    const raw=(gz?gunzipSync(data):data).toString()
     assert.equal(JSON.parse(raw).version,schema===1?undefined:schema)
     const d=load(raw),w=d.realm
     assert.equal(d.version,version)
-    assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3?7:['two-nests','scent-v5'].includes(name)?2:1)
+    assert.equal(w.nodes.filter(n=>n.owner==='us').length,schema===3?7:['two-nests','scent-v5','pledge-v6','kitchen-v6'].includes(name)?2:1)
+    if(name==='cultivar-v6'){
+      const e=d.s.lineage.economy
+      assert.equal(e.culture,'wet')
+      assert.equal(e.planting,1)
+      assert.equal(e.harvest,1)
+      assert.ok(e.progress>0&&e.progress<.2)
+      assert.equal(e.harvestAtPlanting,undefined)
+      assert.equal(departureBlock(d.s),'')
+    }
+    if(name==='first-trip-v6'){
+      assert.deepEqual(d.s.firstTrip,{source:0,name:'Peach'})
+      assert.deepEqual(d.s.ants[0].haul,{source:0,loads:5})
+    }
+    if(name==='redirect-v6'){
+      assert.equal(d.s.ants[0].load,'sugar')
+      assert.deepEqual(d.s.ants[0].haul,{source:0,loads:1})
+      assert.ok(!d.s.ants[0].afterDrop)
+    }
+    if(name==='lookout-v6'){
+      const a=d.s.ants[0]
+      assert.equal(a.task,'shadow')
+      assert.equal(a.shadowId,d.s.track.offer.worker)
+      assert.equal(d.s.track.lookout,undefined)
+      assert.equal(d.s.rival.seen,true)
+    }
     if(name==='scent-v5')assert.equal(d.s.ants[0].scentId,1)
+    if(name==='fed-v6'){
+      const sister=d.s.ants.find(a=>a.number===3&&!a.rival)
+      assert.deepEqual(sister.career.nurses,[{number:1,hand:true}])
+    }
+    if(name==='moth-v6'){
+      const a=d.s.ants[0]
+      assert.equal(a.task,'deposit')
+      assert.deepEqual(a.haul,{source:1,loads:0})
+      assert.equal(a.load,'protein')
+    }
+    if(name==='kitchen-v6'){
+      const k=d.s.ecology.kitchen
+      assert.equal(k.next,'north')
+      assert.equal(k.at,65)
+      assert.equal(k.singleFile,false)
+      assert.equal(k.coveredJam,0)
+    }
+    if(name==='scout-v6'){
+      assert.equal(d.s.recruit.mode,'gate')
+      const plum=d.s.recruit.reports[8]
+      assert.deepEqual([plum.worker,plum.amount],[1,3])
+      assert.equal(plum.peer,undefined)
+      assert.equal(plum.redAt,undefined)
+    }
+    if(name==='gate-v6'){
+      assert.equal(d.s.group.mode,'gate')
+      assert.equal(d.s.group.members.length,2)
+      assert.equal(d.s.gateWatch,undefined)
+    }
+    if(name==='pledge-v6'){
+      assert.equal(d.s.pledge.last.number,7)
+      assert.equal(d.s.pledge.packed,1)
+      assert.equal(d.s.pledge.emigrant,undefined)
+    }
     if(name==='reserved')assert.equal(d.s.lineage.investment,'strong')
     assert.ok([d.s,...w.nodes.map(n=>n.sim)].every(s=>!s?.nurseryAid))
     if(name==='trace-v4')assert.equal(d.s.track.mission.direct,false)
@@ -33,6 +102,34 @@ for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v
       advance(w,1/30)
     }
     assert.equal(w.tick,initial+1800)
+    if(name==='lookout-v6'){
+      assert.equal(site(w).sim.track.lookout,undefined)
+      assert.ok(site(w).sim.ants[0].career.escapes>0)
+    }
+    if(name==='cultivar-v6')assert.equal(site(w).sim.lineage.economy.harvest,2)
+    if(name==='gate-v6'){
+      assert.equal(site(w).sim.gateWatch,undefined)
+      assert.equal(site(w).sim.group,null)
+      assert.match(w.log.find(e=>e.time>=1535&&e.text.includes('Red')).text,/scattered Red/)
+    }
+    if(name==='kitchen-v6'){
+      const h=site(w).sim
+      assert.equal(h.foods[0].amount,0)
+      assert.equal(h.ecology.kitchen.coveredJam,20)
+    }
+    if(name==='fed-v6'){
+      const sister=d.s.ants.find(a=>a.number===3&&!a.rival)
+      assert.deepEqual(sister.career.nurses,[{number:1,hand:true}])
+    }
+    if(name==='moth-v6'){
+      assert.equal(site(w).sim.lastHaul.loads,3)
+      assert.equal(site(w).sim.lastHaul.reason,'Patch empty')
+    }
+    if(name==='first-trip-v6'){
+      const sister=site(w).sim.ants.find(a=>!a.rival&&a.number===2)
+      assert.equal(sister.career.firstTrip.patch,'peach')
+      assert.equal(sister.haul,undefined)
+    }
     if(name==='trace-v4')assert.equal(site(w).sim.ants.find(a=>a.id===3).auto,true)
     d.s=site(w).sim
     delete site(w).sim
@@ -41,6 +138,43 @@ for(const name of ['fresh','established','two-nests','beetle','reserved','rose-v
     assert.deepEqual(load(text),JSON.parse(text))
   })
 }
+
+test('watching Red needs a real order after migration and retains only well-formed sightings',()=>{
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/saves/lookout-v6.json.gz',import.meta.url))).toString()
+  const old=JSON.parse(raw)
+  old.s.track.lookout={id:0,exits:[{}]}
+  const d=load(JSON.stringify(old)),{s,realm:w}=d
+  assert.equal(s.track.lookout,undefined)
+  function run(seconds){
+    site(w).sim=s
+    for(let i=0;i<seconds*30;i++){
+      step(s)
+      recordHistory(s)
+      advance(w,1/30)
+    }
+    delete site(w).sim
+    assert.deepEqual(load(dump(d)).s.track,s.track)
+  }
+  run(2)
+  assert.ok(s.track.lookout)
+  assert.equal(s.track.lookout.exits,undefined)
+  contactOrder(s,'watch-'+s.player,command)
+  run(1)
+  assert.deepEqual(s.track.lookout.exits,[])
+  run(6)
+  assert.equal(s.track.lookout.exits.length,1)
+  run(6)
+  assert.equal(s.track.lookout.exits.length,2)
+  for(const bad of [
+    h=>{h.post=h.gate},h=>{h.exits[0].time=s.time+1},
+    h=>{h.exits[1].id=h.exits[0].id},h=>{h.exits[0].mark=null},
+    h=>{h.near={bogus:true}},h=>{h.near={[h.id]:true}}
+  ]){
+    const copy=structuredClone(d)
+    bad(copy.s.track.lookout)
+    assert.throws(()=>load(dump(copy)),/Incomplete/)
+  }
+})
 
 test('quarantine preserves exact bytes, even after reload or a separate failure',()=>{
   const store=new Map()
@@ -170,4 +304,49 @@ test('invalid lessons, a broken flight or an incomplete remote site never reach 
 test('a failure to read storage cannot be mistaken for a new profile',()=>{
   assert.equal(readActive({getItem:()=>{throw Error('blocked')}}).unreadable,true)
   assert.deepEqual(readActive({getItem:()=>null}),{})
+})
+
+test('a new cutting waits through restore, then stays ready after harvest and recovery',()=>{
+  const old=gunzipSync(readFileSync(new URL('./fixtures/saves/cultivar-v6.json.gz',import.meta.url))).toString()
+  const [record]=loadArchive(JSON.stringify([{id:'garden',memories:[],save:JSON.parse(old)}]))
+  const d=record.save
+  assert.equal(departureBlock(d.s),'')
+  assert.equal(lineageOrder(d.s,'bed-line-dry'),'Bed replanted')
+  const pending=load(dump(d))
+  const e=pending.s.lineage.economy
+  assert.equal(e.harvestAtPlanting,1)
+  assert.equal(e.garden,1)
+  const [entry]=loadArchive(JSON.stringify([{id:'again',memories:[],save:pending}]))
+  assert.match(departureBlock(entry.save.s),/Harvest once/)
+  for(let frame=0;frame<1799;frame++)traits(pending.s,1/30)
+  assert.equal(e.harvest,1)
+  assert.match(departureBlock(pending.s),/Harvest once/)
+  traits(pending.s,1/30)
+  assert.equal(e.harvest,2)
+  assert.match(departureBlock(load(dump(pending)).s),/three leaves/)
+  for(const bad of [-1,.5,3,null]){
+    const damaged=structuredClone(pending)
+    damaged.s.lineage.economy.harvestAtPlanting=bad
+    const raw=dump(damaged),store=new Map([[activeKey,raw]])
+    const {problem}=readActive({length:1,getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)})
+    assert.equal(store.get(problem.backup),raw)
+    assert.equal(store.get(activeKey),raw)
+    assert.throws(()=>loadArchive(JSON.stringify([{id:'broken',memories:[],save:damaged}])))
+  }
+})
+
+test('a pre-stop moth cannot acquire a dig, a chosen stop survives the tunnel and a minute of play',()=>{
+  const old=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/saves/moth-v6.json.gz',import.meta.url))))
+  old.s.ants[0].haul.digOnce=true
+  const d=load(JSON.stringify(old))
+  assert.equal(d.s.ants[0].haul.digOnce,undefined)
+  command(d.s,{type:'feed',queue:true,resume:true})
+  command(d.s,{type:'dig',queue:true})
+  const next=load(dump(d))
+  assert.equal(next.s.ants[0].haul.digOnce,true)
+  for(let i=0;i<60*30;i++)step(next.s)
+  assert.equal(next.s.ants[0].career.dug,1)
+  assert.equal(next.s.ants[0].career.fed,1)
+  assert.equal(next.s.rooms,1)
+  assert.deepEqual(load(dump(next)),JSON.parse(dump(next)))
 })

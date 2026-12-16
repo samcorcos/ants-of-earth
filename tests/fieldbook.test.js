@@ -35,5 +35,6 @@ test('reading the field book reveals no unobserved web or distant colony record'
   assert.equal(w.observations,undefined)
   s.web.x-=400
   recordFieldNotes(w,n)
-  assert.match(notesHTML(s,w),/7 loaded passages/)
+  assert.match(notesHTML(s,w),/4 or more loaded passages/)
+  assert.doesNotMatch(notesHTML(s,w),/7 loaded passages/)
 })

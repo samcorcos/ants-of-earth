@@ -1,6 +1,7 @@
+import {groundKey} from './yard-cache.js'
 import { drawYard } from './yard.js'
 
-let chart, chartSeed
+let chart, chartGround
 const tau = Math.PI * 2
 
 // Downsample the same baked ground the player walks on. All discoveries are
@@ -9,7 +10,7 @@ function bake(s, w, h) {
   chart = document.createElement('canvas')
   chart.width = w
   chart.height = h
-  chartSeed = s.seed
+  chartGround = groundKey(s)
   const g = chart.getContext('2d')
   g.scale(w / 3200, h / 2200)
   g.imageSmoothingQuality = 'high'
@@ -32,7 +33,7 @@ function bake(s, w, h) {
 export function drawMap(canvas, s, view) {
   const {width:w, height:h} = canvas
   const sx = w/3200, sy = h/2200
-  if (!chart || chartSeed !== s.seed || chart.width !== w || chart.height !== h) bake(s, w, h)
+  if (!chart || chartGround !== groundKey(s) || chart.width !== w || chart.height !== h) bake(s, w, h)
   const g = canvas.getContext('2d')
   g.save()
   g.drawImage(chart, 0, 0)

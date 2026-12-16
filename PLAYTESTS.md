@@ -965,3 +965,76 @@ Keeping five guards in reserve gave exactly the old result in the first seven pa
 ### Repeated turns on a busy field
 
 [The paired pressure run](research/frontier-tiles.md) compared response bodies, committed worlds, a restored server and retries. Reusing the same membership lists during local turns still reads the live sites. In two runs at 128 profiles, with 32 AI, 15 districts and a new wave every 75 ms, transaction CPU fell from 4,569 and 4,699 ms to 1,768 and 1,483 ms. Active p99 fell from 14.32 to 2.59 s. Both missed **all 16 scheduled waves**. At 64 profiles the active median got worse. This is an overload result on a shared machine. It establishes no operating capacity.
+
+## Which worker did the first meal buy?
+
+**Agent play, 16 December, 03:56–05:15 UTC.** Fresh Chromium profiles on the built game, Oak seed 42, 1366 × 768. The speed display stayed at 1×. Use `python3 tests/earned-opening.py sweet /tmp/first-peach --log-only` after building, changing the route and output directory for each run. Use `--dist` for the older build. The script uses normal controls with prior knowledge of the food and checks outcomes in memory. It records the displayed objective and each colony separately. It cannot tell whether a new player could find these choices.
+
+Before is the build with #16's camera fixes. The next three rows are the same opening build 65694d611ef7b03b31a7. The last row is 8576746a9a27de2ea0b1, the private preview at 05:01 UTC. Times are **seconds on the game clock**. Each pantry cell gives **sugar / protein**. The final column counts adults, deliveries and completed meals at the first observed frame at or after 300 s.
+
+| Fresh run | First store | First meal | Pantry at 120 s | 02 first store | 03 emerges | Pantry at 300 s | Adults / stores / meals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before, one click on sweet | 21.83 | 210.80 | 15 / 0 | 201.10 | After 300 | 21 / 2 | 2 / 15 / 2 |
+| Sweet, same input | 21.53 | 210.73 | 15 / 0 | 201.13 | After 300 | 21 / 2 | 2 / 15 / 2 |
+| Teach Peach, switch to Moth, feed | 21.70 | 59.13 | 5 / 2 | 196.37 | 299.17 | 19 / 1 | 3 / 13 / 2 |
+| Moth, feed, finish Moth, switch to Peach | 23.80 | 33.27 | 7 / 2 | 295.27 | 273.20 | 21 / 2 | 3 / 15 / 2 |
+| Teach Peach, switch to Moth, feed and dig | 21.60 | 61.60 | 4 / 1 | 196.37 | 301.53 | 18 / 0 | 2 / 13 / 3 |
+
+The first four five-minute runs took approximately 745, 614, 705 and 734 wall seconds respectively on the busy software renderer. The last run continued to 310 game seconds in 518 wall seconds including start and captures. It then had 20 sugar, no protein, three workers and 14 stores. Chromium screenshot timing can affect live input. Only compare sweeps with matched command ticks for small differences.
+
+* Worker 02 was already a pupa. She emerged at about 180 s in every run, and made six stores by minute five on the taught run. The moth-first worker got her younger sister earlier but 02 had only made **one** store by then. See [the boulder crossing](#following-a-hand-walked-trail) for the hand-steered version.
+* In the preview I queued the meal and dig at 43.13. I saw 01 serve, finish the room by 69.33, go straight back to the northwest patch and store her third load at 136.20. An earlier check had mistaken the last pickup for a payment. The replay now waits for the pantry. The 120 s row comes from the frame log even though the screenshot after that last delivery was already late.
+* The one-click control still leaves a long stretch with no new player input. Its ~15 sugar at 120 s does not resolve that. None of these home workers reported a reserve hold. The first such holds were **Red** workers at 201.77–202.10 s. Home workers spent up to 1.13 s each awaiting orders across transitions, in addition to time awaiting the opening click. We do not have a no-idle result. A worker can be busy while the player is bored.
+* The separate scout run saw the two-minute assignment start at 66.13 s, Plum #18 at 84.20, a repeat on it at 86.53 and a payment by 120.67. In the same-tick comparison (`node tests/first-scout-run.js`), keeping the moth yielded 20 sugar, 2 protein, 3 meals and 16 deliveries at minute five. Scouting found nine patches including a beetle and left 12 / 0, 3 meals and 10 deliveries. Breaking off to repeat the new plum left 24 / 0, **one** meal and 14 deliveries. 02 still paid in six times. More visible growth in one pile can mean a hungrier nursery.
+
+### Testing the cause
+
+Build replayable saves with `node tests/opening-brood-run.js /tmp/oak-brood`, then run `node tests/opening-beetle.js /tmp/oak-brood`. The first meal was served at 28.77 s on one trip with N, 30.57 on repeat with N and 75.87 on repeat with no N. Worker 03 emerged at 268.73, 270.53 and 315.83 respectively. Delaying the order until 70 moved emergence to 340.53. Starting with only sweet and leaving Auto to find protein took 450.67 to produce 03. Denying all protein left two workers at 480. Nothing feeds a pupa. A pantry receipt alone does not start this clock.
+
+The early and later fed saves at 300 had 21 sugar and 7 protein and the same visible beetle. Digging and sending the colony gave a paired lift at 307 versus 348.47 and deposits at 318.80 versus 358.80. This is an opportunity to spend the earlier worker on something the first worker cannot carry alone. In `node tests/first-reserve-run.js`, letting 01 take the last fruit at 182.07 instead diverted 02 to Moth. Redirecting 01 during the return left enough for 02 to make the expected Peach receipt at 196.4.
+
+### A route we should never have taught
+
+A separate developer tried the southern savory scent, used C to backtrack from a beetle and then chose the northwest moth. That failed excursion left **34 turns** in the next learned trail. Both sisters took the detour. Coming all the way back to the gate empty now starts a fresh walk. The replay served the first meal at about 53 seconds. A cancelled repeat also kept claiming to repeat. Now it says which remaining leg the worker will finish.
+
+At the same beetle 02 later gave up at 294.37 even though C had already called a partner. Replaying the saved position at 256.37, releasing 01 at 264 and trying C at 273, 283, 291 and 293 now paired them at 296.33. Two portions left the beetle and made it home. Waiting only extends for an actual helper coming to this beetle. `tests/crew-lift.test.js` covers recall and the no-helper case. This challenge used 1× to 117 s and speed changes later. It also exposed a Scout offer changing workers while the pointer stayed still, and dead time around feeding and before emergence. Those are separate follow-ups.
+
+### Does one standing order win?
+
+**Headless.** Run `node tests/policies.js --standing --details`. In three openings and six seeds, the same first worker found the nearest sweet scent, returned and got the colony digging when necessary. At the first whole second with at least six workers and known fruit, branch the saved position. Auto keeps its scaled reserve. Focus once calls free foragers to the nearest known fruit until depletion. Fixed 32 changes the reserve without choosing a patch. Continue to 30 minutes of simulation. No region, landing race or outside aid in these isolated yards.
+
+All 54 colonies lived and held the hot spell. Each cell shows **final sugar / deliveries / workers lost**. Higher stores need interpretation alongside deaths and the cost of lost work.
+
+| Opening and seed | Auto | Focus once | Fixed 32 |
+| --- | ---: | ---: | ---: |
+| Oak 12 | 27 / 109 / 0 | 18 / 104 / 0 | 20 / 105 / 0 |
+| Oak 20 | 31 / 111 / 0 | 30 / 110 / 0 | 28 / 109 / 0 |
+| Oak 42 | 31 / 111 / 0 | 29 / 110 / 0 | 25 / 108 / 0 |
+| Oak 73 | 29 / 110 / 0 | 30 / 110 / 0 | 28 / 109 / 0 |
+| Oak 77 | 21 / 106 / 0 | 27 / 109 / 0 | 21 / 106 / 0 |
+| Oak 1234 | 23 / 107 / 0 | 27 / 109 / 0 | 25 / 108 / 0 |
+| Lean 12 | 10 / 103 / 0 | 13 / 104 / 0 | 12 / 104 / 0 |
+| Lean 20 | 24 / 98 / 1 | 20 / 96 / 1 | 12 / 92 / 2 |
+| Lean 42 | 25 / 110 / 0 | 15 / 105 / 0 | 25 / 110 / 0 |
+| Lean 73 | 7 / 101 / 0 | 16 / 104 / 0 | 11 / 103 / 0 |
+| Lean 77 | 12 / 101 / 0 | 13 / 102 / 1 | 16 / 103 / 0 |
+| Lean 1234 | 9 / 101 / 0 | 15 / 104 / 0 | 11 / 102 / 0 |
+| Crossing 12 | 13 / 101 / 0 | 13 / 101 / 0 | 11 / 100 / 0 |
+| Crossing 20 | 4 / 98 / 0 | 6 / 99 / 0 | 8 / 100 / 0 |
+| Crossing 42 | 8 / 99 / 0 | 6 / 98 / 0 | 8 / 99 / 0 |
+| Crossing 73 | 4 / 98 / 0 | 6 / 99 / 1 | 5 / 98 / 1 |
+| Crossing 77 | 26 / 109 / 0 | 0 / 94 / 1 | 8 / 100 / 0 |
+| Crossing 1234 | 13 / 103 / 0 | 5 / 99 / 0 | 0 / 96 / 0 |
+
+Auto ended with less sugar than at least one equally viable choice in 9 pairings. The corresponding figures were 10 for one Focus and 14 for Fixed 32. Mean stores were 17.6, 16.1 and 15.2. Auto's weakest delivery ratio was 97.1% of the best single policy on Lean 73. This is a narrow comparison. Equal survival leaves the survival tradeoff open. Reissuing Focus after each depletion is a different policy.
+
+
+[Renewed orders and the daughter race](research/reserve-choices.md) challenge that result. Reissuing Focus four to seven times still ended richer in all 18 isolated openings. With a landing deadline (`node tests/policies.js --standing --race --details`), seed 42 Auto had 26 sugar from 606 deliveries and launched at 610, landing at 645. Repeated Focus had 89 from 795 but lost the site to Red at 966 without launching. A single Moth trip before returning that worker to Auto left 83 from 779 and secured the site at 885. These comparisons expose an opportunity cost. They leave a strong case for repeatedly focusing when only local stores matter. See also [timing a regroup](research/regroup.md).
+
+### First receipt after expansion
+
+**Agent run, 16 December, 05:05–06:04 UTC.** Clean index, Node 24, `npm ci --no-fund --no-audit`, `npm run test:all -- --jobs 2 --timeout 900`. The suite reached Chromium after 1,355 passing simulation and server checks. Under concurrent rendering on a four-CPU quota the first campaign run timed out after a minute of wall time. A seed-42 summer at t=1638 sends a queen to Rose Garden. At the first timeout only about 27 game seconds had elapsed there. Following the same summer in the simulation showed the new worker tending brood first, then prospecting and choosing honeydew. Arrival at t=1673.03, two sugar on the shelf 52.8 seconds later, from 5 to 7. A separate client reached the receipt and dispatched six sugar at t=1726. It then exceeded the click timeout on the way back to Oak.
+
+Only the static ground is reusable. Switching between two sites used to repaint seven million pixels plus detail on every change. Keep two backgrounds keyed by terrain, habitat, entrance and obstacle geometry. Relocation or a new passage must invalidate the old view. Two additional rendering regressions passed. The tradeoff is up to about 27 MiB of extra bitmap storage. The revised first-receipt check still fails if the simulation takes over 80 seconds. It allows 240 wall seconds here. Keep measuring actual performance separately.
+
+A return from the archive timed out on the first build too. On web build `177916e0a9b31fbb9a62`, `python3 tests/archive.py` exercised extinction, restart, reload and both directions of restore successfully. `tests/save.py` passed storage errors and competing tabs on the earlier build. `tests/encounter.py` passed through recovery after allowing more time for navigation. The first `tests/frontier-crowd.py` timed out joining after a simulated day. A retry measured **13.69 s** on the first join, then Rift Pool held with four guards and Okinawa Verge fell after three claims. Longer wall allowances on startup say nothing about acceptable service latency. The longer run is still open.

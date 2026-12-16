@@ -3,6 +3,7 @@
 import {planRoute} from './trail.js'
 import {webRisk} from './webs.js'
 import {dist,point} from './terrain.js'
+import {compareCrossing} from './flood-walk.js'
 
 function distance(p,a,b){
   const x=b.x-a.x,y=b.y-a.y
@@ -42,6 +43,8 @@ export function retrace(n,r){
   const points=recoverBends(s.home,f,r.path)
   const plan=planRoute(s,f,points),direct=planRoute(s,f)
   if(!plan.path.length||!direct.path.length)return {note:'The old path is blocked.'}
+  const water=compareCrossing(s,f,r,plan,direct)
+  if(water)return {points,id:f.id,water,note:water.note}
   const estimate=p=>cost(s,p)
   return {points,id:f.id,note:'Today’s round trip · old trail ~'+estimate(plan)+' / direct ~'+estimate(direct)+
     '. Review the draft before replacing any trail.'}
@@ -66,13 +69,43 @@ export function taughtReturn(n,fresh=false){
   const {record,food}=entry
   if(fresh)entry.offered=true
   if(!food?.amount||food.fell!==entry.fell||!food.seen)return
-  const draft=retrace(n,record)
+  return returnDraft(n,record,food)
+}
+
+function returnDraft(n,record,food){
+  const s=n.sim,draft=retrace(n,record)
   if(!draft?.points?.length||draft.id!==food.id)return
   const current=planRoute(s,food,food.planned?.points)
   const saved=planRoute(s,food,draft.points)
   const title=food.name+' #'+(food.id+1)+' · ~'+cost(s,saved)+' vs ~'+cost(s,current)+(food.planned?' marked':' direct')
   return {...draft,title,current,marked:!!food.planned}
 }
+
+// Before Orders opens, Brood can copy a return Worker 01 actually stored.
+// This preview reads the existing recording, including after a reload. It
+// never changes the outbound trail or submits a new standing order.
+export function firstReturn(n,id){
+  const s=n?.sim
+  if(!s||n.id!=='home'||s.rooms||s.issued!==1||s.over||n.owner!=='us')return
+  const f=s.foods[id]
+  if(!f?.seen||!f.taught||!f.amount||f.heavy||f.planned||f.alarm>s.time)return
+  // An ordinary Repeat can replace the latest walk while the founding
+  // trip remains in the archive. Prefer the newest real bend still there.
+  const matches=r=>r.worker===1&&r.rooms===0&&r.seed===s.seed&&!r.sampled&&
+    r.generation===(s.lineage?.generation??0)&&r.fate==='Delivered'&&
+    r.cargo===f.kind&&r.name===f.name&&r.source&&dist(r.source,f)<1&&r.start>=(f.fell||0)
+  for(let i=(n.memories?.length??0)-1;i>=0;i--){
+    const r=n.memories[i]
+    if(!matches(r))continue
+    const draft=returnDraft(n,r,f)
+    if(!draft)continue
+    // A shortest path already winds around obstacles. Offer only a bend
+    // beyond the same seven-unit tolerance used to recover the markers.
+    const direct=draft.current.path
+    if(draft.points.some(p=>direct.slice(1).every((q,i)=>distance(p,direct[i],q)>7)))return draft
+  }
+}
+
 export function forgetBend(s,food){
   if(guided.get(s)?.food===food)guided.delete(s)
 }

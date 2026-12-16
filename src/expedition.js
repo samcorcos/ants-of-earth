@@ -1,3 +1,5 @@
+import {timeLeft,launchWindow} from './trip-time.js'
+import {raidFieldTime,raiding} from './raids.js'
 import {nurseryOrders} from './brood-relief.js'
 import {atlasView} from './unlocks.js'
 import {recoveryHTML} from './recovery.js'
@@ -8,12 +10,13 @@ import {chamberStatus,roseDuty,roseCost} from './staffing.js'
 import {reserveLabel} from './reasons.js'
 import {rushAvailable} from './trail-path.js'
 import {washHTML} from './markers.js'
-import {studySite} from './fieldnotes.js'
+import {introduction,studySite} from './fieldnotes.js'
 import {pathsHTML} from './paths.js'
 import {pantryTime,normalReserve} from './economy.js'
 import {kinWarning} from './kin-flight.js'
 import {relayNotice} from './kin-relay.js'
 import {migrationTime} from './shoreline.js'
+import {migrationWalk} from './greenways.js'
 import {shoreAdvice} from './mechanics/shoreline.view.js'
 import {pacificHTML} from './pacific.js'
 import {ageInfo} from './cohorts.js'
@@ -25,16 +28,17 @@ import {borderHTML} from "./border.js"
 import {crossingLinks} from './estrangement.js'
 import {refugeHTML} from './refuge.js'
 import {reliefHTML} from './relief.js'
-import {caretakerHTML,delegateHTML,firstRoomHTML} from './caretaker.js'
+import {caretakerHTML,delegateHTML,firstRoomHTML,releaseAdvice} from './caretaker.js'
 import {scentBarrier,scentAdvice} from './scent.js'
 import {queenHTML} from './queens.js'
 import {redRegionHTML,redRaceNote} from './red-region.js'
 import {reclaimHTML} from './recolonize.js'
 import {pledgeHTML} from './pledge.js'
-import {seasonHTML,flightWarning} from './seasons-long.js'
+import {seasonHTML,flightWarning,landingWeather} from './seasons-long.js'
 import {muster,partyNames} from './foray.js'
 import {ancestryHTML} from './ancestry.js'
 import {specialHTML} from './budding.js'
+import {cuttingHTML} from './cultivar.js'
 import {kinHTML} from './kin-trade.js'
 import {supplyRoute,supplyTime} from './supply.js'
 import {endingsHTML,endingTitle} from './endings.js'
@@ -66,17 +70,27 @@ export function ecologyHTML(s){
 function selectMigrant(a,n){
   if(readiness(a,n,1))return ''
   const s=a.sim
-  const seconds=migrationTime(a,n)
-  const list=available(s).map(b=>{
+  const crew=available(s)
+  // A settled sister may predate the current queen, or have arrived from
+  // another nest. Only use the resident baseline for local workers.
+  const generation=b=>b.career?.inherited?.generation??(b.origin?null:s.lineage?.generation)
+  const compare=crew.some(b=>b.origin||generation(b)!==s.lineage?.generation)
+  const list=crew.map(b=>{
+    const walk=migrationWalk(a,n,b.role)
+    const seconds=walk?.seconds??migrationTime(a,n)
     const {early,late}=ageInfo(s,b)
     const size=b.career?.frame?.size||0
     const upkeep=climateCost(biasOf(s,b),n.id)+22*size
     const strength=size===1?'solo beetle lifts':size===-1?'slower with food':b.role
     const left=late<=seconds?'may die on the way':Math.floor(Math.max(0,early-seconds)/60)+'–'+Math.ceil((late-seconds)/60)+' min left'
-    const txt='Send #'+b.number+' · '+strength+' · '+(upkeep>0?'+':'')+upkeep+'% sugar there'
+    const timing=walk?(size?' · '+b.role:'')+' · '+walk.label+' '+seconds+'s':''
+    const txt='Send #'+b.number+' · '+strength+timing+' · '+(upkeep>0?'+':'')+upkeep+'% sugar there'
     // Her inherited schedule follows the destination's local time.
     const grain=s.lineage?.species==='seed'?'<br>On arrival · '+grainClock(s,b,n.sim.time+seconds-s.time):''
-    return button('chooseMigrant:'+n.id+':'+b.id,txt+'<br>'+left+' · '+(b.career?.delivered||0)+' loads here'+grain)
+    const gen=generation(b),loads=b.career?.delivered||0
+    const family=compare?'<br>'+(Number.isInteger(gen)?'Model Gen '+gen:'Birth family unrecorded')+(b.origin?' · migrant':''):''
+    const record=loads+' career '+(loads===1?'load':'loads')
+    return button('chooseMigrant:'+n.id+':'+b.id,txt+family+'<br>'+left+' · '+record+grain)
   })
   return '<details><summary>Choose which sister to send</summary>'+desc('Spend 1 sugar. Remaining life depends on field work. The sugar estimate includes body size and local climate before weather.')+list.join('')+'</details>'
 }
@@ -129,6 +143,22 @@ function openingAtlas(w,n,next){
     desc(ready?'A flight takes '+cost(ready).sugar+' sugar and '+cost(ready).protein+' protein from this pantry. Which trail will you build first?':blocked(w,targets[0]))+
     targets.map(b=>button('site:'+b.id,b.name+' · '+(b.id==='garden'?'Tend aphids before rain':b.id==='house'?'Reach the jam without being seen':b.detail))).join('')+contested+'</section>'
 }
+// The older journey resolves first on ties. A counterattack can clear
+// the source before entry, between entry and theft, or after both.
+const contestTime=22
+function counterAdvice(w,n,power){
+  if(power<n.defense)return ''
+  const raid=w.trips.find(t=>t.from===n.id&&t.kind==='theft'&&t.field&&t.progress<1&&
+    site(w,t.to)?.owner==='us'&&raiding(w,t))
+  if(!raid)return ''
+  const target=site(w,raid.to).name
+  const window=launchWindow(raid,contestTime+raidFieldTime)
+  if(window)return desc('A win can keep Red out of '+target+'. At most '+window+'s to launch.')
+  if(launchWindow(raid,contestTime))
+    return desc('Red reaches '+target+' first. A win can prevent theft. Your workers still need cover.')
+  return desc('The raid at '+target+' ends first. Protect the entrance now.')
+}
+
 function choices(w,n,next,view){
   const a=site(w),s=a.sim
   if(n.owner==='us'&&n.sim?.incubation)return desc('The queen has landed. Visit when her first worker emerges.')
@@ -167,7 +197,7 @@ function choices(w,n,next,view){
         migration(a,n)+desc('Visiting returns your current worker to colony duty.')+
         delegateHTML(w,n)+caretakerHTML(w,n)+button('aid:'+n.id,a.aid===n.id?'Stop automatic relief':a.respond?'Replace emergency sharing with relief here':'Share surplus with this nest',a.aid===n.id?'active':'')+
         desc('One relief route per nest. Send six when this nest has fewer than seven and '+a.name+' has at least 16.')+
-        pledgeHTML(w,a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+button('branch:'+n.id,'Grant independence…'))
+        pledgeHTML(w,a,n)+(adjacent(a.id,n.id)?refugeHTML(w,a,n):'')+releaseAdvice(w,n)+button('branch:'+n.id,'Grant independence…'))
   }
   if(n.owner==='kin')return stock(n.sim)+caretakerHTML(w,n)+
     desc('This branch governs itself. With six workers, five brood meals and enough stores to keep 12 sugar and 2 protein, it can settle neighboring sites.')+relayNotice(w,n)+
@@ -184,24 +214,30 @@ function choices(w,n,next,view){
         button('orders','Fruit trails at '+a.name):''):''
     return desc('Red has '+n.defense+' defense and '+n.stores+' sugar. Each contest reduces defense. At zero the site opens to queens.')+redRegionHTML(n)+
       (adjacent(a.id,n.id)?button('raid:'+n.id,block||'Contest · '+power+' strength · 5 sugar','primary',!!block)+
-        (block?'':desc(partyNames(party)+' away for 44s · '+left+' stay'+(left<6?' · flights stop':'')+'. Arrive in 22s. A win brings back up to two sugar.')+
+        (block?'':counterAdvice(w,n,power)+
+        desc(partyNames(party)+' away for '+(2*contestTime)+'s · '+left+' stay'+(left<6?' · flights stop':'')+'. Arrive in '+contestTime+'s. A win brings back up to two sugar.')+
         desc(party.length+' of '+cap+' places filled by healthy workers on Auto. Guard posts add '+a.defense+' strength.'+
           (power<n.defense?' This party can weaken the site but cannot clear it alone.':''))):desc('Move to a neighboring nest to launch a raid.'))+refuel
   }
   const locked=blocked(w,n)
+  const weather=view.network&&s.lineage.species==='fungus'?landingWeather(w,n.id,locked?0:duration(n)):undefined
+  const context=introduction(s.lineage.species,n.name)
   const c=cost(n)
   const race=redRaceNote(w,n,duration(n))||kinWarning(w,n)?.status
   const recovery=recoveryHTML(w,n)
-  if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')
+  const plan=locked&&n.owner==='wild'&&adjacent(a.id,n.id)&&
+    !w.trips.some(t=>t.to===n.id&&(t.kind==='found'||t.kind==='kin'))?cuttingHTML(s,n.id,false,weather):''
+  if(recovery&&locked)return recovery+(race?'<p class="alarm">'+race+'</p>':'')+plan
   return recovery+'<small>FROM '+a.name.toUpperCase()+' · '+duration(n)+' SECONDS</small>'+
     (race?'<p class="alarm">'+race+'</p>':'')+
     desc('A queen costs '+c.sugar+' sugar and '+c.protein+' protein. '+(s.lineage.species==='guard'?'Regular flights assume worker help. 3/4 places filled. Compare budding below.':'Founding is compressed.')+' Follow to scout a patch and raise the first brood. Delegate and her first worker starts on Auto with one protein in reserve.')+
+    (context?desc(context):'')+
     (flightWarning(w,n)?desc(flightWarning(w,n)):'')+
-    (locked?'<strong>'+locked+'</strong>'+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
+    (locked?'<strong>'+locked+'</strong>'+plan+w.nodes.filter(b=>b.owner==='us'&&b!==a&&adjacent(b.id,n.id)).map(b=>button('visit:'+b.id,'Travel to '+b.name)).join(''):
       '<p>After departure · '+(s.sugar-c.sugar)+' sugar, '+(s.protein-c.protein)+' protein</p>'+
       (s.sugar-c.sugar<6?'<p class="alarm">Low reserve after this flight. Losing the race costs the full investment.</p>':'')+
-      mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>'<article class="flight plan"><b>'+f.name+'</b><span>'+f.detail+'</span>'+
-        button('guideFound:'+i,'Follow queen','primary')+button('found:'+i,'Delegate founding')+'</article>').join('')+specialHTML(s,n.id,duration(n)))
+      cuttingHTML(s,n.id,true,weather)+mateHTML(s,c.protein)+'<small>CHOOSE THE NEXT GENERATION</small>'+founders(s,n.id).map((f,i)=>'<article class="flight plan"><b>'+f.name+'</b><span>'+f.detail+'</span>'+
+        button('guideFound:'+i,'Follow queen','primary')+button('found:'+i,'Delegate founding')+'</article>').join('')+specialHTML(s,n.id,duration(n),weather))
 }
 export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,summer:true,frontier:false}){
   const map=atlasView(w,view)
@@ -216,7 +252,7 @@ export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,
     (notice?'<p class="notice">'+notice+'</p>':'')+relayNote(w)+
     (w.bypass?.includes(n.id)?desc('Direct supply trail · '+linkName(w,w.bypass)+
       (w.bypass.every(id=>site(w,id).owner==='us')?' · 25s':' · regain both nests to reopen')):'')+
-    map.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+Math.ceil(t.duration*(1-t.progress))+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
+    map.trips.map(t=>'<div class="moving">'+ (t.special?.label||(t.cargo==='protein'?'Protein':tripNames[t.kind]))+' → '+site(w,t.to).name+' · '+timeLeft(t)+'s<progress max="1" value="'+t.progress+'"></progress></div>').join('')+
     '<hr>'+(n===a?'':'<small>'+names[n.owner].toUpperCase()+'</small><h2>'+n.name+'</h2>'+(n.owner==='us'?'':desc(n.detail)))+(n.id==='coast'?pacificHTML(w):'')+borderHTML(w,n)+shoreAdvice(w,n)+reclaimHTML(w,n)+choices(w,n,next,view)+(view.network&&n.sim?.stats.delivered?button('memory','Trail memories'):'')+
     (view.network?seasonHTML(w):'')+
     (!view.network||!w.unlocked&&!w.log.length?'':'<hr><small>FIELD REPORTS · '+ours(w).length+(ours(w).length===1?' NEST':' NESTS')+'</small>'+
@@ -224,7 +260,7 @@ export function expeditionHTML(w,id,notice,next,flight=false,view={network:true,
     '</section></div>'
 }
 export function restartHTML(chosen){
-  return '<h2>Choose a lineage</h2>'+desc('Choose for the next fresh season. Each species plays on the same California map. Places below are real study locations.')+
+  return '<h2>Choose a lineage</h2>'+desc('Choose for the next season. The study sites below are real. The colonies on this California map are imagined.')+
     species.map(v=>button('species:'+v.id,'<b>'+v.name+'</b> · '+studySite(v.id)+'<span>'+v.detail+'</span>','flight '+(chosen===v.id?'active':''))).join('')+
     '<h2>Jump to expansion</h2>'+desc('Replace this save with a colony grown through its first heat wave. Ten workers, two chambers and a queen ready to fly.')+
     button('established','Begin with an established colony','primary')

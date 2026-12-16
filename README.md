@@ -21,6 +21,12 @@ Recordings stay in browser storage, separate from your saves. No camera, desktop
 
 **Offline solo play.** Run `npm run build`, then `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web`. Visit the [local site](http://127.0.0.1:4173/) online once to cache the game in a supported browser. The site also works under an HTTPS subpath. Serve only `dist/web`. Clearing site data removes local saves. The shared frontier needs the Node server above.
 
+**Teach a trail.** Walk around the rock with WASD and press E beside the peach. Bring one load home and choose **Teach route**. For hands-off harvesting, click the gold scent once. After the first delivery, open **Brood** and choose **Repeat Peach**. Worker 02 can take over the run when she emerges. If you take the last piece first, she’ll find other work.
+
+**Put the next meal to work.** Click the coral scent northwest of home. A worker already carrying sugar will finish that delivery before turning. With a moth load on the way, press **N** to feed a larva, then **K** to dig the first chamber on the way back. Repeat continues. Each queued stop can be skipped with the same key before it starts. Watch the two clocks. Worker 02 was already a pupa. Feeding the larva starts Worker 03’s development.
+
+**Scout or finish the moth.** With Worker 02 set to repeat the fruit run, feed a larva and dig the first chamber. The goal offers Worker 01 a two-minute scouting shift. She leaves the moth and stops feeding. If she finds food close by, **Repeat here** puts her on that new route. Leave the goal alone to finish the moth instead.
+
 **Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.
 
 **Give a worker time to finish.** Click a scent at a daughter nest and visit another nest before she reaches it. She will keep making safe solo trips until the patch runs out. Shift-click to make just one trip. In Fair Oaks Park, watch a sister follow the shaded rim to the peach. Lifting Repeat in cloud cover can save a trip across the clearing. In a harvester nest, inspect the hours each sister can gather seeds before choosing who to send.
@@ -81,7 +87,7 @@ You start as the colony's only worker. Follow a scent. When a sister emerges, tr
 | What you want to do | Controls |
 | --- | --- |
 | Walk or harvest | Click the ground or a scent. WASD steers. E collects nearby food or uses the entrance. |
-| Keep one worker on a route | Click a scent or patch. Click it again to finish this trip or press T to take over. Use Shift-click for one trip. In Orders, hold Send me to repeat. |
+| Keep one worker on a route | Click a scent or patch. Click it again to finish this trip or press T to take over. Use Shift-click for one trip. In Orders, choose Repeat or Once under Send me. |
 | Teach a detour | While carrying fruit, right-click a bend or press Shift + a direction. Once home, open Orders → Teach this detour before the next delivery. Compare travel times and check where Red is now. Only a confirmed trail survives a reload. |
 | Watch another worker | Workers → Inspect changes jobs. Follow selects a worker and releases the last one to Auto. I inspects the current worker. T toggles Auto. |
 | Find a route | V fits the whole yard. Scroll to zoom in, WASD to pan. V or F restores your zoom and follows your worker. M toggles macro view with 3D outdoors on WebGL 2 devices. |

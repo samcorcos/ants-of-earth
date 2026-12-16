@@ -1,4 +1,5 @@
 // node tests/review-creek.js [--save /tmp/creek.json] [--flood]
+// node tests/review-creek.js --breakfast /tmp/kitchen.json
 // node tests/review-creek.js --incident /tmp/incident.json
 // node tests/review-creek.js --raid /tmp/raid.json
 // node tests/review-creek.js --relief
@@ -17,7 +18,7 @@ import {groupOrder} from '../src/groups.js'
 import {pledgeOrder} from '../src/pledge.js'
 
 const {values} = parseArgs({options:{
-  save:{type:'string'},flood:{type:'boolean'},incident:{type:'string'},raid:{type:'string'},relief:{type:'boolean'}
+  save:{type:'string'},breakfast:{type:'string'},flood:{type:'boolean'},incident:{type:'string'},raid:{type:'string'},relief:{type:'boolean'}
 }})
 
 function run(w,seconds){
@@ -69,7 +70,17 @@ if(values.raid){
 }
 dig(start,'house')
 order(start,'reserve','house')
+// The first room can fill while Red claims the garden. Give Pantry Lane
+// time to dig a second one before inviting three sisters from Oak Hollow.
+order(start,'plan','house')
 enter(start,'home')
+if(values.breakfast){
+  const s=site(start,'house').sim
+  // Return during the third breakfast to see whether the edge is busy.
+  until(start,()=>s.ecology.age>=300&&s.ecology.kitchen.next,500)
+  save(start,values.breakfast)
+  process.exit(0)
+}
 until(start,()=>site(start,'garden').owner==='red',600)
 assert.equal(readiness(site(start),site(start,'house'),3),'')
 order(start,'move3','house')

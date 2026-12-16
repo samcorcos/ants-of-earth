@@ -6,6 +6,8 @@ import { drawYard } from './yard.js'
 import { entrance } from './tunnels.js'
 import { sugarPerLoad } from './economy.js'
 import { icon } from './icons.js'
+import {repeatBlock} from './haul.js'
+import {stoppedLesson} from './first-reserve.js'
 
 export function beginHandoff(s,event){
   if(event.number!==2 || (s.habitat && s.habitat!=='home') || !s.history || s.history.handoff)return false
@@ -77,13 +79,24 @@ function film(ctx,s,a){
 export function handoffMessage(s,a,record){
   if(!a)return 'Your sister died before she could return.'
   const errand=s.firstTrip
-  if(errand?.blocked&&a.career?.fed&&!a.career.delivered)
-    return errand.name+' · '+errand.blocked+'. She fed a larva from the pantry.'
+  const stopped=stoppedLesson(s,a)
+  const unavailable=errand?.blocked==='finishing a meal'?'Worker 01 kept the nursery stop.':
+    errand?.blocked?errand.name+' · '+errand.blocked+'.':stopped
+  const loop=errand?.repeat&&a.haul?.source===errand.source
+  const patch=loop&&s.foods[errand.source]
+  const nursing=a.task==='feed'||a.task==='tunnel'&&a.job==='feed'
+  const empty=!a.load&&a.task==='home'&&a.job==='enter'
+  const blocked=loop&&repeatBlock(s,a,patch)
+  if(unavailable&&a.career?.fed&&!a.career.delivered)
+    return unavailable+' She fed a larva from the pantry.'
   if(a.career?.firstTrip){
     const r=a.career.firstTrip
-    const why=errand?.blocked?'First trail unavailable. ':errand&&errand.source!==r.source?'Changed trails. ':''
+    const why=errand?.blocked?'First trail unavailable. ':errand&&errand.source!==r.source?(stopped||'Changed trails.')+' ':''
     const actor=r.manual?'You ':'She '
     const food=(r.packed?'packed ':'stored ')+r.units+' '+r.load+' from the '+r.patch
+    if(nursing)return why+actor+food+'. She’s feeding a larva.'
+    if(loop&&errand.source===r.source&&!a.haul.nurseTrip&&!a.haul.feedOnce&&!empty&&!blocked)
+      return why+actor+food+'. She’ll repeat while you explore.'
     return why+actor+food+(a.career.fed?' and fed a larva.':'.')
   }
   if(a.career?.delivered){
@@ -92,8 +105,16 @@ export function handoffMessage(s,a,record){
     if(a.career.fed)return 'She stored '+haul+source+' and fed a larva.'
     return 'She stored '+haul+source+'.'
   }
-  if(errand?.blocked)return errand.name+' · '+errand.blocked+'. She’s following colony priorities.'
   if(a.task==='flee')return 'She’s retreating. Scout a safer trail while she recovers.'
+  if(errand?.blocked)return unavailable+' She’s following colony priorities.'
+  if(stopped&&a.auto&&['move','idle'].includes(a.task))return stopped+' She’ll look for another job.'
+  if(loop){
+    if(empty)return a.reason+'. She’s returning empty.'
+    if(!a.load&&blocked)return blocked+'. She’ll look for another job.'
+    if(!a.load&&patch?.amount===1)return errand.name+' #'+(errand.source+1)+' has one load left. She’s going for it.'
+    if(!nursing&&!blocked)
+      return 'She’s repeating the '+errand.name.toLowerCase()+' run. You can scout for a new patch or dig.'
+  }
   const player=s.ants.find(b=>b.id===s.player)
   const digging=player?.task==='dig'||player?.task==='tunnel'&&player.job==='dig'
   const needSugar=s.sugar===0 && a.load!=='sugar' && player?.load!=='sugar'
@@ -104,7 +125,7 @@ export function handoffMessage(s,a,record){
     const ending=needSugar?'. Find sugar now.':digging?' while you dig.':'. You can keep exploring.'
     return 'She’s bringing '+a.load+' home'+ending
   }
-  if(a.task==='feed'||a.job==='feed'&&a.task==='tunnel')return 'She’s feeding the brood. You can bring in the next meal.'
+  if(nursing)return 'She’s feeding the brood. You can bring in the next meal.'
   if(a.task==='waiting')return 'She needs another worker to lift this beetle.'
   if(a.task==='forage'){
     const f=s.foods[a.source]
@@ -138,7 +159,7 @@ export function drawHandoff(s,hidden=false){
     ui.watch.dataset.act='watch:'+record.id
   }
   const a=s.ants.find(b=>b.id===record.id)
-  const nursed=s.firstTrip?.blocked&&a?.career?.fed&&!a.career.delivered
+  const nursed=(s.firstTrip?.blocked||stoppedLesson(s,a))&&a?.career?.fed&&!a.career.delivered
   const done=!a || !!a.career?.delivered || !!nursed
   const watching=a?.id===s.player
   const now=performance.now()
@@ -162,7 +183,14 @@ export function drawHandoff(s,hidden=false){
   const player=s.ants.find(b=>b.id===s.player)
   ui.canvas.hidden=done
   ui.watch.hidden=watching||!a
-  ui.dig.hidden=done||!player||player.inside||player.task!=='idle'||!!player.load||s.sugar<1||s.rooms>=4
+  // A teacher can still be on her last walk or unloading at the pantry.
+  // Dig uses the usual after-delivery queue and never discards her cargo.
+  const passed=s.firstTrip?.repeat&&a?.haul?.source===s.firstTrip.source&&player?.number===1
+  const free=player?.task==='idle'&&!player.inside&&!player.load
+  const finishing=passed&&!player.haul&&!player.afterDrop&&(
+    player.task==='forage'||player.task==='scout'||player.task==='idle'||
+    player.load&&player.job==='deposit'||player.task==='deposit')
+  ui.dig.hidden=done||!(free||finishing)||s.sugar<1||s.rooms>=4
   write(ui.label,!a?'SISTER 02 · LOST':nursed?'SISTER 02 · FIRST MEAL':done?'SISTER 02 · FIRST DELIVERY':'SISTER 02 · LIVE')
   write(ui.message,handoffMessage(s,a,record))
   if(!done && now-ui.last>=40){

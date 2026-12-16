@@ -1,5 +1,5 @@
 // Original vector plates in the style of a naturalist's pocket sketchbook.
-import {visibleWeb} from './webs.js'
+import {visibleWeb,passages} from './webs.js'
 
 function sketch(path, color = '#403421', width = 1.5, fill = 'none') {
   return `<path d="${path}" fill="${fill}" stroke="${color}" stroke-width="${width}"/>`
@@ -118,6 +118,10 @@ const studies={
     'fernandoGarcia21/Atta-Realized-Niche-Breadth']
 }
 export const studySite=id=>studies[id]?.[1]
+export function introduction(id,site){
+  if(id!=='guard'&&id!=='fungus')return ''
+  return 'At '+site+', <i>'+studies[id][0]+'</i> is a simulated introduction.'
+}
 const source=(repo,label)=>`<a style="color:var(--gold)" href="https://github.com/${repo}" target="_blank" rel="noopener noreferrer">${label}</a>`
 function fieldGuide(id){
   const [animal,place,observation,tip,repo]=studies[id]||studies.trail
@@ -178,10 +182,10 @@ const discoveries={
     r=>r.count+' aphids were on the stem during a ladybird visit. One tender can chase a single beetle here. Watch for a pair when honeydew sits uncollected.'],
   silk:['Where the carriers converge',silkPlate,
     'Some spiders attach sticky silk to the ground. An ant can blunder into it even without walking into a visible sheet of webbing.',
-    r=>r.count+' loaded passages crossed this patch. The spider follows traffic from both colonies at food you’ve discovered. A snagged Red carrier can warn her nest. Reroute your loads or clear the silk for both sides.'],
-  sisters:['Same nest, different families',()=>plate('An older, larger worker beside two smaller sisters',ant(76,62,1.54,-15)+ant(189,47,1.04,15)+ant(265,65,.88,-20)),
-    'A daughter usually gets half her genetic material from the queen and half from one male. Sisters may have different fathers. Nutrition during development also shapes real workers.',
-    r=>'Worker '+r.count+' was still alive when the next family emerged. Compare their food needs in Workers. The four size loci and the exact sugar costs are game rules.'],
+    ()=>passages+' or more loaded passages can draw the spider. Both colonies leave tracks, even far from your scouts. A snagged Red carrier can warn her nest. Reroute your loads or clear the silk for both sides.'],
+  sisters:['Same nest, new queen',()=>plate('Three workers of different sizes',ant(76,62,1.54,-15)+ant(189,47,1.04,15)+ant(265,65,.88,-20)),
+    'After a daughter queen takes over, workers from the previous queen can help rear her brood. Genes and nutrition both shape worker size.',
+    r=>'Worker '+String(r.count).padStart(2,'0')+' kept her original traits. Compare food needs in Workers. The four size loci and exact sugar costs are game rules.'],
   delay:['The waiting brood',brood,
     'Adults can keep running on sugar while larvae lack the protein they need to grow. Even a thriving trail can hide a failing nursery.',
     r=>r.count+' larvae were waiting after 90 seconds with no protein in store. Check Alerts for a one-time delivery. For a lasting fix, teach a line from a colony that brings prey home.']
@@ -195,11 +199,15 @@ export function recordFieldNotes(w,n){
   }
   const rose=s.ecology?.rose
   if(rose?.beetle&&!w.observations?.aphids)capture('aphids',rose.aphids)
-  if(!w.observations?.silk&&visibleWeb(s))capture('silk',s.web.visits)
+  if(!w.observations?.silk&&visibleWeb(s))capture('silk',passages)
   if(s.shortSince!=null&&w.time-s.shortSince>=90&&!w.observations?.delay)capture('delay',s.larvae)
-  if(s.lineage?.replacements&&!w.observations?.sisters){
-    const elder=s.ants.find(a=>!a.rival&&!a.visiting&&a.career?.inherited)
-    if(elder&&s.ants.some(a=>!a.rival&&!a.visiting&&!a.career?.inherited))capture('sisters',elder.number)
+  // Moving nests and projecting a population can also freeze worker
+  // traits. Look for two local cohorts after a recorded queen change.
+  const change=s.lineage?.successionLog?.at(-1)
+  if(change&&change.generation===s.lineage.generation&&!w.observations?.sisters){
+    const local=a=>!a.rival&&!a.visiting&&!a.origin&&a.career&&a.career.homeSeed==null
+    const earlier=s.ants.find(a=>local(a)&&a.career.inherited?.generation<change.generation)
+    if(earlier&&s.ants.some(a=>local(a)&&!a.career.inherited))capture('sisters',earlier.number)
   }
 }
 function fieldBook(w){

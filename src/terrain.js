@@ -64,6 +64,21 @@ function visible(s,a,b) {
   return true
 }
 
+// Sample a worker's actual walk. A 24-unit chord can cut inside the
+// clearance of a rock she slid around. Keep the preceding footprint
+// before that first crossing, and at sharp steering changes (even if
+// the next order was a click). Keep the ordinary sampling on straights.
+export function recordFootstep(s,a,x,y,arrived){
+  const path=a.crumbs,p=path.at(-1)
+  if(p&&a.task==='drive'){
+    const vx=x-p.x,vy=y-p.y,dx=a.x-x,dy=a.y-y
+    // Other walks already include the visibility graph's turns.
+    if(Math.abs(vx*dy-vy*dx)>(vx*dx+vy*dy)/4||!visible(s,p,a))path.push({x,y})
+  }
+  if(arrived||!p||dist(a,path.at(-1))>=24)path.push(point(a))
+  while(path.length>120)path.shift()
+}
+
 // A* over a reusable visibility graph of circumscribed octagons.
 // Cache stores geometry only. Restoring a JSON save rebuilds it lazily.
 const graphs=new WeakMap()

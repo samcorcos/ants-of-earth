@@ -210,7 +210,7 @@ test('ambushed carriers drop their load and retreat toward home', () => {
   assert.equal(s.stats.delivered, 0)
 })
 
-test('a fatal encounter transfers control to another worker', () => {
+test('a fatal encounter follows another worker without stealing her job', () => {
   const s = createGame()
   advance(s, 330, () => workers(s).length === 2)
   const [first, survivor] = workers(s)
@@ -221,6 +221,9 @@ test('a fatal encounter transfers control to another worker', () => {
   assert.equal(s.stats.lost, 1)
   assert.equal(s.over, false)
   assert.equal(s.player, survivor.id)
+  assert.equal(survivor.auto, true)
+  assert.match(s.message, /Worker 2 .*Auto .*T to take over/)
+  command(s, { type: 'switch', id: survivor.id })
   assert.equal(survivor.auto, false)
 })
 

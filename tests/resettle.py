@@ -1,12 +1,12 @@
 """Replay an established Oak through real Orders, follow scouts, reopen the save."""
 from pathlib import Path
 from shutil import which
-from subprocess import check_output
+from frontier import summer_save
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = 'http://localhost'
-save = check_output(['node', 'tests/mature.js'], cwd=ROOT, text=True)
+save = summer_save()
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=which('chromium'))
     state = {'cookies': [], 'origins': [{'origin': URL, 'localStorage': [

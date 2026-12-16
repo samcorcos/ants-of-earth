@@ -4,12 +4,14 @@ import {retainTraits} from './worker-traits.js'
 import {rememberBrood} from './natal.js'
 import {roadDelivery} from './living-road.js'
 import {trailDelivery} from './trail-path.js'
-import {helping,harvestTips} from './tips.js'
+import {harvestTips} from './tips.js'
+import {workingBed,bedWorkers} from './garden-labor.js'
 import {pathDelivery as gardenDelivery,fungalFood} from './fungus-path.js'
 import {pathDelivery as grainDelivery} from './seed-path.js'
 import {coversOthers,woodDues,traceEscort,escortedHome} from './wood-path.js'
 import {shelfStep,shelfOrder,shelfHTML} from './storeroom.js'
 import {growers} from './culture.js'
+import {cuttingNote} from './cultivar.js'
 import {harvesterOrder,harvesterHTML} from './harvester.js'
 import {muddy} from './natoma.js'
 import {period,deepBed,fungusHTML,fungusOrder} from './fungus.js'
@@ -120,6 +122,19 @@ export function founders(s,habitat='home') {
   })
 }
 
+// Independent queens compare the means in the same offer the player sees.
+// The realized daughter is sampled only when the queen leaves.
+export function kinMate(s,habitat){
+  const options=founders(s,habitat)
+  const fit=options.reduce((x,y)=>y.upkeep<x.upkeep?y:x)
+  return {index:options.indexOf(fit),fit}
+}
+
+export function kinForecast(source,target,weather){
+  const {fit}=kinMate(source.sim,target.id)
+  return fit.name+' · '+describe(fit.upkeep)+' expected from climate at '+target.name+'.'+cuttingNote(source.sim,target.id,weather)
+}
+
 export function inherit(parentLineage,habitat,choice,seed=42) {
   const parent=parentLineage??createLineage()
   const destination=place(habitat)
@@ -153,9 +168,13 @@ export function inherit(parentLineage,habitat,choice,seed=42) {
   return child
 }
 
+export function grainPortion(s,policy,hot=s.heat>=.4){
+  const target=policy==='mill'?12:hot?6:0
+  return Math.min(s.lineage.economy.reserve,Math.max(0,target-s.sugar))
+}
+
 function drawGrain(s,e) {
-  const target=e.policy==='mill'?12:s.heat>=.4?6:0
-  const amount=Math.min(e.reserve,Math.max(0,target-s.sugar))
+  const amount=grainPortion(s,e.policy)
   s.sugar+=amount
   e.reserve-=amount
   e.bonus+=amount
@@ -292,16 +311,16 @@ export function climateLoad(s,count) {
   return load/100
 }
 
-export function traits(s,dt) {
+export function traits(s,dt,afterCredit) {
   if(!s.lineage||s.over)return
   const l=s.lineage,e=l.economy
   const current=l.generation?cost(l.genes.climate,s.habitat):0
-  let workers=0,nurses=0,guarded=false,delta=0
+  let workers=0,nurses=0,guarded=false,delta=0,waiting
   for(const a of s.ants){
     if(a.rival)continue
     workers++
     delta+=adjustment(a,s.habitat,current)
-    if(l.species==='fungus'&&((a.auto&&!a.haul&&a.role==='nurse'&&a.inside)||(helping(a)&&!e.deep)))nurses++
+    if(l.species==='fungus'&&workingBed(s,a))nurses++
     if(l.species==='guard'&&a.auto&&a.role==='guard'&&!a.inside&&Math.hypot(a.x-s.home.x,a.y-s.home.y)<110)guarded=true
     if(a.load){
       if(!a.tripRecord || a.tripRecord.source!==a.source) {
@@ -319,10 +338,14 @@ export function traits(s,dt) {
         a.tripRecord.covered=s.ants.some(g=>!g.rival&&g.role==='guard'&&g.auto&&
           !g.inside&&g.task==='escort'&&(g.escortId===a.id||coversOthers(s,g))&&Math.hypot(g.x-a.x,g.y-a.y)<110)
     } else if(a.tripRecord){
-      if(a.career?.delivered>a.tripRecord.before)delivered(s,l,a.tripRecord,a)
+      if(a.career?.delivered>a.tripRecord.before){
+        delivered(s,l,a.tripRecord,a)
+        if(a.afterDrop&&a.id===s.player)waiting=a
+      }
       delete a.tripRecord
     }
   }
+  if(waiting)afterCredit?.(s,waiting)
   const load=(workers*current+delta)/100+woodDues(s)
   if(load)s.energy=clamp(s.energy+dt*load,0,75)
   if(l.species==='seed'){
@@ -371,9 +394,9 @@ function harvestReport(s,l) {
     case 'seed': return (s.mode==='natoma'?(e.damp||0)+' damp loads · only dry land yields grain. ':'')+e.grain+' seeds collected · '+e.reserve+(e.tray?' dry + '+e.tray.n+' on shelf':'')+'/'+granary(s)+' stored. Dig chambers for space or mill the harvest when full.'
     case 'fungus': {
       if(e.deep)return e.harvest+' crops · '+e.garden+(e.garden===1?' spare leaf':' spare leaves')+'. Ordinary crop paused at '+Math.floor(e.progress*100)+'%.'
-      const tending=s.ants.filter(a=>!a.rival&&a.auto&&!a.haul&&a.inside&&(a.role==='nurse'||helping(a))).length
+      const tending=bedWorkers(s)
       return e.harvest+' crops · '+e.garden+(e.garden===1?' leaf':' leaves')+' · '+Math.floor(e.progress*100)+'% grown. '+
-        Math.min(growers(s,tending),e.beds)+'/'+e.beds+' beds staffed. A crop takes '+period(s)+' nurse-seconds. Every two chambers open another bed.'
+        Math.min(growers(s,tending),e.beds)+'/'+e.beds+' beds staffed. A crop takes '+period(s)+'s with one grower. Every two chambers open another bed.'
     }
   }
 }
@@ -419,6 +442,26 @@ function splitPreview(s,next,targets){
     rows+'<br>After the split, only local males are available for founding. An outside mate halves the daughter colony’s flight offset.</p>'
 }
 
+function corridorFlights(s,targets){
+  const l=s.lineage
+  if(l.speciated||!targets.length)return ''
+  const row=(n,open,other)=>{
+    const lineage={...l,corridor:open}
+    const {fit,index}=kinMate({lineage},n.id)
+    const mean=offspring(lineage,mates[index].bias)
+    const pct=x=>(x>0?'+':'')+x+'%'
+    const label=(open?'Open':'Isolated')+' · '+fit.name
+    return '<br>'+(open===!localPool(l)?'<strong>'+label+'</strong>':label)+'<br>'+
+      pct(fit.upkeep)+' at '+n.name+' · '+pct(cost(mean,other))+' in '+(other==='desert'?'desert':'forest')
+  }
+  return '<details><summary>Next founding flight · '+(localPool(l)?'local mates only':'open mating')+'</summary>'+
+    '<p>Changing gene flow affects the next flight immediately. Independent queens favor low climate upkeep at their destination. Compare those same workers on different ground.</p>'+
+    targets.map(n=>{
+      const other=climate[place(n.id)]<0?'desert':'forest'
+      return '<p><b>'+n.name+'</b>'+row(n,true,other)+row(n,false,other)+'</p>'
+    }).join('')+'<p>Expected climate costs only. Chance and body size can change the result. Existing workers keep their traits.</p></details>'
+}
+
 function eraHTML(s,targets) {
   const l=s.lineage,next=project(s),blocked=barrier(s)
   const offset=h=>(h.isolation??0)+'%'+(h.season>0?' early':h.season<0?' late':'')
@@ -431,6 +474,7 @@ function eraHTML(s,targets) {
       '<p>Incoming males slow divergence. Repeated selection in isolation can separate mating seasons. A split closes access to ancestral males. Neighbors may still fly together.</p>'+
       '<div class="lineage-policies">'+option('open','Allow gene flow',next.corridor)+option('close','Isolate',!next.corridor)+'</div>')+
     splitPreview(s,next,targets)+
+    corridorFlights(s,targets)+
     '<p>Flight season offset from ancestors · '+offset(l)+' → '+offset(next)+'<br>Next projection here · <strong>'+describe(cost(next.climate,s.habitat))+'</strong> · desert '+describe(cost(next.climate,'desert'))+' · forest '+describe(cost(next.climate,'forest'))+
       (l.species==='seed'?'<br>'+grainTiming(next.climate)+' for future workers.':'')+'</p>'+
     '<button class="primary" data-act="lineage:era" '+(blocked?'disabled':'')+'>Apply '+span+'-generation projection · 4 sugar + 1 protein</button>'+

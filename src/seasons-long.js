@@ -40,6 +40,15 @@ export function seasonForecast(w,n){
     extra:Math.round(level*burden(n.sim,event)/2),prepared:n.sim?.climateShelter===start}
 }
 
+// Only use the announced regional event. A wild site contributes no
+// observations or traits, and departure may precede the weather change.
+export function landingWeather(w,id,travel=0){
+  if(w.climateStart==null||now(w)<1800)return
+  const f=seasonForecast(w,{id})
+  if(!f.level||f.startsIn>lead||f.endsIn<=travel)return
+  return f.startsIn>travel?{next:f.event,in:f.startsIn-travel}:{event:f.event,in:f.endsIn-travel}
+}
+
 function turn(s,text,kind='alarm'){
   s.message=text
   s.events.push({time:s.time,text,kind})

@@ -96,7 +96,7 @@ def run(pw):
         assert p.evaluate('debugGame().stats.delivered===1 && !debugGame().foods[0].planned')
         p.keyboard.press('o')
         if repeat:
-            click('go:0', shift=True)
+            click('repeat:0')
         else:
             click('focus:0')
             p.keyboard.press('t')

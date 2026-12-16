@@ -34,12 +34,13 @@ export default {
   carried(s,a){
     if(a.load&&s.border&&!s.stats.delivered){
       if(a.source===s.border.food)return ['Your first plum','Your sisters learn this trail when you return. Three marks can open an early queen flight.']
-      if(a.source===0)return ['A quick meal','Return to teach this trail. A savory scent northwest of home leads to food for the brood.']
+      if(a.source===0&&!a.inside)return ['Teach a trail','Right-click a bend to steer this load. Once she delivers it, you can teach her sister the route.']
     }
   },
   scentHint(s,a){
     if(openingFork(s,a))return ['Find the first meal',
-      (matchMedia('(pointer:coarse)').matches?'Tap':'Click')+' gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.']
+      matchMedia('(pointer:coarse)').matches?'Tap gold for sugar. Near gets you back to the brood sooner. Far can open a shortcut.':
+        'Walk with WASD and press E near food for one load. Click gold to repeat. Near is quick. Far can open a shortcut.']
   },
   label(s,badge,zoom){
     const text=passText(s)

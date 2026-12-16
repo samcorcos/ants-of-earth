@@ -4,6 +4,7 @@ from pathlib import Path
 from shutil import which
 import subprocess
 
+from browser_server import serve_fixture, fixture_origin as origin
 from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
@@ -38,7 +39,7 @@ delete site(w).sim
 console.log(JSON.stringify({realm:w,s,muted:true,scents:true}))
 """],cwd=root,text=True)
 assert json.loads(fixture)['realm']['trips'][0]['to']=='home'
-state={'cookies':[],'origins':[{'origin':'http://localhost','localStorage':[
+state={'cookies':[],'origins':[{'origin':origin,'localStorage':[
     {'name':'ants-of-earth.1','value':fixture}]}]}
 
 with sync_playwright() as playwright:
@@ -47,8 +48,8 @@ with sync_playwright() as playwright:
         page=browser.new_page(viewport={'width':1440,'height':900},storage_state=state)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.route('http://localhost/',lambda r:r.fulfill(path=root/'dist'/'Ants-of-Earth.html',content_type='text/html'))
-        page.goto('http://localhost/')
+        serve_fixture(page, root/'dist'/'Ants-of-Earth.html')
+        page.goto(origin+'/')
         assert page.evaluate('debugWorld().active')=='house'
         page.keyboard.press('Space')
         lead=page.locator('[data-act="intercept:home"]')

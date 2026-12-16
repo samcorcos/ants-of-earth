@@ -26,7 +26,11 @@ export function nutrition(s,key){
 }
 // Career counts portions served. Colony history counts completed larvae.
 export function meal(c,a,b){
-  if(!a.rival)(b.nurses??=[]).push({number:a.number,hand:!a.auto})
+  if(!a.rival){
+    const nurse={number:a.number,hand:!a.auto}
+    if(a.haul?.nurseTrip)nurse.trip=a.haul.nurseTrip
+    ;(b.nurses??=[]).push(nurse)
+  }
   if(b.extra&&b.nurses?.length===1)return 'First meal · feed again for a large sister'
   c.stats.fed++
   b.stage=b.extra?'growing':'pupa'
@@ -60,8 +64,10 @@ export function eggWindow(s){
   const places=used+'/'+s.capacity
   const active=crew.find(a=>a.task==='dig')
   const walking=crew.some(a=>(a.task==='home'||a.task==='tunnel')&&a.job==='dig')
-  const queued=crew.some(a=>a.id===s.player&&a.afterDrop?.type==='dig')
-  const afterMeal=crew.some(a=>a.id===s.player&&a.nextJob==='dig')
+  const queued=crew.some(a=>a.id===s.player&&a.afterDrop?.type==='dig'||
+    a.haul?.digOnce&&a.load&&!a.haul.feedOnce)
+  const afterMeal=crew.some(a=>a.id===s.player&&a.nextJob==='dig'||
+    a.haul?.digOnce&&(!a.load||a.haul.feedOnce))
   const working=!!active||walking||queued||afterMeal
   const seconds=active?Math.max(1,Math.ceil((1-active.progress)*digTime(s)-1e-7)):digTime(s)
   const dig=active?seconds+'s left':walking?'On the way':queued?'After delivery':afterMeal?'After feeding':''

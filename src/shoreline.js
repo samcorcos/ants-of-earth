@@ -3,6 +3,7 @@
 // as the compressed travel time. The queen still flies as usual.
 import {dist} from './terrain.js'
 import {muddy} from './natoma.js'
+import {migrationWalk} from './greenways.js'
 
 const ordinary=40
 function wet(path){
@@ -29,11 +30,13 @@ export function rememberShore(n,r){
 function connects(a,n){
   return a?.id==='home'&&n?.id==='garden'&&a.sim?.mode==='natoma'
 }
-export function migrationTime(a,n){
-  return connects(a,n)?a.sim.shoreCrossing?.seconds??ordinary:ordinary
+export function migrationTime(a,n,role){
+  return connects(a,n)?a.sim.shoreCrossing?.seconds??ordinary:migrationWalk(a,n,role)?.seconds??ordinary
 }
 
 export function shoreNote(a,n){
+  const walk=migrationWalk(a,n)
+  if(walk)return 'Sisters leave by the '+(walk.covered?'green':'short')+' route in this light. '+(walk.route.bridge?'They cross at Sunrise. ':'')+'Use the Atlas at Oak Hollow to send a named worker another way.'
   if(!connects(a,n))return ''
   const r=a.sim.shoreCrossing
   if(!r)return 'Returning with the north peach can shorten the 40s walk to Rose Garden.'

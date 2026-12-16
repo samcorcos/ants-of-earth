@@ -1,6 +1,7 @@
 // A scout estimates when supplies run short from her last visit to the
 // entrance. Outside, she can smell food but cannot read another ant's map.
-import {dist,passable,point,route} from './terrain.js'
+import {dist,point} from './terrain.js'
+import {nearFruit,lowBank,escortLimit} from './red-gate.js'
 import {workerSeconds} from './economy.js'
 
 const experienced=(s,r)=>s.mode==='oak'&&s.habitat&&r.stats.delivered-(r.previousDeliveries||0)>=40
@@ -45,9 +46,8 @@ export function proposeMove(s,a){
   // scouting and loaded paces. A shorter commute is worth keeping.
   const commute=dist(f,r)*(1/70+1/53)
   if(commute<40||dist(f,s.home)<650)return
-  // Dig on the approach, within the defensive radius of the fruit.
-  const q=route(s,f,r)[0],u=Math.min(1,95/dist(q,f))
-  const goal=passable(s,{x:f.x+(q.x-f.x)*u,y:f.y+(q.y-f.y)*u})
+  const goal=nearFruit(s,f)
+  if(s.habitat==='creek'&&lowBank(goal))return
   r.exodus={guide:a.id,food:f.id,at:s.time,goal}
   a.wait=.25
 }
@@ -83,9 +83,16 @@ function escort(s,surface,notify){
     }
   }
   const party=team.filter(b=>m.ids.includes(b.id))
-  if(party.length!==m.ids.length||s.time>m.at+90||r.brood.length>=party.length||
+  if(party.length!==m.ids.length||s.time>m.at+escortLimit||r.brood.length>=party.length||
     r.outgoing||party.some(b=>b.task==='flee'||b.cooldown>s.time)){
     return turnBack(s,party,surface,notify)
+  }
+  // A flood can push the queen toward a stale report. Only the guide
+  // can find out that the fruit is gone, once she can smell the patch.
+  if(s.habitat==='creek'){
+    const guide=party.find(a=>a.id===m.guide),seen=guide?.reports?.[m.food]
+    if(seen?.at>m.at&&!seen.amount&&!guide.inside&&dist(guide,s.foods[m.food])<180)
+      return turnBack(s,party,surface,notify)
   }
   if(party.some(b=>b.inside||dist(b,m.goal)>12))return
   m.dig??=s.time
@@ -104,6 +111,8 @@ function escort(s,surface,notify){
   Object.assign(r,m.goal)
   r.seen=s.ants.some(b=>!b.rival&&!b.inside&&dist(b,r)<210)
   if(r.seen)notify(s,'Red moved to the fruit · their new entrance protects it','alarm')
+  else if(party.some(b=>b.id===m.guide&&b.visible&&!b.inside))
+    notify(s,'The Red queen went underground · scout closer to mark the entrance','alarm')
   delete r.exodus
 }
 
@@ -124,7 +133,9 @@ export function moveHint(s){
   const guide=queenEscort(s)
   if(!guide)return
   const m=s.rival.exodus
-  const title=m.dig?'Red is digging · '+Math.max(1,Math.ceil(32-s.time+m.dig))+'s':'Red queen on the move'
+  const flood=s.habitat==='creek'&&s.ecology?.phase==='Flood'
+  const title=m.dig?'Red is digging · '+Math.max(1,Math.ceil(32-s.time+m.dig))+'s':
+    flood?'Flood · Red queen on the move':'Red queen on the move'
   const a=s.ants.find(b=>b.id===s.player)
   const shadow=a&&!a.inside&&!a.load&&dist(a,guide)<380
   return [title,(shadow?'Shadow the escort or choose':'Choose')+' Intercept in Orders → Field party. If Red settles, the entrance protects nearby food.']

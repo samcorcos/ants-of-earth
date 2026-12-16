@@ -41,7 +41,7 @@ test('kin sends a real digger while keeping the active nest and its orders intac
   assert.deepEqual(site(w).sim,parent)
   assert.equal(w.trips.length,0)
   assert.equal(w.active,'home')
-  assert.match(caretakerHTML(w,n),/chambers added/)
+  assert.match(caretakerHTML(w,n),/1 chamber added/)
 })
 
 test('the keeper does not move specialists or clear standing focus, reserve or construction',()=>{

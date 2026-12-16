@@ -8,7 +8,9 @@ A Red worker can now lead her queen toward a distant food supply. The queen walk
 
 Allowing the move gives Red entrance protection near the new food. It also frees the territory near the old gate. It can make sense to leave the party alone if another supply can sustain your nest.
 
-## Limits on the response
+## Limits on the scarcity response
+
+At Willow Creek a [flooded nest](red-gate.md) can trigger a separate search for dry ground. It needs local reports and available escorts. A scattered party can try again after a full cycle if a scout finds a different source.
 
 - This is a game model of emigration. A colony on the oak layout must have made at least forty deliveries. The first meal, first pair of workers and initial digging lesson get no new opponent orders.
 - A scout estimates when stores will reach five sugar from the last pantry visit and estimated workforce. While searching, she can follow a sweet scent within 530 world units. She never reads food counts at a distance.

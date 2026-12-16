@@ -1,6 +1,6 @@
 """Run python tests/server-landings-browser.py after building.
 
-254 independent HTTP sessions occupy the frontier. Two new Chromium profiles
+254 independent HTTP sessions occupy the frontier in batches. Two new Chromium profiles
 choose neighboring sites, grant reciprocal access and send real relief.
 """
 from pathlib import Path
@@ -17,7 +17,7 @@ const url='http://127.0.0.1:'+process.argv[1]+'/api/'
 const people=Array.from({length:254},()=>({}))
 async function post(p,body) {
   const response=await fetch(url+(body?'order':'join'),{
-    method:'POST',headers:{Cookie:p.cookie??'','Content-Type':'application/json'},
+    method:'POST',headers:{Connection:'close',Cookie:p.cookie??'','Content-Type':'application/json'},
     body:JSON.stringify({...body,key:p.key})})
   const state=await response.json()
   assert.equal(response.status,200,state.error)
@@ -25,12 +25,19 @@ async function post(p,body) {
   p.key=state.me.orderKey
   return state
 }
-const states=await Promise.all(people.map(async p=>{
+// Test placement in an occupied world. Keep the 254 independent cookie
+// jars, without sharing 254 idle keep-alives under four-way browser load.
+// tests/load-frontier.js 256 still runs all-at-once registration bursts.
+async function train(p) {
   await post(p)
   for(const action of ['defend','defend','forage','nurse','nurse','nurse'])
     await post(p,{type:'yard',action})
   return post(p,{type:'outpost',enabled:true})
-}))
+}
+const states=[]
+for(let i=0;i<people.length;i+=16)
+  states.push(...await Promise.all(people.slice(i,i+16).map(train)))
+assert.equal(new Set(states.map(s=>s.me.id)).size,254)
 const open=states[0].nodes.filter(n=>!n.owner)
 await Promise.all(people.slice(0,open.length).map((p,i)=>post(p,{type:'found',to:open[i].id})))
 for(const p of people.slice(open.length)){

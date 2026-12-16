@@ -42,7 +42,14 @@ body:has(#distress:not([hidden])) #trip{display:none}
 .aid-warning small{color:var(--gold)}
 #panel .aid-warning button{display:block;margin-top:9px}
 
+#panel .d-queue .d-shortage>div:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#panel .d-shortage .relief-site{display:grid;grid-template-rows:auto minmax(4.1em,max-content);align-items:start;align-content:start;justify-content:stretch;padding:8px;background:#ffffff08;border-radius:8px}
+#panel .d-shortage>div:last-child>b,#panel .d-shortage>div:last-child>p{grid-column:1/-1;margin:6px 0 0}
+#panel .d-shortage button{font-size:13px;padding:8px;white-space:normal}
+
 #panel .d-queue .d-brood>div:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
 #panel .d-queue .d-brood>div:last-child p{grid-column:1/-1;margin:2px 0}
 #panel .d-queue .d-brood button{padding:8px;font-size:13px}
 #distress .d-age b,.d-queue .d-age b{color:#ffb492}
+#distress .d-raid time,.d-queue .d-raid time{white-space:nowrap}
+#distress .d-raid .d-warning,.d-queue .d-raid .d-warning{color:var(--gold);font-size:12px}

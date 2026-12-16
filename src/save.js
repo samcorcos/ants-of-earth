@@ -7,7 +7,7 @@ import {chamberTicks} from './founding.js'
 export const activeKey='ants-of-earth.1'
 export const archiveKey='ants-of-earth.archive.1'
 export const backupKey='ants-of-earth.backup'
-export const version=6
+export const version=7
 
 // Index 0 upgrades v1 to v2. Append one step for each new version.
 const migrations=[
@@ -58,6 +58,54 @@ const migrations=[
     const a=s.ants.find(b=>b?.id===s.player&&!b.rival)
     const f=s.foods?.[id],to=a?.task==='move'?a.target:a?.outbound?.job==='move'?a.outbound.to:null
     if(f&&to&&to.x===f.x&&to.y===f.y&&!a.load)a.scentId=id
+  },
+  d=>{
+    // A pre-v7 field party already at an entrance keeps its local deadline.
+    // One defense is never consent to sending workers on every future raid.
+    for(const s of [d.s,...(d.realm?.nodes??[]).map(n=>n.sim)]){
+      if(!record(s))continue
+      delete s.gateWatch
+      // Preserve a real shadow order and its observed trail. No worker
+      // had chosen a lookout or counted departures before this version.
+      if(record(s.track))delete s.track.lookout
+      // The diner could wipe an older trail but never cap the dish.
+      if(record(s.ecology?.kitchen))Object.assign(s.ecology.kitchen,{coveredJam:0,singleFile:false})
+      // Earlier gardens were already eligible for a starter, including
+      // partially grown replants. Only a new order should start the wait.
+      if(record(s.lineage?.economy))delete s.lineage.economy.harvestAtPlanting
+      // A pre-handoff Brood order was always a single trip.
+      if(record(s.firstTrip))delete s.firstTrip.repeat
+      // Older supply lines accepted loads from any returning worker.
+      delete s.harvestPair
+      if(record(s.pledge))delete s.pledge.emigrant
+      if(record(s.group))delete s.group.wave
+      for(const a of s.ants??[])if(record(a?.haul)){
+        delete a.haul.sharedAt
+        // Earlier repeats had no stop at the nursery.
+        delete a.haul.feedOnce
+        delete a.haul.digOnce
+        delete a.haul.nurseTrip
+      }
+      // Pre-v7 saves can have an ordinary move after depositing. Never
+      // turn it into a standing order during migration.
+      for(const a of s.ants??[])if(a?.afterDrop?.type==='move'){
+        delete a.afterDrop.queue
+        delete a.afterDrop.repeat
+      }
+      // The old nurse records contain names, never an exact return.
+      for(const b of [...(s.brood??[]),...(s.ants??[]).map(a=>a?.career)]){
+        for(const nurse of b?.nurses??[])if(record(nurse))delete nurse.trip
+      }
+      // Keep the first witness, but don't invent her corroborator or a
+      // sighting of Red from knowledge the older game never stored.
+      if(record(s.recruit)){
+        for(const report of Object.values(s.recruit.reports??{})){
+          if(record(report)){delete report.redAt;delete report.peer;delete report.restUntil}
+        }
+        for(const visits of Object.values(s.recruit.memory??{}))
+          if(record(visits))for(const note of Object.values(visits))if(record(note)){delete note.redAt;delete note.restUntil}
+      }
+    }
   }
 ]
 function check(ok){
@@ -114,11 +162,91 @@ function validHaul(s){
     Number.isFinite(h.start)&&
     (h.step==='cut'?Number.isFinite(h.at):h.step==='meet'||h.step==='pull'&&h.path.length>0)
 }
+function validSharedRoute(s){
+  const r=s.harvestPair
+  if(r==null)return s.pledge?.emigrant==null
+  const line=a=>record(a)&&Number.isSafeInteger(a.id)&&a.id>=0&&a.id<s.next&&
+    [a.number,a.loads,a.sugar,a.seeds].every(x=>Number.isSafeInteger(x)&&x>=0)&&
+    (a.grain==null||['stored','wet','full','closed'].includes(a.grain))&&
+    (!a.loads||Number.isFinite(a.seconds)&&a.seconds>=0&&Number.isFinite(a.at))
+  return record(r)&&Number.isInteger(r.source)&&s.foods?.[r.source]?.kind==='sugar'&&
+    sites.includes(r.from)&&[r.at,r.fall,r.seed].every(Number.isFinite)&&
+    line(r.host)&&line(r.guest)&&r.host.id!==r.guest.id&&
+    (r.independent==null||typeof r.independent==='boolean')&&
+    (r.sentAt==null||Number.isFinite(r.sentAt))&&
+    (r.delivered==null||[0,4,6].includes(r.delivered)&&r.sentAt!=null)&&
+    (s.pledge?.emigrant==null||s.pledge.emigrant===r.guest.id&&s.pledge.to===r.from&&
+      s.pledge.source===r.source&&s.pledge.kind==='sugar'&&s.pledge.needed===6&&
+      Number.isInteger(s.pledge.packed)&&s.pledge.packed>=0&&s.pledge.packed<=6&&r.sentAt==null)
+}
+function validKitchen(s){
+  const k=s.ecology?.kitchen
+  if(k==null)return true
+  if(!record(k))return false
+  const n=k.coveredJam,t=s.ecology.age%150,jam=s.foods?.[0]
+  return (k.singleFile===undefined||typeof k.singleFile==='boolean')&&
+    (n===undefined||n===0||Number.isInteger(n)&&n>0&&n<=36&&
+      jam?.name==='Jam'&&jam.kind==='sugar'&&jam.amount===0&&n<=jam.max&&t>=65&&t<115&&
+      s.habitat==='house'&&!s.ecology.swept)
+}
+function validPlanting(s){
+  const e=s.lineage?.economy
+  if(e?.harvestAtPlanting===undefined)return true
+  return s.lineage.species==='fungus'&&Number.isSafeInteger(e.planting)&&e.planting>0&&
+    Number.isSafeInteger(e.harvestAtPlanting)&&e.harvestAtPlanting>=0&&
+    Number.isSafeInteger(e.harvest)&&e.harvestAtPlanting<=e.harvest
+}
+const validMealTrip=t=>t==null||record(t)&&sites.includes(t.site)&&
+  Number.isSafeInteger(t.seed)&&Number.isFinite(t.end)&&t.end>=0
+const validNurses=b=>b?.nurses==null||list(b.nurses)&&b.nurses.every(n=>record(n)&&validMealTrip(n.trip))
+function validLookout(s){
+  const t=s.track,w=t?.lookout
+  if(w===undefined)return true
+  const assigned=id=>Number.isSafeInteger(id)&&id>=0&&id<s.next
+  const radius=p=>Math.hypot(p.x-w.gate.x,p.y-w.gate.y)
+  if(!record(w)||!record(t.offer)||t.done||t.mission||s.habitat!=='home'||
+     !assigned(w.id)||!point(w.gate)||!point(w.post)||radius(w.post)<=195||radius(w.post)>=290||
+     !point(t.offer.mark)||!Number.isFinite(t.offer.born)||!assigned(t.offer.worker))return false
+  // A save can land between a switch, retreat or death and the next
+  // perception tick. Observations survive without a live target.
+  if(w.exits===undefined)return w.near===undefined
+  if(!list(w.exits)||w.exits.length>2)return false
+  const seen=new Set([w.id])
+  let time=t.offer.born
+  for(const x of w.exits){
+    if(!assigned(x.id)||seen.has(x.id)||!point(x.mark)||radius(x.mark)<90||radius(x.mark)>=140||
+       !Number.isFinite(x.time)||x.time<time||x.time>s.time)return false
+    seen.add(x.id)
+    time=x.time
+  }
+  return w.near===undefined||record(w.near)&&Object.keys(w.near).every(id=>
+    assigned(+id)&&String(+id)===id&&!seen.has(+id)&&w.near[id]===true)
+}
+function validBreedingReports(s){
+  if(!s.recruit)return true
+  const valid=notes=>Object.entries(notes??{}).every(([id,n])=>n?.restUntil===undefined||
+    s.foods?.[id]?.kind==='protein'&&n.amount===1&&Number.isFinite(n.time)&&
+    n.time>=0&&n.time<=s.time&&Number.isSafeInteger(n.restUntil)&&
+    n.restUntil>n.time&&n.restUntil<=n.time+211)
+  return valid(s.recruit.reports)&&Object.values(s.recruit.memory??{}).every(valid)
+}
 function validBody(s){
   return s && point(s.home) && point(s.rival) && record(s.stats) &&
+    validSharedRoute(s)&&validKitchen(s)&&validPlanting(s)&&validLookout(s)&&validBreedingReports(s)&&
+    (s.gateWatch==null||record(s.gateWatch)&&[0,1,2,4].includes(s.gateWatch.size)&&typeof s.gateWatch.last==='string')&&
+    (s.group?.wave==null||s.group.mode==='gate'&&typeof s.group.wave==='string'&&s.group.wave===s.gateWatch?.last)&&
     [s.tick,s.time,s.sugar,s.protein,s.seed,s.rooms].every(Number.isFinite) &&
     [s.ants,s.brood,s.events,s.trails,s.foods,s.obstacles,s.rival.brood].every(list) &&
-    s.ants.every(a=>point(a)&&list(a.path)&&
+    (s.firstTrip?.repeat===undefined||s.firstTrip.repeat===true&&Number.isInteger(s.firstTrip.source)&&
+      s.firstTrip.source>=0&&s.firstTrip.source<s.foods.length&&typeof s.firstTrip.name==='string')&&
+    s.brood.every(validNurses)&&
+    s.ants.every(a=>point(a)&&list(a.path)&&validNurses(a.career)&&validMealTrip(a.haul?.nurseTrip)&&
+      (a.haul?.digOnce===undefined||a.haul.digOnce===true&&!a.rival&&a.auto&&
+        (a.load==='protein'&&a.haul.source===a.source||a.task==='feed'||a.task==='tunnel'&&a.job==='feed'))&&
+      (a.afterDrop?.type!=='move'||!a.afterDrop.queue||a.afterDrop.queue===true&&
+        a.load&&!a.rival&&typeof a.afterDrop.repeat==='boolean'&&Number.isSafeInteger(a.afterDrop.scentId)&&
+        a.afterDrop.scentId>=0&&a.afterDrop.scentId<s.foods.length&&point(a.afterDrop)&&
+        s.foods[a.afterDrop.scentId]?.x===a.afterDrop.x&&s.foods[a.afterDrop.scentId]?.y===a.afterDrop.y)&&
       (a.scentId==null||Number.isSafeInteger(a.scentId)&&a.scentId>=0&&a.scentId<s.foods.length&&!a.rival)&&
       (a.resumeWork==null||a.resumeWork===true&&!a.rival)) && s.foods.length>0 && s.foods.every((f,i)=>
       point(f)&&(!f.heavy||f.id===i&&Number.isFinite(f.amount))) && validHaul(s)

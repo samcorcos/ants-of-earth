@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 import json
 from shutil import which
+from browser_server import serve_fixture, fixture_origin as origin
 from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
@@ -22,15 +23,15 @@ with TemporaryDirectory() as tmp:
     w=json.loads(src.read_text())
 
 s=next(n for n in w['nodes'] if n['id']==w['active']).pop('sim')
-state = {'cookies': [], 'origins': [{'origin': 'http://localhost', 'localStorage': [
+state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [
     {'name':'ants-of-earth.1','value':json.dumps(dict(s=s,realm=w,scents=True,muted=True))}]}]}
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=which('chromium'))
     page=browser.new_page(viewport={'width':1280,'height':720},storage_state=state)
-    page.route('http://localhost/',lambda r:r.fulfill(path=args.build))
+    serve_fixture(page, args.build)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto('http://localhost')
+    page.goto(origin)
     page.set_default_timeout(24000)
     press=page.keyboard.press
     panel=page.locator('#panel')
@@ -62,7 +63,7 @@ with sync_playwright() as pw:
                 click('plan:'+str(food[i]))
                 page.locator('#routeTools [data-act="apply"]').click()
             press('o')
-            panel.locator(f'[data-act="go:{food[i]}"]').click(modifiers=['Shift'])
+            panel.locator(f'[data-act="repeat:{food[i]}"]').click()
             route=page.evaluate('debugGame().ants.find(a=>a.id===debugGame().player).haul')
             assert route and route['source']==food[i],(id,worker,food[i],route)
         missions()

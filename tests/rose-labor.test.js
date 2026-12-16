@@ -6,6 +6,8 @@ import {mature} from './mature.js'
 import {run} from './wood-path-run.js'
 import {campaign,launch,site,visit,order} from '../src/campaign.js'
 import {caretakerStep} from '../src/caretaker.js'
+import {groupOrder} from '../src/groups.js'
+import {raidFor} from '../src/raids.js'
 import {command,createGame,worker} from '../src/sim.js'
 import {ecologyOrder} from '../src/ecology.js'
 import {ecologyHTML,reserveControls} from '../src/expedition.js'
@@ -62,7 +64,12 @@ test('a rush warns about an unguarded raid here and counts only workers it can r
   const {s,realm:w}=JSON.parse(gunzipSync(readFileSync(new URL('../src/turns/heat.json.gz',import.meta.url))))
   site(w).sim=s
   const render=()=>ordersHTML(s,button,undefined,w)
-  assert.match(render(),/Red raid in 36s.*8 workers can switch now/)
+  assert.match(render(),/Raid · Red in 16s.*8 workers can switch now.*Field party \(P\).*4 sugar per post/)
+  const watched=structuredClone(w)
+  const guard=site(watched).sim
+  groupOrder(guard,'gate',raidFor(watched))
+  assert.equal(guard.group.mode,'gate')
+  assert.doesNotMatch(ordersHTML(guard,button,undefined,watched),/gate open/)
   command(s,{type:'role',id:s.player,role:'scout'})
   assert.match(render(),/7 workers can switch now/)
   site(w).defense=1
@@ -74,6 +81,27 @@ test('a rush warns about an unguarded raid here and counts only workers it can r
   rival.owner='red'
   w.trips[0].to='garden'
   assert.doesNotMatch(render(),/Red raid/)
+})
+
+test('a fruit rush warns of unfed brood while a personal meal is still possible',()=>{
+  const s=createGame(42)
+  worker(s)
+  const render=()=>ordersHTML(s,button)
+  const a=s.ants.find(a=>a.id===s.player)
+  s.foods[0].seen=true
+  assert.match(render(),/A larva needs protein.*Leave someone to find prey/)
+  s.foods[1].seen=true
+  assert.match(render(),/Send me at Moth #2/)
+  s.foods[1].alarm=s.time+20
+  assert.doesNotMatch(render(),/Send me at Moth/)
+  s.foods[1].alarm=0
+  a.load='sugar'
+  assert.doesNotMatch(render(),/Send me at Moth/)
+  a.load='protein'
+  assert.doesNotMatch(render(),/delay growth/)
+  a.load=null
+  s.protein=1
+  assert.doesNotMatch(render(),/delay growth/)
 })
 
 test('a temporary reserve from delegated care never looks like a fixed order',()=>{

@@ -1,10 +1,27 @@
+import {planRoute} from '../trail.js'
+import {firstForecast,pantryChoice,shaftChoice} from '../first-patch.js'
+import {breezeLayer,gusts} from '../breeze-view.js'
+import {landmark} from '../hazel.js'
 import {grid,green,parkLight,parkWeather} from '../park.js'
 import {patchRoutes} from '../patch-routes.js'
 import {originalPeach,rimScent} from '../canopy.js'
 import {isWindow,windowName} from '../cover.js'
 
 export default {
+  name:'PEACH · ROUTE',plan:(s,f)=>isWindow(s.seed)&&originalPeach(s,f),forecast:firstForecast,
+  orderTrip(s,a,f,plan){
+    const trip=pantryChoice(s,f,a.id)
+    if(!trip)return
+    if(f.planned?.placed>=(f.fell||0)){
+      const seconds=trip.duration(plan)
+      return seconds?{...plan,seconds,via:'main'}:undefined
+    }
+    // Clearing the mark changes the path checked for heat and rivals too.
+    return {...planRoute({...s,home:s.shaft},f),seconds:trip.seconds,via:'east'}
+  },
   goal(s,a){
+    const choice=shaftChoice(s,a)
+    if(choice)return choice
     if(s.stats.delivered||a.load||a.task!=='idle')return
     return [parkLight(s.time)>.4?'Sun on the clearing':'Clouds over the park',
       isWindow(s.seed)?'Click the peach east of home. Compare the two routes before the light changes.':
@@ -20,9 +37,11 @@ export default {
     const scented=food.taught&&(rimScent(s,food,false)||rimScent(s,food,true))
     return {
       action:'parkWay',label:rim.label,points:rim.way,
-      title:(isWindow(s.seed)?windowName(s.seed).toUpperCase():'FAIR OAKS PARK')+' · '+parkWeather(s.time),
+      title:(landmark(s.seed)?'HAZEL AVE · '+landmark(s.seed).short.toUpperCase():isWindow(s.seed)?windowName(s.seed).toUpperCase():'FAIR OAKS PARK')+' · '+parkWeather(s.time),
       tip:s.shaft?'A marked trail skips the east shaft. Let ants choose to use it.':
         scented?'Let ants choose. Auto cuts across in clouds. Repeat renews the rim scent.':
+        rim.overlap?'Simulated terrain. Some paths cross mapped water here.':
+        rim.breeze?'The river breeze cools the blue strip. Clouds cool both paths.':
         'Green cover shelters workers. Carrier times assume the light stays the same.',
       fit:(w,h)=>Math.min(1.4,(w-50)/560,Math.max(.35,(h-235)/440))
     }
@@ -81,6 +100,7 @@ export function groundPark(c,seed){
     layer.fillRect(i,j,1,1)
   }
   c.drawImage(img,1040,1010,616,456)
+  breezeLayer(c,seed)
   let rng=3565
   const rand=()=>((rng=Math.imul(rng,1664525)+1013904223>>>0)/4294967296)
   for(let i=0;i<3400;i++){
@@ -106,6 +126,7 @@ export function groundPark(c,seed){
 }
 
 export function parkSky(c,s){
+  gusts(c,s)
   const hot=parkLight(s.time)
   if(hot===1)return
   c.save()

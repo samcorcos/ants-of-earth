@@ -1,5 +1,9 @@
 import {releaseShift} from './opening.js'
 import {worker} from './sim.js'
+import {starterHTML,starterProgress,starterArrival} from './cultivar.js'
+import {nurses} from './culture.js'
+import {founders} from './lineage.js'
+import {awaitingCrop} from './garden-labor.js'
 
 // The regular atlas rules still check the route, provisions and queen.
 // Both additional options use the Valley foragers mating pool.
@@ -22,28 +26,29 @@ export function departureBlock(s){
     return ''
   }
   if(s.lineage?.species==='fungus'){
+    if(awaitingCrop(s))return 'Harvest once from this variety before packing a starter.'
     if(s.lineage.economy.garden<3)return 'Bring home fruit to collect three leaves.'
-    if(!s.ants.some(a=>!a.rival&&a.role==='nurse'&&a.auto&&a.inside))
+    if(!nurses(s))
       return 'Staff the garden with a Nurse underground.'
     return ''
   }
   return 'This species uses a regular founding flight.'
 }
 
-export function specialHTML(s,destination,seconds){
+export function specialHTML(s,destination,seconds,weather){
   if(!['guard','fungus'].includes(s.lineage?.species))return ''
   const reason=departureBlock(s)
   const wood=s.lineage.species==='guard'
-  const detail=wood?
+  const detail=
     'Regular flights simplify wood ant founding. In a bud the queen walks with two sisters · '+(seconds?seconds+15+'s':'15s longer')+'. '+
     (destination==='garden'?'One can protect aphids while the other forages. ':'')+
-    'Both can return if beaten to the site. 4/4 places filled. Dig for the first egg.':
-    'Leafcutter queens carry a tiny piece of their home fungus. Spend three leaves from a staffed garden to tend the crop before departure. The daughter starts with one crop 75% grown. Assign a Nurse there to finish it.'
+    'Both can return if beaten to the site. 4/4 places filled. Dig for the first egg.'
   const preview=wood&&!reason?'Workers '+sisters(s).map(a=>a.number).join(' and ')+' depart · '+
     (s.ants.filter(a=>!a.rival).length-2)+' stay':wood?'Send two sisters':'Spend three leaves'
-  return '<hr><small>'+(wood?'COLONY BUDDING':'STARTER GARDEN')+'</small><p class="detail">'+detail+'</p>'+
+  return '<hr><small>'+(wood?'COLONY BUDDING':'STARTER GARDEN')+'</small>'+
+    (wood?'<p class="detail">'+detail+'</p>':starterHTML(s,destination,weather))+
     '<button data-act="found:3" class="flight" '+(reason?'disabled':'')+'><b>'+preview+
-    '</b><span>'+(reason||'Valley foragers · same sugar and protein cost')+'</span></button>'
+    '</b><span>'+(reason||founders(s,destination)[2].name+' · same sugar and protein cost')+'</span></button>'
 }
 
 export function depart(s,name){
@@ -62,14 +67,14 @@ export function depart(s,name){
   return {family,kind:'bud',label:'Colony bud',delay:15,party,origin:name,sourceSeed:s.seed,left:s.time}
 }
 
-export function arriveSpecial(a,t,s){
+export function arriveSpecial(a,t,s,weather){
   const b=t.special
   if(!b||b.settled)return ''
   b.settled=true
   if(b.kind==='garden'){
     if(!s)return ' The starter garden was lost.'
-    Object.assign(s.lineage.economy,{garden:1,progress:.75})
-    return '. Assign a Nurse to finish the first crop.'
+    Object.assign(s.lineage.economy,{garden:1,progress:starterProgress})
+    return starterArrival(s,weather)
   }
   const home=a.sim?.seed===b.sourceSeed?a.sim:null
   if(home)home.outgoing=Math.max(0,(home.outgoing||0)-b.party.length)

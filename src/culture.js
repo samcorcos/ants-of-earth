@@ -1,4 +1,6 @@
 // Fictional garden varieties, carried by founding queens independently of ant genes.
+import {nurses,bedWorkers,awaitingCrop} from './garden-labor.js'
+export {nurses}
 export function bedClimate(s){
   if(s.climate?.event==='rain')return 'wet'
   if(s.climate?.event==='drought')return 'dry'
@@ -8,7 +10,6 @@ export function bedClimate(s){
 }
 const label={dry:'Dry',wet:'Wet',mixed:'Mixed'}
 const economy=s=>s.lineage.economy
-export const nurses=s=>s.ants.filter(a=>!a.rival&&a.auto&&!a.haul&&a.inside&&a.role==='nurse').length
 export function mismatch(s,line=economy(s).culture){
   const air=bedClimate(s)
   return Boolean(line&&air!=='mild'&&line!==air)
@@ -32,23 +33,40 @@ export function cultivate(s,type){
   e.garden-=plantingCost(s)
   e.progress=0
   e.planting=(e.planting||0)+1
+  e.harvestAtPlanting=e.harvest
   if(type==='mixed')delete e.culture
   else e.culture=type
   return 'Bed replanted'
 }
 
+// A founding worker cannot recruit a sister from an empty roster.
+export function moistureAdvice(s,crew=bedWorkers(s)){
+  const residents=s.ants.filter(a=>!a.rival&&!a.visiting)
+  if(residents.length===1){
+    const job=residents[0].role==='nurse'?'Assign a second Nurse':'Assign two Nurses'
+    const help=s.incoming?'A worker is already on the way':
+      (s.rooms?'Move':'Dig a chamber, then move')+' a Nurse here from a neighboring nest in the Atlas'
+    return job+' when a sister '+(s.brood?.length?'emerges':'arrives')+
+      '. While alone, this worker can forage as a General. '+help
+  }
+  return 'Assign '+(crew===1?nurses(s)?'a second Nurse':'a Nurse to help the General':'two Nurses')+
+    ' in Workers and wait for both to come inside'
+}
+
 export function cultureHTML(s){
   const e=economy(s),line=e.culture||'mixed'
-  if(!e.culture&&!e.harvest)return ''
-  const action=mismatch(s)?'One Nurse must '+(line==='wet'?'keep the bed moist':'air the bed')+'. '+
-    (nurses(s)<2?'<strong>Growth stopped. Assign '+(nurses(s)===1?'a second Nurse':'two Nurses')+' in Workers and wait for both to come inside.</strong>':''):''
+  if(!e.culture&&!e.harvest&&!awaitingCrop(s))return ''
+  const crew=bedWorkers(s)
+  const action=mismatch(s)?'One worker must '+(line==='wet'?'keep the bed moist':'air the bed')+'. '+
+    (crew<2?'<strong>Growth stopped. '+moistureAdvice(s,crew)+'.</strong>':''):''
   const options=Object.keys(label).filter(t=>t!==line).map(t=>
     '<button data-act="lineage:bed-line-'+t+'"'+(e.deep||e.garden<plantingCost(s)?' disabled':'')+'>Plant '+label[t]+' · '+costText(s)+'</button>').join('')
   return (action?'<p>'+action+'</p>':'')+
+    (awaitingCrop(s)?'<p>Harvest once from the new garden before packing a starter. Regular queens can carry this variety now.</p>':'')+
     '<details><summary>'+label[line]+' garden · '+bedClimate(s)+' chamber · change crop</summary>'+
     '<p>Leafcutter queens carry a bit of their mother’s fungus when they leave. Daughters inherit this garden variety.</p>'+
-    '<p>Dry and Wet crops grow twice as fast in matching chambers. In the opposite climate, one Nurse tends moisture full time. Mixed grows at the normal rate everywhere.</p>'+
-    '<p>Replanting restarts this crop. Finish any deep bed first.</p>'+options+'</details>'
+    '<p>Dry and Wet crops grow twice as fast in matching chambers. In the opposite climate, one worker tends moisture full time. Mixed grows at the normal rate everywhere.</p>'+
+    '<p>Replanting restarts this crop. Finish any deep bed first. The new variety needs one harvest before a starter flight.</p>'+options+'</details>'
 }
 
 const live=n=>n?.owner==='us'&&n.sim&&!n.sim.over&&n.sim.lineage?.species==='fungus'
@@ -92,9 +110,10 @@ export function bloomStatus(w){
 
 function staffing(n,line){
   const s=n.sim,needs=mismatch(s,line)?2:1
-  const status=nurses(s)<needs?'Needs '+needs+(needs===1?' Nurse':' Nurses'):
+  const crew=bedWorkers(s),helpers=crew-nurses(s)
+  const status=crew<needs?helpers?'Needs another worker':'Needs '+needs+(needs===1?' Nurse':' Nurses'):
     !economy(s).garden&&!economy(s).deep?'Bring fruit':'Ready'
-  const text=status+' · '+nurses(s)+' inside'
+  const text=status+' · '+crew+' inside'+(helpers?' including '+helpers+' on emergency duty':'')
   return status==='Ready'?text:'<b style="color:#ffb588">'+text+'</b>'
 }
 function ledger(w,n,detail){

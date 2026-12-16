@@ -65,7 +65,7 @@ with TemporaryDirectory() as work,sync_playwright() as pw:
         shot('haul')
         print(name,plan,result['fate'],flush=True)
         assert result['worker']==1 and 'rise' in result
-        assert result['fate']==('Load lost' if age==68 and plan=='direct' else 'Delivered')
+        assert result['fate']==('Sunrise flood · load lost' if age==68 and plan=='direct' else 'Delivered')
         assert not errors,errors
         p.close()
     b.close()

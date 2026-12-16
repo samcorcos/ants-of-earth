@@ -64,7 +64,7 @@ test('Sunrise opens only beside the unplanned peach. The ledge protects a saved 
   prepareHabitat(s,'creek')
   prepareSunrise(s)
   assert.equal(atlasLink(s,s.ants[0],false),undefined)
-  for(let tick=0;tick<180*30;tick++){
+  for(let tick=0;tick<100*30;tick++){
     if(tick===68*30)command(s,{type:'move',x:s.foods[12].x,y:s.foods[12].y})
     if(tick===90*30){
       assert.equal(atlasLink(s,s.ants[0],true),undefined)
@@ -74,11 +74,39 @@ test('Sunrise opens only beside the unplanned peach. The ledge protects a saved 
       command(s,{type:'food',id:12})
     }
     step(s)
+    if(s.tick===100*30)assert.equal(s.rival.sugar,12)
     tickHabitat(s)
     if(tick===96*30)s=restore(s)
   }
-  assert.equal(s.stats.delivered,1)
-  // The moth is already gone when the worker reaches the site.
-  assert.equal(s.ants[0].career.finds,3)
-  assert.equal(digest(s),'6d9147cc57164a6a2d11aaac583861b4dd5ed3ae8c0ad020132d5f21ab56ff4a')
+  assert.equal(s.rival.sugar,6)
+  // Cross the two flood effects independently. In the dry-store control
+  // restore the six lost sugar. To shelter cargo, lift it out of the
+  // water only during the one-second flood sample. All workers still walk.
+  // The first branch must match the complete board before either effect.
+  for(const [sugar,wet,delivered,expected] of [
+    [12,false,13,'6d9147cc57164a6a2d11aaac583861b4dd5ed3ae8c0ad020132d5f21ab56ff4a'],
+    [ 6,false,15,'99e24fd2908fba35fbc3ba72267bb215b472dca9e7bd9f6e760ef3ed89f5da4e'],
+    [12,true, 13,'401a4291175dcf847e5a6a91561cbcbcd57f3d56b52befd6ef1e231b55de8c03'],
+    [ 6,true, 14,'1332cbbe3d58cf92d90e31e9dbb244eefa9f66bdd28d46d6908b56f86b346f6a']
+  ]){
+    const board=restore(s)
+    board.rival.sugar=sugar
+    while(board.tick<180*30){
+      step(board)
+      const held=[]
+      if(!wet&&board.tick%30===0&&board.tick<150*30){
+        for(const a of board.ants)if(a.rival&&a.load){
+          held.push([a,a.load])
+          a.load=null
+        }
+      }
+      tickHabitat(board)
+      for(const [a,load] of held)a.load=load
+    }
+    assert.equal(board.stats.delivered,1)
+    // The moth is already gone when the worker reaches the site.
+    assert.equal(board.ants[0].career.finds,3)
+    assert.equal(board.rival.stats.delivered,delivered)
+    assert.equal(digest(board),expected)
+  }
 })

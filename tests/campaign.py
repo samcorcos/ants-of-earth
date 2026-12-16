@@ -8,7 +8,7 @@ from browser_server import game_origin
 import json
 from pathlib import Path
 from shutil import which
-import subprocess
+from frontier import summer_save
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -22,7 +22,7 @@ def play(page, url, screenshots):
         area = ".places " if action.startswith("site:") else ""
         page.locator(f'{area}[data-act="{action}"]:visible').click()
 
-    def wait(condition, timeout=60_000):
+    def wait(condition, timeout=60_000, *, by=None):
         page.wait_for_function(f"""() => {{
             const w = window.debugWorld?.()
             if (!w) return false
@@ -30,6 +30,10 @@ def play(page, url, screenshots):
             const garden = w.nodes.find(n => n.id === 'garden')
             const house = w.nodes.find(n => n.id === 'house')
             const s = debugGame(), a = s.ants.find(b => b.id === s.player)
+            if (w.time > {by if by is not None else 'Infinity'}) {{
+                throw new Error('Missed campaign window ' + JSON.stringify(
+                    [w.time, w.deliveries, house.owner, garden.sim?.ecology.phase]))
+            }}
             return {condition}
         }}""", timeout=timeout)
 
@@ -61,6 +65,7 @@ def play(page, url, screenshots):
         expect(page.locator('#pauseLabel')).to_be_visible()
         assert json.loads(page.evaluate(world_json)) == saved, 'World changed on reload'
 
+    page.set_default_timeout(90_000)
     page.goto(url)
     expect(page.locator('#pauseLabel')).to_be_visible()
     wait("s.history.won && w.active === 'home' && s.sugar >= 15")
@@ -91,7 +96,12 @@ def play(page, url, screenshots):
     garden_tick = page.evaluate("debugGame().tick")
     # Let the new worker choose her first trip. The home clock must advance too.
     run()
-    wait(f"s.tick > {garden_tick + 90} && home.sim.tick > {home_tick} && s.sugar >= 7")
+    # The first receipt can follow a prospecting trip (52.8 game seconds
+    # in the seed-42 summer). A missed delivery fails in game time even
+    # when the host renders fewer than five frames per second.
+    deadline = page.evaluate('debugWorld().time') + 80
+    wait(f"s.tick > {garden_tick + 90} && home.sim.tick > {home_tick} && s.sugar >= 7",
+         timeout=240_000, by=deadline)
     pause()
     garden_sugar = page.evaluate("debugGame().sugar")
     page.keyboard.press('b')
@@ -107,9 +117,12 @@ def play(page, url, screenshots):
     persist()
     page.keyboard.press('x')
     page.keyboard.press('x')
+    expect(page.locator('#speed')).to_have_text('4×')
     run()
-    # Red can miss the first rain. Allow the next 150-second weather cycle.
-    wait("w.deliveries === 1 && house.owner === 'red' && garden.sim.ecology.phase === 'Rain'", timeout=150_000)
+    # Seed 42 can miss the first storm. The next rain reaches Rose at
+    # world time 2079. Bound the decision in game time even on a busy host.
+    wait("w.deliveries === 1 && house.owner === 'red' && garden.sim.ecology.phase === 'Rain'",
+         timeout=320_000, by=2130)
     pause()
     page.keyboard.press('b')
     # Contest Pantry Lane while heading back to rescue the garden.
@@ -156,7 +169,7 @@ def main():
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
-    fixture = subprocess.check_output(['node', HERE / 'mature.js'], text=True)
+    fixture = summer_save()
     assert json.loads(fixture)['s']['history']['won']
     with game_origin(BUILD.parent) as origin, sync_playwright() as pw:
         state = {'cookies': [], 'origins': [{'origin': origin, 'localStorage': [

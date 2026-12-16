@@ -141,3 +141,49 @@ test('a tie on a return trip loses the cargo, never awarding a completed run',()
   assert.equal(s.lastHaul.loads,0)
   assert.equal(s.stats.delivered,0)
 })
+
+test('backtracking to the entrance starts a new lesson, even after two rejected beetles',()=>{
+  const s=createGame(42),a=s.ants[0],moth=s.foods[1],beetle=s.foods[2]
+  function follow(f){
+    if(f.seen&&f.heavy)return command(s,{type:'food',id:f.id})
+    command(s,{type:'move',x:f.x,y:f.y,scentId:f.id,repeat:true})
+  }
+  for(let i=0;i<2;i++){
+    follow(beetle)
+    until(s,()=>a.task==='waiting')
+    command(s,{type:'move',x:s.home.x,y:s.home.y})
+    until(s,()=>a.task==='idle')
+    assert.equal(a.crumbs.length,1)
+  }
+  // Preserve the actual detour after the last return to the entrance.
+  for(let i=0;i<32;i++){
+    command(s,{type:'drive',dx:-1,dy:-1})
+    step(s)
+  }
+  const turn={x:a.x,y:a.y}
+  follow(moth)
+  until(s,()=>a.load==='protein')
+  assert.ok(moth.line.some(p=>Math.hypot(p.x-turn.x,p.y-turn.y)<.01))
+  assert.ok(moth.line.every(p=>p.y<=s.home.y+1))
+  until(s,()=>a.haul?.loads===1)
+  until(s,()=>a.task==='forage')
+  assert.ok(a.path.every(p=>p.y<=s.home.y+1))
+})
+
+test('ending repeat changes the explanation of the remaining trip on the way out',()=>{
+  for(const underground of [false,true]){
+    const s=createGame(42),a=s.ants[0],moth=s.foods[1]
+    command(s,{type:'move',x:moth.x,y:moth.y,scentId:moth.id,repeat:true})
+    until(s,()=>a.haul?.loads===1)
+    until(s,()=>underground?a.outbound?.job==='forage':a.task==='forage')
+    const job=underground?a.outbound:a
+    assert.match(job.reason,/Repeating the Moth run/)
+    command(s,{type:'switch',id:a.id})
+    assert.ok(!a.haul&&!a.auto)
+    assert.match(job.reason,/Finishing the Moth trip/)
+    until(s,()=>a.load==='protein')
+    until(s,()=>s.stats.delivered===2)
+    for(let i=0;i<600;i++)step(s)
+    assert.equal(s.stats.delivered,2)
+  }
+})

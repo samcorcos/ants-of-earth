@@ -1,8 +1,8 @@
 import {load,version} from '../src/save.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {archiveRun,archiveHTML,restoreRun} from '../src/archive.js'
-import {createGame} from '../src/sim.js'
+import {archiveRun,archiveHTML,restoreRun,rememberShortage} from '../src/archive.js'
+import {createGame,command,step} from '../src/sim.js'
 import {campaign} from '../src/campaign.js'
 
 const active='ants-of-earth.1'
@@ -66,6 +66,50 @@ test('extinction story resumes at previous living checkpoint even after a restar
   data.realm.seed=222
   assert.ok(archiveRun(data))
   assert.equal(JSON.parse(d.get(key))[0].save,undefined)
+})
+
+test('a last-second autosave still leaves a playable minute to rescue the final worker',()=>{
+  const d=device(), run=game(801), {s}=run
+  s.sugar=0
+  s.hungry=59
+  let snapshots=0
+  for(let i=0;i<62*30&&!s.over;i++){
+    rememberShortage(s,()=>{snapshots++;return run})
+    if(s.hungry>=119.9)d.set(active,JSON.stringify(run))
+    step(s,1/30)
+    run.realm.time=s.time
+  }
+  assert.equal(snapshots,1)
+  assert.equal(s.over,true)
+  assert.ok(load(d.get(active)).s.hungry>=119.9)
+  assert.ok(archiveRun(run))
+  assert.ok(restoreRun(JSON.parse(d.get(key))[0].id,game(18)))
+  const retry=load(d.get(active)).s
+  assert.ok(retry.hungry>=60&&retry.hungry<60.04)
+  const f=retry.foods[0]
+  command(retry,{type:'move',x:f.x,y:f.y})
+  let ordered=false
+  for(let i=0;i<60*30&&!retry.over&&!retry.sugar;i++){
+    if(f.seen&&!ordered){
+      command(retry,{type:'food',id:0})
+      ordered=true
+    }
+    step(retry,1/30)
+  }
+  assert.ok(!retry.over&&retry.sugar&&retry.stats.delivered===1)
+})
+
+test('recovering or changing colonies discards the previous shortage',()=>{
+  const d=device(), run=game(32)
+  run.s.sugar=0
+  run.s.hungry=84
+  rememberShortage(run.s,()=>run)
+  run.s.sugar=1
+  rememberShortage(run.s,()=>run)
+  d.set(active,JSON.stringify(run))
+  run.s.over=true
+  assert.ok(archiveRun(run))
+  assert.equal(JSON.parse(d.get(key))[0].save.s.sugar,1)
 })
 
 test('retention limits, blocked storage, corruption and failed restore leave active save intact',()=>{

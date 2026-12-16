@@ -8,7 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-from browser_server import fixture_origin as URL
+from browser_server import serve_fixture, fixture_origin as URL
 SEED = """
 import {createGame} from './src/sim.js'
 const s=createGame(801)
@@ -23,7 +23,9 @@ def test(browser, screenshots):
     storage = {'cookies': [], 'origins': [{'origin': URL, 'localStorage': [
         {'name': 'ants-of-earth.1', 'value': fixture}]}]}
     page = browser.new_page(storage_state=storage, viewport={'width':1280,'height':720})
-    page.route(URL+'/', lambda route: route.fulfill(path=ROOT/'dist/Ants-of-Earth.html'))
+    # Restoring a different terrain repaints the whole yard on the first frame.
+    page.set_default_timeout(90_000)
+    serve_fixture(page, ROOT/'dist/Ants-of-Earth.html')
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
 

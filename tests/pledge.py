@@ -44,8 +44,11 @@ with TemporaryDirectory() as d, sync_playwright() as pw:
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.route(origin+'/',lambda r:r.fulfill(body=(root/'dist/Ants-of-Earth.html').read_bytes(),content_type='text/html'))
+    # A saved seven-nest campaign can spend several seconds painting the
+    # atlas on a busy runner. The in-game deadlines below are unchanged.
+    p.set_default_timeout(30000)
+    p.set_default_navigation_timeout(60000)
     p.goto(origin)
-    p.set_default_timeout(8000)
     def snap(name):
         if opt.screenshots:p.screenshot(path=opt.screenshots/(name+'.png'))
     def click(k):p.locator(f'#panel [data-act="{k}"]').first.click()

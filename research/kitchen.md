@@ -25,3 +25,37 @@ With seed 42, walk east to find jam, set a northern trail at six seconds and ass
 This comparison uses a controlled colony and fixed timing. It demonstrates how a single successful reroute can attract the next check. Other colonies may benefit from fewer workers, shorter shifts or drawing their own wider detours. The timings measure game behavior, not how easily a new player anticipates the switch.
 
 Run `node --test tests/kitchen.test.js tests/ecology.test.js` for worker behavior, save recovery, approach direction, lost rewards and opening regression tests. After building, `python tests/kitchen.py --screenshots /tmp/pantry` loads an isolated campaign at the first warning and uses the Atlas controls for both shifts.
+
+## The lid
+
+Look east of the jam for a tin lid when the chair scrapes. Once the diner leans in, two jam workers moving together within the dashed ring can give the trail away. Approaches and loaded returns both count. A mask only clears floor scent. A lid blocks new pickups until 115s and spoils this chance at a safe breakfast. Carriers keep any jam already picked up. The dish reopens with exactly the remaining amount. A floor wipe takes priority if both happen in one second and destroys the remaining jam instead.
+
+**Single file** in Habitat Orders spaces automatic trips until this inspection ends. One worker can head out as the last clears the rim carrying jam. It leaves trips in progress alone, so a late order can fail. Change edges as well if the floor is dangerous. **Hide at breakfast** holds ordinary automatic jam departures from 47s to 115s, including generalists balancing stores. A hand order can still risk a run. Other traffic across the tiles can still draw a wipe.
+
+In the model the rim extends 68 map units from the jam. A person can see the crowd only after actual passes drew a visit. Workers in tunnels, idle workers and rivals do not count. The diner’s timing, field of view and decision to cover the jar are invented. Single file represents a player dispatch rule.
+
+### Return during a real expansion
+
+Run these commands after building. The third breakfast starts from the same seed 42 growth, room plans and reserve orders as Willow Creek. At campaign second 2,021, visit Pantry Lane instead of preparing an expedition. All three workers are generalists. The chair scrapes at local age 347, second 47 of the cycle.
+
+```sh
+node tests/review-creek.js --breakfast /tmp/first.json
+node tests/jam-rim-run.js --earned /tmp/first.json --save /tmp/kitchen.json
+python3 tests/jam-rim.py --earned /tmp/kitchen.json --screenshots /tmp/pantry
+```
+
+| Choice at the chair | Jam loads | Sugar at 115s | Outcome |
+| --- | ---: | ---: | --- |
+| Keep balancing or mask after exposure | 5 | 24 | Lid at 71s with 31 left |
+| Hide | 5 | 24 | Safe, 77% exposure |
+| Shift south, then north at 78s | 7 | 34 | Safe, three toast |
+| Single file alone | 5 | 22 | Wiped at 89s |
+| Single file and shift twice | 6 | 30 | Safe, three toast |
+
+During development, Hide paused only workers focused on jam early enough. On this run the generalists still drew a lid at 71s. Applying the same departure rule to balancing workers kept the dish open.
+
+### Challenge the extra work
+
+`node tests/jam-rim-run.js` stages two, four and eight carriers on tiles at six seconds. On the four-worker board before the lid, repeated masking cost 24 sugar and preserved a 24-load harvest. Now a rush draws the lid at 65s with 20 left. It still banks 47 sugar by 115s. A player who already secured a safe breakfast may prefer that to spacing and switching twice, which leaves 43 sugar and six protein instead of three. With eight workers, spacing and switching finishes with 77 sugar, ahead of both the rush at 74 and Hide at 65. With two, switching alone earns 35 against 28 with spacing.
+
+`python3 tests/jam-rim.py --choice shift` plays the four-carrier choice from a controlled pre-change save. Omit `--choice` to include a reload with the lid on and a separate Hide attempt. These are automated comparisons. They leave open whether players notice the lid or find the extra decision worth repeating.

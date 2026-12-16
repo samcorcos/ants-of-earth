@@ -2,10 +2,10 @@
 from pathlib import Path
 from shutil import which
 import sys
+from browser_server import serve_fixture, fixture_origin as origin
 from playwright.sync_api import sync_playwright
 
 folder = Path(sys.argv[1])
-origin = 'http://play.test'
 
 def trial(browser, width, daughter=False):
     save = (folder / ('house-scout-140.json' if daughter else 'flight.json')).read_text()
@@ -13,7 +13,7 @@ def trial(browser, width, daughter=False):
         {'name': 'ants-of-earth.1', 'value': save}]}]}
     page = browser.new_page(viewport={'width': width, 'height': 720 if width==1024 else 900}, storage_state=state)
     page.set_default_timeout(18000)
-    page.route(origin + '/', lambda route: route.fulfill(path=Path('dist/index.html').resolve()))
+    serve_fixture(page, Path('dist/index.html').resolve())
     page.goto(origin)
     panel = page.locator('#panel')
     page.locator('#stores button').nth(2).wait_for()

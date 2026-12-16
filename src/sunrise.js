@@ -2,7 +2,11 @@
 // The length, alignment and protection of the playable edge are invented.
 import {bridgePoint} from './sunrise-data.js'
 import {riverWet} from './locality.js'
+import {dist} from './terrain.js'
 import {planRoute} from './trail.js'
+import {recordLoss,loss} from './return-path.js'
+import {rivalSnagged} from './rival.js'
+import {ledgeReturn} from './sunrise-scent.js'
 
 const [x]=bridgePoint
 export const deck=[{x,y:895},{x,y:1380}]
@@ -15,10 +19,17 @@ export const ledge=p=>Math.abs(p.x-x)<36&&p.y>=deck[0].y&&p.y<=deck[1].y
 export const unsafe=p=>p.x>=1700&&riverWet(p)&&!ledge(p)
 
 export function sweep(s,a,report){
-  if(!a.load||a.inside||!unsafe(a))return
+  if(!a.load||a.inside||a.visiting||!unsafe(a))return
+  recordLoss(s,a,loss.flood)
   a.load=null
   a.job='enter'
   a.reason='Flood swept the load away'
+  if(a.rival){
+    rivalSnagged(s,a)
+    if(a.visible&&s.ants.some(b=>!b.rival&&!b.inside&&dist(a,b)<380))
+      report(s,'Red dropped a load in the flood')
+    return
+  }
   const e=s.ecology
   e.loss++
   if(!e.lastSweep||s.time-e.lastSweep>6){
@@ -36,4 +47,7 @@ export function sunriseOptions(s){
   return {...mouth,fruit:f,direct:planRoute(s,f),shelter:planRoute(s,f,deck)}
 }
 
-export default {id:'sunrise',applies:s=>!!s.sunrise}
+export default {
+  id:'sunrise',applies:s=>!!s.sunrise,
+  carrier:(s,a,f)=>f.id===12&&f.x===sunriseBerry.x&&f.y===sunriseBerry.y?ledgeReturn(s,a,f,deck):undefined
+}

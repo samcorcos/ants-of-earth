@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {campaign} from '../src/campaign.js'
 import {command,createGame,step,worker} from '../src/sim.js'
-import {openingChoice,openingHTML,openingOrder} from '../src/opening.js'
+import {fieldCard,openingChoice,openingHTML,openingOrder} from '../src/opening.js'
 
 function run(s,seconds){
   for(let i=0;i<seconds*30;i++)step(s)
@@ -153,4 +153,23 @@ test('a paired lift delays the choice, and the pantry warning shows her time com
   assert.match(openingHTML(s),/s trip.+Stores may run out/)
   s.sugar=0
   assert.doesNotMatch(openingHTML(s),/data-act="opening:scout-/)
+})
+
+test('a chance to trace Red preserves the scout’s results, even before passing',()=>{
+  const s=earned()
+  const a=choose(s,'scout')
+  run(s,120)
+  s.track={trails:[],offer:{worker:1,cargo:'protein',born:s.time,mark:{x:a.x,y:a.y}}}
+  const prior=JSON.stringify(s)
+  const card=fieldCard(s)
+  assert.match(card,/Red protein trail/)
+  assert.match(card,/Field report · Worker 02/)
+  assert.ok(card.includes(s.opening.finds+' new patch'))
+  assert.equal(JSON.stringify(s),prior)
+  openingOrder(s,'track-dismiss',command)
+  assert.match(fieldCard(s),/Shift complete.*Sugar/)
+  assert.doesNotMatch(fieldCard(s),/Red protein trail/)
+  openingOrder(s,'hide',command)
+  assert.equal(fieldCard(s),'')
+  assert.match(openingHTML(s),/Field report/)
 })

@@ -1,5 +1,6 @@
 """Teach an actual recovered plum trip through desktop Orders before unlocking the Atlas."""
 from pathlib import Path
+from browser_server import serve_fixture, fixture_origin as url
 from shutil import which
 from subprocess import check_output
 from sys import argv
@@ -7,7 +8,6 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 html = root / 'dist' / 'Ants-of-Earth.html'
-url = 'http://localhost'
 save = check_output(['node', 'tests/bend-run.js'], cwd=root, text=True)
 state = {'cookies': [], 'origins': [{'origin': url,'localStorage': [
     {'name':'ants-of-earth.1', 'value': save}]}]}
@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width':1280,'height':720},storage_state=state)
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route(url+'/', lambda r:r.fulfill(path=html))
+    serve_fixture(page, html)
     page.goto(url)
     key=page.keyboard
     def click(action):

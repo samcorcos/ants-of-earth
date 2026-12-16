@@ -1,0 +1,58 @@
+import {sugarPerLoad} from './economy.js'
+import {fungalMeals} from './tips.js'
+import {tripNotice} from './first-trip.js'
+import {dist} from './terrain.js'
+
+// A short-lived UI memory of a savory badge the player actually saw.
+// Like the Oak journal hint, use the bearing northwest of home. The
+// identity, weight and stock at the other end are still unknown.
+let trace
+function clear(){trace=undefined}
+function eligible(s,a){
+  return a&&s.mode==='oak'&&s.habitat==='home'&&!s.over&&s.issued===1&&
+    !a.rival&&a.number===1&&a.id===s.player&&s.ants.includes(a)&&!s.stats.lost&&
+    s.larvae&&!s.protein&&fungalMeals(s)>0
+}
+function observe(s,a,f){
+  if(!eligible(s,a)||!f||s.foods[f.id]!==f||f.seen||f.kind!=='protein'||
+     f.x>=s.home.x||f.y>=s.home.y||dist(a,f)>=530)return
+  trace={s,a,f,id:f.id,x:f.x,y:f.y,fell:f.fell,time:s.time}
+}
+function check(s,a,scents){
+  if(!trace)return
+  const {f,id,x,y,fell,time}=trace
+  if(!scents||s!==trace.s||a!==trace.a||!eligible(s,a)||s.time<time||s.time-time>=30||
+    s.foods[id]!==f||f.seen||f.fell!==fell||f.x!==x||f.y!==y||
+    a.scentId===id||a.haul?.source===id||a.afterDrop?.scentId===id)return clear()
+  if(a.haul&&!trace.route){
+    const source=s.foods[a.haul.source]
+    if(source?.kind!=='sugar')return clear()
+    Object.assign(trace,{route:a.haul,source,fall:source.fell})
+  }
+  if(trace.route&&(trace.route!==a.haul||s.foods[a.haul.source]!==trace.source||
+    trace.source.fell!==trace.fall))clear()
+}
+function goal(s,a,scents){
+  check(s,a,scents)
+  if(!trace?.route||!a.haul.loads||!s.firstTrip?.repeat||
+    s.firstTrip.source!==a.haul.source||tripNotice(s)||s.sugar<=1||
+    a.haul.feedOnce||a.haul.nurseTrip||a.nextJob||a.afterDrop||a.errand||
+    a.health<.8||a.visiting||a.grip||a.inspecting)return
+  const carrying=a.load==='sugar'&&a.source===a.haul.source&&
+    (a.task==='deposit'||a.job==='deposit'&&(a.task==='home'||a.task==='tunnel'))
+  const outbound=!a.load&&(a.task==='forage'||
+    a.task==='tunnel'&&a.job==='exit'&&a.outbound?.job==='forage'||a.task==='idle')
+  if(!carrying&&!outbound)return
+  const cost=carrying?'After storing this sugar, turn northwest.':
+    'Turn northwest now.'
+  return ['02 will repeat '+s.firstTrip.name,
+    'Pick a savory scent for protein. '+cost+' Give up the next +'+sugarPerLoad+' sugar.',
+    'mealScent:'+trace.id]
+}
+function take(s,a,scents,id,act,toast){
+  if(goal(s,a,scents)?.[2]!=='mealScent:'+id)return toast('Choose a fresh scent in the yard.')
+  const {x,y}=trace
+  clear()
+  act('move',{scentId:id,x,y,repeat:true,queue:!!a.load})
+}
+export const mealScent={observe,check,goal,take,clear}

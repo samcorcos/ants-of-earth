@@ -1,10 +1,11 @@
 """Land a late arrival through public HTTP with its own session."""
 
 
-def land(client, base):
+def land(client, base, *, join_timeout=30_000):
     def send(command=None):
         path = '/api/join' if command is None else '/api/order'
-        result = client.post(base+path, headers={'X-Ants-Region':'home'},
+        result = client.post(base+path, timeout=join_timeout if command is None else 30_000,
+                             headers={'X-Ants-Region':'home'},
                              data={} if command is None else dict(command, key=state['me']['orderKey']))
         assert result.ok, result.text()
         return result.json()

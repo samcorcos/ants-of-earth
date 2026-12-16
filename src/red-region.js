@@ -1,3 +1,5 @@
+import {raidDuration,raidFieldTime} from './raids.js'
+import {timeLeft,launchWindow} from './trip-time.js'
 import {baseSim,redCache} from './red-flight.js'
 // An occupied foreign site runs the same Red workers and food patches as
 // a contested yard. Keep the old n.stores number for Atlas and trip saves.
@@ -80,14 +82,14 @@ export function lostFlight(n,t){
 export function redRaceNote(w,n,seconds){
   const flight=w.trips.find(t=>t.kind==='red'&&t.to===n.id)
   if(flight){
-    const left=flight.duration*(1-flight.progress)
+    const margin=launchWindow(flight,seconds)
     const ours=w.trips.find(t=>t.kind==='found'&&t.to===n.id)
     const eta=(flight.fast?'Red lost a race and spent two extra sugar to fly faster. ':'')+
-      'Red lands in '+Math.ceil(left)+'s. '
-    if(ours)return eta+'Your queen lands in '+Math.ceil(ours.duration*(1-ours.progress))+'s.'
-    return eta+(left<=seconds+1e-6?
+      'Red lands in '+timeLeft(flight)+'s. '
+    if(ours)return eta+'Your queen lands in '+timeLeft(ours)+'s.'
+    return eta+(!margin?
         'Your fastest queen would be too late. Keep her supplies for another site.':
-        'A regular flight leaving now would arrive first.')
+        'Launch in under '+margin+'s to arrive first. Losing costs the full investment.')
   }
   // Only the cache visible in the yard tells us a destination and
   // countdown. Red's actual plum report and route choice remain private.
@@ -96,7 +98,7 @@ export function redRaceNote(w,n,seconds){
     const earliest=Math.max(0,yard.rival.flight.due-yard.time)+26
     const warning='If Red takes the plum shortcut, they could land in '+Math.ceil(earliest-1e-6)+'s. '
     const ours=w.trips.find(t=>t.kind==='found'&&t.to===n.id)
-    if(ours)return warning+'Your queen lands in '+Math.ceil(ours.duration*(1-ours.progress)-1e-6)+'s.'
+    if(ours)return warning+'Your queen lands in '+timeLeft(ours)+'s.'
     if(earliest+1e-6<seconds)return warning+'A regular flight risks all its supplies. Use the shortcut if open or try another site.'
     return warning+'A regular flight now has time. The first to launch wins a tie.'
   }
@@ -284,9 +286,9 @@ export function localRaidStep(w,send,log){
     delete s.redWatch
     delete s.redSightings
     w.nextLocal=w.time+185
-    send(w,n,n,'theft',45,{field:true,local:true,sourceSeed:s.seed,destSeed:s.seed,
+    send(w,n,n,'theft',raidDuration,{field:true,local:true,sourceSeed:s.seed,destSeed:s.seed,
       redTeam:party,approach:point(signal)})
-    log(w,'Red raiding '+n.name+' in 45s · Red workers '+party.map(a=>a.number).join(', ')+' followed a fruit line',n.id)
+    log(w,'Red raiding '+n.name+' in '+(raidDuration-raidFieldTime)+'s · Red workers '+party.map(a=>a.number).join(', ')+' followed a fruit line',n.id)
     return
   }
 }
@@ -310,7 +312,7 @@ export function arriveLocal(s,t){
     s.ants.push(a)
     t.raiders.push(a.id)
   })
-  s.incursion={entry:point(entry),ends:s.time+20}
+  s.incursion={entry:point(entry),ends:s.time+raidFieldTime}
   return true
 }
 
