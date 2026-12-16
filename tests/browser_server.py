@@ -38,3 +38,10 @@ def game_origin(directory):
 # For Playwright page.route() fixtures which fulfil the document themselves.
 # Each browser context has its own storage even when sharing this origin.
 fixture_origin = os.environ.get('ANTS_TEST_ORIGIN', 'http://localhost')
+
+
+def serve_fixture(target, path):
+    """Use the suite's real HTTP server, keeping standalone file fixtures available."""
+    target.set_default_navigation_timeout(90_000)
+    if 'ANTS_TEST_ORIGIN' not in os.environ:
+        target.route(fixture_origin + '/', lambda route: route.fulfill(path=path))
