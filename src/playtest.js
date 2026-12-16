@@ -17,7 +17,7 @@ export function studyHTML(button){
   const toggle=study?'Stop recording':'Start recording'
   const ready=study||previous()
   return '<details'+(study||volatile?' open':'')+'><summary>Playtest recorder · '+(study?'on':'off')+'</summary>'+
-    '<p>Optional. Saves solo controls, pauses and colony events on this device. No names, typed text or uploads. Recording stops on reload or when you stop it.</p>'+
+    '<p>Saves solo controls, pauses and colony events here as JSON. No microphone, typed text or uploads. For spoken feedback use the microphone button or Alt+V. Recording stops on reload or when you stop it.</p>'+
     (volatile?'<p>Storage unavailable. Export before closing.</p>':'')+
     '<div class="row">'+(study||!ready?button('study:toggle',toggle):button('study:clear','Erase local recording'))+
     (ready?button('study:export','Export JSON'):'')+'</div></details>'

@@ -1,3 +1,4 @@
+import {mountNarration} from './narration.js'
 import {drawPiece,teamReady} from './drag.js'
 import {study,studyHTML,studyControl} from './playtest.js'
 import {leadFlight} from './campaign.js'
@@ -126,6 +127,7 @@ function toggleLens(){
 }
 function trapKeys(e){
   const stops=Array.from($('panel').querySelectorAll('button:not(:disabled),summary,[tabindex="0"]'))
+  if($('shade').contains($('voiceChip')))stops.push($('voiceChip'))
   if(!stops.length)return
   const i=stops.indexOf(document.activeElement)
   stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus()
@@ -1737,8 +1739,14 @@ window.addEventListener('resize',size)
 window.addEventListener('pagehide',()=>{study?.save(s);backgroundSave()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){study?.save(s);backgroundSave();paused=true;sound('pause');keys.clear()}})
 let prev,acc=0,autosave=0,nextBackdropPaint=0
+const feedback=mountNarration(()=>keys.clear())
 function frame(now){
+  try{drawFrame(now)}
+  finally{feedback.frame(now)}
+}
+function drawFrame(now){
   const dt=Math.min(.2,(now-(prev??now))/1000);prev=now
+  if(feedback.panel.open){requestAnimationFrame(frame);return}
   listen(s,lens?player():cam,lens?.heading||0,!modal&&!paused&&!editing&&!s.over&&!inside&&!$('frontier')&&!$('pacific'))
   study?.frame(s,modal||paused||editing||s.over||$('frontier'))
   if($('frontier')){requestAnimationFrame(frame);return}

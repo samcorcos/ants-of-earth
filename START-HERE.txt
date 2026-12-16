@@ -137,3 +137,9 @@ how the next generation should fill vacant jobs in Workers.
 At Mill pond and Bluff in the shared frontier, agree on a pact and try
 sharing prey and honeydew. A sprint can save your neighbor but expose
 your home. Check how much time remains on your pact before launching.
+
+To narrate a playtest, press Alt+V or click the microphone and choose
+Record voice and game. Allow the mic in your browser. The red timer shows
+when recording is on. Stop or Alt+V ends the clip. Switching tabs also
+stops recording. Review or download here, then attach the clip in chat if
+you wish to share it. Nothing is sent automatically.

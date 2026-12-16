@@ -1,4 +1,4 @@
-# Active development • 15 December 2026
+# Active development • 16 December 2026
 
 **The full goal is open.** This run started at 23:15 UTC on 15 December. Its eight-hour progress report is due no earlier than 07:15 UTC on 16 December. Count interruptions separately. Previous runs and their simulation clocks are separate. See the [completion standard](MMO_GOAL.md#completion-and-handoff).
 
@@ -11,6 +11,10 @@ The solo [campaign](README.md#play-the-campaign) supports four species, daughter
 Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate founding**. You can switch to delegation in flight without paying twice.
 
 ## Latest checkpoint
+
+- **00:03 UTC.** 48 active minutes. The [recording build](PLAYTESTS.md#spoken-feedback) passed a synthetic microphone test, the controls-only study and an unlock/reload check. Issue sweep 00:02 found no new tickets. Baseline desktop run finished at 83/87. Rechecking the four failures as part of the next integrated build. Next play past summer into the first windfall and compare decisions on the same save.
+
+- **23:56 UTC.** About 41 minutes of active development. Pushed `64146fc`. The [normal-speed browser run](PLAYTESTS.md#a-normal-speed-half-hour) reached summer with ten workers. No new loads arrived during the final two minutes. Opt-in narration is available from the microphone or Alt+V. [Synthetic feedback tests](PLAYTESTS.md#spoken-feedback) distinguish the microphone from the Esc menu's controls-only recorder.
 
 - **23:52 UTC.** About 37 minutes of active development. [Eight desktop branches](PLAYTESTS.md#taking-a-trip-off-camera) and 935 Node checks passed in a clean index export. Worker orders now survive a nest visit and one earner can make a different choice from her sister as conditions change. The automated baseline suite still has failures. Last issue sweep 23:51 UTC. No new tickets.
 

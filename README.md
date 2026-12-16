@@ -15,6 +15,10 @@ Open the local address printed in the terminal. Use the same browser profile and
 
 [Controls](START-HERE.txt) · [First food run](play/first-trip.mp4) · [Atlas to worker tour](play/atlas-tour.mp4) · [Cross the Pacific](play/atlas-pacific.mp4) · [Build status](STATUS.md) · [Playtest results](PLAYTESTS.md#journal)
 
+**Talk as you play.** Click the microphone in the header or press **Alt+V**. Choose **Record voice and game** and allow microphone access. Point at what you mean while talking. The red **Recording mic** timer stays on screen until you click **Stop**, press **Alt+V** again or switch tabs. Uncheck **Include the game view** for voice alone. Review, download or delete clips from the same button. Attach the downloaded file in chat if you want to share it.
+
+Recordings stay in browser storage, separate from your saves. No camera, desktop capture, speech service or automatic uploads. Use HTTPS or localhost in a browser with MediaRecorder support. If blocked, check the microphone permission for the site and your system. The video samples the game canvas, menus and pointer. Some browsers may show only a short caption over the canvas. Download before leaving if storage is unavailable. [Recording notes](docs/playtest.md#voice-feedback) cover limitations.
+
 **Offline solo play.** Run `npm run build`, then `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web`. Visit the [local site](http://127.0.0.1:4173/) online once to cache the game in a supported browser. The site also works under an HTTPS subpath. Serve only `dist/web`. Clearing site data removes local saves. The shared frontier needs the Node server above.
 
 **Start small.** Worker 02 opens the worker list. Dig a chamber to reveal Orders. Six workers open the Atlas. A daughter’s first chamber reveals more sites and supply routes. To see the full solo menu early, press Esc → **Show everything**. The shared frontier still requires a home summer victory.

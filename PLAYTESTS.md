@@ -766,3 +766,28 @@ Verified and closed #2 after all five unattended-seed tests, the 15-minute paren
 - **Divide scarce work.** At Rose, releasing a tender saved a trip but cost another aphid. A single personal trip kept the tender and delivered a load. [Reserve choices](research/reserve-choices.md) revisits #14 and the [single-order table](#14--one-order-at-six-adults). Repeated orders after the sixth worker still beat Auto on sugar across all 18 isolated openings. Do not infer balance. In the [silk comparison](research/red-silk.md), observing a snag let a worker exploit the reset. A new counterexample on seed 2 showed that learning a food's location could cause a web to form on Red's route. Remove that dependency and repeat.
 
 The baseline suite at e828152 is still running. Earlier browser failures include an interception that ended before the test clicked Retreat and timeouts during a pledge and local raid replay. A private candidate kept the interceptor at normal speed and verified manual withdrawal. The full suite needs a new run at the integrated revision. Issue checks at 23:29, 23:40 and 23:51 found no new tickets.
+
+### A normal-speed half hour
+
+15 December 2026, about 23:17–23:54 UTC. Baseline web client `e828152`, HTML SHA-256 `69e0dc483d8b52816e32b7c40ca90b6dccd4085ab2812e6272c024269ed27051`. Ran `python3 tests/playthrough.py --speed 1 --screenshots /tmp/aoe/opening` at 1440×900. A fresh Oak campaign on seed 42 used Show everything, ordinary mouse and keyboard actions, two personal loads, two chambers, Auto, one scout assignment from 09:00 to 15:42 and fruit orders above minute 16. This script checks the pantry every 30 game seconds during its final phase. It cannot tell us what someone would enjoy or understand at this pace.
+
+| Event | Simulated time | Observation |
+| --- | ---: | --- |
+| First sugar | 00:16.6 | Six stored after unloading. |
+| Dig and first feeding | 01:14.8 and 01:23.8 | One chamber. Worker upkeep followed very close to the dig. |
+| Worker 02 and paired lift | 03:00 and 03:59.7 | A real second worker helped move a beetle. |
+| Red entrance and eight adults | 11:29.4 and 13:25 | Red identified. Ten adults by 18:01. |
+| Summer held | 26:57.1 | The next heat had a countdown. |
+| Journal | 30:00.3 | Ten workers, 14 sugar, two chambers, 107 deliveries, eight feeds and zero workers lost. |
+
+Wall time was 2,256.4 seconds including controls, screenshots, panels and CPU contention. The last 120 game seconds had **no new deliveries** while sugar fell from 38 to 14. The colony lived, but a falling reserve after the first victory is a reason to revisit the yard. Replay with a saved continuation and keep the camera away through the next food shortage. This run didn't save its final state.
+
+### Spoken feedback
+
+At 23:43 UTC the owner requested play with spoken feedback. Supplied a desktop solo HTML file, then a build with an opt-in microphone. An owner-only preview process is available on 3000 while this workspace runs. The environment exposed SSH only at the last check. No public deployment. The managed browser rejected file navigation. Tested the downloadable HTML over a local HTTP origin.
+
+First candidate `87a192b2b77e1c46e9be` recorded a synthetic microphone and the game in Chromium. A 261,046-byte download contained Opus and 1280×720 VP8. Decoded video showed the opening, minimap, pointer and subsequent menu. The first proof missed the minimap until the secondary canvases were copied. Playback, audio alone, keyboard stop, local reload and deleting both clips passed. The tests never used a physical microphone. No real recordings received. A second reviewer found that Escape closed the shared world under the recorder and that scrolling could hide Stop. The repair intercepts Escape only inside the recorder and pins the recording header. Keep speaker-specific permission, voice intelligibility on real hardware and non-Chromium compatibility open.
+
+16 December, 00:03 UTC. Revised offline build `17e1de058c4a163cd12b` passed `npm run test:browser -- narration playtest ui-ladder --jobs 1` from a clean index export. The separate Chromium permissions exercise covers a blocked microphone, cancelled prompt, device loss, unavailable storage, an interrupted writer, and the Stop button during shared play. All audio in this work is synthetic. The app makes no upload. Share a downloaded clip deliberately if you want somebody else to see and hear it.
+
+On the 15 December baseline, 895 Node cases and 83/87 desktop cases passed. In addition to the earlier order timing and pledge failures, the second Rose detour opened a fresh game instead of the 1,351s save. Rejoining the shared game took longer than the client allowed. These are open regressions pending a new run. No inference about human retention follows from these scripted runs.
