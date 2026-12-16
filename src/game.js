@@ -230,7 +230,8 @@ async function tryTurn(id){
     save()
     homeGame={data:snapshot(),speed,acc,inside,zoom,cam,follow,survey,overview}
   }
-  trial={...turn,start:data.realm.time,loads:data.s.stats.delivered,meals:data.s.stats.fed,fed:data.realm.active==='garden'?data.s.stats.fed:data.realm.nodes.find(n=>n.id==='garden').sim?.stats.fed}
+  trial={...turn,start:data.realm.time,loads:data.s.stats.delivered,meals:data.s.stats.fed,
+    seed:data.s.seed,localStart:data.s.time}
   data.muted=muted
   start(42,true,'oak',false,data)
   acc=0

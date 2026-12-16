@@ -1,3 +1,4 @@
+import {roseResult} from './turns/rose.js'
 import {heat,heatResult} from './turns/heat.js'
 // Saved campaigns produced by ordinary simulation and player commands.
 // No user-provided data is interpolated. Each visit inflates a fresh copy.
@@ -69,10 +70,5 @@ export function turningResult(run,w){
     const count=s.ants.filter(a=>!a.rival&&a.career?.nurses?.length).length
     return count+' new sister'+(count===1?'':'s')+' with a known nurse. Inspect a worker to see who fed her.'
   }
-  const n=by('garden'),s=n.sim
-  if(n.owner!=='us'||s.over)return 'Rose Garden fell before a sister emerged. Try digging and sending a younger worker while the brood grows.'
-  if(dt<360)return
-  const meals=s.stats.fed-run.fed,waiting=s.larvae
-  const team=s.ants.filter(a=>!a.rival&&!a.visiting)
-  return team.length+' adult'+(team.length===1?'':'s')+' alive at six minutes · '+meals+' fed · '+waiting+' waiting.'+(team.length===1?' The last worker still needs relief.':'')
+  if(run.id==='rose')return roseResult(run,by('garden'),dt)
 }

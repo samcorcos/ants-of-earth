@@ -1,4 +1,5 @@
 import {atRiver,ledgeAt,drawSunrise,drawBend,riverAdvice,seedHandoff,fordReturn} from './frontier-sunrise.js'
+import {lastLayer,nurseWatch} from './frontier-laurel.js'
 import {teachOrder,lesson,guardCue,returnClock} from './first-route.js'
 import {outwardPace} from '../server/habitat.js'
 // The server sends positions, targets and arrival times. Interpolation here
@@ -495,7 +496,7 @@ export function sharedField(content,s,id,v,esc,send,habit) {
       ${atRiver(f)&&i===1?'<div data-river class="ff-body"><button style="margin:8px 0;display:block"></button><span class="ff-instructions"></span></div>':''}
       <p class="sf-visitor ff-instructions" hidden></p>
       <div class="ff-body sf-meadow" hidden><p></p><button data-scatter></button>
-      <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, forgo 1 stock to protect a crop or restore one layer at rain. Taught trails repeat this as needed.</p></div>
+      <p>Some seeds have a fatty snack called an elaiosome. Ants can eat it and leave the seed intact to sprout. Here, planting protects a crop or restores one layer at rain. A stored seed adds 1 stock if there is room. Taught trails repeat this as needed.</p></div>
       <div class="ff-body"><button data-pack></button><p class="sf-pack"></p></div>
       <div class="ff-body sf-teaching"><select data-plan hidden aria-label="Where should the worker wait after teaching?" aria-describedby="sf-lesson">
         <option value="">Wait at home</option>
@@ -565,18 +566,19 @@ export function sharedField(content,s,id,v,esc,send,habit) {
   const riverReport=atRiver(f)&&riverAdvice(content,v,n,worker,s.me)
   const garden=content.querySelector('.sf-meadow'),scatter=garden.querySelector('button')
   garden.hidden=!n.ground&&!worker?.scatter
-  garden.querySelector('p').textContent=soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'
+  garden.querySelector('p').textContent=lastLayer(s,n,f,worker)||soilReport(n,s.tick)||'Ground restored. Seeds feed the colony again.'
   const grant=s.me.returnSite
   if(grant?.site===id&&grant.until>s.tick)garden.querySelector('p').textContent=grant.seeded?
     'Seed delivered. Truce with '+grant.partner+' for '+Math.ceil((grant.until-s.tick)/60)+' more minutes.':
     grant.partner+' may reclaim this site. Scatter a seed within '+(grant.until-s.tick)+'s to secure your truce.'
-  scatter.textContent=worker?.scatter?'Stop scattering':(f.cover==='scrub'?'Scatter cache seeds · forgo 1 stock':'Scatter seeds · forgo 1 stock')
+  const seedCost=s.me.stock>=80-(s.me.pledge??0)?'pantry full':'forgo 1 stock'
+  scatter.textContent=worker?.scatter?'Stop scattering':(f.cover==='scrub'?'Scatter cache seeds':'Scatter seeds')+' · '+seedCost
   scatter.setAttribute('aria-pressed',String(!!worker?.scatter))
   const attacks=s.routes.filter(r=>r.to===id && !r.outpost && ['claim','raid'].includes(r.type) &&
     r.owner!==s.me.id && !s.deals.some(d=>d.accepted && (d.from===r.owner||d.to===r.owner)))
   const incoming=attacks.sort((a,b)=>a.arrival-b.arrival)[0]
   const waves=attacks.filter(a=>a.arrival===incoming.arrival).length
-  const choice=fordReturn(s,n,f,worker,incoming)
+  const choice=fordReturn(s,n,f,worker,incoming)||nurseWatch(s,n,f,worker,attacks)
   content.querySelector('.ff-totals').textContent=n.guard+' guards · '+s.me.stock+' stock'
   const tide=f.coast?(f.wet?'Wet (Bloom) · Runoff drains in ':'Dry · Runoff returns in '):(f.wet?'Wet · Water recedes in ':'Dry · Pools flood in ')
   content.querySelector('.sf-tide').textContent=tide+f.changeIn+'s'

@@ -161,6 +161,9 @@ function foundingFlight(w,a,n,index,pass){
   return log(w,(special?.label||'Queen in flight')+' to '+n.name+' · '+seconds+'s',id)
 }
 function independent(w,n){
+  // The Atlas can be opened before its lesson appears. Releasing the only
+  // linked daughter must not hide the field reports the player just earned.
+  if(n.id!=='home'&&n.sim.rooms&&w.lessons)w.lessons.network=true
   closeRefuge(w,n)
   severPledges(w,n.id)
   for(const other of w.nodes)if(other.aid===n.id)other.aid=null

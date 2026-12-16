@@ -37,15 +37,36 @@ function changes(row){
 // Trace a queen's own inherited record, never the nest that happens to
 // occupy a former parent's site today. Succession can leave a generation
 // gap. In that case we have no reliable pre-flight climate estimate.
+function flightEstimate(history,f){
+  const prior=history[history.indexOf(f)-1]
+  const baseline=f.generation===1?0:prior?.generation===f.generation-1?prior.climate:null
+  if(Number.isFinite(baseline)&&typeof f.local==='boolean')
+    return founders({lineage:{genes:{climate:baseline},corridor:!f.local}},f.habitat).find(m=>m.id===f.choice)
+}
+
+// Before Lineage opens, connect the chosen flight to a living resident.
+// A bud brings adults from another nest. They have their own histories.
+export function founderLink(w,n){
+  const s=n.sim
+  if(!s.founding||s.founding.adults>1)return ''
+  const a=s.ants.find(b=>b.number===1&&b.health>0&&!b.rival&&!b.visiting&&!b.origin)
+  if(!a)return ''
+  const history=w.ledger?.find(r=>r.id===n.id&&r.seed===s.seed&&!r.ended)?.lineage?.history
+  const f=history?.at(-1)
+  if(!f?.choice||f.habitat!==n.id||!Number.isFinite(f.climate)||f.climate!==biasOf(s,a)||
+    f.generation!==(a.career?.inherited?.generation??s.lineage.generation))return ''
+  const estimate=flightEstimate(history,f)
+  if(!estimate)return ''
+  return page('inspect',a.id,'Inspect Worker 01 · '+estimate.name+'<br>Climate upkeep · '+
+    pct(estimate.upkeep)+' expected · '+pct(cost(f.climate,n.id))+' for her')
+}
+
 function foundingTrace(w,row){
   const history=row.lineage.history||[]
   const flights=history.filter(h=>h.choice&&Number.isFinite(h.climate))
   const f=flights.at(-1)
   if(!f)return ''
-  const prior=history[history.indexOf(f)-1]
-  const baseline=f.generation===1?0:prior?.generation===f.generation-1?prior.climate:null
-  const estimate=Number.isFinite(baseline)&&typeof f.local==='boolean'?
-    founders({lineage:{genes:{climate:baseline},corridor:!f.local}},f.habitat).find(m=>m.id===f.choice):null
+  const estimate=flightEstimate(history,f)
   const place=id=>esc(site(w,id)?.name||id)
   const steps=flights.map(h=>'<li><b>'+place(h.habitat)+'</b><span>Gen '+h.generation+' · '+mate(h)+'</span></li>').join('')
   return '<div class="founding-trace"><small>FOUNDING FLIGHTS</small><ol><li><b>'+place('home')+'</b><span>Original queen</span></li>'+steps+'</ol>'+

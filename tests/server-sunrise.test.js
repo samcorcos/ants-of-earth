@@ -6,6 +6,7 @@ import {bank,channel,deck,floodAt,fruitSteps,riverSite,turn} from '../server/sun
 import {river,riverWidth} from '../src/locality.js'
 import {deck as soloDeck,unsafe} from '../src/sunrise.js'
 import {atRiver,ledgeAt,riverAdvice,riverPreview,seedForecast,seedHandoff,fordReturn} from '../src/frontier-sunrise.js'
+import {lastLayer,nurseWatch} from '../src/frontier-laurel.js'
 
 const go=(w,t)=>advance(w,t-w.tick)
 const reload=w=>migrate(JSON.parse(JSON.stringify(w)))
@@ -578,4 +579,47 @@ test('Laurel can retry on its west bank after a missed pickup while the seed is 
   assert.equal(show({},{},{ready:21}),undefined)
   assert.equal(show({},{},{},20),undefined)
   assert.match(show({},{report:'Viable seed scattered. Waiting for water.'}),/Another layer/)
+})
+
+test('the last planting hint reads only eligible visible ranks, a real seed and its current leg',()=>{
+  const n={id:27,name:'Laurel',owner:34,yield:2,guard:11,ground:{base:3,until:132660},links:[10,26,28,31]}
+  const f=field(open()),gate=f.gates[0]
+  const me={id:34,stock:80,policy:'guard'}
+  const root={id:10,name:'Root bridge',owner:3,guard:10}
+  const s={me,tick:89480,players:[{id:3,ai:true},{id:33}],deals:[],nodes:[root,
+    {id:28,name:'Ford',owner:33,guard:12},{id:31,name:'Brook',owner:2,guard:12}]}
+  const a={load:2,returning:true,away:true,scatter:true,leg:{to:gate,end:89485}}
+  const check=(worker={},state={},site={})=>lastLayer({...s,...state},{...n,...site},f,{...a,...worker})
+  assert.match(check(),/Root bridge 10. She unloads in 5s/)
+  assert.doesNotMatch(check(),/Brook|Ford/)
+  assert.match(check({scatter:false}),/Scattering off/)
+  assert.equal(check({scatter:false},{me:{...me,stock:79}}),undefined)
+  for(const worker of [{load:1},{ration:true},{leg:{to:gate,blocked:true}},{leg:{to:turn}}])
+    assert.equal(check(worker),undefined)
+  for(const state of [{nodes:[]},{nodes:[{...root,guard:5}]},{players:[]},
+    {deals:[{to:3,from:34,accepted:true}]},{me:{...me,returnSite:{host:3,until:89482}}}])
+    assert.equal(check({},state),undefined)
+  for(const site of [{name:'Brook'},{owner:3},{yield:1},{ground:{base:3,sown:true}},
+    {ground:{base:3,pending:true}},{ground:{base:3,until:89500}}])
+    assert.equal(check({},{},site),undefined)
+  const pending={auto:true,scatter:true,route:[f.crops[1]]}
+  assert.match(lastLayer(s,n,f,pending),/Yield 2 → 3/)
+  for(const action of [{auto:false},{duty:true},{route:[seed]},{retry:89489}])
+    assert.equal(lastLayer(s,n,f,{...pending,...action}),undefined)
+})
+
+test('a worker at home can point to an affordable nurse defense under visible pressure',()=>{
+  const f=field(open()),site={name:'Laurel',owner:34,guard:10,yield:3,id:27}
+  const raids=[31,10].map(from=>({from,to:27,type:'raid'}))
+  const player={id:34,policy:'guard',stock:29},a={runs:3,report:'Returning to guard duty.'}
+  const hint=(me={},n={},worker={},visible=raids)=>nurseWatch(
+    {me:{...player,...me},tick:89850},{...site,...n},f,{...a,...worker},visible)
+  assert.match(hint(),/2 raids.*Call nurses for 12 stock/)
+  assert.match(hint({},{},{auto:true,report:'Defending the nest. Five guards must stay.'}),/2 raids/)
+  for(const me of [{duty:{to:27}},{policy:'harvest'},{stock:28},{dutyReady:89851}])
+    assert.equal(hint(me),undefined)
+  assert.equal(hint({},{},{away:true}),undefined)
+  assert.equal(hint({},{},{report:'Another worker got there first.'}),undefined)
+  assert.equal(hint({},{},{},[raids[0]]),undefined)
+  assert.match(hint({},{siegeUntil:89888,guard:8},{},[raids[0]]),/Under siege/)
 })

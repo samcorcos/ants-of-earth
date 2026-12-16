@@ -1,4 +1,5 @@
 // Reproduce the seeded Ford experiment with two local HTTP sessions.
+// Add --yield to play through both layers of Laurel's recovery.
 // Add --neighbors for a second active player at the end of the truce.
 // Add --day for 25 hours of observation or --return for the paired next orders.
 import assert from 'node:assert/strict'
@@ -7,9 +8,11 @@ import {mkdtempSync,rmSync,copyFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {fordReturn,riverAdvice,seedHandoff} from '../src/frontier-sunrise.js'
+import {lastPlanting} from './ford-yield.js'
 import {createFrontier} from '../server/index.js'
 
-const neighbors=process.argv.includes('--neighbors')
+const planting=process.argv.includes('--yield')
+const neighbors=planting||process.argv.includes('--neighbors')
 const returns=process.argv.includes('--return')
 const day=returns||process.argv.includes('--day')
 const folder=mkdtempSync(join(tmpdir(),'ants-ford-'))
@@ -275,6 +278,7 @@ async function nextNeighbors(base){
       const sown=wins||path==='retry'
       assert.equal(due,path==='west'?43470:sown?390:1590)
       await stop()
+      if(planting&&path==='retry')await lastPlanting({tag,t,a,b,db,start,stop,send,compare,log})
       await start(tag,t+391)
       const result=await compare(a,b,t+391),home=await send(b,t+391)
       const layers=sown||path==='west'?2:1

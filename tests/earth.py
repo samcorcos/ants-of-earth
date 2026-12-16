@@ -17,9 +17,11 @@ ROOT=Path(__file__).resolve().parents[1]
 fixture="""
 import {campaign,site} from './src/campaign.js'
 import {createGame,worker} from './src/sim.js'
+import {redDeparture,settleRed} from './src/red-region.js'
 import {prepareHabitat} from './src/ecology.js'
 const s=createGame(42),w=campaign(s)
 for(const n of w.nodes){
+  if(n.id==='desert')continue
   n.owner='us'
   if(n.id!=='home'){
     const sim=createGame(42+n.index)
@@ -36,11 +38,17 @@ const f=creek.foods[0]
 Object.assign(f,{seen:true,taught:true,line:[creek.home,{x:1290,y:1190},{x:f.x,y:f.y}]})
 Object.assign(worker(creek),{x:1320,y:1167,source:f.id,load:f.kind,angle:2.7,auto:true})
 site(w,'house').sim.pledge={to:'coast',kind:'protein',source:1,packed:1,needed:3,state:'packing'}
-site(w,'desert').aid='creek'
+site(w,'coast').aid='creek'
+const source=site(w,'desert')
+Object.assign(source,{owner:'red',stores:12,defense:3})
+const red=settleRed(w,source)
+for(let i=0;i<5;i++)worker(red,true)
+const raid=redDeparture(source,'creek',w.time)
+if(!raid)throw Error('Raid did not leave')
 w.trips=[
  {from:'home',to:'forest',kind:'supply',duration:75,progress:.56,route:['home','garden','creek','forest']},
  {from:'forest',to:'home',kind:'supply',duration:75,progress:.43,cargo:'protein',route:['forest','creek','garden','home']},
- {from:'desert',to:'creek',kind:'theft',duration:30,progress:.5}
+ {...raid,from:'desert',to:'creek',kind:'theft',field:true,duration:45,start:w.time,progress:0,destSeed:creek.seed}
 ]
 delete site(w).sim
 console.log(JSON.stringify({s,realm:w,muted:true}))

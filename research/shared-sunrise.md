@@ -143,3 +143,22 @@ Run `node tests/ford-lease.js --neighbors`. This time the second local client ac
 | Give Worker 2 the trail | Lose at +261, use **Seed** at +280 | The worker report points out a viable west seed at her gate. Yield rises to 2 at +390. |
 
 The missed eastern planting alone leaves Laurel at yield 1 until +1590. Getting the west seed after the loss brings that first layer forward 1,200 seconds. A second layer still needs work. Both clients see the same yield after a cold restart at +391. The one-second tie is a diagnostic boundary. A player has much more room to choose the near seed or leave the turn early. This test found no competitive reason to travel farther while both seeds are available.
+
+### When a richer margin draws a raid
+
+Run `node tests/ford-lease.js --yield`. It includes the active-neighbor branches above. Start with Worker 2 winning the eastern race. At Laurel retry west at +280 and **Teach trail** at +295. Times are still relative to 89070. The first seed sprouts at +390. Moss falls to Flint at +401, leaving Laurel as the second player’s only site.
+
+The worker panel flags the choice at +390 while she waits for the west seed to return. At +410 the worker is homebound on her third automatic trip. The local view shows 11 home guards, 80 stock, Brook with 12 guards and Root bridge with 10. No visible attack is heading to Laurel. Her load is due in five seconds. Under [rival food and target rules](../server/region.js), restoring yield from two to three can make a site attractive to a rival that cannot afford to take low-yield ground. The cue uses visible neighbors with enough guards to dispatch. It cannot know which targets the rivals will choose.
+
+The server stops at +410 with the same worker carrying the same seed in every copy. Choose **Stop scattering** now or let her plant. For the matched pair use **Recall** at +420 in both copies. At +509 each has twelve guards, 80 stock, yield two, three automatic deliveries and two stock earned. The deferred carrier added zero because the pantry was full.
+
+| Choice | At the rain at +510 | Result |
+| --- | --- | --- |
+| Stop scattering | Yield stays at two. No attack visible at Laurel. | Holds Laurel through +1320. The next natural layer is due at +43590. |
+| Let the seed sprout | Yield rises to three. Juniper launches a raid from Root bridge, due at +592. | Sable takes Laurel with two claims from Brook at +852. |
+| Plant, call nurses at +800 | Same first raid | Ten guards at +840. Sable raids instead of claiming. Holds Laurel through +1320. |
+| Plant, call nurses at +833 | Same first raid | Eight guards at +840. Sable’s two claims take Laurel at +852. |
+
+At +780 the player sees a raid from Brook due at +792 and another from Root bridge due at +832. Use **Back to region**, then **Call nurses** at Laurel. The shift costs 12 stock, suspends expansion, raids and Harvest, and spends another five stock per pair called under siege with fewer than nine guards. It lasts up to eight hours with one start per world day. Neither the current guards nor the warning guarantees safety.
+
+Leaving the west trail on instead of recalling after planting earned an extra stock but gave the same loss at +852. Calling nurses at +800 saved the site in both the recalled and standing versions. By +1320 each defended copy retained yield three and 70 stock after 18 calls, 102 stock spent in all before counting other income. Deferring left yield two and 80 stock without a call. The outcomes make a stronger crop a choice with a cost. They do not establish an advantage over a longer war or against a human rival.

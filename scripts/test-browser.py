@@ -38,6 +38,7 @@ shift-choice fruit-sweep sugar flight-window gate-watch greenways away-loss floo
 # earn the save in an isolated directory on every run, including on CI.
 GENERATED = {
     'independent-return': (['release-opportunity.js', '{tmp}'], '.'),
+    'founder-link': (['release-opportunity.js', '{tmp}'], '.'),
     'hatch-report': (['hatch-summer.js', '--save', '{tmp}/moth.json'], 'moth.json'),
     'branch-harvest': (['branch-harvest-run.js', '{tmp}'], '.'),
     'grain-window': (['grain-window-run.js', '{tmp}'], '.'),
@@ -45,6 +46,7 @@ GENERATED = {
     'delegate': (['delegation-diff.js', '--fixture', '{tmp}/landing.json'], 'landing.json'),
     'founding': (['founding-run.js', '42', '{tmp}'], '.'),
     'frontier-flight': (['campaign-run.js', 'trail', '--at', '0', '--save', '{tmp}/oak.json'], 'oak.json'),
+    'rose-release': (['campaign-run.js', 'trail', '--at', '0', '--save', '{tmp}/oak.json'], 'oak.json'),
     'harvester': (['harvester-run.js', '{tmp}/warm', '73'], 'warm-73.json'),
 }
 

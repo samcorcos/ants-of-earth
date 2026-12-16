@@ -13,7 +13,9 @@ At 618 seconds I had six workers, eleven sugar and seven protein. Launching cost
 | Canopy walkers | −7% | −7% |
 | Sun runners | +15% | +17% |
 
-Both workers arrived at about 653 seconds. Visit Rose and inspect Worker 1. Her record already says generation 1 and gives her own local climate cost. The flight card is a prediction. The difference in the second row comes from founder sampling.
+Both workers arrived at about 653 seconds. Visit Rose, reopen its Atlas and select **Inspect Worker 01**. Before Lineage opens, this link compares the mother's forecast with this worker's local climate cost. Her record says generation 1 and shows her full upkeep, including size. The difference in the second row comes from founder sampling.
+
+The link uses the daughter's own founding record. It stays hidden if that record cannot be matched, Worker 1 has gone, or the nest was founded by a party of adults. Looking at Rose from Oak does not inspect a remote worker.
 
 The standard Atlas offered no independence at landing. With the same Canopy founder, I tried two approaches.
 
@@ -54,9 +56,10 @@ This branch by itself cannot establish the adaptation objective, which also requ
 ```sh
 node tests/release-opportunity.js /tmp/rose
 node tests/first-upkeep.js /tmp/rose
-node --test tests/independent-return.test.js
+node --test tests/independent-return.test.js tests/founder-link.test.js
 node build.js
 python3 tests/independent-return.py /tmp/rose --screenshots /tmp/rose-shots
+python3 tests/founder-link.py /tmp/rose --screenshots /tmp/rose-shots
 ```
 
 The desktop run also accepts `--grain DIR` with the two saves from `tests/grain-handoff.js` to check release warnings when changing stewardship or granting independence remotely.

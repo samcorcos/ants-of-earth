@@ -36,7 +36,7 @@ import {reclaimHTML} from './recolonize.js'
 import {pledgeHTML} from './pledge.js'
 import {seasonHTML,flightWarning,landingWeather} from './seasons-long.js'
 import {muster,partyNames} from './foray.js'
-import {ancestryHTML} from './ancestry.js'
+import {ancestryHTML,founderLink} from './ancestry.js'
 import {specialHTML} from './budding.js'
 import {cuttingHTML} from './cultivar.js'
 import {kinHTML} from './kin-trade.js'
@@ -214,19 +214,20 @@ function choices(w,n,next,view){
     const barrier=scentBarrier(w,route)
     const early=at&&!w.unlocked&&!s.incursion&&!s.contact
     const first=at&&n.id==='home'&&ours(w).length===1&&!w.achieved.flight
+    const founder=at&&view.workers&&!view.summer?founderLink(w,n):''
     if(!view.network){
       const chamber=n.id!=='home'&&!n.sim.rooms
       return nurseryOrders(w,n)+(at?'':stock(n.sim)+button('visit:'+n.id,'Visit '+n.name,'primary'))+
         (first?openingAtlas(w,n,next):'')+
         (needsShipment(w,n)?button('pantries::'+n.id,'Review sugar aid for '+n.name,'primary'):'')+
         (chamber?firstRoomHTML(n,desc((at?'Back in the yard or nest, press K':'Visit '+n.name)+' to dig for 1 sugar. A chamber opens worker migration.')):'')+
-        (at?ecologyHTML(s):'')+
+        founder+(at?ecologyHTML(s):'')+
         (at&&w.unlocked?'<details><summary>Sugar reserve</summary>'+reserveControls(a)+'</details>':'')+
         (at&&s.rooms<4?button('planwork:'+a.id,s.buildTo>s.rooms?'Cancel planned chamber':'Plan next chamber · 1 sugar'):'')+
         (at&&w.unlocked?button('defend:'+a.id,'Guard entrance · 4 sugar','',a.defense>=3||s.sugar<4):'')
     }
     return nurseryOrders(w,n)+(first?openingAtlas(w,n,next):'')+(at?'':stock(n.sim))+desc('Chambers '+n.sim.rooms+' · '+n.defense+' guard posts · '+n.sim.stats.delivered+' deliveries')+
-      (n.sim.founding&&!n.sim.founding.local?desc(foundingStatus(n.sim)):'')+
+      (n.sim.founding&&!n.sim.founding.local?desc(foundingStatus(n.sim)):'')+founder+
       (n.refusal?'<p>Last shipment · '+n.refusal.delivered+' '+n.refusal.kind+' received after a carrier was turned away at '+site(w,n.refusal.to).name+'.</p>':'')+
       (at?ecologyHTML(s)+pledgeHTML(w,a,n)+caretakerHTML(w,n)+
         (early?'<details><summary>Standing orders</summary>':'<small>STANDING ORDERS</small>')+
