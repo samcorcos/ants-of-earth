@@ -72,7 +72,7 @@ MANUAL = {
         mission-review mixed-family nutrition old-trail pacific place-park rescue-story
         review-beds storeroom touch turns ui-review'''.split(),
     'benchmark': 'field3d-rim field3d-turn field3d-profile load-browser perf-dialog render'.split(),
-    'long playtest': 'earned-opening playthrough review-alerts review'.split(),
+    'long playtest': 'moth-pass earned-opening playthrough review-alerts review'.split(),
     'utility': '''earned_tools browser_server earth_data frontier_landing pacific-data place-park-data
         sunrise-data hazel-data tournament-play'''.split(),
 }

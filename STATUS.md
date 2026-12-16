@@ -12,6 +12,8 @@ Choose a mate at a new site. **Follow queen** is highlighted beside **Delegate f
 
 ## Latest checkpoint
 
+- **12:21 UTC.** About 783 active minutes. [Leave the last Moth for a sister](PLAYTESTS.md#leave-the-last-moth-for-a-sister). 01 can pass a protein run and turn to sugar. A single detour while hauling Plum advanced the flight almost 40 seconds. Next, challenge that lead through summer and stop hungry workers relying on a distant, stopped carrier.
+
 - **12:11 UTC.** About 774 active minutes. [The first fig can secure an escort](PLAYTESTS.md#would-you-stake-the-first-fig). The picker can still lose a nest after collecting compensation. The sponsor may need those stores before the shipment arrives. Replayed four profiles, both ways. Next, test scent choices when sugar runs out and isolate a changed Garden outcome.
 
 - **12:06 UTC.** About 768 active minutes. [Watch the second load from above](PLAYTESTS.md#follow-the-load-below-the-yard). The returning worker faces the right stores. The two opening choices now fit while moving on a compact desktop. Both clean-run failures passed targeted replay. Next, rerun from a fresh archive, challenge the protein-first handoff and measure what the player can change before the sister appears.

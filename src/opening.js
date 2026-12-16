@@ -138,7 +138,7 @@ function soloScout(s,a){
     a.task==='tunnel'&&a.job==='exit'&&a.outbound?.job==='forage')
   if(loaded||out)return f
 }
-export function scoutGoal(s,a){
+export function scoutGoal(s,a,sweetInView){
   if(s.issued!==1||s.habitat!=='home'||s.mode!=='oak'||!s.firstTrip?.repeat)return
   const o=s.opening,nurse=s.firstTrip.meals
   if(o?.active&&o.id===a.id&&o.role==='scout'&&a.auto){
@@ -163,7 +163,12 @@ export function scoutGoal(s,a){
   const f=soloScout(s,a)
   if(!f)return
   const left=f.amount?f.amount+' left at '+f.name:'Last '+f.name.toLowerCase()+' load'
-  const start=a.load?'Unload first. ':'Leave this run. '
+  // The yard can offer a second route while a carrier is heading home.
+  // Only the client can tell whether the other badge is really usable.
+  if(nurse&&a.load&&!a.inside&&sweetInView?.())return [left,
+    'Click a sweet scent for the next trip. Scout to give up the fruit run and search for two minutes. This load comes home first.',
+    'opening:early-'+a.id+'-'+f.id]
+  const start=a.load?'01 stores this load first. ':'Leave this run. '
   if(nurse)return [left,start+'Scout for two minutes while the pantry lasts? 02 can haul and feed when she emerges. You give up the fruit run.',
     'opening:early-'+a.id+'-'+f.id]
   return [left,start+'Scout for two minutes. 02 has the fruit run when she emerges. 01 won’t haul or feed on this shift.',

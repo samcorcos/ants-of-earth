@@ -37,14 +37,18 @@ export function patchLabel(s,q){
   const f=s.foods[q.scentId]
   return f?.seen?f.name+' #'+(f.id+1):f?.kind==='protein'?'savory scent':'sweet scent'
 }
+export function queueBlock(s,a){
+  if(a.haul?.feedOnce||a.haul?.digOnce||a.nextJob||a.afterDrop&&!queuedPatch(a))
+    return 'Finish the queued job first'
+  if(busy(s,a,true))return 'Another assignment needs her'
+  if(!(a.task==='deposit'||a.job==='deposit'&&['home','tunnel'].includes(a.task)))
+    return 'Return the current load first'
+}
 export function queuePatch(s,a,c,notify){
   const f=s.foods[c.scentId]
   if(!f||f.x!==c.x||f.y!==c.y)return notify(s,'Choose a food scent')
-  if(a.haul?.feedOnce||a.haul?.digOnce||a.nextJob||a.afterDrop&&!queuedPatch(a))
-    return notify(s,'Finish the queued job first')
-  if(busy(s,a,true))return notify(s,'Another assignment needs her')
-  if(!(a.task==='deposit'||a.job==='deposit'&&['home','tunnel'].includes(a.task)))
-    return notify(s,'Return the current load first')
+  const why=queueBlock(s,a)
+  if(why)return notify(s,why)
   if(f.seen&&(!f.amount||c.repeat&&f.alarm>s.time))
     return notify(s,f.amount?'Alarm on the trail':'Patch empty')
   // Retain the current entrance, route, unloading progress and cargo.

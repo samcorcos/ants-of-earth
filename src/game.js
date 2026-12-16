@@ -52,6 +52,7 @@ import {scentOrder} from './scent-order.js'
 import {foodInView,foodMenu} from './yard-food.js'
 import {nurserySeek} from './nursery-seek.js'
 import {mealScent} from './meal-scent.js'
+import {observe as observeSweet,passGoal,passOrder,forgetSweet} from './moth-pass.js'
 import {choice,drawFork,forkMenu} from './first-fork.js'
 import {atFood,pickupGoal,clearWorkerLabel} from './approach.js'
 import {fruitJob} from './fruit-job.js'
@@ -319,6 +320,7 @@ function save(background=false){
 }
 function start(seed=42,restore=false,mode='oak',established=false,incoming){
   mealScent.clear()
+  forgetSweet()
   if(lens)toggleLens()
   if(s&&!restore&&!s.over&&canWrite())archiveRun(snapshot())
   let loaded=incoming
@@ -367,6 +369,7 @@ function start(seed=42,restore=false,mode='oak',established=false,incoming){
 }
 function inhabit(){
   mealScent.clear()
+  forgetSweet()
   s=site(realm).sim
   study?.run(s,'visit')
   if(editing){editing=null;$('routeTitle').hidden=$('routeTools').hidden=true}
@@ -666,8 +669,10 @@ function badge(p,offset,text,color,cmd,pull=0){
   ctx.fillText(text,x,Y+1)
   labels.push({x,y:Y,width,cmd,text})
   if(cmd.type==='food'&&!p.seen&&scents&&!modal&&!editing&&x>0&&x<w&&Y>74&&Y<h-72&&
-     p.kind==='protein'&&s.issued===1&&document.elementFromPoint(x,Y)===canvas&&mealScent.observe(s,player(),p))
-    nurserySeek.observe(s,player(),p)
+     s.issued===1&&(p.kind==='protein'||p.id===0)&&document.elementFromPoint(x,Y)===canvas){
+    if(p.kind==='protein'&&mealScent.observe(s,player(),p))nurserySeek.observe(s,player(),p)
+    if(p.kind==='sugar')observeSweet(s,player(),p)
+  }
 }
 function surface(){
   const a=player(), time=s.time
@@ -1057,7 +1062,12 @@ function objective(a){
       'Unload and feed, then repeat. Press N to skip feeding. K adds a dig for one sugar.':
       'Unload, feed one larva, then return to the trail. Press N again to skip feeding.','feed']:
       ['A meal for the larva','Press N to feed once after unloading, then resume Repeat. Skip the stop to reach the next load sooner.','feed']
-  const scout=scoutGoal(s,a)
+  const pass=passGoal(s,site(realm),a,scents)
+  if(pass)return pass
+  const scout=scoutGoal(s,a,()=>scents&&!inside&&!modal&&!lens&&!editing&&labels.some(l=>
+    l.cmd.type==='food'&&l.cmd.id!==a.source&&l.text==='Sweet scent'&&
+    l.x>=l.width/2&&l.x<=w-l.width/2&&l.y>=90&&l.y<=h-16&&
+    document.elementFromPoint(l.x,l.y)===canvas&&hit(l)===l.cmd))
   if(scout)return scout
   const comparison=lessonGoal(s,a)
   if(comparison)return comparison
@@ -1240,6 +1250,7 @@ function hud(){
       goalAction?.startsWith('opening:early-')?'SCOUT · 2 MIN '+icon('map'):
       goalAction==='opening:end'?'END SHIFT '+icon('close'):
       goalAction?.startsWith('returnDig:')?'RETURN EMPTY '+icon('dig'):
+      goalAction?.startsWith('passMoth:')?'01 SEEKS SUGAR '+icon('scent'):
       goalAction?.startsWith('teachTurn:')?'TEACH &amp; TURN NW '+icon('scent'):
       goalAction?.startsWith('mealScent:')?'FOLLOW NORTHWEST '+icon('scent'):
       goalAction?.startsWith('take:')?'TAKE OVER · T '+icon('ant'):
@@ -1947,6 +1958,10 @@ function action(key){
       return toast('That trail or worker has changed. Check the yard.')
     return selectFood(id,true)
   }
+  if(type==='passMoth'){
+    toast(passOrder(s,site(realm),player(),scents,key,act))
+    return save()
+  }
   if(type==='returnDig'){
     if(returningDig(s,player())?.[2]!==key)return toast('The trip changed. Check the chamber order.')
     return act('dig',{now:true})
@@ -2078,7 +2093,7 @@ function action(key){
     case 'scents':
       scents=!scents
       if(lens)lens.scents=scents
-      if(!scents)mealScent.clear()
+      if(!scents){mealScent.clear();forgetSweet()}
       return
     case 'scene':
       leaveOverview()
@@ -2159,7 +2174,7 @@ document.addEventListener('click',e=>{
   if(b?.id==='goal'&&e.detail&&(!pressingGoal||pressingGoal!==goalControl()))return
   // A second click on a new card must not donate another job, turn
   // her away from fruit or undo the swap she just made.
-  if(b?.id==='goal'&&e.detail>1&&/^(swapRuns|teachTurn|mealScent|returnDig):/.test(b.dataset.act))return
+  if(b?.id==='goal'&&e.detail>1&&/^(swapRuns|teachTurn|mealScent|passMoth|returnDig):/.test(b.dataset.act))return
   if(b){
     if(!$('frontier'))study?.click(s,b.dataset.act)
     action(b.dataset.act)

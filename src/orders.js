@@ -7,7 +7,7 @@ import {pullHTML} from './drag.js'
 import {icon} from './icons.js'
 import {hidingJam} from './kitchen.js'
 import {strong} from './descent.js'
-import {routeReport,soloCarrier,startBlock} from './haul.js'
+import {routeReport,soloCarrier,startBlock,queueBlock,queuedPatch} from './haul.js'
 import {plumReport} from './border.js'
 import {harvestLink} from './harvest.js'
 import {fansOut,sweepingGeneral} from './search.js'
@@ -108,8 +108,11 @@ export function ordersHTML(s,button,view={workers:true,rival:true},realm){
   const pantry=reserveLabel(s)
   const hint=!fruit.length&&!focused&&view.workers&&workers.length>=4&&s.sugar<reserveTarget(s,workers.length)?
     searchHint(s,hands):''
+  const blocked=queue&&current.load&&queueBlock(s,current)
   const effect=queue?
-    (current.load?'Unload before using Send me. ':'Use Send me for a trip now. ')+
+    (!current.load?'Use Send me for a trip now. ':blocked?blocked+'. ':
+      !sites.some(f=>f.id!==current.source)?'Find another patch to change trips. ':
+      queuedPatch(current)?'Use Send me to replace the next trip. ':'Use Send me for one trip after unloading. ')+
     'After emergence, Auto workers rush the queued patch even through alarms.'+
     (s.firstTrip?' The first trip set in Brood takes priority if safe.':''):
     !hands.length?roseCost(s)||'Assign a generalist or carrier to Auto before sending the colony.':

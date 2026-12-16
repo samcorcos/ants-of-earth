@@ -11,10 +11,12 @@ const key=(id,on)=>'teachMeals:'+id+':'+(on?'on':'off')
 
 export function mealProof(s,n){
   const r=s.firstTrip
+  return r?.repeat&&!r.blocked?servedMeal(s,n,s.foods[r.source]):undefined
+}
+export function servedMeal(s,n,f){
   if(s.over||s.issued!==1||s.habitat!=='home'||s.mode!=='oak'||s.stats.lost||
-    s.searchNest||n?.id!=='home'||n.sim!==s||!r?.repeat||r.blocked||
+    s.searchNest||n?.id!=='home'||n.sim!==s||
     !s.brood.some(b=>b.stage==='pupa'))return
-  const f=s.foods[r.source]
   if(!f?.seen||!f.taught||!f.amount||f.heavy||f.kind!=='protein'||f.alarm>s.time)return
   // Memories use the source coordinates at pickup. A later fall at the
   // same spot cannot stand in for the load that earned the lesson.
